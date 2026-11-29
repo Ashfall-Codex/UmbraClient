@@ -327,10 +327,10 @@ public partial class ApiController
             if (_pauseCoordinator.ShouldIgnorePauseUpdate(dto.User.UID, dto.Permissions.IsPaused()))
             {
                 var pair = _pairManager.GetPairByUID(dto.User.UID);
-                if (pair?.UserPair != null)
+                if (pair?.CanSetIndividualPermissions == true)
                 {
                     var corrected = dto.Permissions;
-                    corrected.SetPaused(pair.UserPair.OwnPermissions.IsPaused());
+                    corrected.SetPaused(pair.OwnPermissions.IsPaused());
                     dto = dto with { Permissions = corrected };
                 }
             }

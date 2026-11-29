@@ -4271,6 +4271,15 @@ Note : Les armes ne s'afficheront pas correctement sauf si vous utilisez le m&#x
   <data name="GroupPair.Paused" xml:space="preserve">
     <value>Sync en pause pour {0}</value>
   </data>
+  <data name="UidDisplay.PausedByOther" xml:space="preserve">
+    <value>vous a mis en pause</value>
+  </data>
+  <data name="GroupPair.PausedByYou" xml:space="preserve">
+    <value>Vous avez mis {0} en pause</value>
+  </data>
+  <data name="GroupPair.PausedByOther" xml:space="preserve">
+    <value>{0} vous a mis en pause</value>
+  </data>
   <data name="GroupPair.IndividuallyPaired" xml:space="preserve">
     <value>Paire individuelle avec {0}</value>
   </data>
@@ -4871,6 +4880,9 @@ Note : Les armes ne s'afficheront pas correctement sauf si vous utilisez le m&#x
   </data>
   <data name="Syncshell.Members.OfflineSection" xml:space="preserve">
     <value>Hors ligne ({0})</value>
+  </data>
+  <data name="Syncshell.Members.PausedSection" xml:space="preserve">
+    <value>En pause ({0})</value>
   </data>
   <data name="Syncshell.Members.DirectPairsSection" xml:space="preserve">
     <value>Paires directes ({0})</value>

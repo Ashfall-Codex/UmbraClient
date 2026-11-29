@@ -1,7 +1,9 @@
 ﻿using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
+using Dalamud.Interface.Colors;
 using Dalamud.Interface.Utility.Raii;
 using System.Globalization;
+using UmbraSync.API.Data.Extensions;
 using UmbraSync.Localization;
 using UmbraSync.MareConfiguration;
 using UmbraSync.PlayerData.Pairs;
@@ -87,6 +89,7 @@ public class UidDisplayHandler
             }
 
             using (ImRaii.PushFont(UiBuilder.MonoFont, textIsUid)) ImGui.TextUnformatted(playerText);
+            float nameWidth = ImGui.GetItemRectSize().X;
 
             if (ImGui.IsItemHovered())
             {
@@ -150,6 +153,18 @@ public class UidDisplayHandler
             if (ImGui.IsItemClicked(ImGuiMouseButton.Middle))
             {
                 _mediator.Publish(new ProfileOpenStandaloneMessage(pair));
+            }
+
+            if (pair.OtherPermissions.IsPaused())
+            {
+                var suffix = Loc.Get("UidDisplay.PausedByOther");
+                var spacing = ImGui.GetStyle().ItemSpacing.X;
+                if (nameWidth + spacing + ImGui.CalcTextSize(suffix).X <= editBoxWidth.Invoke())
+                {
+                    ImGui.SameLine(0f, spacing);
+                    ImGui.SetCursorPosY(originalY);
+                    UiSharedService.ColorText(suffix, ImGuiColors.DalamudGrey);
+                }
             }
         }
         else

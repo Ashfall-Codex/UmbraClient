@@ -29,7 +29,6 @@ public class PauseCoordinator : MediatorSubscriberBase, IDisposable
 
         Mediator.Subscribe<PauseMessage>(this, msg => PauseDirectPair(msg.UserData));
         Mediator.Subscribe<CyclePauseMessage>(this, msg => _ = CyclePauseAsync(msg.UserData));
-        Mediator.Subscribe<GroupPairPauseMessage>(this, msg => PauseGroupPair(msg.Group, msg.UserData, msg.CurrentPermissions));
         Mediator.Subscribe<GroupWidePauseMessage>(this, msg => PauseGroupWide(msg.Group, msg.CurrentPermissions, msg.CallerUID));
         Mediator.Subscribe<DisconnectedMessage>(this, _ => _pending.Clear());
     }
@@ -64,20 +63,20 @@ public class PauseCoordinator : MediatorSubscriberBase, IDisposable
     private void PauseDirectPair(UserData userData)
     {
         var pair = _pairManager.GetPairByUID(userData.UID);
-        if (pair?.UserPair == null)
+        if (pair == null || !pair.CanSetIndividualPermissions)
         {
-            Logger.LogWarning("PauseDirectPair: pair not found or no UserPair for {uid}", userData.UID);
+            Logger.LogWarning("PauseDirectPair: pair not found or no direct/syncshell link for {uid}", userData.UID);
             return;
         }
 
-        bool isCurrentlyPaused = pair.UserPair.OwnPermissions.IsPaused();
+        bool isCurrentlyPaused = pair.OwnPermissions.IsPaused();
         bool shouldPause = !isCurrentlyPaused;
 
         Logger.LogInformation("PauseDirectPair: toggling {uid}: {from} -> {to}", userData.UID, isCurrentlyPaused, shouldPause);
 
-        var perm = pair.UserPair.OwnPermissions;
+        var perm = pair.OwnPermissions;
         perm.SetPaused(shouldPause);
-        pair.UserPair.OwnPermissions = perm;
+        pair.SetOwnPermissions(perm);
 
         MarkPending(userData.UID, shouldPause);
         _ = _apiController.Value.UserSetPairPermissions(new UserPermissionsDto(userData, perm));
@@ -88,21 +87,6 @@ public class PauseCoordinator : MediatorSubscriberBase, IDisposable
         }
 
         ApplyPauseToHandler(pair, shouldPause);
-    }
-
-    // Pause individuelle dans une Syncshell
-
-    private void PauseGroupPair(GroupData group, UserData userData, GroupUserPermissions currentPermissions)
-    {
-        bool shouldPause = !currentPermissions.IsPaused();
-
-        Logger.LogInformation("PauseGroupPair: toggling {uid} in group {gid}: -> {to}", userData.UID, group.GID, shouldPause);
-
-        var newPerm = currentPermissions;
-        newPerm.SetPaused(shouldPause);
-
-        MarkPending($"group:{group.GID}:{userData.UID}", shouldPause);
-        _ = _apiController.Value.GroupChangeIndividualPermissionState(new GroupPairUserPermissionDto(group, userData, newPerm));
     }
 
     // Pause globale d'une Syncshell 

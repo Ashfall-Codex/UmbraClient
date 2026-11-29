@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using System.Collections.Concurrent;
 using UmbraSync.API.Data;
 using UmbraSync.API.Data.Comparer;
+using UmbraSync.API.Data.Enum;
 using UmbraSync.API.Data.Extensions;
 using UmbraSync.API.Dto.Group;
 using UmbraSync.API.Dto.User;
@@ -74,6 +75,14 @@ public class Pair : DisposableMediatorSubscriberBase
 
             if (GroupPair.Count > 0)
             {
+                if (MemberOwnPermissions.IsPaused() || MemberOtherPermissions.IsPaused())
+                {
+                    if (_logger.IsEnabled(LogLevel.Trace))
+                        _logger.LogTrace("IsPaused: true (Member, Own={own}, Other={other}) for {uid}",
+                            MemberOwnPermissions.IsPaused(), MemberOtherPermissions.IsPaused(), UserData.UID);
+                    return true;
+                }
+
                 bool allGroupsPaused = true;
                 foreach (var p in GroupPair)
                 {
@@ -139,6 +148,24 @@ public class Pair : DisposableMediatorSubscriberBase
     public PairAnalyzer? PairAnalyzer => CachedPlayer?.PairAnalyzer;
     public UserData UserData { get; init; }
     public UserPairDto? UserPair { get; set; }
+    public UserPermissions MemberOwnPermissions { get; set; } = UserPermissions.NoneSet;
+    public UserPermissions MemberOtherPermissions { get; set; } = UserPermissions.NoneSet;
+    public UserPermissions OwnPermissions => UserPair?.OwnPermissions ?? MemberOwnPermissions;
+    public UserPermissions OtherPermissions => UserPair?.OtherPermissions ?? MemberOtherPermissions;
+    public bool CanSetIndividualPermissions => UserPair != null || GroupPair.Count > 0;
+
+    public void SetOwnPermissions(UserPermissions permissions)
+    {
+        if (UserPair != null) UserPair.OwnPermissions = permissions;
+        else MemberOwnPermissions = permissions;
+    }
+
+    public void SetOtherPermissions(UserPermissions permissions)
+    {
+        if (UserPair != null) UserPair.OtherPermissions = permissions;
+        else MemberOtherPermissions = permissions;
+    }
+
     public List<string> Groups { get; private set; } = [];
     public void SetGroups(List<string> gids) => Groups = gids ?? [];
     private PairHandler? CachedPlayer { get; set; }
@@ -214,11 +241,14 @@ public class Pair : DisposableMediatorSubscriberBase
                 });
         }
 
-        // Options toujours disponibles (pause individuelle uniquement pour les direct pairs)
+        if (CanSetIndividualPermissions)
+        {
+            bool ownPaused = OwnPermissions.IsPaused();
+            Add(ownPaused ? "Reprendre la synchronisation" : "Mettre en pause", _ => Mediator.Publish(new PauseMessage(UserData)));
+        }
+
         if (UserPair != null)
         {
-            bool ownPaused = UserPair.OwnPermissions.IsPaused();
-            Add(ownPaused ? "Reprendre la synchronisation" : "Mettre en pause", _ => Mediator.Publish(new PauseMessage(UserData)));
             Add("Changer les permissions", _ => Mediator.Publish(new OpenPermissionWindow(this)));
         }
     }

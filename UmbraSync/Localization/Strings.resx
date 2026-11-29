@@ -4367,6 +4367,15 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
   <data name="GroupPair.Paused" xml:space="preserve">
     <value>Sync paused for {0}</value>
   </data>
+  <data name="UidDisplay.PausedByOther" xml:space="preserve">
+    <value>paused you</value>
+  </data>
+  <data name="GroupPair.PausedByYou" xml:space="preserve">
+    <value>You paused {0}</value>
+  </data>
+  <data name="GroupPair.PausedByOther" xml:space="preserve">
+    <value>{0} paused you</value>
+  </data>
   <data name="GroupPair.IndividuallyPaired" xml:space="preserve">
     <value>Individually paired with {0}</value>
   </data>
@@ -4967,6 +4976,9 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
   </data>
   <data name="Syncshell.Members.OfflineSection" xml:space="preserve">
     <value>Offline ({0})</value>
+  </data>
+  <data name="Syncshell.Members.PausedSection" xml:space="preserve">
+    <value>Paused ({0})</value>
   </data>
   <data name="Syncshell.Members.DirectPairsSection" xml:space="preserve">
     <value>Direct Pairs ({0})</value>

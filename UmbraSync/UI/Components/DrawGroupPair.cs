@@ -121,20 +121,23 @@ public class DrawGroupPair : DrawPairBase
     private static float StatusSlotWidth => MathF.Max(UiSharedService.GetIconSize(FontAwesomeIcon.CloudMoon).X,
         MathF.Max(UiSharedService.GetIconSize(FontAwesomeIcon.Moon).X, UiSharedService.GetIconSize(FontAwesomeIcon.Eye).X));
 
+    private bool ShowPauseBadge => _pair.IsEffectivelyPaused && !_pair.IsPaused;
+
     private float GetStatusIconsWidth()
     {
         var spacing = ImGui.GetStyle().ItemSpacing.X;
         bool individuallyPaired = _pair.UserPair != null;
-        bool showPrefix = _pair.IsEffectivelyPaused || (individuallyPaired && (_pair.IsOnline || _pair.IsVisible));
+        bool showPauseBadge = ShowPauseBadge;
+        bool showPrefix = showPauseBadge || (!_pair.IsPaused && individuallyPaired && (_pair.IsOnline || _pair.IsVisible));
 
         float width = 0f;
         if (showPrefix)
         {
-            var prefixIcon = _pair.IsEffectivelyPaused ? FontAwesomeIcon.PauseCircle : FontAwesomeIcon.Moon;
+            var prefixIcon = showPauseBadge ? FontAwesomeIcon.PauseCircle : FontAwesomeIcon.Moon;
             width += UiSharedService.GetIconSize(prefixIcon).X;
         }
 
-        bool hideCloudMoon = showPrefix && !_pair.IsEffectivelyPaused && !_pair.IsVisible;
+        bool hideCloudMoon = showPrefix && !showPauseBadge && !_pair.IsVisible;
         if (!hideCloudMoon)
         {
             if (showPrefix) width += spacing * 1.2f;
@@ -158,13 +161,25 @@ public class DrawGroupPair : DrawPairBase
         var entryIsOwner = string.Equals(_pair.UserData.UID, _group.OwnerUID, StringComparison.Ordinal);
         var entryIsPinned = _fullInfoDto.GroupPairStatusInfo.IsPinned();
         var presenceIcon = _pair.IsVisible ? FontAwesomeIcon.Eye : FontAwesomeIcon.CloudMoon;
-        var presenceColor = (_pair.IsOnline || _pair.IsVisible) ? UiSharedService.ThemePresence : ImGuiColors.DalamudGrey;
+        var presenceColor = _pair.IsPaused ? ImGuiColors.DalamudOrange
+            : (_pair.IsOnline || _pair.IsVisible) ? UiSharedService.ThemePresence : ImGuiColors.DalamudGrey;
         var presenceText = string.Format(CultureInfo.CurrentCulture, Loc.Get("GroupPair.Offline"), entryUID);
 
         ImGui.SetCursorPosY(textPosY);
         bool drewPrefixIcon = false;
 
-        if (_pair.IsEffectivelyPaused)
+        if (_pair.IsPaused)
+        {
+            var reasons = new List<string>();
+            if (_pair.OwnPermissions.IsPaused())
+                reasons.Add(string.Format(CultureInfo.CurrentCulture, Loc.Get("GroupPair.PausedByYou"), entryUID));
+            if (_pair.OtherPermissions.IsPaused())
+                reasons.Add(string.Format(CultureInfo.CurrentCulture, Loc.Get("GroupPair.PausedByOther"), entryUID));
+            presenceText = reasons.Count > 0
+                ? string.Join(Environment.NewLine, reasons)
+                : string.Format(CultureInfo.CurrentCulture, Loc.Get("GroupPair.Paused"), entryUID);
+        }
+        else if (ShowPauseBadge)
         {
             presenceText = string.Format(CultureInfo.CurrentCulture, Loc.Get("GroupPair.Unknown"), entryUID);
 
@@ -188,7 +203,7 @@ public class DrawGroupPair : DrawPairBase
                 drewPrefixIcon = true;
             }
         }
-        bool hideCloudMoon = drewPrefixIcon && !_pair.IsEffectivelyPaused && !_pair.IsVisible;
+        bool hideCloudMoon = drewPrefixIcon && !ShowPauseBadge && !_pair.IsVisible;
 
         if (!hideCloudMoon)
         {
@@ -305,8 +320,7 @@ public class DrawGroupPair : DrawPairBase
             UiSharedService.GetIconSize(FontAwesomeIcon.InfoCircle).X
         );
         float plusW = _uiSharedService.GetIconButtonSize(FontAwesomeIcon.Plus).X;
-        bool pausedByYou = _pair.UserPair != null
-            ? _pair.UserPair.OwnPermissions.IsPaused() : _fullInfoDto.GroupUserPermissions.IsPaused();
+        bool pausedByYou = _pair.OwnPermissions.IsPaused();
         var pauseIcon = pausedByYou ? FontAwesomeIcon.Play : FontAwesomeIcon.Pause;
         float pauseMaxW = MathF.Max(
             _uiSharedService.GetIconButtonSize(FontAwesomeIcon.Pause).X,
@@ -455,14 +469,7 @@ public class DrawGroupPair : DrawPairBase
             {
                 if (pauseIcon == FontAwesomeIcon.Pause ? _uiSharedService.IconPauseButtonCentered() : _uiSharedService.IconButtonCentered(pauseIcon))
                 {
-                    if (_pair.UserPair != null)
-                    {
-                        _mediator.Publish(new PauseMessage(_pair.UserData));
-                    }
-                    else
-                    {
-                        _mediator.Publish(new GroupPairPauseMessage(_group.Group, _pair.UserData, _fullInfoDto.GroupUserPermissions));
-                    }
+                    _mediator.Publish(new PauseMessage(_pair.UserData));
                 }
                 UiSharedService.AttachToolTip(AppendSeenInfo((pausedByYou ? "Resume" : "Pause") + " syncing with " + entryUID));
             }

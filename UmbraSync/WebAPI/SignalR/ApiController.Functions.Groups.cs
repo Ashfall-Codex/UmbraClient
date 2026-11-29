@@ -1,4 +1,5 @@
 ﻿using Microsoft.AspNetCore.SignalR.Client;
+using UmbraSync.API.Data;
 using UmbraSync.API.Dto.Group;
 using UmbraSync.WebAPI.SignalR.Utils;
 
@@ -21,7 +22,8 @@ public partial class ApiController
     public async Task GroupChangeIndividualPermissionState(GroupPairUserPermissionDto dto)
     {
         CheckConnection();
-        await _mareHub!.SendAsync(nameof(GroupChangeIndividualPermissionState), dto).ConfigureAwait(false);
+        var ownDto = new GroupPairUserPermissionDto(dto.Group, new UserData(UID), dto.GroupPairPermissions);
+        await _mareHub!.SendAsync(nameof(GroupChangeIndividualPermissionState), ownDto).ConfigureAwait(false);
     }
 
     public async Task GroupChangeOwnership(GroupPairDto groupPair)

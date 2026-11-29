@@ -849,7 +849,7 @@ internal sealed class GroupPanel
         {
             _mainUi.Mediator.Publish(new GroupWidePauseMessage(groupDto.Group, groupDto.GroupUserPermissions, ApiController.UID));
         }
-        UiSharedService.AttachToolTip((groupDto.GroupUserPermissions.IsPaused() ? "Resume" : "Pause") + " pairing with all users in this Syncshell");
+        UiSharedService.AttachToolTip((groupDto.GroupUserPermissions.IsPaused() ? "Resume" : "Pause") + " this Syncshell for you only");
         ImGui.SameLine();
 
         ImGui.SetCursorPosY(buttonLineY);
@@ -1726,11 +1726,14 @@ internal sealed class GroupPanel
     {
         var visibleUsers = new List<DrawGroupPair>();
         var onlineUsers = new List<DrawGroupPair>();
+        var pausedUsers = new List<DrawGroupPair>();
         var offlineUsers = new List<DrawGroupPair>();
 
         foreach (var dp in drawPairs)
         {
-            if (dp.Pair.IsVisible)
+            if (dp.Pair.IsPaused)
+                pausedUsers.Add(dp);
+            else if (dp.Pair.IsVisible)
                 visibleUsers.Add(dp);
             else if (dp.Pair.IsOnline)
                 onlineUsers.Add(dp);
@@ -1758,6 +1761,17 @@ internal sealed class GroupPanel
                     new Vector4(0.4f, 0.9f, 0.4f, 1f), needsSpacer))
             {
                 renderSection(onlineUsers, $"{prefix}-online");
+            }
+            needsSpacer = true;
+        }
+
+        if (pausedUsers.Count > 0)
+        {
+            if (DrawMemberSection(gid, $"{prefix}-paused", defaultExpanded: true,
+                    string.Format(CultureInfo.CurrentCulture, Loc.Get("Syncshell.Members.PausedSection"), pausedUsers.Count),
+                    ImGuiColors.DalamudOrange, needsSpacer))
+            {
+                renderSection(pausedUsers, $"{prefix}-paused");
             }
             needsSpacer = true;
         }

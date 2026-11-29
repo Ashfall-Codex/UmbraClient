@@ -86,7 +86,6 @@ public record ClearProfileDataMessage(UserData? UserData = null, string? Charact
 public record RpProfileDeletedMessage(UserData User, uint WorldId) : MessageBase;
 public record CyclePauseMessage(UserData UserData) : MessageBase;
 public record PauseMessage(UserData UserData) : MessageBase;
-public record GroupPairPauseMessage(GroupData Group, UserData UserData, GroupUserPermissions CurrentPermissions) : MessageBase;
 public record GroupWidePauseMessage(GroupData Group, GroupUserPermissions CurrentPermissions, string CallerUID) : MessageBase;
 public record ProfilePopoutToggle(Pair? Pair) : MessageBase;
 public record CompactUiChange(Vector2 Size, Vector2 Position) : MessageBase;

@@ -224,6 +224,11 @@ public sealed class PairManager : DisposableMediatorSubscriberBase
         {
             pair.UserPair = new UserPairDto(dto.User, dto.IndividualPairStatus, dto.OwnPermissions, dto.OtherPermissions);
         }
+        else
+        {
+            pair.MemberOwnPermissions = dto.OwnPermissions;
+            pair.MemberOtherPermissions = dto.OtherPermissions;
+        }
 
         pair.SetGroups(dto.GIDs);
 
@@ -554,6 +559,12 @@ public sealed class PairManager : DisposableMediatorSubscriberBase
     {
         if (_allClientPairs.TryGetValue(dto.User, out var pair))
         {
+            if (pair.UserPair != null)
+            {
+                pair.MemberOwnPermissions = UserPermissions.NoneSet;
+                pair.MemberOtherPermissions = pair.UserPair.OtherPermissions;
+            }
+
             pair.UserPair = null;
 
             if (!pair.HasAnyConnection())
@@ -595,27 +606,27 @@ public sealed class PairManager : DisposableMediatorSubscriberBase
             return;
         }
 
-        if (pair.UserPair == null)
+        if (!pair.CanSetIndividualPermissions)
         {
-            Logger.LogDebug("No direct pair for {dto}, ignoring permission update", dto);
+            Logger.LogDebug("No direct or syncshell pair for {dto}, ignoring permission update", dto);
             return;
         }
 
         var prevPaused = pair.IsPaused;
-        var prevPermissions = pair.UserPair.OtherPermissions;
-        if (pair.UserPair.OtherPermissions.IsPaused() != dto.Permissions.IsPaused()
-            || pair.UserPair.OtherPermissions.IsPaired() != dto.Permissions.IsPaired())
+        var prevPermissions = pair.OtherPermissions;
+        if (pair.OtherPermissions.IsPaused() != dto.Permissions.IsPaused()
+            || pair.OtherPermissions.IsPaired() != dto.Permissions.IsPaired())
         {
             Mediator.Publish(new ClearProfileDataMessage(dto.User));
         }
 
-        pair.UserPair.OtherPermissions = dto.Permissions;
+        pair.SetOtherPermissions(dto.Permissions);
 
         Logger.LogTrace("UpdatePairPermissions: Paused: {paused}, Anims: {anims}, Sounds: {sounds}, VFX: {vfx}. Global IsPaused: {global}",
-            pair.UserPair.OtherPermissions.IsPaused(),
-            pair.UserPair.OtherPermissions.IsDisableAnimations(),
-            pair.UserPair.OtherPermissions.IsDisableSounds(),
-            pair.UserPair.OtherPermissions.IsDisableVFX(),
+            pair.OtherPermissions.IsPaused(),
+            pair.OtherPermissions.IsDisableAnimations(),
+            pair.OtherPermissions.IsDisableSounds(),
+            pair.OtherPermissions.IsDisableVFX(),
             pair.IsPaused);
 
         bool pauseChanged = prevPaused != pair.IsPaused;
@@ -650,27 +661,27 @@ public sealed class PairManager : DisposableMediatorSubscriberBase
             return;
         }
 
-        if (pair.UserPair == null)
+        if (!pair.CanSetIndividualPermissions)
         {
-            Logger.LogDebug("No direct pair for {dto}, ignoring self permission update", dto);
+            Logger.LogDebug("No direct or syncshell pair for {dto}, ignoring self permission update", dto);
             return;
         }
 
         var prevPaused = pair.IsPaused;
-        var prevPermissions = pair.UserPair.OwnPermissions;
-        if (pair.UserPair.OwnPermissions.IsPaused() != dto.Permissions.IsPaused()
-            || pair.UserPair.OwnPermissions.IsPaired() != dto.Permissions.IsPaired())
+        var prevPermissions = pair.OwnPermissions;
+        if (pair.OwnPermissions.IsPaused() != dto.Permissions.IsPaused()
+            || pair.OwnPermissions.IsPaired() != dto.Permissions.IsPaired())
         {
             Mediator.Publish(new ClearProfileDataMessage(dto.User));
         }
 
-        pair.UserPair.OwnPermissions = dto.Permissions;
+        pair.SetOwnPermissions(dto.Permissions);
 
         Logger.LogTrace("UpdateSelfPairPermissions: Paused: {paused}, Anims: {anims}, Sounds: {sounds}, VFX: {vfx}. Global IsPaused: {global}",
-            pair.UserPair.OwnPermissions.IsPaused(),
-            pair.UserPair.OwnPermissions.IsDisableAnimations(),
-            pair.UserPair.OwnPermissions.IsDisableSounds(),
-            pair.UserPair.OwnPermissions.IsDisableVFX(),
+            pair.OwnPermissions.IsPaused(),
+            pair.OwnPermissions.IsDisableAnimations(),
+            pair.OwnPermissions.IsDisableSounds(),
+            pair.OwnPermissions.IsDisableVFX(),
             pair.IsPaused);
 
         bool pauseChanged = prevPaused != pair.IsPaused;
