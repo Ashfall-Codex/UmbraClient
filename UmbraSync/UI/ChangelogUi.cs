@@ -318,11 +318,12 @@ public sealed class ChangelogUi : WindowMediatorSubscriberBase
     {
         return new List<ChangelogEntry>
         {
-            new(new Version(3, 2, 3, 1127), "3.2.3.1127", new List<ChangelogLine>
+            new(new Version(3, 2, 4, 1129), "3.2.4.1129", new List<ChangelogLine>
             {
-                new("Correction : Un partage / téléchargement d'un MCDF volumineux ne fait plus déconnecter du serveur pendant son traitement."),
-                new("Amélioration : Un nouveau bouton « Rechercher les décors ici » recharge la liste des décors partagés là où vous êtes. Un décor publié pendant que vous étiez déjà sur place apparaît désormais sans que vous ayez à changer de zone."),
-                new("Correction : « Afficher ici » dans le catalogue de décors place désormais le décor exactement là où son auteur l'a posé, et non plus par rapport à votre position."),
+                new("Correction : Mettre en pause un membre d'une syncshell ne le met plus en pause pour toute la syncshell. La pause d'une syncshell ne concerne plus que vous, quel que soit votre rôle."),
+                new("Correction : Le bouton pause d'un membre de syncshell fonctionne désormais même sans paire individuelle. La pause vaut dans toutes vos syncshells communes, et elle est conservée si vous quittez puis rejoignez la syncshell."),
+                new("Correction : Un joueur dont vous reprenez la synchronisation réapparaît en ligne tout de suite, sans avoir à vous reconnecter."),
+                new("Amélioration : La liste des membres d'une syncshell a une section « En pause ». Le nom d'un membre qui vous a mis en pause est suivi de « vous a mis en pause », et l'infobulle de son icône indique qui a posé la pause."),
             }),
         };
     }

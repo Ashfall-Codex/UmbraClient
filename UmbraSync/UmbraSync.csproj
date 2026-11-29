@@ -5,7 +5,7 @@
         <LangVersion>13.0</LangVersion>
         <AssemblyName>UmbraSync</AssemblyName>
         <RootNamespace>UmbraSync</RootNamespace>
-        <Version>3.2.3.1127</Version>
+        <Version>3.2.4.1129</Version>
     </PropertyGroup>
 
     <ItemGroup>
