@@ -21,6 +21,7 @@ public class FileTransferOrchestrator : DisposableMediatorSubscriberBase
     private SemaphoreSlim _downloadSemaphore;
     private int CurrentlyUsedDownloadSlots => _availableDownloadSlots - _downloadSemaphore.CurrentCount;
     private readonly Lock _initializationLock = new();
+    private readonly Lock _forbiddenLock = new();
     private TaskCompletionSource _initialized = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     public FileTransferOrchestrator(ILogger<FileTransferOrchestrator> logger, MareConfigService mareConfig,
@@ -75,6 +76,34 @@ public class FileTransferOrchestrator : DisposableMediatorSubscriberBase
     public Uri? FilesCdnUri { private set; get; }
     public List<FileTransfer> ForbiddenTransfers { get; } = [];
     public bool IsInitialized => FilesCdnUri != null;
+
+    public bool TryAddForbiddenTransfer(FileTransfer transfer)
+    {
+        ArgumentNullException.ThrowIfNull(transfer);
+
+        lock (_forbiddenLock)
+        {
+            if (ForbiddenTransfers.Exists(f => string.Equals(f.Hash, transfer.Hash, StringComparison.OrdinalIgnoreCase)))
+                return false;
+
+            ForbiddenTransfers.Add(transfer);
+            return true;
+        }
+    }
+
+    public void RemoveForbiddenUploads(IReadOnlyCollection<string> hashes, string forbiddenBy)
+    {
+        ArgumentNullException.ThrowIfNull(hashes);
+        if (hashes.Count == 0)
+            return;
+
+        lock (_forbiddenLock)
+        {
+            ForbiddenTransfers.RemoveAll(f => f is UploadFileTransfer
+                && string.Equals(f.ForbiddenBy, forbiddenBy, StringComparison.Ordinal)
+                && hashes.Contains(f.Hash, StringComparer.OrdinalIgnoreCase));
+        }
+    }
 
     /// <summary>
     /// Attend que le serveur ait annoncé son adresse de serveur de fichiers (ConnectedMessage).

@@ -69,7 +69,6 @@ public class FileDownloadManager : DisposableMediatorSubscriberBase
     private const double MaxCooldownSeconds = 120;
     private const int MaxTrackedFailureCount = 4;
     private const string OversizedForbiddenBy = "UmbraSync";
-    private static readonly Lock OversizedLock = new();
     private enum CdnDownloadResult { Success, NotFound, Transient }
 
     private readonly CompressedAlternateManager _compressedAlternateManager;
@@ -283,20 +282,13 @@ public class FileDownloadManager : DisposableMediatorSubscriberBase
         Logger.LogWarning("Decompressed size of {hash} exceeds {limit} bytes, file rejected for this session",
             hash, DecompressionGuard.MaxDecompressedFileBytes);
 
-        lock (OversizedLock)
+        _orchestrator.TryAddForbiddenTransfer(new DownloadFileTransfer(new DownloadFileDto
         {
-            var forbidden = _orchestrator.ForbiddenTransfers;
-            if (forbidden.Exists(f => string.Equals(f.Hash, hash, StringComparison.OrdinalIgnoreCase)))
-                return;
-
-            forbidden.Add(new DownloadFileTransfer(new DownloadFileDto
-            {
-                Hash = hash,
-                FileExists = true,
-                IsForbidden = true,
-                ForbiddenBy = OversizedForbiddenBy,
-            }));
-        }
+            Hash = hash,
+            FileExists = true,
+            IsForbidden = true,
+            ForbiddenBy = OversizedForbiddenBy,
+        }));
     }
     
     private async Task<bool> WaitForOwnerAsync(DownloadClaim claim, string hash, CancellationToken token)
@@ -941,10 +933,7 @@ public class FileDownloadManager : DisposableMediatorSubscriberBase
 
         foreach (var dto in downloadFileInfoFromService.Where(c => c.IsForbidden))
         {
-            if (!_orchestrator.ForbiddenTransfers.Exists(f => string.Equals(f.Hash, dto.Hash, StringComparison.Ordinal)))
-            {
-                _orchestrator.ForbiddenTransfers.Add(new DownloadFileTransfer(dto));
-            }
+            _orchestrator.TryAddForbiddenTransfer(new DownloadFileTransfer(dto));
         }
 
         return downloadFileInfoFromService;
