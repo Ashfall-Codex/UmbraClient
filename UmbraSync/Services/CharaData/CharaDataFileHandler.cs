@@ -37,7 +37,7 @@ public sealed class CharaDataFileHandler(
     {
         modPaths = [];
         missingFiles = [];
-        foreach (var file in charaDataDownloadDto.FileGamePaths)
+        foreach (var file in GamePathPolicy.SafeFiles(charaDataDownloadDto.FileGamePaths, _logger))
         {
             var localCacheFile = _fileCacheManager.GetFileCacheByHash(file.HashOrFileSwap);
             if (localCacheFile == null)
@@ -62,7 +62,7 @@ public sealed class CharaDataFileHandler(
             }
         }
 
-        foreach (var swap in charaDataDownloadDto.FileSwaps)
+        foreach (var swap in GamePathPolicy.SafeSwaps(charaDataDownloadDto.FileSwaps, _logger))
         {
             modPaths[swap.GamePath] = swap.HashOrFileSwap;
         }
@@ -141,6 +141,7 @@ public sealed class CharaDataFileHandler(
 
             _logger.LogInformation("Read Mare Chara File");
             _logger.LogInformation("Version: {ver}", (loadedCharaFile?.Version ?? -1));
+            _logger.LogInformation("Chemins non conformes ignorés : {count}", loadedCharaFile?.RejectedPathCount ?? 0);
             long expectedLength = 0;
             if (loadedCharaFile != null)
             {
@@ -184,6 +185,7 @@ public sealed class CharaDataFileHandler(
         if (charaFileHeader == null) return [];
 
         using var lz4Stream = new LZ4Stream(File.OpenRead(charaFileHeader.FilePath), LZ4StreamMode.Decompress, LZ4StreamFlags.HighCompression);
+        McdfLimits.CheckChunks(charaFileHeader.FilePath);
         using var reader = new BinaryReader(lz4Stream);
         MareCharaFileHeader.AdvanceReaderToData(reader);
 
