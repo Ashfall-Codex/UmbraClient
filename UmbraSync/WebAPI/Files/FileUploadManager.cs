@@ -24,6 +24,12 @@ public sealed class FileUploadManager : DisposableMediatorSubscriberBase
     private CancellationTokenSource? _uploadCancellationTokenSource = new();
     private const int MaxParallelUploads = 2;
     private const int MaxRateLimitAttempts = 6;
+    private const string OversizedForbiddenBy = "UmbraSync";
+    private const long BytesPerMebibyte = 1024 * 1024;
+    public const long MaxCompressedUploadBytes = 200L * 1024 * 1024;
+    private static readonly TimeSpan OversizedNotificationDuration = TimeSpan.FromSeconds(15);
+    private readonly ConcurrentDictionary<string, OversizedUpload> _oversizedUploads = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, byte> _oversizedNotified = new(StringComparer.OrdinalIgnoreCase);
     private static readonly TimeSpan VerifiedUploadTtl = TimeSpan.FromMinutes(1);
 
     public FileUploadManager(ILogger<FileUploadManager> logger, MareMediator mediator,
@@ -45,6 +51,9 @@ public sealed class FileUploadManager : DisposableMediatorSubscriberBase
 
     public List<FileTransfer> CurrentUploads { get; } = [];
     public bool IsUploading => CurrentUploads.Count > 0;
+
+    public bool IsOversizedUpload(string hash)
+        => !string.IsNullOrEmpty(hash) && _oversizedUploads.ContainsKey(hash);
 
     public bool CancelUpload()
     {
@@ -68,7 +77,7 @@ public sealed class FileUploadManager : DisposableMediatorSubscriberBase
         await _orchestrator.SendRequestAsync(HttpMethod.Post, MareFiles.ServerFilesDeleteAllFullPath(_orchestrator.FilesCdnUri!)).ConfigureAwait(false);
     }
 
-    public async Task<List<string>> UploadFiles(List<string> hashesToUpload, IProgress<string> progress, CancellationToken? ct = null, IProgress<long>? uploadedBytesProgress = null)
+    public async Task<List<string>> UploadFiles(List<string> hashesToUpload, IProgress<string> progress, CancellationToken? ct = null, IProgress<long>? uploadedBytesProgress = null, bool notifyOversized = true)
     {
         Logger.LogDebug("Trying to upload files");
         var filesPresentLocally = hashesToUpload.Where(h => _fileDbManager.GetFileCacheByHash(h) != null).ToHashSet(StringComparer.Ordinal);
@@ -89,6 +98,29 @@ public sealed class FileUploadManager : DisposableMediatorSubscriberBase
         }
 
         var token = ct ?? CancellationToken.None;
+        ConcurrentDictionary<string, byte> oversized = new(StringComparer.OrdinalIgnoreCase);
+        Dictionary<string, long> rawSizes = new(StringComparer.OrdinalIgnoreCase);
+        foreach (var file in filesToUpload)
+        {
+            if (_oversizedUploads.ContainsKey(file.Hash))
+            {
+                if (notifyOversized)
+                    NotifyOversizedUpload(file.Hash);
+                oversized[file.Hash] = 0;
+                continue;
+            }
+
+            long rawSize = GetLocalFileSize(file.Hash);
+            rawSizes[file.Hash] = rawSize;
+            if (rawSize > DecompressionGuard.MaxDecompressedFileBytes)
+            {
+                RejectOversizedUpload(file.Hash, rawSize, OversizeReason.RawSize, notifyOversized);
+                oversized[file.Hash] = 0;
+            }
+        }
+
+        filesToUpload.RemoveAll(f => oversized.ContainsKey(f.Hash));
+
         long uploadedTotal = 0;
         int completed = 0;
         var total = filesToUpload.Count;
@@ -104,8 +136,25 @@ public sealed class FileUploadManager : DisposableMediatorSubscriberBase
                         Localization.Loc.Get("Settings.Transfer.Precache.Progress.Uploading"), idx, total));
                     Logger.LogDebug("[{hash}] Compressing", file);
                     var data = await _fileDbManager.GetCompressedFileData(file.Hash, token).ConfigureAwait(false);
+                    if (data.Item2.LongLength > MaxCompressedUploadBytes)
+                    {
+                        RejectOversizedUpload(file.Hash, data.Item2.LongLength, OversizeReason.CompressedSize, notifyOversized);
+                        oversized[file.Hash] = 0;
+                        return;
+                    }
+
                     Logger.LogDebug("[{hash}] Starting upload for {filePath}", data.Item1, _fileDbManager.GetFileCacheByHash(data.Item1)!.ResolvedFilepath);
-                    await UploadFile(data.Item2, file.Hash, false, token).ConfigureAwait(false);
+                    try
+                    {
+                        await UploadFile(data.Item2, file.Hash, false, token).ConfigureAwait(false);
+                    }
+                    catch (UploadTooLargeException)
+                    {
+                        RejectOversizedUpload(file.Hash, rawSizes.GetValueOrDefault(file.Hash, -1), OversizeReason.ServerRefusal, notifyOversized);
+                        oversized[file.Hash] = 0;
+                        return;
+                    }
+
                     var newTotal = Interlocked.Add(ref uploadedTotal, data.Item2.LongLength);
                     uploadedBytesProgress?.Report(newTotal);
                 }
@@ -117,7 +166,7 @@ public sealed class FileUploadManager : DisposableMediatorSubscriberBase
             await Task.WhenAll(uploadTasks).ConfigureAwait(false);
         }
 
-        return [];
+        return [.. oversized.Keys];
     }
 
     public async Task<CharacterData> UploadFiles(CharacterData data, List<UserData> visiblePlayers, CancellationToken ct = default)
@@ -248,6 +297,12 @@ public sealed class FileUploadManager : DisposableMediatorSubscriberBase
         HashSet<string> unverifiedUploadHashes = new(StringComparer.Ordinal);
         foreach (var item in data.FileReplacements.SelectMany(c => c.Value.Where(f => string.IsNullOrEmpty(f.FileSwapPath)).Select(v => v.Hash).Distinct(StringComparer.Ordinal)).Distinct(StringComparer.Ordinal).ToList())
         {
+            if (_oversizedUploads.ContainsKey(item))
+            {
+                NotifyOversizedUpload(item);
+                continue;
+            }
+
             if (!_verifiedUploadedHashes.TryGetValue(item, out var verifiedTime))
             {
                 verifiedTime = DateTime.MinValue;
@@ -270,6 +325,15 @@ public sealed class FileUploadManager : DisposableMediatorSubscriberBase
         _uploadCancellationTokenSource = null;
         CurrentUploads.Clear();
         _verifiedUploadedHashes.Clear();
+
+        List<string> serverRefusals = [.. _oversizedUploads.Where(kvp => kvp.Value.Reason == OversizeReason.ServerRefusal).Select(kvp => kvp.Key)];
+        foreach (var hash in serverRefusals)
+        {
+            _oversizedUploads.TryRemove(hash, out _);
+            _oversizedNotified.TryRemove(hash, out _);
+        }
+
+        _orchestrator.RemoveForbiddenUploads(serverRefusals, OversizedForbiddenBy);
     }
 
     private async Task UploadFile(byte[] compressedFile, string fileHash, bool postProgress, CancellationToken uploadToken)
@@ -302,6 +366,10 @@ public sealed class FileUploadManager : DisposableMediatorSubscriberBase
             catch (OperationCanceledException) when (uploadToken.IsCancellationRequested)
             {
                 Logger.LogDebug("[{hash}] Upload cancelled", fileHash);
+                throw;
+            }
+            catch (UploadTooLargeException)
+            {
                 throw;
             }
             catch (Exception ex)
@@ -353,6 +421,9 @@ public sealed class FileUploadManager : DisposableMediatorSubscriberBase
         if (response.StatusCode == HttpStatusCode.TooManyRequests)
             throw new UploadRateLimitedException(response.Headers.RetryAfter);
 
+        if (response.StatusCode == HttpStatusCode.RequestEntityTooLarge)
+            throw new UploadTooLargeException();
+
         if (!response.IsSuccessStatusCode)
         {
             Logger.LogWarning("[{hash}] Upload failed with HTTP {status}", fileHash, (int)response.StatusCode);
@@ -373,18 +444,34 @@ public sealed class FileUploadManager : DisposableMediatorSubscriberBase
 
         foreach (var file in filesToUpload.Where(f => !f.IsForbidden).DistinctBy(f => f.Hash, StringComparer.Ordinal))
         {
+            if (_oversizedUploads.ContainsKey(file.Hash))
+            {
+                NotifyOversizedUpload(file.Hash);
+                continue;
+            }
+
+            long rawSize;
             try
             {
-                CurrentUploads.Add(new UploadFileTransfer(file)
-                {
-                    Total = new FileInfo(_fileDbManager.GetFileCacheByHash(file.Hash)!.ResolvedFilepath).Length,
-                });
+                rawSize = new FileInfo(_fileDbManager.GetFileCacheByHash(file.Hash)!.ResolvedFilepath).Length;
             }
             catch (Exception ex)
             {
                 Logger.LogWarning(ex, "Tried to request file {hash} but file was not present", file.Hash);
                 locallyMissing.Add(file.Hash);
+                continue;
             }
+
+            if (rawSize > DecompressionGuard.MaxDecompressedFileBytes)
+            {
+                RejectOversizedUpload(file.Hash, rawSize, OversizeReason.RawSize);
+                continue;
+            }
+
+            CurrentUploads.Add(new UploadFileTransfer(file)
+            {
+                Total = rawSize,
+            });
         }
 
         if (locallyMissing.Count > 0)
@@ -395,13 +482,10 @@ public sealed class FileUploadManager : DisposableMediatorSubscriberBase
 
         foreach (var file in filesToUpload.Where(c => c.IsForbidden))
         {
-            if (_orchestrator.ForbiddenTransfers.TrueForAll(f => !string.Equals(f.Hash, file.Hash, StringComparison.Ordinal)))
+            _orchestrator.TryAddForbiddenTransfer(new UploadFileTransfer(file)
             {
-                _orchestrator.ForbiddenTransfers.Add(new UploadFileTransfer(file)
-                {
-                    LocalFile = _fileDbManager.GetFileCacheByHash(file.Hash)?.ResolvedFilepath ?? string.Empty,
-                });
-            }
+                LocalFile = _fileDbManager.GetFileCacheByHash(file.Hash)?.ResolvedFilepath ?? string.Empty,
+            });
 
             _verifiedUploadedHashes[file.Hash] = DateTime.UtcNow;
         }
@@ -428,9 +512,23 @@ public sealed class FileUploadManager : DisposableMediatorSubscriberBase
                         {
                             throw new MissingLocalUploadFilesException([file.Hash]);
                         }
+                        long rawSize = file.Total;
                         file.Total = data.Item2.Length;
+                        if (data.Item2.LongLength > MaxCompressedUploadBytes)
+                        {
+                            RejectOversizedUpload(file.Hash, data.Item2.LongLength, OversizeReason.CompressedSize);
+                            return;
+                        }
+
                         Logger.LogDebug("[{hash}] Starting upload for {filePath}", file.Hash, _fileDbManager.GetFileCacheByHash(file.Hash)?.ResolvedFilepath);
-                        await UploadFile(data.Item2, file.Hash, true, uploadToken).ConfigureAwait(false);
+                        try
+                        {
+                            await UploadFile(data.Item2, file.Hash, true, uploadToken).ConfigureAwait(false);
+                        }
+                        catch (UploadTooLargeException)
+                        {
+                            RejectOversizedUpload(file.Hash, rawSize, OversizeReason.ServerRefusal);
+                        }
                     }
                     finally
                     {
@@ -460,6 +558,87 @@ public sealed class FileUploadManager : DisposableMediatorSubscriberBase
             CurrentUploads.Clear();
         }
     }
+
+    private long GetLocalFileSize(string hash)
+    {
+        try
+        {
+            var entity = _fileDbManager.GetFileCacheByHash(hash);
+            return entity == null ? -1 : new FileInfo(entity.ResolvedFilepath).Length;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogDebug(ex, "[{hash}] Taille locale illisible", hash);
+            return -1;
+        }
+    }
+
+    private enum OversizeReason
+    {
+        RawSize,
+        CompressedSize,
+        ServerRefusal,
+    }
+
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Auto)]
+    private readonly record struct OversizedUpload(OversizeReason Reason, long Size);
+
+    private void RejectOversizedUpload(string hash, long size, OversizeReason reason, bool notify = true)
+    {
+        _orchestrator.TryAddForbiddenTransfer(new UploadFileTransfer(new UploadFileDto
+        {
+            Hash = hash,
+            IsForbidden = true,
+            ForbiddenBy = OversizedForbiddenBy,
+        })
+        {
+            LocalFile = _fileDbManager.GetFileCacheByHash(hash)?.ResolvedFilepath ?? string.Empty,
+        });
+        _verifiedUploadedHashes[hash] = DateTime.UtcNow;
+
+        if (_oversizedUploads.TryAdd(hash, new OversizedUpload(reason, size)))
+            Logger.LogWarning("[{hash}] Fichier trop volumineux, non envoyé ({size} octets, motif : {reason})", hash, size, reason);
+
+        if (notify)
+            NotifyOversizedUpload(hash);
+    }
+
+    private void NotifyOversizedUpload(string hash)
+    {
+        if (!_oversizedUploads.TryGetValue(hash, out var upload) || !_oversizedNotified.TryAdd(hash, 0))
+            return;
+
+        string name = OversizedDisplayName(_fileDbManager.GetFileCacheByHash(hash), hash);
+        long sizeMiB = upload.Size <= 0 ? 0 : (upload.Size + BytesPerMebibyte - 1) / BytesPerMebibyte;
+        string body = upload.Reason switch
+        {
+            OversizeReason.RawSize => Localization.Loc.Get("Notification.OversizedUpload.Body", name, sizeMiB, DecompressionGuard.MaxDecompressedFileBytes / BytesPerMebibyte),
+            OversizeReason.CompressedSize => Localization.Loc.Get("Notification.OversizedUpload.BodyCompressed", name, sizeMiB, MaxCompressedUploadBytes / BytesPerMebibyte),
+            _ => Localization.Loc.Get("Notification.OversizedUpload.BodyServer", name, sizeMiB),
+        };
+
+        Mediator.Publish(new NotificationMessage(Localization.Loc.Get("Notification.OversizedUpload.Title"), body,
+            MareConfiguration.Models.NotificationType.Warning, OversizedNotificationDuration));
+    }
+
+    private static string OversizedDisplayName(FileCacheEntity? entity, string hash)
+    {
+        if (entity == null)
+            return hash;
+
+        string prefixed = entity.PrefixedFilePath ?? string.Empty;
+        if (prefixed.StartsWith(FileCacheManager.PenumbraPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            string relative = prefixed[FileCacheManager.PenumbraPrefix.Length..].TrimStart('\\', '/');
+            if (relative.Length > 0)
+                return relative;
+        }
+
+        string fileName = Path.GetFileName(entity.ResolvedFilepath);
+        return string.IsNullOrEmpty(fileName) ? hash : fileName;
+    }
+
+    public sealed class UploadTooLargeException() : Exception("Upload refused by the server (HTTP 413)");
 
     public sealed class UploadRateLimitedException(RetryConditionHeaderValue? retryAfter) : Exception("Upload rate limited (HTTP 429)")
     {
