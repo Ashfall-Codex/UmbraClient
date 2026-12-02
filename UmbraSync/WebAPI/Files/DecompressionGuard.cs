@@ -5,7 +5,7 @@ namespace UmbraSync.WebAPI.Files;
 
 public static class DecompressionGuard
 {
-    public const long MaxDecompressedFileBytes = 512L * 1024 * 1024;
+    public const long MaxDecompressedFileBytes = 1850L * 1024 * 1024;
     private const int BufferSize = 65536;
     private const int MaxRejectedHashes = 4096;
     private static readonly ConcurrentDictionary<string, byte> RejectedHashes = new(StringComparer.OrdinalIgnoreCase);
