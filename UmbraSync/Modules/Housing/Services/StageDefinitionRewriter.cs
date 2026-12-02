@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json.Nodes;
 
 namespace UmbraSync.Modules.Housing.Services;
@@ -10,6 +11,8 @@ public static class StageDefinitionRewriter
     private const string TypeProperty = "Type";
     private const string DiskPathProperty = "SourceDiskPath";
     private const string DiskType = "Disk";
+    private const string GamePathSuffix = "GamePath";
+    private const string EmbeddedDataProperty = "CompressedDataBytes";
 
     public readonly record struct ModResource(string ModpackId, string GamePath, JsonObject Node, string Type);
 
@@ -86,6 +89,55 @@ public static class StageDefinitionRewriter
             resolved++;
         }
         return resolved;
+    }
+
+    public static bool IsReceivedDefinitionSafe(JsonNode? node, Func<string, bool> isUnrootedPath, Func<string, bool> isFileHash)
+    {
+        if (node is JsonArray array)
+        {
+            foreach (JsonNode? item in array)
+            {
+                if (!IsReceivedDefinitionSafe(item, isUnrootedPath, isFileHash))
+                    return false;
+            }
+            return true;
+        }
+
+        if (node is not JsonObject obj)
+            return true;
+
+        foreach (var (name, child) in obj)
+        {
+            if (string.Equals(name, EmbeddedDataProperty, StringComparison.OrdinalIgnoreCase))
+                return false;
+
+            if (string.Equals(name, DiskPathProperty, StringComparison.OrdinalIgnoreCase))
+            {
+                if (!TryReadString(child, out string? diskPath)
+                    || !diskPath.StartsWith(HashMarkerPrefix, StringComparison.Ordinal)
+                    || !isFileHash(diskPath[HashMarkerPrefix.Length..]))
+                    return false;
+                continue;
+            }
+
+            if (child is JsonValue && name.EndsWith(GamePathSuffix, StringComparison.OrdinalIgnoreCase))
+            {
+                if (!TryReadString(child, out string? gamePath) || (gamePath.Length > 0 && !isUnrootedPath(gamePath)))
+                    return false;
+                continue;
+            }
+
+            if (!IsReceivedDefinitionSafe(child, isUnrootedPath, isFileHash))
+                return false;
+        }
+
+        return true;
+    }
+
+    private static bool TryReadString(JsonNode? node, [NotNullWhen(true)] out string? text)
+    {
+        text = null;
+        return node is JsonValue value && value.TryGetValue(out text) && text != null;
     }
 
     public static string ReadStageName(JsonNode root)
