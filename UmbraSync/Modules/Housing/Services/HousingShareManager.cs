@@ -178,6 +178,14 @@ public sealed class HousingShareManager : IDisposable
             ProgressPercent = 0.30f;
             var uploadProgress = new Progress<string>(status => ProgressStatus = status);
             var missingLocally = await _fileUploadManager.UploadFiles(hashList.ToList(), uploadProgress).ConfigureAwait(false);
+            int oversizedCount = missingLocally.Count(_fileUploadManager.IsOversizedUpload);
+            if (oversizedCount > 0)
+            {
+                _logger.LogWarning("PublishAsync : {Count} fichier(s) trop volumineux, publication annulée", oversizedCount);
+                LastError = Loc.Get("HousingShare.Error.OversizedFiles", oversizedCount);
+                return;
+            }
+
             if (missingLocally.Count > 0)
             {
                 _logger.LogWarning("{Count} fichiers manquants localement lors de l'upload housing", missingLocally.Count);
