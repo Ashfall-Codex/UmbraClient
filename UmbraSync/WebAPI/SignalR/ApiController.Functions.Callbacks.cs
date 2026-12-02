@@ -372,6 +372,7 @@ public partial class ApiController
 
     public Task Client_GposeLobbyPushCharacterData(CharaDataDownloadDto charaDownloadDto)
     {
+        if (charaDownloadDto?.Uploader?.UID == null) return Task.CompletedTask;
         Logger.LogDebug("Client_GposeLobbyPushCharacterData: {dto}", charaDownloadDto.Uploader);
         ExecuteSafely(() => Mediator.Publish(new GPoseLobbyReceiveCharaData(charaDownloadDto)));
         return Task.CompletedTask;

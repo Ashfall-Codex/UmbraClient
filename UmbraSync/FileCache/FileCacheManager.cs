@@ -212,12 +212,12 @@ public sealed class FileCacheManager : DisposableMediatorSubscriberBase, IHosted
 
     public string GetCacheFilePath(string hash, string extension)
     {
-        return Path.Combine(_configService.Current.CacheFolder, hash + "." + extension);
+        return Path.Combine(_configService.Current.CacheFolder, hash + "." + GamePathPolicy.SafeCacheExtension(extension));
     }
 
     public string GetSubstFilePath(string hash, string extension)
     {
-        return Path.Combine(SubstFolder, hash + "." + extension);
+        return Path.Combine(SubstFolder, hash + "." + GamePathPolicy.SafeCacheExtension(extension));
     }
 
     public async Task<(string, byte[])> GetCompressedFileData(string fileHash, CancellationToken uploadToken)
@@ -544,6 +544,7 @@ public sealed class FileCacheManager : DisposableMediatorSubscriberBase, IHosted
     {
         try
         {
+            ext = GamePathPolicy.SafeCacheExtension(ext);
             RemoveHashedFile(fileCache.Hash, fileCache.PrefixedFilePath);
             var extensionPath = fileCache.ResolvedFilepath.ToUpper(CultureInfo.InvariantCulture) + "." + ext;
             File.Move(fileCache.ResolvedFilepath, extensionPath, overwrite: true);

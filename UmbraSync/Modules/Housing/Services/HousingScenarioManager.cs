@@ -462,12 +462,17 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
             return null;
         }
 
-        if (scene == null || scene.Entries.Count == 0)
+        scene?.Entries?.RemoveAll(entry => entry == null);
+        if (scene?.Entries == null || scene.Entries.Count == 0)
         {
             _logger.LogWarning("Scène partagée vide pour {ShareId}", shareId);
             LastError = Localization.Loc.Get("HousingScenario.Error.EmptyScene");
             return null;
         }
+
+        int rejectedPaths = scene.Entries.Sum(entry => Utils.GamePathPolicy.Sanitize(entry.LiveData));
+        if (rejectedPaths > 0)
+            _logger.LogWarning("Scène partagée {ShareId} : {Count} chemin(s) de mod non conforme(s) ignoré(s)", shareId, rejectedPaths);
 
         return scene;
     }
