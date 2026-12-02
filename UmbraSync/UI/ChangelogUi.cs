@@ -318,12 +318,17 @@ public sealed class ChangelogUi : WindowMediatorSubscriberBase
     {
         return new List<ChangelogEntry>
         {
-            new(new Version(3, 2, 4, 1129), "3.2.4.1129", new List<ChangelogLine>
+            new(new Version(3, 2, 5, 1202), "3.2.5.1202", new List<ChangelogLine>
             {
-                new("Correction : Mettre en pause un membre d'une syncshell ne le met plus en pause pour toute la syncshell. La pause d'une syncshell ne concerne plus que vous, quel que soit votre rôle."),
-                new("Correction : Le bouton pause d'un membre de syncshell fonctionne désormais même sans paire individuelle. La pause vaut dans toutes vos syncshells communes, et elle est conservée si vous quittez puis rejoignez la syncshell."),
-                new("Correction : Un joueur dont vous reprenez la synchronisation réapparaît en ligne tout de suite, sans avoir à vous reconnecter."),
-                new("Amélioration : La liste des membres d'une syncshell a une section « En pause ». Le nom d'un membre qui vous a mis en pause est suivi de « vous a mis en pause », et l'infobulle de son icône indique qui a posé la pause."),
+                new("Sécurité : Un partage de meubles reçu en entrant dans une maison ne peut plus écrire de fichier en dehors du dossier de mod créé pour lui. Le serveur contrôle aussi le contenu de chaque partage."),
+                new("Sécurité : Les données reçues des autres joueurs (synchronisation, MCDF, GPose Together, scénarios PNJ, stages) ne peuvent plus désigner un fichier de votre disque ni un partage réseau."),
+                new("Sécurité : Un fichier MCDF malformé ne peut plus saturer la mémoire du jeu à son ouverture."),
+                new("Sécurité : Un fichier de mod qui dépasserait 1850 Mio une fois décompressé est refusé et n'est plus redemandé pendant la session. Si l'un de vos propres fichiers dépasse cette limite, ou 200 Mio une fois compressé, il n'est pas envoyé et une alerte vous l'indique."),
+                new("Sécurité : Votre jeton de connexion est renouvelé automatiquement avant son échéance, sans coupure."),
+                new("Sécurité : Côté serveur, un compte banni ne peut plus faire bannir le personnage d'un autre joueur, une annonce RP ne peut plus afficher la fiche d'un autre joueur, et un joueur ne peut plus prendre la place d'un autre dans l'AutoDetect."),
+                new("Amélioration : La fenêtre de demande d'appairage de l'AutoDetect affiche l'UID du demandeur à côté de son nom."),
+                new("Correction : Si la synchro housing est désactivée avec l'auteur du partage le plus récent d'une maison, le partage suivant est appliqué au lieu de ne rien afficher."),
+                new("Autre : Un partage de meubles publié dans l'ancien format n'est plus appliqué. S'il s'agit du vôtre, publiez-le de nouveau depuis la maison concernée."),
             }),
         };
     }
