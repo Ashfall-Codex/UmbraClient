@@ -10,16 +10,21 @@ public class ForeverRetryPolicy : IRetryPolicy
 {
     private readonly MareMediator _mediator;
     private readonly NotificationTracker _notificationTracker;
+    private readonly TokenProvider _tokenProvider;
     private bool _sentDisconnected = false;
 
-    public ForeverRetryPolicy(MareMediator mediator, NotificationTracker notificationTracker)
+    public ForeverRetryPolicy(MareMediator mediator, NotificationTracker notificationTracker, TokenProvider tokenProvider)
     {
         _mediator = mediator;
         _notificationTracker = notificationTracker;
+        _tokenProvider = tokenProvider;
     }
 
     public TimeSpan? NextRetryDelay(RetryContext retryContext)
     {
+        if (HubAuthRejection.IsUnauthorized(retryContext.RetryReason))
+            _tokenProvider.ReportRejected();
+
         TimeSpan timeToWait = TimeSpan.FromSeconds(Random.Shared.Next(10, 20));
         if (retryContext.PreviousRetryCount == 0)
         {

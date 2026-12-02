@@ -204,7 +204,7 @@ public class HubFactory : MediatorSubscriberBase
                 options.CloseTimeout = TimeSpan.FromSeconds(30);
                 options.WebSocketConfiguration = ws => ws.KeepAliveInterval = TimeSpan.FromSeconds(10);
             })
-            .WithAutomaticReconnect(new ForeverRetryPolicy(Mediator, _notificationTracker))
+            .WithAutomaticReconnect(new ForeverRetryPolicy(Mediator, _notificationTracker, _tokenProvider))
             .ConfigureLogging(a =>
             {
                 a.ClearProviders().AddProvider(_loggingProvider);
