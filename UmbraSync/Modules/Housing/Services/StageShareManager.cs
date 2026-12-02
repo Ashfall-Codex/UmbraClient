@@ -391,11 +391,7 @@ public sealed partial class StageShareManager : IDisposable
     }
 
     private static bool IsSafeGamePath(string gamePath)
-        => !string.IsNullOrWhiteSpace(gamePath)
-           && !gamePath.Contains("..", StringComparison.Ordinal)
-           && !gamePath.Contains(':', StringComparison.Ordinal)
-           && !gamePath.StartsWith('/') && !gamePath.StartsWith('\\')
-           && SafeExtensionPattern().IsMatch(ExtensionOf(gamePath));
+        => GamePathPolicy.IsSafeGamePath(gamePath);
 
     private static string Truncate(string value, int maxLength)
         => value.Length <= maxLength ? value : value[..maxLength];
@@ -635,6 +631,12 @@ public sealed partial class StageShareManager : IDisposable
             return false;
         }
         if (root == null) return false;
+        if (!StageDefinitionRewriter.IsReceivedDefinitionSafe(root, GamePathPolicy.IsUnrootedPath, GamePathPolicy.IsFileHash))
+        {
+            _logger.LogWarning("Définition de Stage refusée pour {ShareId} : chemin non conforme", target.ShareId);
+            LastError = Loc.Get("Stages.Error.ApplyFailed");
+            return false;
+        }
 
         var resolved = await ResolveFilesAsync(target.ShareId, plaintext.Files ?? [], ct).ConfigureAwait(false);
         int count = StageDefinitionRewriter.ResolveMarkers(root, hash => resolved.TryGetValue(hash, out string? p) ? p : null, out var unresolved);
@@ -669,7 +671,7 @@ public sealed partial class StageShareManager : IDisposable
         var missing = new List<FileReplacementData>();
         foreach (var file in files)
         {
-            if (string.IsNullOrEmpty(file.Hash) || !IsSafeGamePath(file.GamePath)) continue;
+            if (file == null || !GamePathPolicy.IsFileHash(file.Hash) || !IsSafeGamePath(file.GamePath)) continue;
             if (resolved.ContainsKey(file.Hash)) continue;
             var cached = _fileCacheManager.GetFileCacheByHash(file.Hash);
             if (cached != null && File.Exists(cached.ResolvedFilepath))
@@ -678,7 +680,7 @@ public sealed partial class StageShareManager : IDisposable
                 continue;
             }
             if (!missing.Exists(m => string.Equals(m.Hash, file.Hash, StringComparison.Ordinal)))
-                missing.Add(new FileReplacementData { Hash = file.Hash, GamePaths = [file.GamePath] });
+                missing.Add(new FileReplacementData { Hash = file.Hash, GamePaths = [GamePathPolicy.IsSafeFileGamePath(file.GamePath) ? file.GamePath : "stage/resource.dat"] });
         }
 
         if (missing.Count == 0) return resolved;

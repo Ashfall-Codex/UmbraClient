@@ -23,7 +23,20 @@ public sealed class TokenProvider : IDisposable, IMediatorSubscriber
     private readonly ILogger<TokenProvider> _logger;
     private readonly ServerConfigurationManager _serverManager;
     private readonly NotificationTracker _notificationTracker;
-    private readonly ConcurrentDictionary<JwtIdentifier, string> _tokenCache = new();
+    private static readonly TimeSpan RenewalTimeout = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan RenewalRetryDelay = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan RejectionHold = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan RejectedTokenMinAge = TimeSpan.FromSeconds(60);
+
+    private readonly ConcurrentDictionary<JwtIdentifier, CachedJwt> _tokenCache = new();
+    private readonly SemaphoreSlim _renewGate = new(1, 1);
+    private volatile Rejection? _rejection;
+    private long _renewalRetryAtTicks;
+
+    private sealed record Rejection(JwtIdentifier Identifier, string Reason, DateTime UntilUtc);
+
+    private readonly record struct RenewalResult(string? Token, string? WellKnown, bool Rejected, string Reason);
+
     private readonly ConcurrentDictionary<string, string?> _wellKnownCache = new(StringComparer.Ordinal);
     private bool _secretKeyWarned;
 
@@ -43,20 +56,8 @@ public sealed class TokenProvider : IDisposable, IMediatorSubscriber
         );
         var ver = Assembly.GetExecutingAssembly().GetName().Version;
         Mediator = mareMediator;
-        Mediator.Subscribe<DalamudLogoutMessage>(this, (_) =>
-        {
-            _lastJwtIdentifier = null;
-            _tokenCache.Clear();
-            _wellKnownCache.Clear();
-            _secretKeyWarned = false;
-        });
-        Mediator.Subscribe<DalamudLoginMessage>(this, (_) =>
-        {
-            _lastJwtIdentifier = null;
-            _tokenCache.Clear();
-            _wellKnownCache.Clear();
-            _secretKeyWarned = false;
-        });
+        Mediator.Subscribe<DalamudLogoutMessage>(this, (_) => ResetState());
+        Mediator.Subscribe<DalamudLoginMessage>(this, (_) => ResetState());
         var versionString = ver is null ? "unknown" : $"{ver.Major}.{ver.Minor}.{ver.Build}";
         _httpClient.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("UmbraSync", versionString));
     }
@@ -69,6 +70,16 @@ public sealed class TokenProvider : IDisposable, IMediatorSubscriber
     {
         Mediator.UnsubscribeAll(this);
         _httpClient.Dispose();
+    }
+
+    private void ResetState()
+    {
+        _lastJwtIdentifier = null;
+        _tokenCache.Clear();
+        _wellKnownCache.Clear();
+        _secretKeyWarned = false;
+        _rejection = null;
+        Interlocked.Exchange(ref _renewalRetryAtTicks, 0);
     }
 
     public async Task<string> GetNewToken(JwtIdentifier identifier, CancellationToken token)
@@ -101,8 +112,12 @@ public sealed class TokenProvider : IDisposable, IMediatorSubscriber
             }
 
             var response = await result.Content.ReadFromJsonAsync<AuthReplyDto>(token).ConfigureAwait(false) ?? new();
-            _tokenCache[identifier] = response.Token;
+            if (string.IsNullOrEmpty(response.Token))
+                throw new HttpRequestException("Authentication reply did not contain a token");
+
+            _tokenCache[identifier] = CachedJwt.Create(response.Token, DateTime.UtcNow);
             _wellKnownCache[_serverManager.CurrentApiUrl] = response.WellKnown;
+            _rejection = null;
             return response.Token;
         }
         catch (HttpRequestException ex)
@@ -169,16 +184,19 @@ public sealed class TokenProvider : IDisposable, IMediatorSubscriber
         return jwtIdentifier;
     }
 
-    public async Task<string?> GetToken()
+    public async Task<string?> GetToken(CancellationToken ct = default)
     {
         JwtIdentifier? jwtIdentifier = await GetIdentifier().ConfigureAwait(false);
         if (jwtIdentifier == null) return null;
 
-        if (_tokenCache.TryGetValue(jwtIdentifier, out var token))
+        if (_tokenCache.TryGetValue(jwtIdentifier, out CachedJwt? cached))
         {
-            return token;
+            return cached.IsDue(DateTime.UtcNow)
+                ? await RenewAsync(jwtIdentifier, cached, ct).ConfigureAwait(false)
+                : cached.Token;
         }
 
+        ThrowIfRejected(jwtIdentifier);
         throw new InvalidOperationException("No token present");
     }
 
@@ -187,11 +205,133 @@ public sealed class TokenProvider : IDisposable, IMediatorSubscriber
         JwtIdentifier? jwtIdentifier = await GetIdentifier().ConfigureAwait(false);
         if (jwtIdentifier == null) return null;
 
-        if (_tokenCache.TryGetValue(jwtIdentifier, out var token))
-            return token;
+        if (_tokenCache.TryGetValue(jwtIdentifier, out CachedJwt? cached))
+        {
+            return cached.IsDue(DateTime.UtcNow)
+                ? await RenewAsync(jwtIdentifier, cached, ct).ConfigureAwait(false)
+                : cached.Token;
+        }
 
+        ThrowIfRejected(jwtIdentifier);
         _logger.LogTrace("GetOrUpdate: Getting new token");
         return await GetNewToken(jwtIdentifier, ct).ConfigureAwait(false);
+    }
+
+    public void ReportRejected(string? rejectedToken = null)
+    {
+        DateTime now = DateTime.UtcNow;
+        foreach (KeyValuePair<JwtIdentifier, CachedJwt> entry in _tokenCache)
+        {
+            CachedJwt cached = entry.Value;
+            if (rejectedToken != null && !string.Equals(cached.Token, rejectedToken, StringComparison.Ordinal)) continue;
+            if (cached.IsDue(now) || now - cached.ObtainedUtc < RejectedTokenMinAge) continue;
+
+            _tokenCache.TryUpdate(entry.Key, cached with { RenewAfter = TimeSpan.Zero }, cached);
+        }
+    }
+
+    public bool HasStaleToken()
+    {
+        JwtIdentifier? identifier = _lastJwtIdentifier;
+        return identifier != null
+            && _tokenCache.TryGetValue(identifier, out CachedJwt? cached)
+            && cached.IsDue(DateTime.UtcNow);
+    }
+
+    private void ThrowIfRejected(JwtIdentifier identifier)
+    {
+        Rejection? rejection = _rejection;
+        if (rejection != null && rejection.Identifier == identifier && DateTime.UtcNow < rejection.UntilUtc)
+            throw new MareAuthFailureException(rejection.Reason);
+    }
+
+    private async Task<string> RenewAsync(JwtIdentifier identifier, CachedJwt stale, CancellationToken ct)
+    {
+        string reason;
+        await _renewGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            ThrowIfRejected(identifier);
+
+            if (!_tokenCache.TryGetValue(identifier, out CachedJwt? current))
+                return stale.Token;
+
+            DateTime now = DateTime.UtcNow;
+            if (!current.IsDue(now) || now.Ticks < Interlocked.Read(ref _renewalRetryAtTicks))
+                return current.Token;
+
+            RenewalResult result = await RequestRenewalAsync(identifier, ct).ConfigureAwait(false);
+            if (!result.Rejected)
+            {
+                if (string.IsNullOrEmpty(result.Token))
+                {
+                    Interlocked.Exchange(ref _renewalRetryAtTicks, (DateTime.UtcNow + RenewalRetryDelay).Ticks);
+                    return current.Token;
+                }
+
+                _tokenCache[identifier] = CachedJwt.Create(result.Token, DateTime.UtcNow);
+                _wellKnownCache[identifier.ApiUrl] = result.WellKnown;
+                _logger.LogDebug("Jeton renouvelé avant expiration");
+                return result.Token;
+            }
+
+            _tokenCache.TryRemove(identifier, out _);
+            reason = result.Reason;
+            _rejection = new Rejection(identifier, reason, DateTime.UtcNow + RejectionHold);
+        }
+        finally
+        {
+            _renewGate.Release();
+        }
+
+        _logger.LogWarning("Renouvellement du jeton refusé par le serveur d'authentification");
+        Mediator.Publish(new NotificationMessage(Loc.Get("Notification.Connection.AuthFailed.Title"), Loc.Get("Notification.Connection.AuthFailed.Body"), NotificationType.Error));
+        _notificationTracker.Upsert(NotificationEntry.AuthTokenRefreshFailed());
+        Mediator.Publish(new AuthTokenRejectedMessage(reason));
+        throw new MareAuthFailureException(reason);
+    }
+
+    private async Task<RenewalResult> RequestRenewalAsync(JwtIdentifier identifier, CancellationToken ct)
+    {
+        using CancellationTokenSource timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeoutCts.CancelAfter(RenewalTimeout);
+
+        try
+        {
+            Uri tokenUri = MareAuth.AuthV2FullPath(new Uri(identifier.ApiUrl
+                .Replace("wss://", "https://", StringComparison.OrdinalIgnoreCase)
+                .Replace("ws://", "http://", StringComparison.OrdinalIgnoreCase)));
+            using HttpResponseMessage result = await _httpClient.PostAsync(tokenUri, new FormUrlEncodedContent([
+                new("auth", identifier.SecretKey.GetHash256()),
+                new("charaIdent", identifier.CharaHash),
+            ]), timeoutCts.Token).ConfigureAwait(false);
+
+            if (result.StatusCode == HttpStatusCode.Unauthorized)
+            {
+                string reason = await result.Content.ReadAsStringAsync(timeoutCts.Token).ConfigureAwait(false);
+                return new RenewalResult(null, null, true, reason);
+            }
+
+            if (!result.IsSuccessStatusCode)
+            {
+                _logger.LogWarning("Renouvellement du jeton : réponse {status}, l'ancien jeton est conservé", (int)result.StatusCode);
+                return default;
+            }
+
+            AuthReplyDto? reply = await result.Content.ReadFromJsonAsync<AuthReplyDto>(timeoutCts.Token).ConfigureAwait(false);
+            if (reply == null || string.IsNullOrEmpty(reply.Token))
+            {
+                _logger.LogWarning("Renouvellement du jeton : réponse sans jeton, l'ancien jeton est conservé");
+                return default;
+            }
+
+            return new RenewalResult(reply.Token, reply.WellKnown, false, string.Empty);
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            _logger.LogWarning(ex, "Renouvellement du jeton impossible, l'ancien jeton est conservé");
+            return default;
+        }
     }
 
     public async Task<string?> ForceRefreshToken(CancellationToken ct)

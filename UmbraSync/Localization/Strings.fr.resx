@@ -4445,6 +4445,18 @@ Note : Les armes ne s'afficheront pas correctement sauf si vous utilisez le m&#x
   <data name="Notification.InvalidSkeleton.Body" xml:space="preserve">
     <value>{0} fichiers d'animation contiennent des bones invalides et ont été retirés des données envoyées. Vérifiez que vous utilisez le bon squelette pour ces animations (détails dans /xllog).</value>
   </data>
+  <data name="Notification.OversizedUpload.Title" xml:space="preserve">
+    <value>Fichier de mod trop volumineux</value>
+  </data>
+  <data name="Notification.OversizedUpload.Body" xml:space="preserve">
+    <value>{0} pèse {1} Mio et dépasse la limite de {2} Mio par fichier. Il n'a pas été envoyé : les autres joueurs ne verront pas ce qu'il modifie. Réduisez sa taille (une texture en 4K ou compressée en BC7, par exemple) pour qu'il soit synchronisé.</value>
+  </data>
+  <data name="Notification.OversizedUpload.BodyCompressed" xml:space="preserve">
+    <value>{0} pèse {1} Mio une fois compressé et dépasse la limite d'envoi de {2} Mio. Il n'a pas été envoyé : les autres joueurs ne verront pas ce qu'il modifie. Réduisez sa taille (une texture en 4K ou compressée en BC7, par exemple) pour qu'il soit synchronisé.</value>
+  </data>
+  <data name="Notification.OversizedUpload.BodyServer" xml:space="preserve">
+    <value>Le serveur a refusé {0} ({1} Mio), trop volumineux pour être synchronisé. Il n'a pas été envoyé : les autres joueurs ne verront pas ce qu'il modifie. Réduisez sa taille (une texture en 4K ou compressée en BC7, par exemple) pour qu'il soit synchronisé.</value>
+  </data>
   <data name="Notification.PenumbraMissing.Title" xml:space="preserve">
     <value>Penumbra non connecté</value>
   </data>
@@ -6016,6 +6028,9 @@ Le serveur est prêt, en attente de l'intégration avec A Quest Reborn.</value>
   <data name="HousingShare.Error.HashingFailed" xml:space="preserve">
     <value>Impossible de hacher les fichiers de mods. V&#xE9;rifiez que Penumbra est correctement configur&#xE9;.</value>
   </data>
+  <data name="HousingShare.Error.OversizedFiles" xml:space="preserve">
+    <value>Publication annulée : {0} fichier(s) dépassent la taille maximale autorisée et n'ont pas été envoyés. Ils sont listés dans Paramètres, onglet Transferts bloqués.</value>
+  </data>
   <data name="HousingShare.Error.DownloadFailed" xml:space="preserve">
     <value>&#xC9;chec du t&#xE9;l&#xE9;chargement des fichiers de mods depuis le serveur.</value>
   </data>
@@ -7167,6 +7182,9 @@ Le serveur est prêt, en attente de l'intégration avec A Quest Reborn.</value>
   <data name="HousingScenario.Error.EmptyScene" xml:space="preserve">
     <value>La scène est vide : ajoutez au moins un PNJ avant de la partager.</value>
   </data>
+  <data name="HousingScenario.Error.OversizedFiles" xml:space="preserve">
+    <value>Publication annulée : {0} fichier(s) de mod dépassent la taille maximale autorisée et n'ont pas été envoyés. Ils sont listés dans Paramètres, onglet Transferts bloqués.</value>
+  </data>
   <data name="HousingScenario.Error.NotLinked" xml:space="preserve">
     <value>Cette scène n'est pas rattachée à un partage : rien à renvoyer.</value>
   </data>
@@ -7928,7 +7946,7 @@ Expérimental : ces hooks sont bas niveau ; en cas de souci, désactivez l'optio
     <value>Téléchargement</value>
   </data>
   <data name="Settings.Transfer.Current.Blocked.Description" xml:space="preserve">
-    <value>Les fichiers que vous avez tenté d'envoyer ou de télécharger, et dont le transfert a été interdit par leurs créateurs, apparaissent ici. Si vous voyez ici des chemins de fichiers de votre disque, ces fichiers n'ont pas pu être envoyés. Si vous voyez des hash, ces fichiers n'ont pas pu être téléchargés. Demandez à votre contact de vous envoyer le mod par un autre moyen, ou procurez-vous-le vous-même.</value>
+    <value>Les fichiers que vous avez tenté d'envoyer ou de télécharger, et dont le transfert a été interdit par leurs créateurs, apparaissent ici. Si vous voyez ici des chemins de fichiers de votre disque, ces fichiers n'ont pas pu être envoyés. Si vous voyez des hash, ces fichiers n'ont pas pu être téléchargés. Les fichiers qui dépassent la taille maximale autorisée figurent aussi dans cette liste, avec la mention UmbraSync. Demandez à votre contact de vous envoyer le mod par un autre moyen, ou procurez-vous-le vous-même.</value>
   </data>
   <data name="Settings.Transfer.Current.Blocked.Col.Hash" xml:space="preserve">
     <value>Hash / Nom de fichier</value>

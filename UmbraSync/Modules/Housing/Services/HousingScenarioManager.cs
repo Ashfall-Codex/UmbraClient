@@ -127,6 +127,14 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
             _logger.LogInformation("Publication : upload de {Count} fichier(s) de mod PNJ", modHashes.Count);
             var uploadProgress = new Progress<string>(status => _logger.LogDebug("Upload mods PNJ : {Status}", status));
             var missingLocally = await _fileUploadManager.UploadFiles(modHashes.ToList(), uploadProgress).ConfigureAwait(false);
+            int oversizedCount = missingLocally.Count(_fileUploadManager.IsOversizedUpload);
+            if (oversizedCount > 0)
+            {
+                _logger.LogWarning("Publication annulée : {Count} fichier(s) de mod trop volumineux", oversizedCount);
+                LastError = Localization.Loc.Get("HousingScenario.Error.OversizedFiles", oversizedCount);
+                return;
+            }
+
             if (missingLocally.Count > 0)
                 _logger.LogWarning("{Count} fichier(s) de mod introuvable(s) localement à l'upload", missingLocally.Count);
         }
@@ -462,12 +470,17 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
             return null;
         }
 
-        if (scene == null || scene.Entries.Count == 0)
+        scene?.Entries?.RemoveAll(entry => entry == null);
+        if (scene?.Entries == null || scene.Entries.Count == 0)
         {
             _logger.LogWarning("Scène partagée vide pour {ShareId}", shareId);
             LastError = Localization.Loc.Get("HousingScenario.Error.EmptyScene");
             return null;
         }
+
+        int rejectedPaths = scene.Entries.Sum(entry => Utils.GamePathPolicy.Sanitize(entry.LiveData));
+        if (rejectedPaths > 0)
+            _logger.LogWarning("Scène partagée {ShareId} : {Count} chemin(s) de mod non conforme(s) ignoré(s)", shareId, rejectedPaths);
 
         return scene;
     }

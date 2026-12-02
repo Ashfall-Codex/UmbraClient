@@ -275,7 +275,7 @@ public sealed class PairRequestToastUi : WindowMediatorSubscriberBase
     {
         if (string.IsNullOrWhiteSpace(displayName)) return uid;
         if (string.Equals(displayName, uid, StringComparison.OrdinalIgnoreCase)) return uid;
-        return displayName;
+        return $"{displayName} ({uid})";
     }
 
     private static void DrawCenteredText(string text, float contentWidth, float paddingX)

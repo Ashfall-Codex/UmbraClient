@@ -11,8 +11,6 @@ public sealed class HousingFurnitureScanner : IMediatorSubscriber
 {
 
     private static readonly string[] HousingPathRoots = ["bgcommon/hou/", "bg/ffxiv/"];
-    private const string HousingZoneSegment = "/hou/";
-    private static readonly string[] AllowedExtensions = [".mdl", ".tex", ".mtrl", ".sgb", ".lgb"];
     private static readonly string[] GamePathPrefixes = ["bgcommon/", "bg/", "common/", "chara/", "vfx/", "shader/"];
     private const int StabilizationDelayMs = 5000;
 
@@ -413,40 +411,9 @@ public sealed class HousingFurnitureScanner : IMediatorSubscriber
     }
 
     private static bool IsHousingPath(string gamePath)
-    {
-        // Mobilier et assets communs de housing.
-        if (gamePath.StartsWith("bgcommon/hou/", StringComparison.OrdinalIgnoreCase))
-            return true;
-
-        // Décor de la parcelle et de l'intérieur : bg/ffxiv/<zone>/hou/<code>/… Le segment /hou/
-        // est exigé pour ne pas ouvrir la porte au reste du background (villes, donjons…).
-        return gamePath.StartsWith("bg/ffxiv/", StringComparison.OrdinalIgnoreCase)
-            && gamePath.Contains(HousingZoneSegment, StringComparison.OrdinalIgnoreCase);
-    }
-
+        => HousingSharePathPolicy.IsHousingPath(gamePath);
     private static bool HasValidExtension(string gamePath)
-    {
-        foreach (var ext in AllowedExtensions)
-        {
-            if (gamePath.EndsWith(ext, StringComparison.OrdinalIgnoreCase))
-                return true;
-        }
-        return false;
-    }
-
-    /// <summary>
-    /// Garde-fou central : un path n'est acceptable dans un share housing que s'il pointe vers
-    /// un asset de housing (préfixes <c>bg/ffxiv/hou/</c>, <c>bgcommon/hou/</c>) ET porte une
-    /// extension de ressource attendue (.mdl/.tex/.mtrl/.sgb/.lgb).
-    ///
-    /// Sans ce filtre, un share malformé contenant des paths comme <c>chara/</c>, <c>shader/</c>
-    /// ou <c>common/</c> redirige des assets critiques du jeu → crash du moteur graphique côté
-    /// visiteur et détection de corruption par XIVLauncher (issue #98).
-    /// </summary>
+        => HousingSharePathPolicy.HasAllowedExtension(gamePath);
     public static bool IsHousingShareSafePath(string gamePath)
-    {
-        if (string.IsNullOrWhiteSpace(gamePath))
-            return false;
-        return IsHousingPath(gamePath) && HasValidExtension(gamePath);
-    }
+        => HousingSharePathPolicy.IsSafeGamePath(gamePath);
 }

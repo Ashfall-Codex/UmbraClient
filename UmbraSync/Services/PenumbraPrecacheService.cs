@@ -232,7 +232,7 @@ public sealed class PenumbraPrecacheService : DisposableMediatorSubscriberBase, 
 
         try
         {
-            var missingOrForbidden = await _fileUploadManager.UploadFiles(hashes, progress, token, byteProgress).ConfigureAwait(false);
+            var missingOrForbidden = await _fileUploadManager.UploadFiles(hashes, progress, token, byteProgress, notifyOversized: false).ConfigureAwait(false);
             using (_stateLock.EnterScope())
             {
                 StatusText = missingOrForbidden.Count == 0
@@ -364,7 +364,7 @@ public sealed class PenumbraPrecacheService : DisposableMediatorSubscriberBase, 
                 if (token.IsCancellationRequested) return;
             }
 
-            var missingOrForbidden = await _fileUploadManager.UploadFiles(hashes, progress, token, byteProgress).ConfigureAwait(false);
+            var missingOrForbidden = await _fileUploadManager.UploadFiles(hashes, progress, token, byteProgress, notifyOversized: false).ConfigureAwait(false);
             if (missingOrForbidden.Count > 0)
             {
                 Logger.LogInformation("Pre-cache complete with {n} files skipped (locally missing or forbidden)", missingOrForbidden.Count);

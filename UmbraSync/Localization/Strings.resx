@@ -4541,6 +4541,18 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
   <data name="Notification.InvalidSkeleton.Body" xml:space="preserve">
     <value>{0} animation files contain invalid bone data and were removed from your sent data. Check that you are using the correct skeleton for those animations (details in /xllog).</value>
   </data>
+  <data name="Notification.OversizedUpload.Title" xml:space="preserve">
+    <value>Mod file too large</value>
+  </data>
+  <data name="Notification.OversizedUpload.Body" xml:space="preserve">
+    <value>{0} is {1} MiB and exceeds the limit of {2} MiB per file. It was not uploaded: other players will not see what it changes. Reduce its size (a 4K or BC7-compressed texture, for example) to have it synchronized.</value>
+  </data>
+  <data name="Notification.OversizedUpload.BodyCompressed" xml:space="preserve">
+    <value>{0} is {1} MiB once compressed and exceeds the upload limit of {2} MiB. It was not uploaded: other players will not see what it changes. Reduce its size (a 4K or BC7-compressed texture, for example) to have it synchronized.</value>
+  </data>
+  <data name="Notification.OversizedUpload.BodyServer" xml:space="preserve">
+    <value>The server refused {0} ({1} MiB) as too large to be synchronized. It was not uploaded: other players will not see what it changes. Reduce its size (a 4K or BC7-compressed texture, for example) to have it synchronized.</value>
+  </data>
   <data name="Notification.PenumbraMissing.Title" xml:space="preserve">
     <value>Penumbra not connected</value>
   </data>
@@ -6103,6 +6115,9 @@ The server is ready, awaiting integration with A Quest Reborn.</value>
   <data name="HousingShare.Error.HashingFailed" xml:space="preserve">
     <value>Failed to hash mod files. Make sure Penumbra is configured properly.</value>
   </data>
+  <data name="HousingShare.Error.OversizedFiles" xml:space="preserve">
+    <value>Publication cancelled: {0} file(s) exceed the maximum allowed size and were not uploaded. They are listed in Settings, Blocked transfers tab.</value>
+  </data>
   <data name="HousingShare.Error.DownloadFailed" xml:space="preserve">
     <value>Failed to download mod files from the server.</value>
   </data>
@@ -7254,6 +7269,9 @@ The server is ready, awaiting integration with A Quest Reborn.</value>
   <data name="HousingScenario.Error.EmptyScene" xml:space="preserve">
     <value>The scene is empty: add at least one NPC before sharing it.</value>
   </data>
+  <data name="HousingScenario.Error.OversizedFiles" xml:space="preserve">
+    <value>Publication cancelled: {0} mod file(s) exceed the maximum allowed size and were not uploaded. They are listed in Settings, Blocked transfers tab.</value>
+  </data>
   <data name="HousingScenario.Error.NotLinked" xml:space="preserve">
     <value>This scene is not linked to a share: nothing to send back.</value>
   </data>
@@ -8015,7 +8033,7 @@ Experimental: these hooks are low level; if anything goes wrong, turn this off (
     <value>Download</value>
   </data>
   <data name="Settings.Transfer.Current.Blocked.Description" xml:space="preserve">
-    <value>Files that you attempted to upload or download that were forbidden to be transferred by their creators will appear here. If you see file paths from your drive here, then those files were not allowed to be uploaded. If you see hashes, those files were not allowed to be downloaded. Ask your paired friend to send you the mod in question through other means or acquire the mod yourself.</value>
+    <value>Files that you attempted to upload or download that were forbidden to be transferred by their creators will appear here. If you see file paths from your drive here, then those files were not allowed to be uploaded. If you see hashes, those files were not allowed to be downloaded. Files exceeding the maximum allowed size are listed here too, marked UmbraSync. Ask your paired friend to send you the mod in question through other means or acquire the mod yourself.</value>
   </data>
   <data name="Settings.Transfer.Current.Blocked.Col.Hash" xml:space="preserve">
     <value>Hash / Filename</value>

@@ -73,6 +73,7 @@ public sealed partial class ApiController : DisposableMediatorSubscriberBase, IM
         Mediator.Subscribe<HubReconnectedMessage>(this, (msg) => _ = SafeRunReconnected());
         Mediator.Subscribe<HubReconnectingMessage>(this, (msg) => MareHubOnReconnecting(msg.Exception));
         Mediator.Subscribe<RgpdConsentUpdatedMessage>(this, (msg) => OnRgpdConsentUpdated(msg.ConsentGiven));
+        Mediator.Subscribe<AuthTokenRejectedMessage>(this, (msg) => OnAuthTokenRejected(msg.Reason));
 
         ServerState = ServerState.Offline;
 
@@ -171,6 +172,7 @@ public sealed partial class ApiController : DisposableMediatorSubscriberBase, IM
         _connectionCancellationTokenSource.Dispose();
         _connectionCancellationTokenSource = new CancellationTokenSource();
         var token = _connectionCancellationTokenSource.Token;
+        bool hubRejectionRetried = false;
         while (ServerState is not ServerState.Connected && !token.IsCancellationRequested)
         {
             AuthFailureMessage = string.Empty;
@@ -276,6 +278,19 @@ public sealed partial class ApiController : DisposableMediatorSubscriberBase, IM
 
                 if (ex.StatusCode == System.Net.HttpStatusCode.Unauthorized)
                 {
+                    if (ex.InnerException is not MareAuthFailureException)
+                    {
+                        _tokenProvider.ReportRejected();
+                        if (_tokenProvider.HasStaleToken())
+                        {
+                            ServerState = ServerState.Reconnecting;
+                            if (hubRejectionRetried)
+                                await Task.Delay(TimeSpan.FromSeconds(Random.Shared.Next(5, 20)), token).ConfigureAwait(false);
+                            hubRejectionRetried = true;
+                            continue;
+                        }
+                    }
+
                     await StopConnection(ServerState.Unauthorized).ConfigureAwait(false);
                     return;
                 }
@@ -293,6 +308,9 @@ public sealed partial class ApiController : DisposableMediatorSubscriberBase, IM
             catch (Exception ex)
             {
                 Logger.LogWarning(ex, "Exception on Connection");
+
+                if (HubAuthRejection.IsUnauthorized(ex))
+                    _tokenProvider.ReportRejected();
 
                 Logger.LogInformation("Failed to establish connection, retrying");
                 await Task.Delay(TimeSpan.FromSeconds(Random.Shared.Next(5, 20)), token).ConfigureAwait(false);
@@ -398,6 +416,22 @@ public sealed partial class ApiController : DisposableMediatorSubscriberBase, IM
     {
         _ = Task.Run(async () => await StopConnection(ServerState.Disconnected).ConfigureAwait(false));
         ServerState = ServerState.Offline;
+    }
+
+    private void OnAuthTokenRejected(string reason)
+    {
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                AuthFailureMessage = reason;
+                await StopConnection(ServerState.Unauthorized).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                Logger.LogWarning(ex, "Arrêt de la connexion échoué après le refus du renouvellement du jeton");
+            }
+        });
     }
 
     private void InitializeApiHooks()

@@ -68,6 +68,7 @@ public class FileDownloadManager : DisposableMediatorSubscriberBase
     private const double BaseCooldownSeconds = 15;
     private const double MaxCooldownSeconds = 120;
     private const int MaxTrackedFailureCount = 4;
+    private const string OversizedForbiddenBy = "UmbraSync";
     private enum CdnDownloadResult { Success, NotFound, Transient }
 
     private readonly CompressedAlternateManager _compressedAlternateManager;
@@ -243,10 +244,6 @@ public class FileDownloadManager : DisposableMediatorSubscriberBase
 
     private void CompleteDownloadHash(string hash, bool success, bool cancelled = false)
     {
-        // Le résultat de Complete ne concerne que le réveil des waiters : un hash téléchargé par lot
-        // (fichiers sans direct download) n'est jamais claimé, et conditionner le cooldown à cette
-        // valeur laissait ces hashes sans backoff — d'où des reapply en boucle serrée.
-        // Seul le claim détenu par cette instance (et de la bonne génération) est libéré.
         var rejectedByManifest = _blake3Rejected.TryRemove(hash, out _) && !success && !cancelled;
         if (_ownedClaims.TryRemove(hash, out var owned))
         {
@@ -279,10 +276,21 @@ public class FileDownloadManager : DisposableMediatorSubscriberBase
             (_, existing) => (DateTime.UtcNow, Math.Min(existing.FailCount + 1, MaxTrackedFailureCount)));
     }
 
-    /// <summary>
-    /// Pair non propriétaire : on attend le propriétaire (annulable). Jamais de bascule vers le serveur
-    /// principal ici — le propriétaire s'en est déjà chargé sur un 404 CDN. Renvoie true si le fichier est arrivé.
-    /// </summary>
+    private void RejectOversizedFile(string hash)
+    {
+        DecompressionGuard.MarkRejected(hash);
+        Logger.LogWarning("Decompressed size of {hash} exceeds {limit} bytes, file rejected for this session",
+            hash, DecompressionGuard.MaxDecompressedFileBytes);
+
+        _orchestrator.TryAddForbiddenTransfer(new DownloadFileTransfer(new DownloadFileDto
+        {
+            Hash = hash,
+            FileExists = true,
+            IsForbidden = true,
+            ForbiddenBy = OversizedForbiddenBy,
+        }));
+    }
+    
     private async Task<bool> WaitForOwnerAsync(DownloadClaim claim, string hash, CancellationToken token)
     {
         var outcome = await claim.Completion.WaitAsync(token).ConfigureAwait(false);
@@ -296,8 +304,6 @@ public class FileDownloadManager : DisposableMediatorSubscriberBase
 
     private static string NewTempPath(string cacheFilePath, string extension)
     {
-        // Suffixe unique : deux propriétaires successifs du même hash (claim libéré à la déconnexion)
-        // ne doivent jamais écrire le même fichier temporaire.
         var dir = Path.GetDirectoryName(cacheFilePath) ?? string.Empty;
         var name = Path.GetFileName(cacheFilePath).Split('.')[0];
         return Path.Combine(dir, name + "_" + Guid.NewGuid().ToString("N") + "." + extension);
@@ -324,8 +330,6 @@ public class FileDownloadManager : DisposableMediatorSubscriberBase
     {
         SemaphoreSlim? queueSemaphore = null;
         bool scanHalted = false;
-        // L'attente de file est dans le try : une annulation pendant l'attente ne doit pas remonter
-        // une OCE au prochain appelant qui attend cette tâche.
         try
         {
             if (_mareConfigService.Current.EnableDownloadQueue)
@@ -552,7 +556,6 @@ public class FileDownloadManager : DisposableMediatorSubscriberBase
         return TimeSpan.FromMilliseconds(Random.Shared.NextDouble() * exp);
     }
 
-    // --- CDN Direct Download: Phase 1 (download compressed to .lz4tmp) ---
 
     private async Task<CdnDownloadResult> DownloadDirectToLz4TmpAsync(DownloadFileTransfer file, string lz4TmpPath, IProgress<long> progress, CancellationToken ct)
     {
@@ -563,14 +566,9 @@ public class FileDownloadManager : DisposableMediatorSubscriberBase
         Logger.LogDebug("Direct CDN download (compressed): {hash} from {url}", file.Hash, url);
 
         TryDeleteFile(lz4TmpPath);
-
-        // Transitoire CDN → on re-tente le CDN (le serveur principal ne sert jamais les fichiers
-        // S3-cold), donc on s'autorise une tentative de plus avant d'abandonner le cycle.
+        
         const int maxRetries = 3;
         const int connectionTimeoutSeconds = 15; // Timeout for TCP connect + TLS + headers (generous for slow connections)
-
-        // Reprise HTTP Range après une coupure : le contenu est adressé par hash et vérifié (SHA1) après
-        // décompression, If-Range évite seulement de recoller deux représentations différentes.
         EntityTagHeaderValue? etag = null;
         DateTimeOffset? lastModified = null;
 
@@ -744,7 +742,7 @@ public class FileDownloadManager : DisposableMediatorSubscriberBase
 
     // --- CDN Direct Download: Phase 2 (decompress + hash verify + persist) ---
 
-    private bool DecompressAndVerifyLz4(DownloadFileTransfer file, string lz4TmpPath, string cdnTmpPath, string destPath)
+    private bool DecompressAndVerifyLz4(DownloadFileTransfer file, string lz4TmpPath, string cdnTmpPath, string destPath, CancellationToken ct)
     {
         Logger.LogDebug("Decompressing CDN file: {hash}", file.Hash);
 
@@ -760,14 +758,7 @@ public class FileDownloadManager : DisposableMediatorSubscriberBase
                 using var lz4Input = new FileStream(lz4TmpPath, FileMode.Open, FileAccess.Read, FileShare.Read, 65536);
                 using var lz4Decoder = LZ4Stream.Decode(lz4Input, leaveOpen: true);
 
-                var buffer = new byte[65536];
-                int bytesRead;
-                long totalBytesWritten = 0;
-                while ((bytesRead = lz4Decoder.Read(buffer, 0, buffer.Length)) > 0)
-                {
-                    hashingStream.Write(buffer, 0, bytesRead);
-                    totalBytesWritten += bytesRead;
-                }
+                long totalBytesWritten = DecompressionGuard.Copy(lz4Decoder, hashingStream, DecompressionGuard.MaxDecompressedFileBytes, ct);
 
                 Logger.LogDebug("LZ4 decompression finished for {hash}, wrote {bytes} bytes", file.Hash, totalBytesWritten);
                 calculatedHashBytes = hashingStream.Finish();
@@ -798,6 +789,18 @@ public class FileDownloadManager : DisposableMediatorSubscriberBase
             PersistFileToStorage(file.Hash, destPath, file.Total, calculatedBlake3Bytes);
             Logger.LogDebug("Direct CDN decompress+persist complete: {hash}", file.Hash);
             return true;
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            Logger.LogDebug("Decompression cancelled for {hash}", file.Hash);
+            TryDeleteFile(cdnTmpPath);
+            return false;
+        }
+        catch (DecompressionGuard.LimitExceededException)
+        {
+            TryDeleteFile(cdnTmpPath);
+            RejectOversizedFile(file.Hash);
+            return false;
         }
         catch (Exception ex)
         {
@@ -899,7 +902,7 @@ public class FileDownloadManager : DisposableMediatorSubscriberBase
     private async Task<List<DownloadFileDto>?> RequestDownloadSizesAsync(List<FileReplacementData> fileReplacement, CancellationToken ct)
     {
         var allHashes = fileReplacement.Select(f => f.Hash).Distinct(StringComparer.Ordinal).ToList();
-        var hashesToRequest = allHashes.Where(h => !IsHashOnCooldown(h)).ToList();
+        var hashesToRequest = allHashes.Where(h => !IsHashOnCooldown(h) && !DecompressionGuard.IsRejected(h)).ToList();
         var skippedCount = allHashes.Count - hashesToRequest.Count;
         if (skippedCount > 0)
             Logger.LogDebug("Skipping {count}/{total} hashes on download cooldown", skippedCount, allHashes.Count);
@@ -930,10 +933,7 @@ public class FileDownloadManager : DisposableMediatorSubscriberBase
 
         foreach (var dto in downloadFileInfoFromService.Where(c => c.IsForbidden))
         {
-            if (!_orchestrator.ForbiddenTransfers.Exists(f => string.Equals(f.Hash, dto.Hash, StringComparison.Ordinal)))
-            {
-                _orchestrator.ForbiddenTransfers.Add(new DownloadFileTransfer(dto));
-            }
+            _orchestrator.TryAddForbiddenTransfer(new DownloadFileTransfer(dto));
         }
 
         return downloadFileInfoFromService;
@@ -1111,11 +1111,11 @@ public class FileDownloadManager : DisposableMediatorSubscriberBase
                             var success = false;
                             try
                             {
-                                success = DecompressAndVerifyLz4(file, lz4TmpPath, cdnTmpPath, filePath);
+                                success = DecompressAndVerifyLz4(file, lz4TmpPath, cdnTmpPath, filePath, ct);
                             }
                             finally
                             {
-                                CompleteDownloadHash(file.Hash, success);
+                                CompleteDownloadHash(file.Hash, success, !success && ct.IsCancellationRequested);
                             }
                             return Task.CompletedTask;
                         }, CancellationToken.None);
@@ -1307,12 +1307,14 @@ public class FileDownloadManager : DisposableMediatorSubscriberBase
                     var capturedTmpPath = tmpPath;
                     var capturedFilePath = filePath;
                     var capturedBlockFile = blockFile;
+                    var capturedRequestedHash = fileData.Hash;
 
                     tasks.Add(Task.Run(async () =>
                     {
                         var gate = GetDecompressGate();
                         await gate.WaitAsync(ct).ConfigureAwait(false);
                         var hashSuccess = false;
+                        var cancelled = false;
                         try
                         {
                             using var tmpFileStream = new HashingStream(new FileStream(capturedTmpPath, new FileStreamOptions()
@@ -1333,9 +1335,7 @@ public class FileDownloadManager : DisposableMediatorSubscriberBase
                             using var innerFileStream = new LimitedStream(fileChunkStream, capturedLength);
                             using var decoder = LZ4Frame.Decode(innerFileStream);
                             long startPos = fileChunkStream.Position;
-#pragma warning disable S6966
-                            decoder.AsStream().CopyTo(tmpFileStream);
-#pragma warning restore S6966
+                            DecompressionGuard.Copy(decoder.AsStream(), tmpFileStream, DecompressionGuard.MaxDecompressedFileBytes, ct);
                             long readBytes = fileChunkStream.Position - startPos;
 
                             if (readBytes != capturedLength)
@@ -1366,6 +1366,14 @@ public class FileDownloadManager : DisposableMediatorSubscriberBase
                             PersistFileToStorage(capturedHash, capturedFilePath, capturedLength, calculatedBlake3);
                             hashSuccess = true;
                         }
+                        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                        {
+                            cancelled = true;
+                        }
+                        catch (DecompressionGuard.LimitExceededException)
+                        {
+                            RejectOversizedFile(capturedRequestedHash);
+                        }
                         catch (EndOfStreamException)
                         {
                             Logger.LogWarning("[{id}] Failure to extract file {fileHash}, stream ended prematurely", downloadId, capturedHash);
@@ -1379,7 +1387,7 @@ public class FileDownloadManager : DisposableMediatorSubscriberBase
                             gate.Release();
                             if (File.Exists(capturedTmpPath))
                                 File.Delete(capturedTmpPath);
-                            CompleteDownloadHash(capturedHash, hashSuccess);
+                            CompleteDownloadHash(capturedHash, hashSuccess, cancelled);
                             pendingFallbackHashes.TryRemove(capturedHash, out _);
                         }
                     }, ct));
@@ -1556,13 +1564,13 @@ public class FileDownloadManager : DisposableMediatorSubscriberBase
                             var success = false;
                             try
                             {
-                                success = DecompressAndVerifyLz4(file, lz4TmpPath, cdnTmpPath, filePath);
+                                success = DecompressAndVerifyLz4(file, lz4TmpPath, cdnTmpPath, filePath, ct);
                                 if (success && _downloadStatus.TryGetValue(cdnKey, out var st))
                                     st.TransferredFiles = st.TransferredFiles + 1;
                             }
                             finally
                             {
-                                CompleteDownloadHash(file.Hash, success);
+                                CompleteDownloadHash(file.Hash, success, !success && ct.IsCancellationRequested);
                             }
                             return Task.CompletedTask;
                         }, CancellationToken.None);
@@ -1784,12 +1792,14 @@ public class FileDownloadManager : DisposableMediatorSubscriberBase
                     var capturedTmpPath = tmpPath;
                     var capturedFilePath = filePath;
                     var capturedBlockFile = blockFile;
+                    var capturedRequestedHash = fileData.Hash;
 
                     tasks.Add(Task.Run(async () =>
                     {
                         var gate = GetDecompressGate();
                         await gate.WaitAsync(ct).ConfigureAwait(false);
                         var hashSuccess = false;
+                        var cancelled = false;
                         try
                         {
                             using var tmpFileStream = new HashingStream(new FileStream(capturedTmpPath, new FileStreamOptions()
@@ -1810,9 +1820,7 @@ public class FileDownloadManager : DisposableMediatorSubscriberBase
                             using var innerFileStream = new LimitedStream(fileChunkStream, capturedLength);
                             using var decoder = LZ4Frame.Decode(innerFileStream);
                             long startPos = fileChunkStream.Position;
-#pragma warning disable S6966 // LZ4 decoder stream is synchronous, async would just wrap it
-                            decoder.AsStream().CopyTo(tmpFileStream);
-#pragma warning restore S6966
+                            DecompressionGuard.Copy(decoder.AsStream(), tmpFileStream, DecompressionGuard.MaxDecompressedFileBytes, ct);
                             long readBytes = fileChunkStream.Position - startPos;
 
                             if (readBytes != capturedLength)
@@ -1842,6 +1850,14 @@ public class FileDownloadManager : DisposableMediatorSubscriberBase
                             PersistFileToStorage(capturedHash, capturedFilePath, capturedLength, calculatedBlake3);
                             hashSuccess = true;
                         }
+                        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+                        {
+                            cancelled = true;
+                        }
+                        catch (DecompressionGuard.LimitExceededException)
+                        {
+                            RejectOversizedFile(capturedRequestedHash);
+                        }
                         catch (EndOfStreamException)
                         {
                             Logger.LogWarning("{dlName}: Failure to extract file {fileHash}, stream ended prematurely", fi?.Name ?? "?", capturedHash);
@@ -1858,7 +1874,7 @@ public class FileDownloadManager : DisposableMediatorSubscriberBase
                             gate.Release();
                             if (File.Exists(capturedTmpPath))
                                 File.Delete(capturedTmpPath);
-                            CompleteDownloadHash(capturedHash, hashSuccess);
+                            CompleteDownloadHash(capturedHash, hashSuccess, cancelled);
                             pendingFallbackHashes.TryRemove(capturedHash, out _);
                         }
                     }, ct));

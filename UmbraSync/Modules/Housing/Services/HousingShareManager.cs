@@ -21,15 +21,14 @@ namespace UmbraSync.Modules.Housing.Services;
 public sealed class HousingShareManager : IDisposable
 {
     internal const string HousingModPrefix = "UmbraHousing_";
-
-    /// Répertoire de construction temporaire, volontairement hors du pattern <see cref="HousingModPrefix"/>
-    /// pour ne pas être emporté par le nettoyage des mods orphelins pendant la construction.
     private const string StagingModPrefix = "UmbraHousingStaging_";
 
     private static readonly char[] PathSeparators = ['/', '\\'];
 
-    /// Octet de version pour le nouveau format avec transfert de fichiers.
     private const byte PayloadVersionFileTransfer = 1;
+    private const int MaxPayloadEntries = 50_000;
+    private static readonly MessagePackSerializerOptions UntrustedPayloadOptions =
+        MessagePackSerializerOptions.Standard.WithSecurity(MessagePackSecurity.UntrustedData);
 
     private readonly ILogger<HousingShareManager> _logger;
     private readonly ApiController _apiController;
@@ -153,7 +152,9 @@ public sealed class HousingShareManager : IDisposable
 
             // Ne pas publier de meuble à moitié : un .mtrl transmis sans la .tex qu'il référence
             // s'affiche en noir chez tous les visiteurs. Cohérence garantie dès la source.
-            var incompletePublished = PruneIncompleteFurniture(modPaths.Keys.Where(HousingFurnitureScanner.IsHousingShareSafePath), hashPaths);
+            var incompletePublished = PruneIncompleteFurniture(
+                modPaths.Keys.Where(p => HousingSharePathPolicy.IsHousingPath(p) && HousingSharePathPolicy.HasAllowedExtension(p)),
+                hashPaths);
             if (incompletePublished > 0)
             {
                 _logger.LogWarning("PublishAsync : {Count} meuble(s) incomplet(s) exclu(s) du partage", incompletePublished);
@@ -177,6 +178,14 @@ public sealed class HousingShareManager : IDisposable
             ProgressPercent = 0.30f;
             var uploadProgress = new Progress<string>(status => ProgressStatus = status);
             var missingLocally = await _fileUploadManager.UploadFiles(hashList.ToList(), uploadProgress).ConfigureAwait(false);
+            int oversizedCount = missingLocally.Count(_fileUploadManager.IsOversizedUpload);
+            if (oversizedCount > 0)
+            {
+                _logger.LogWarning("PublishAsync : {Count} fichier(s) trop volumineux, publication annulée", oversizedCount);
+                LastError = Loc.Get("HousingShare.Error.OversizedFiles", oversizedCount);
+                return;
+            }
+
             if (missingLocally.Count > 0)
             {
                 _logger.LogWarning("{Count} fichiers manquants localement lors de l'upload housing", missingLocally.Count);
@@ -341,17 +350,30 @@ public sealed class HousingShareManager : IDisposable
                 return;
             }
 
-            var share = shares[0];
-            _logger.LogInformation("Share housing {ShareId} trouvé de {Owner}", share.Id, share.OwnerUid);
-
-            // Vérifier si housing est désactivé pour ce pair
-            var pairOverride = _configService.Current.PairSyncOverrides.TryGetValue(share.OwnerUid, out var overrideEntry) ? overrideEntry : null;
-            bool housingDisabledForPair = pairOverride?.DisableHousingMods ?? _configService.Current.DefaultDisableHousingMods;
-            if (housingDisabledForPair)
+            HousingShareEntryDto? share = null;
+            foreach (var candidate in shares)
             {
-                _logger.LogInformation("Housing désactivé pour le pair {Owner}, skip", share.OwnerUid);
+                if (string.IsNullOrEmpty(candidate.OwnerUid)) continue;
+
+                var pairOverride = _configService.Current.PairSyncOverrides.TryGetValue(candidate.OwnerUid, out var overrideEntry) ? overrideEntry : null;
+                bool housingDisabledForPair = pairOverride?.DisableHousingMods ?? _configService.Current.DefaultDisableHousingMods;
+                if (housingDisabledForPair)
+                {
+                    _logger.LogInformation("Housing désactivé pour le pair {Owner}, share {ShareId} ignoré", candidate.OwnerUid, candidate.Id);
+                    continue;
+                }
+
+                share = candidate;
+                break;
+            }
+
+            if (share == null)
+            {
+                _logger.LogInformation("Aucun share housing applicable pour cette localisation ({Count} ignoré(s))", shares.Count);
                 return;
             }
+
+            _logger.LogInformation("Share housing {ShareId} trouvé de {Owner}", share.Id, share.OwnerUid);
 
             // Si le même share est déjà appliqué, ne pas re-appliquer
             if (IsApplied && AppliedShareId == share.Id)
@@ -388,6 +410,13 @@ public sealed class HousingShareManager : IDisposable
 
         ProgressPercent = 0.10f;
 
+        if (payload.CipherData == null || payload.Nonce == null || payload.Salt == null || payload.Tag == null)
+        {
+            _logger.LogWarning("Housing share {ShareId} : payload incomplet", shareId);
+            LastError = Loc.Get("HousingShare.Error.Unavailable");
+            return;
+        }
+
         byte[] key = ShareCryptoHelper.DeriveKey(payload.ShareId, payload.Salt);
         byte[] plaintext = new byte[payload.CipherData.Length];
         try
@@ -395,7 +424,7 @@ public sealed class HousingShareManager : IDisposable
             using var aes = new AesGcm(key, 16);
             aes.Decrypt(payload.Nonce, payload.CipherData, payload.Tag, plaintext);
         }
-        catch (CryptographicException ex)
+        catch (Exception ex) when (ex is CryptographicException or ArgumentException)
         {
             _logger.LogWarning(ex, "Failed to decrypt housing share {ShareId}", shareId);
             LastError = Loc.Get("HousingShare.Error.DecryptFailed");
@@ -405,26 +434,22 @@ public sealed class HousingShareManager : IDisposable
         Dictionary<string, string> modPaths;
         HashSet<string> expectedPaths;
 
-        // Détection de la version du payload
-        if (plaintext.Length > 0 && plaintext[0] < 0x80)
+        if (plaintext.Length < 2 || plaintext[0] != PayloadVersionFileTransfer)
         {
-            var version = plaintext[0];
-            if (version == PayloadVersionFileTransfer)
-            {
-                (modPaths, expectedPaths) = await ResolveFileTransferPayload(plaintext, shareId).ConfigureAwait(false);
-            }
-            else
-            {
-                _logger.LogWarning("Version de payload housing inconnue : {Version}", version);
-                LastError = Loc.Get("HousingShare.Error.EmptyShare");
-                return;
-            }
+            _logger.LogWarning("Housing share {ShareId} : format de payload non pris en charge, application refusée", shareId);
+            LastError = Loc.Get("HousingShare.Error.EmptyShare");
+            return;
         }
-        else
+
+        try
         {
-            // Ancien format (MessagePack brut) : gamePath → filePath local
-            modPaths = MessagePackSerializer.Deserialize<Dictionary<string, string>>(plaintext);
-            expectedPaths = new HashSet<string>(modPaths.Keys, StringComparer.Ordinal);
+            (modPaths, expectedPaths) = await ResolveFileTransferPayload(plaintext, shareId).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is MessagePackSerializationException or EndOfStreamException or OverflowException)
+        {
+            _logger.LogWarning(ex, "Housing share {ShareId} : payload illisible", shareId);
+            LastError = Loc.Get("HousingShare.Error.EmptyShare");
+            return;
         }
 
         if (modPaths.Count == 0)
@@ -432,11 +457,7 @@ public sealed class HousingShareManager : IDisposable
             LastError = Loc.Get("HousingShare.Error.EmptyShare");
             return;
         }
-
-        // Garde-fou critique (issue #98) : on n'autorise QUE les paths housing safe avant de
-        // les écrire dans un mod Penumbra. Un share contenant des paths chara/, shader/, ui/…
-        // redirigerait des assets game critiques côté visiteur et provoquerait un crash du
-        // moteur graphique + un faux positif de corruption par XIVLauncher.
+        
         var rejectedCount = 0;
         var sanitizedPaths = new Dictionary<string, string>(modPaths.Count, StringComparer.Ordinal);
         foreach (var entry in modPaths)
@@ -746,13 +767,48 @@ public sealed class HousingShareManager : IDisposable
     private async Task<(Dictionary<string, string> Resolved, HashSet<string> Expected)> ResolveFileTransferPayload(byte[] plaintext, Guid shareId)
     {
         // Désérialiser sans le premier octet (version)
-        var hashMap = MessagePackSerializer.Deserialize<Dictionary<string, string>>(
-            new ReadOnlyMemory<byte>(plaintext, 1, plaintext.Length - 1));
-
         var modPaths = new Dictionary<string, string>(StringComparer.Ordinal);
         var expected = new HashSet<string>(StringComparer.Ordinal);
 
-        if (hashMap == null || hashMap.Count == 0)
+        var payloadBody = new ReadOnlyMemory<byte>(plaintext, 1, plaintext.Length - 1);
+        if (!HasAcceptableEntryCount(payloadBody))
+        {
+            _logger.LogWarning("Housing share {ShareId} : nombre d'entrées invalide ou excessif", shareId);
+            return (modPaths, expected);
+        }
+
+        var rawMap = MessagePackSerializer.Deserialize<Dictionary<string, string>>(payloadBody, UntrustedPayloadOptions);
+
+        if (rawMap == null || rawMap.Count == 0)
+            return (modPaths, expected);
+
+        var hashMap = new Dictionary<string, string>(rawMap.Count, StringComparer.Ordinal);
+        int rejectedPaths = 0, rejectedHashes = 0;
+        foreach (var (gamePath, hash) in rawMap)
+        {
+            if (!HousingFurnitureScanner.IsHousingShareSafePath(gamePath))
+            {
+                rejectedPaths++;
+                continue;
+            }
+
+            if (!HousingSharePathPolicy.IsValidFileHash(hash))
+            {
+                rejectedHashes++;
+                expected.Add(gamePath);
+                continue;
+            }
+
+            hashMap[gamePath] = hash;
+        }
+
+        if (rejectedPaths > 0 || rejectedHashes > 0)
+        {
+            _logger.LogWarning("Housing share {ShareId} : {Paths} chemin(s) et {Hashes} hash invalide(s) écartés avant résolution",
+                shareId, rejectedPaths, rejectedHashes);
+        }
+
+        if (hashMap.Count == 0)
             return (modPaths, expected);
 
         var missingFiles = new List<FileReplacementData>();
@@ -841,6 +897,15 @@ public sealed class HousingShareManager : IDisposable
 
         return (modPaths, expected);
     }
+    private static bool HasAcceptableEntryCount(ReadOnlyMemory<byte> payloadBody)
+    {
+        var reader = new MessagePackReader(payloadBody);
+        return !reader.TryReadNil()
+            && reader.TryReadMapHeader(out int count)
+            && count > 0
+            && count <= MaxPayloadEntries;
+    }
+
     private static string? ExtractModDirName(string resolvedPath, string? modRoot)
     {
         if (string.IsNullOrEmpty(modRoot) || string.IsNullOrEmpty(resolvedPath)) return null;
@@ -943,12 +1008,17 @@ public sealed class HousingShareManager : IDisposable
                 continue;
             }
 
-            var targetPath = Path.Combine(modDir, gamePath.Replace('/', Path.DirectorySeparatorChar));
-            var targetDir = Path.GetDirectoryName(targetPath);
-            if (targetDir != null) Directory.CreateDirectory(targetDir);
+            if (!HousingSharePathPolicy.TryResolveInside(modDir, gamePath, out var targetPath))
+            {
+                _logger.LogWarning("Mod housing : chemin refusé, il sort du dossier du mod : {GamePath}", gamePath);
+                continue;
+            }
 
             try
             {
+                var targetDir = Path.GetDirectoryName(targetPath);
+                if (targetDir != null) Directory.CreateDirectory(targetDir);
+
                 // Copie directe du fichier (les symlinks ne fonctionnent pas sous Wine/XIV on Mac)
                 File.Copy(localFilePath, targetPath, overwrite: true);
                 copies++;

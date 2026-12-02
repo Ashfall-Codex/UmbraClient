@@ -36,7 +36,7 @@ public sealed class AshfallConnectService : IDisposable
 
     public async Task<MyStatusResult?> GetMyStatusAsync(CancellationToken token)
     {
-        var jwt = await _tokenProvider.GetToken().ConfigureAwait(false);
+        var jwt = await _tokenProvider.GetToken(token).ConfigureAwait(false);
         if (string.IsNullOrEmpty(jwt)) return null;
 
         var baseUrl = _serverManager.CurrentApiUrl
@@ -62,7 +62,7 @@ public sealed class AshfallConnectService : IDisposable
 
     public async Task<LinkCodeStatus?> GetLinkCodeStatusAsync(string code, CancellationToken token)
     {
-        var jwt = await _tokenProvider.GetToken().ConfigureAwait(false);
+        var jwt = await _tokenProvider.GetToken(token).ConfigureAwait(false);
         if (string.IsNullOrEmpty(jwt)) return null;
 
         var baseUrl = _serverManager.CurrentApiUrl
@@ -88,7 +88,7 @@ public sealed class AshfallConnectService : IDisposable
 
     public async Task<GenerateLinkCodeResult> GenerateLinkCodeAsync(CancellationToken token)
     {
-        var jwt = await _tokenProvider.GetToken().ConfigureAwait(false);
+        var jwt = await _tokenProvider.GetToken(token).ConfigureAwait(false);
         if (string.IsNullOrEmpty(jwt))
             throw new InvalidOperationException("JWT indisponible — la connexion à UmbraServer doit être active.");
 
@@ -129,7 +129,7 @@ public sealed class AshfallConnectService : IDisposable
     // Pousse la liste actuelle des persos partageant la SecretKey vers Connect.
     public async Task<SyncResult> SyncCharactersAsync(CancellationToken token)
     {
-        var jwt = await _tokenProvider.GetToken().ConfigureAwait(false);
+        var jwt = await _tokenProvider.GetToken(token).ConfigureAwait(false);
         if (string.IsNullOrEmpty(jwt)) return SyncResult.Failed;
 
         var baseUrl = _serverManager.CurrentApiUrl

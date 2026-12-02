@@ -5,6 +5,7 @@ using UmbraSync.API.Data;
 using UmbraSync.Core.Abstractions;
 using UmbraSync.FileCache;
 using UmbraSync.MareConfiguration.Models;
+using UmbraSync.Utils;
 
 namespace UmbraSync.PlayerData.Handlers;
 
@@ -174,6 +175,12 @@ public sealed class PairAssetResolver
 
             foreach (var item in charaData.FileReplacements.SelectMany(k => k.Value.Where(v => !string.IsNullOrEmpty(v.FileSwapPath))).ToList())
             {
+                if (!GamePathPolicy.IsSafeGamePath(item.FileSwapPath))
+                {
+                    _logger.LogWarning("[BASE-{appBase}] File swap ignoré : cible non conforme", applicationBase);
+                    continue;
+                }
+
                 foreach (var gamePath in item.GamePaths)
                 {
                     _logger.LogTrace("[BASE-{appBase}] Adding file swap for {path}: {fileSwap}", applicationBase, gamePath, item.FileSwapPath);

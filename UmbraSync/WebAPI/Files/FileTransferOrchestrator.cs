@@ -21,6 +21,7 @@ public class FileTransferOrchestrator : DisposableMediatorSubscriberBase
     private SemaphoreSlim _downloadSemaphore;
     private int CurrentlyUsedDownloadSlots => _availableDownloadSlots - _downloadSemaphore.CurrentCount;
     private readonly Lock _initializationLock = new();
+    private readonly Lock _forbiddenLock = new();
     private TaskCompletionSource _initialized = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     public FileTransferOrchestrator(ILogger<FileTransferOrchestrator> logger, MareConfigService mareConfig,
@@ -75,6 +76,34 @@ public class FileTransferOrchestrator : DisposableMediatorSubscriberBase
     public Uri? FilesCdnUri { private set; get; }
     public List<FileTransfer> ForbiddenTransfers { get; } = [];
     public bool IsInitialized => FilesCdnUri != null;
+
+    public bool TryAddForbiddenTransfer(FileTransfer transfer)
+    {
+        ArgumentNullException.ThrowIfNull(transfer);
+
+        lock (_forbiddenLock)
+        {
+            if (ForbiddenTransfers.Exists(f => string.Equals(f.Hash, transfer.Hash, StringComparison.OrdinalIgnoreCase)))
+                return false;
+
+            ForbiddenTransfers.Add(transfer);
+            return true;
+        }
+    }
+
+    public void RemoveForbiddenUploads(IReadOnlyCollection<string> hashes, string forbiddenBy)
+    {
+        ArgumentNullException.ThrowIfNull(hashes);
+        if (hashes.Count == 0)
+            return;
+
+        lock (_forbiddenLock)
+        {
+            ForbiddenTransfers.RemoveAll(f => f is UploadFileTransfer
+                && string.Equals(f.ForbiddenBy, forbiddenBy, StringComparison.Ordinal)
+                && hashes.Contains(f.Hash, StringComparer.OrdinalIgnoreCase));
+        }
+    }
 
     /// <summary>
     /// Attend que le serveur ait annoncé son adresse de serveur de fichiers (ConnectedMessage).
@@ -177,6 +206,7 @@ public class FileTransferOrchestrator : DisposableMediatorSubscriberBase
         HttpCompletionOption httpCompletionOption)
     {
         int attempt = 0;
+        bool authRetried = false;
         while (true)
         {
             attempt++;
@@ -193,6 +223,14 @@ public class FileTransferOrchestrator : DisposableMediatorSubscriberBase
                 Logger.LogWarning("Erreur réseau sur {uri}, nouvel essai {attempt}/{max} dans {delay} ms ({error})",
                     uri, attempt + 1, MaxTransientAttempts, (int)delay.TotalMilliseconds, ex.InnerException?.Message ?? ex.Message);
                 await Task.Delay(delay, ct).ConfigureAwait(false);
+                continue;
+            }
+
+            if (response.StatusCode == HttpStatusCode.Unauthorized && !authRetried && !ct.IsCancellationRequested)
+            {
+                authRetried = true;
+                attempt--;
+                response.Dispose();
                 continue;
             }
 
@@ -282,7 +320,7 @@ public class FileTransferOrchestrator : DisposableMediatorSubscriberBase
     private async Task<HttpResponseMessage> SendRequestInternalAsync(HttpRequestMessage requestMessage,
         CancellationToken? ct = null, HttpCompletionOption httpCompletionOption = HttpCompletionOption.ResponseContentRead)
     {
-        var token = await _tokenProvider.GetToken().ConfigureAwait(false);
+        var token = await _tokenProvider.GetToken(ct ?? CancellationToken.None).ConfigureAwait(false);
         requestMessage.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         if (requestMessage.Content != null && requestMessage.Content is not StreamContent && requestMessage.Content is not ByteArrayContent)
@@ -297,9 +335,12 @@ public class FileTransferOrchestrator : DisposableMediatorSubscriberBase
 
         try
         {
-            if (ct != null)
-                return await _httpClient.SendAsync(requestMessage, httpCompletionOption, ct.Value).ConfigureAwait(false);
-            return await _httpClient.SendAsync(requestMessage, httpCompletionOption).ConfigureAwait(false);
+            HttpResponseMessage response = ct != null
+                ? await _httpClient.SendAsync(requestMessage, httpCompletionOption, ct.Value).ConfigureAwait(false)
+                : await _httpClient.SendAsync(requestMessage, httpCompletionOption).ConfigureAwait(false);
+            if (response.StatusCode == HttpStatusCode.Unauthorized && token != null)
+                _tokenProvider.ReportRejected(token);
+            return response;
         }
         catch (OperationCanceledException)
         {
