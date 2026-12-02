@@ -24,6 +24,7 @@ Directory.Build.props.disabled
 # Projet de tests local (hors dépôt)
 UmbraSync.Tests/
 UmbraSync.Tests.sln
+AshfallSync.Tests/
 
 # User-specific files (MonoDevelop/Xamarin Studio)
 *.userprefs
