@@ -343,4 +343,6 @@ UmbraAPI/
 
 ## Licence
 
-Le code original est sous licence MIT, voir le fichier `LICENSE_MIT` pour plus de détails. Les commits après `46f2443` sont sous licence **AGPL v3**, voir le fichier `LICENSE`.
+UmbraSync est sous licence **AGPL v3** (voir `LICENSE`), avec des termes additionnels au titre de la section 7 : conservation de l'attribution à Ashfall Codex, versions modifiées clairement identifiées comme telles, et aucun droit sur les noms UmbraSync et Ashfall Codex. Voir [ADDITIONAL-TERMS.md](ADDITIONAL-TERMS.md).
+
+Historique : le code original hérité de Mare Synchronos reste sous licence MIT (`LICENSE_MIT`). Les commits à partir de `46f2443` sont sous AGPL v3.
