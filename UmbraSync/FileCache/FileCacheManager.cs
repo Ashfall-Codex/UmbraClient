@@ -36,25 +36,28 @@ public sealed class FileCacheManager : DisposableMediatorSubscriberBase, IHosted
     private readonly ILogger<FileCacheManager> _logger;
     private readonly CacheLeaseRegistry _cacheLeases;
     private readonly IFramework _framework;
+    private readonly CompressedAlternateManager _compressedAlternates;
     private static readonly TimeSpan ExitClearBudget = TimeSpan.FromSeconds(15);
     private static readonly string[] ArtifactExtensions = [".tmp", ".lz4tmp", ".cdntmp", ".blk"];
     private readonly DateTime _startupUtc = DateTime.UtcNow;
     private bool _hasCheckedPenumbraOnLogin;
 
     public FileCacheManager(ILogger<FileCacheManager> logger, IpcManager ipcManager, UmbraConfigService configService, MareMediator mareMediator,
-        CacheLeaseRegistry cacheLeases, IFramework framework)
+        CacheLeaseRegistry cacheLeases, IFramework framework, CompressedAlternateManager compressedAlternates)
         : base(logger, mareMediator)
     {
         _logger = logger;
         _ipcManager = ipcManager;
         _cacheLeases = cacheLeases;
         _framework = framework;
+        _compressedAlternates = compressedAlternates;
         _configService = configService;
         _mareMediator = mareMediator;
         _csvPath = Path.Combine(configService.ConfigurationDirectory, "FileCache.csv");
         _pendingClearMarkerPath = Path.Combine(configService.ConfigurationDirectory, "FileCache.clearpending");
 
         Mediator.Subscribe<DalamudLoginMessage>(this, _ => CheckPenumbraAndNotify());
+        Mediator.Subscribe<ConnectedMessage>(this, msg => _compressedAlternates.UseFileServer(msg.Connection?.ServerInfo?.FileServerAddress?.ToString()));
     }
 
     private string CsvBakPath => _csvPath + ".bak";
@@ -527,7 +530,10 @@ public sealed class FileCacheManager : DisposableMediatorSubscriberBase, IHosted
             StringBuilder sb = new();
             foreach (var entry in GetAllFileCaches().OrderBy(f => f.PrefixedFilePath, StringComparer.OrdinalIgnoreCase))
             {
-                sb.AppendLine(entry.CsvEntry);
+                sb.Append(entry.CsvEntry);
+                string alternateStatus = _compressedAlternates.DescribeForIndex(entry.Hash);
+                if (alternateStatus.Length > 0) sb.Append(CsvSplit).Append(alternateStatus);
+                sb.AppendLine();
             }
 
             if (File.Exists(_csvPath))
@@ -764,6 +770,8 @@ public sealed class FileCacheManager : DisposableMediatorSubscriberBase, IHosted
                     var entity = new FileCacheEntity(hash, path, time, size, compressed);
                     if (splittedEntry.Length > 5 && FileHash.IsBlake3(splittedEntry[5]))
                         entity.Blake3 = splittedEntry[5];
+                    if (splittedEntry.Length > 6)
+                        _compressedAlternates.RestoreFromIndex(hash, splittedEntry[6]);
                     AddHashedFile(ReplacePathPrefixes(entity));
                 }
                 catch (Exception ex)

@@ -115,6 +115,7 @@ public sealed class PairAssetResolver
                 var fileCache = _fileCache.GetByHash(item.Hash, preferSubst: true);
                 // "confirmed" = on connaît le statut d'alternate de ce hash (existe ou n'existera jamais).
                 bool confirmed = _compressedAlternateManager.TryGetCachedCompressedAlternate(item.Hash, out var altHash);
+                if (!confirmed && !CanHaveCompressedAlternate(item.GamePaths)) confirmed = true;
 
                 if (compressedUsage == TextureCompressionMode.AlwaysSourceQuality)
                 {
@@ -198,6 +199,21 @@ public sealed class PairAssetResolver
         return new Resolution([.. missingFiles], locallyPresentFiles, moddedDictionary);
     }
     
+    private static bool CanHaveCompressedAlternate(string[] gamePaths)
+    {
+        foreach (string gamePath in gamePaths)
+        {
+            if (string.IsNullOrEmpty(gamePath)) continue;
+            if (gamePath.EndsWith(".tex", StringComparison.OrdinalIgnoreCase)
+                || gamePath.EndsWith(".atex", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public bool HasMissingFiles(CharacterData data)
     {
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
