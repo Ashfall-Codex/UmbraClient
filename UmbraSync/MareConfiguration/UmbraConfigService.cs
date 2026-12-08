@@ -2,11 +2,11 @@
 
 namespace UmbraSync.MareConfiguration;
 
-public class MareConfigService : ConfigurationServiceBase<MareConfig>
+public class UmbraConfigService : ConfigurationServiceBase<UmbraConfig>
 {
     public const string ConfigName = "config.json";
 
-    public MareConfigService(string configDir) : base(configDir)
+    public UmbraConfigService(string configDir) : base(configDir)
     {
     }
 

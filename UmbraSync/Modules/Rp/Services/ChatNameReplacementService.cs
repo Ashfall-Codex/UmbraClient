@@ -17,7 +17,7 @@ public class ChatNameReplacementService : DisposableMediatorSubscriberBase, IRun
     private readonly IChatGui _chatGui;
     private readonly PairManager _pairManager;
     private readonly UmbraProfileManager _umbraProfileManager;
-    private readonly MareConfigService _configService;
+    private readonly UmbraConfigService _configService;
     private readonly DalamudUtilService _dalamudUtil;
     private readonly ApiController _apiController;
     private readonly RpConfigService _rpConfigService;
@@ -27,7 +27,7 @@ public class ChatNameReplacementService : DisposableMediatorSubscriberBase, IRun
     public ChatNameReplacementService(ILogger<ChatNameReplacementService> logger, MareMediator mediator,
         IChatGui chatGui, PairManager pairManager,
         UmbraProfileManager umbraProfileManager,
-        MareConfigService configService, DalamudUtilService dalamudUtil, ApiController apiController,
+        UmbraConfigService configService, DalamudUtilService dalamudUtil, ApiController apiController,
         RpConfigService rpConfigService)
         : base(logger, mediator)
     {

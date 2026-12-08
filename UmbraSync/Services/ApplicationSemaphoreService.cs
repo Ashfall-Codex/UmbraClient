@@ -16,7 +16,7 @@ public sealed class ApplicationSemaphoreService : DisposableMediatorSubscriberBa
 {
     private const int HardLimit = 16;
     private const int LowSpecLimit = 2;
-    private readonly MareConfigService _configService;
+    private readonly UmbraConfigService _configService;
     private readonly PlayerPerformanceConfigService _performanceConfigService;
     private readonly Lock _limitLock = new();
     private readonly LinkedList<PriorityWaiter> _highQueue = new();
@@ -28,7 +28,7 @@ public sealed class ApplicationSemaphoreService : DisposableMediatorSubscriberBa
     private int _inFlight;
 
     public ApplicationSemaphoreService(ILogger<ApplicationSemaphoreService> logger, MareMediator mediator,
-        MareConfigService configService, PlayerPerformanceConfigService performanceConfigService)
+        UmbraConfigService configService, PlayerPerformanceConfigService performanceConfigService)
         : base(logger, mediator)
     {
         _configService = configService;

@@ -23,7 +23,7 @@ public sealed class StorageRelocationService : IDisposable
     private const string HaltSource = "StorageRelocation";
 
     private readonly ILogger<StorageRelocationService> _logger;
-    private readonly MareConfigService _configService;
+    private readonly UmbraConfigService _configService;
     private readonly CacheMonitor _cacheMonitor;
     private readonly FileCacheManager _fileCacheManager;
     private readonly IpcManager _ipcManager;
@@ -34,7 +34,7 @@ public sealed class StorageRelocationService : IDisposable
 #pragma warning restore S2930
     private int _running;
 
-    public StorageRelocationService(ILogger<StorageRelocationService> logger, MareConfigService configService,
+    public StorageRelocationService(ILogger<StorageRelocationService> logger, UmbraConfigService configService,
         CacheMonitor cacheMonitor, FileCacheManager fileCacheManager, IpcManager ipcManager, MareMediator mediator,
         PairManager pairManager)
     {

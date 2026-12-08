@@ -14,7 +14,7 @@ namespace UmbraSync.Modules.ChatPlus.Services;
 public class ChatTargetSoundService : DisposableMediatorSubscriberBase, IRuntimeScopedService
 {
     private readonly IChatGui _chatGui;
-    private readonly MareConfigService _configService;
+    private readonly UmbraConfigService _configService;
     private readonly IObjectTable _objectTable;
     private readonly ITargetManager _targetManager;
     private readonly PairManager _pairManager;
@@ -34,7 +34,7 @@ public class ChatTargetSoundService : DisposableMediatorSubscriberBase, IRuntime
         ILogger<ChatTargetSoundService> logger,
         MareMediator mediator,
         IChatGui chatGui,
-        MareConfigService configService,
+        UmbraConfigService configService,
         IObjectTable objectTable,
         ITargetManager targetManager,
         PairManager pairManager)

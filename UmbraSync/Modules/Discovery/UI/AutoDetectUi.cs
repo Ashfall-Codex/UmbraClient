@@ -30,7 +30,7 @@ namespace UmbraSync.Modules.Discovery.UI;
 
 public class AutoDetectUi : WindowMediatorSubscriberBase
 {
-    private readonly MareConfigService _configService;
+    private readonly UmbraConfigService _configService;
     private readonly AutoDetectRequestService _requestService;
     private readonly NearbyDiscoveryService _discoveryService;
     private readonly NearbyPendingService _pendingService;
@@ -58,7 +58,7 @@ public class AutoDetectUi : WindowMediatorSubscriberBase
     private const int MaxNearbyProfileCards = 15;
 
     public AutoDetectUi(ILogger<AutoDetectUi> logger, MareMediator mediator,
-        MareConfigService configService,
+        UmbraConfigService configService,
         AutoDetectRequestService requestService, NearbyPendingService pendingService, PairManager pairManager,
         NearbyDiscoveryService discoveryService, SyncshellDiscoveryService syncshellDiscoveryService,
         PerformanceCollectorService performanceCollectorService, NotificationTracker notificationTracker,
@@ -287,7 +287,7 @@ public class AutoDetectUi : WindowMediatorSubscriberBase
             return;
         }
 
-        int maxDist = MareConfig.AutoDetectFixedMaxDistanceMeters;
+        int maxDist = UmbraConfig.AutoDetectFixedMaxDistanceMeters;
 
         var sourceEntries = _entries.Count > 0 ? _entries : _discoveryService.SnapshotEntries();
         // Build snapshot of pending invites to gray-out buttons

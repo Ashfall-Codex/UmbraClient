@@ -30,7 +30,7 @@ public sealed class ChangelogUi : WindowMediatorSubscriberBase
         "Brio",
     ];
 
-    private readonly MareConfigService _configService;
+    private readonly UmbraConfigService _configService;
     private readonly IDalamudPluginInterface _pluginInterface;
     private readonly Version _currentVersion;
     private readonly string _currentVersionLabel;
@@ -41,7 +41,7 @@ public sealed class ChangelogUi : WindowMediatorSubscriberBase
 
     private bool _hasAcknowledgedVersion;
 
-    public ChangelogUi(ILogger<ChangelogUi> logger, MareConfigService configService,
+    public ChangelogUi(ILogger<ChangelogUi> logger, UmbraConfigService configService,
         MareMediator mediator, PerformanceCollectorService performanceCollectorService,
         IDalamudPluginInterface pluginInterface)
         : base(logger, mediator, Loc.Get("ChangelogUi.WindowTitle") + "###UmbraSyncChangelog", performanceCollectorService)

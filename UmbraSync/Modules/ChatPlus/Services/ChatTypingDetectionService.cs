@@ -25,7 +25,7 @@ public sealed class ChatTypingDetectionService : IDisposable, IRuntimeScopedServ
     private readonly ApiController _apiController;
     private readonly PairManager _pairManager;
     private readonly IPartyList _partyList;
-    private readonly MareConfigService _configService;
+    private readonly UmbraConfigService _configService;
     private readonly DalamudUtilService _dalamudUtil;
 
     private string _lastChatText = string.Empty;
@@ -46,7 +46,7 @@ public sealed class ChatTypingDetectionService : IDisposable, IRuntimeScopedServ
 
     public ChatTypingDetectionService(ILogger<ChatTypingDetectionService> logger, IFramework framework,
         IClientState clientState, IGameGui gameGui, ChatService chatService, PairManager pairManager, IPartyList partyList,
-        TypingIndicatorStateService typingStateService, ApiController apiController, MareConfigService configService,
+        TypingIndicatorStateService typingStateService, ApiController apiController, UmbraConfigService configService,
         DalamudUtilService dalamudUtil)
     {
         _logger = logger;

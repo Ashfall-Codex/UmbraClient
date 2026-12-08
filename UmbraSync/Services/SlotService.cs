@@ -15,7 +15,7 @@ namespace UmbraSync.Services;
 public class SlotService : MediatorSubscriberBase, IDisposable
 {
     private readonly ApiController _apiController;
-    private readonly MareConfigService _configService;
+    private readonly UmbraConfigService _configService;
     private readonly TransientConfigService _transientConfigService;
     private readonly PairManager _pairManager;
     private readonly ChatService _chatService;
@@ -29,7 +29,7 @@ public class SlotService : MediatorSubscriberBase, IDisposable
     private readonly HashSet<Guid> _declinedSlots = [];
 
     public SlotService(ILogger<SlotService> logger, MareMediator mediator, ApiController apiController,
-        MareConfigService configService, TransientConfigService transientConfigService,
+        UmbraConfigService configService, TransientConfigService transientConfigService,
         PairManager pairManager, ChatService chatService, NotificationTracker notificationTracker)
         : base(logger, mediator)
     {

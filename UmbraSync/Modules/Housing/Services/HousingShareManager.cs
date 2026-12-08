@@ -39,7 +39,7 @@ public sealed class HousingShareManager : IDisposable
     private readonly FileCacheManager _fileCacheManager;
     private readonly FileUploadManager _fileUploadManager;
     private readonly FileDownloadManagerFactory _fileDownloadManagerFactory;
-    private readonly MareConfigService _configService;
+    private readonly UmbraConfigService _configService;
     private readonly HousingFurnitureRedrawService _furnitureRedraw;
     private HousingFurnitureRedrawService.Target _appliedRedrawTarget = HousingFurnitureRedrawService.Target.Empty;
     private readonly SemaphoreSlim _operationSemaphore = new(1, 1);
@@ -53,7 +53,7 @@ public sealed class HousingShareManager : IDisposable
         HousingFurnitureScanner scanner, IpcCallerPenumbra penumbra, MareMediator mediator,
         DalamudUtilService dalamudUtil,
         FileCacheManager fileCacheManager, FileUploadManager fileUploadManager,
-        FileDownloadManagerFactory fileDownloadManagerFactory, MareConfigService configService,
+        FileDownloadManagerFactory fileDownloadManagerFactory, UmbraConfigService configService,
         HousingFurnitureRedrawService furnitureRedraw)
     {
         _furnitureRedraw = furnitureRedraw;

@@ -45,7 +45,7 @@ public class SettingsUi : WindowMediatorSubscriberBase
     private readonly IpcProvider _ipcProvider;
     private readonly CacheMonitor _cacheMonitor;
     private readonly DalamudUtilService _dalamudUtilService;
-    private readonly MareConfigService _configService;
+    private readonly UmbraConfigService _configService;
     private readonly ConcurrentDictionary<GameObjectHandler, ConcurrentDictionary<string, FileDownloadStatus>> _currentDownloads = new();
     private readonly FileCompactor _fileCompactor;
     private readonly FileUploadManager _fileTransferManager;
@@ -148,7 +148,7 @@ public class SettingsUi : WindowMediatorSubscriberBase
     ];
 
     public SettingsUi(ILogger<SettingsUi> logger,
-        UiSharedService uiShared, MareConfigService configService,
+        UiSharedService uiShared, UmbraConfigService configService,
         PairManager pairManager, GuiHookService guiHookService,
         ServerConfigurationManager serverConfigurationManager,
         PlayerPerformanceConfigService playerPerformanceConfigService,

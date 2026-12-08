@@ -14,7 +14,7 @@ namespace UmbraSync.Services;
 public sealed class PenumbraPrecacheService : DisposableMediatorSubscriberBase, IHostedService
 {
     private readonly IpcManager _ipcManager;
-    private readonly MareConfigService _configService;
+    private readonly UmbraConfigService _configService;
     private readonly FileCacheManager _fileCacheManager;
     private readonly FileUploadManager _fileUploadManager;
     private readonly CancellationTokenSource _cts = new();
@@ -37,7 +37,7 @@ public sealed class PenumbraPrecacheService : DisposableMediatorSubscriberBase, 
     public PenumbraPrecacheService(ILogger<PenumbraPrecacheService> logger,
         MareMediator mediator,
         IpcManager ipcManager,
-        MareConfigService configService,
+        UmbraConfigService configService,
         FileCacheManager fileCacheManager,
         FileUploadManager fileUploadManager) : base(logger, mediator)
     {

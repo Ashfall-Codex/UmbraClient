@@ -13,7 +13,7 @@ public static class DalamudLoggingProviderExtensions
         builder.ClearProviders();
 
         builder.Services.TryAddEnumerable(ServiceDescriptor.Singleton<ILoggerProvider, DalamudLoggingProvider>
-            (b => new DalamudLoggingProvider(b.GetRequiredService<MareConfigService>(), pluginLog)));
+            (b => new DalamudLoggingProvider(b.GetRequiredService<UmbraConfigService>(), pluginLog)));
 
         return builder;
     }

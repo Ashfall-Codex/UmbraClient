@@ -26,7 +26,7 @@ public sealed class TypingIndicatorOverlay : WindowMediatorSubscriberBase
     private static readonly TimeSpan TypingDisplayFade = TypingDisplayTime;
 
     private readonly ILogger<TypingIndicatorOverlay> _typedLogger;
-    private readonly MareConfigService _configService;
+    private readonly UmbraConfigService _configService;
     private readonly IGameGui _gameGui;
     private readonly ITextureProvider _textureProvider;
     private readonly IClientState _clientState;
@@ -38,7 +38,7 @@ public sealed class TypingIndicatorOverlay : WindowMediatorSubscriberBase
     private readonly ApiController _apiController;
 
     public TypingIndicatorOverlay(ILogger<TypingIndicatorOverlay> logger, MareMediator mediator, PerformanceCollectorService performanceCollectorService,
-        MareConfigService configService, IGameGui gameGui, ITextureProvider textureProvider, IClientState clientState,
+        UmbraConfigService configService, IGameGui gameGui, ITextureProvider textureProvider, IClientState clientState,
         IPartyList partyList, IObjectTable objectTable, DalamudUtilService dalamudUtil, PairManager pairManager,
         TypingIndicatorStateService typingStateService, ApiController apiController)
         : base(logger, mediator, nameof(TypingIndicatorOverlay), performanceCollectorService)

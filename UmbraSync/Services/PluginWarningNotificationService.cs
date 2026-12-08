@@ -16,11 +16,11 @@ public class PluginWarningNotificationService
 {
     private readonly ConcurrentDictionary<UserData, OptionalPluginWarning> _cachedOptionalPluginWarnings = new(UserDataComparer.Instance);
     private readonly IpcManager _ipcManager;
-    private readonly MareConfigService _mareConfigService;
+    private readonly UmbraConfigService _mareConfigService;
     private readonly MareMediator _mediator;
     private readonly NotificationTracker _notificationTracker;
 
-    public PluginWarningNotificationService(MareConfigService mareConfigService, IpcManager ipcManager, MareMediator mediator,
+    public PluginWarningNotificationService(UmbraConfigService mareConfigService, IpcManager ipcManager, MareMediator mediator,
         NotificationTracker notificationTracker)
     {
         _mareConfigService = mareConfigService;

@@ -22,7 +22,7 @@ public class Pair : DisposableMediatorSubscriberBase
     private readonly PairHandlerFactory _cachedPlayerFactory;
     private readonly SemaphoreSlim _creationSemaphore = new(1);
     private readonly ILogger<Pair> _logger;
-    private readonly MareConfigService _mareConfig;
+    private readonly UmbraConfigService _mareConfig;
     private readonly ServerConfigurationManager _serverConfigurationManager;
     private readonly PairStateCache _pairStateCache;
     private CancellationTokenSource _applicationCts = new();
@@ -40,7 +40,7 @@ public class Pair : DisposableMediatorSubscriberBase
     private object? _lastForcedApplyHandler;
 
     public Pair(ILogger<Pair> logger, UserData userData, PairHandlerFactory cachedPlayerFactory,
-        MareMediator mediator, MareConfigService mareConfig, ServerConfigurationManager serverConfigurationManager,
+        MareMediator mediator, UmbraConfigService mareConfig, ServerConfigurationManager serverConfigurationManager,
         PairStateCache pairStateCache)
         : base(logger, mediator)
     {

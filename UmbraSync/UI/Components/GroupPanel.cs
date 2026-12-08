@@ -34,7 +34,7 @@ internal sealed class GroupPanel
     private readonly ServerConfigurationManager _serverConfigurationManager;
     private readonly CharaDataManager _charaDataManager;
     private readonly AutoDetectRequestService? _autoDetectRequestService;
-    private readonly MareConfigService _mareConfig;
+    private readonly UmbraConfigService _mareConfig;
     private readonly Dictionary<string, bool> _showGidForEntry = new(StringComparer.Ordinal);
     private readonly UidDisplayHandler _uidDisplayHandler;
     private readonly UiSharedService _uiShared;
@@ -104,7 +104,7 @@ internal sealed class GroupPanel
     public GroupPanel(ILogger logger, CompactUi mainUi, UiSharedService uiShared, PairManager pairManager,
         UidDisplayHandler uidDisplayHandler, ServerConfigurationManager serverConfigurationManager,
         CharaDataManager charaDataManager, AutoDetectRequestService? autoDetectRequestService,
-        MareConfigService mareConfig, SyncshellConfigService syncshellConfig, SlotService slotService,
+        UmbraConfigService mareConfig, SyncshellConfigService syncshellConfig, SlotService slotService,
         UmbraProfileManager profileManager)
     {
         _profileManager = profileManager;

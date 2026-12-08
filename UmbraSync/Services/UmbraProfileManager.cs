@@ -24,7 +24,7 @@ public sealed class UmbraProfileManager : MediatorSubscriberBase, IDisposable
     private const string PauseRefusalDescription = "Due to the pause status you cannot access this users profile.";
     private readonly ApiController _apiController;
     private readonly DalamudUtilService _dalamudUtil;
-    private readonly MareConfigService _mareConfigService;
+    private readonly UmbraConfigService _mareConfigService;
     private readonly RpConfigService _rpConfigService;
     private readonly PairManager _pairManager;
     private readonly ServerConfigurationManager _serverConfigurationManager;
@@ -64,7 +64,7 @@ public sealed class UmbraProfileManager : MediatorSubscriberBase, IDisposable
 
     public string? CurrentUid => _apiController.IsConnected ? _apiController.UID : null;
 
-    public UmbraProfileManager(ILogger<UmbraProfileManager> logger, MareConfigService mareConfigService,
+    public UmbraProfileManager(ILogger<UmbraProfileManager> logger, UmbraConfigService mareConfigService,
         RpConfigService rpConfigService, MareMediator mediator, ApiController apiController,
         PairManager pairManager, DalamudUtilService dalamudUtil, ServerConfigurationManager serverConfigurationManager,
         ProfileImageTextureCache profileTextures, IDalamudPluginInterface pluginInterface, IModuleRegistry moduleRegistry) : base(logger, mediator)

@@ -34,12 +34,12 @@ public sealed class PairRequestToastUi : WindowMediatorSubscriberBase
     private readonly NearbyPendingService _nearbyPending;
     private readonly NearbyDiscoveryService _nearbyDiscoveryService;
     private readonly NotificationTracker _notificationTracker;
-    private readonly MareConfigService _configService;
+    private readonly UmbraConfigService _configService;
 
     public PairRequestToastUi(ILogger<PairRequestToastUi> logger, MareMediator mediator,
         PerformanceCollectorService performanceCollectorService,
         DalamudUtilService dalamudUtilService, ApiController apiController, NearbyPendingService nearbyPending,
-        NearbyDiscoveryService nearbyDiscoveryService, NotificationTracker notificationTracker, MareConfigService configService)
+        NearbyDiscoveryService nearbyDiscoveryService, NotificationTracker notificationTracker, UmbraConfigService configService)
         : base(logger, mediator, "UmbraSync Pair Requests Toasts", performanceCollectorService)
     {
         _dalamudUtilService = dalamudUtilService;

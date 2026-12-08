@@ -14,12 +14,12 @@ public sealed class UiService : DisposableMediatorSubscriberBase
     private readonly IUiBuilder _uiBuilder;
     private readonly FileDialogManager _fileDialogManager;
     private readonly ILogger<UiService> _logger;
-    private readonly MareConfigService _mareConfigService;
+    private readonly UmbraConfigService _mareConfigService;
     private readonly IWindowSystem _windowSystem;
     private readonly BackdropBlur _backdropBlur;
 
     public UiService(ILogger<UiService> logger, IUiBuilder uiBuilder,
-        MareConfigService mareConfigService, IWindowSystem windowSystem,
+        UmbraConfigService mareConfigService, IWindowSystem windowSystem,
         IEnumerable<WindowMediatorSubscriberBase> windows,
         UiFactory uiFactory, FileDialogManager fileDialogManager, BackdropBlur backdropBlur,
         MareMediator mareMediator) : base(logger, mareMediator)

@@ -26,7 +26,7 @@ public sealed partial class PairHandler : DisposableMediatorSubscriberBase, IPai
 {
     private sealed record CombatData(Guid ApplicationId, CharacterData CharacterData, bool Forced);
 
-    private readonly MareConfigService _configService;
+    private readonly UmbraConfigService _configService;
     private readonly DalamudUtilService _dalamudUtil;
     private readonly FileDownloadManager _downloadManager;
     private readonly GameObjectHandlerFactory _gameObjectHandlerFactory;
@@ -88,7 +88,7 @@ public sealed partial class PairHandler : DisposableMediatorSubscriberBase, IPai
         DalamudUtilService dalamudUtil, IHostApplicationLifetime lifetime,
         FileCacheManager fileDbManager, MareMediator mediator,
         PlayerPerformanceService playerPerformanceService,
-        MareConfigService configService, VisibilityService visibilityService,
+        UmbraConfigService configService, VisibilityService visibilityService,
         ApplicationSemaphoreService applicationSemaphoreService, ServerConfigurationManager serverConfigurationManager,
         PairRedrawCoordinator pairRedrawCoordinator, CompressedAlternateManager compressedAlternateManager,
         PlayerPerformanceConfigService playerPerformanceConfigService, CacheLeaseRegistry cacheLeases) : base(logger, mediator)

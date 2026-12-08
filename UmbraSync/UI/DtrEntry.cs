@@ -35,7 +35,7 @@ public sealed class DtrEntry : IDisposable, IHostedService
 
     private readonly ApiController _apiController;
     private readonly CancellationTokenSource _cancellationTokenSource = new();
-    private readonly MareConfigService _configService;
+    private readonly UmbraConfigService _configService;
     private readonly IDtrBar _dtrBar;
     private readonly Lazy<IDtrBarEntry> _entry;
     private readonly ILogger<DtrEntry> _logger;
@@ -48,7 +48,7 @@ public sealed class DtrEntry : IDisposable, IHostedService
     private string? _tooltip;
     private Colors _colors;
 
-    public DtrEntry(ILogger<DtrEntry> logger, IDtrBar dtrBar, MareConfigService configService, MareMediator mareMediator, PairManager pairManager, ApiController apiController, SlotService slotService, NearbyPendingService? nearbyPendingService = null)
+    public DtrEntry(ILogger<DtrEntry> logger, IDtrBar dtrBar, UmbraConfigService configService, MareMediator mareMediator, PairManager pairManager, ApiController apiController, SlotService slotService, NearbyPendingService? nearbyPendingService = null)
     {
         _logger = logger;
         _dtrBar = dtrBar;

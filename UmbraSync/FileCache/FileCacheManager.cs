@@ -22,7 +22,7 @@ public sealed class FileCacheManager : DisposableMediatorSubscriberBase, IHosted
     public const string SubstPath = "subst";
     public string CacheFolder => _configService.Current.CacheFolder;
     public string SubstFolder => CacheFolder.IsNullOrEmpty() ? string.Empty : CacheFolder.ToLowerInvariant().TrimEnd('\\') + "\\" + SubstPath;
-    private readonly MareConfigService _configService;
+    private readonly UmbraConfigService _configService;
     private readonly MareMediator _mareMediator;
     private readonly string _csvPath;
     private readonly ConcurrentDictionary<string, List<FileCacheEntity>> _fileCaches = new(StringComparer.Ordinal);
@@ -35,7 +35,7 @@ public sealed class FileCacheManager : DisposableMediatorSubscriberBase, IHosted
     private readonly DateTime _startupUtc = DateTime.UtcNow;
     private bool _hasCheckedPenumbraOnLogin;
 
-    public FileCacheManager(ILogger<FileCacheManager> logger, IpcManager ipcManager, MareConfigService configService, MareMediator mareMediator,
+    public FileCacheManager(ILogger<FileCacheManager> logger, IpcManager ipcManager, UmbraConfigService configService, MareMediator mareMediator,
         CacheLeaseRegistry cacheLeases)
         : base(logger, mareMediator)
     {

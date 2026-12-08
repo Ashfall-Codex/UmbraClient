@@ -7,7 +7,7 @@ using UmbraSync.UI;
 namespace UmbraSync.MareConfiguration.Configurations;
 
 [Serializable]
-public class MareConfig : IMareConfiguration
+public class UmbraConfig : IMareConfiguration
 {
     public int ExpectedTOSVersion = 2;
     public int AcceptedTOSVersion { get; set; }

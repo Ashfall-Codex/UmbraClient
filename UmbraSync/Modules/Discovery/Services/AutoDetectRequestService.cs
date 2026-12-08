@@ -20,7 +20,7 @@ public class AutoDetectRequestService : IMediatorSubscriber
     private readonly ILogger<AutoDetectRequestService> _logger;
     private readonly DiscoveryConfigProvider _configProvider;
     private readonly DiscoveryApiClient _client;
-    private readonly MareConfigService _configService;
+    private readonly UmbraConfigService _configService;
     private readonly DalamudUtilService _dalamud;
     private readonly MareMediator _mediator;
     private readonly NotificationTracker _notificationTracker;
@@ -36,7 +36,7 @@ public class AutoDetectRequestService : IMediatorSubscriber
     private readonly Lazy<PairManager> _pairManager;
     private readonly Lazy<NearbyDiscoveryService> _discoveryService;
 
-    public AutoDetectRequestService(ILogger<AutoDetectRequestService> logger, DiscoveryConfigProvider configProvider, DiscoveryApiClient client, MareConfigService configService, MareMediator mediator, DalamudUtilService dalamudUtilService, IServiceProvider serviceProvider, NotificationTracker notificationTracker)
+    public AutoDetectRequestService(ILogger<AutoDetectRequestService> logger, DiscoveryConfigProvider configProvider, DiscoveryApiClient client, UmbraConfigService configService, MareMediator mediator, DalamudUtilService dalamudUtilService, IServiceProvider serviceProvider, NotificationTracker notificationTracker)
     {
         _logger = logger;
         _configProvider = configProvider;

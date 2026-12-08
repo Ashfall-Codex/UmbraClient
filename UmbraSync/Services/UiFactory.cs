@@ -26,7 +26,7 @@ public class UiFactory(
     DalamudUtilService dalamudUtilService,
     FileDialogManager fileDialogManager,
     IpcManager ipcManager,
-    MareConfigService mareConfigService,
+    UmbraConfigService mareConfigService,
     SyncshellDiscoveryService? syncshellDiscoveryService = null,
     RpJournalService? rpJournalService = null)
 {

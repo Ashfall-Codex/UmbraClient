@@ -25,7 +25,7 @@ public class HubFactory : MediatorSubscriberBase
     private readonly ServerConfigurationManager _serverConfigurationManager;
     private readonly TokenProvider _tokenProvider;
     private readonly NotificationTracker _notificationTracker;
-    private readonly MareConfigService _configService;
+    private readonly UmbraConfigService _configService;
     private HubConnection? _instance;
     private string _cachedConfigFor = string.Empty;
     private HubConnectionConfig? _cachedConfig;
@@ -36,7 +36,7 @@ public class HubFactory : MediatorSubscriberBase
     public HubFactory(ILogger<HubFactory> logger, MareMediator mediator,
         ServerConfigurationManager serverConfigurationManager,
         TokenProvider tokenProvider, ILoggerProvider pluginLog, NotificationTracker notificationTracker,
-        MareConfigService configService, NetworkDiagnosticService networkDiagnostic) : base(logger, mediator)
+        UmbraConfigService configService, NetworkDiagnosticService networkDiagnostic) : base(logger, mediator)
     {
         _serverConfigurationManager = serverConfigurationManager;
         _tokenProvider = tokenProvider;

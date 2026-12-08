@@ -35,7 +35,7 @@ public sealed class PairManager : DisposableMediatorSubscriberBase
     private static readonly TimeSpan OfflineBurstWindow = TimeSpan.FromSeconds(1);
     private const int OfflineBurstThreshold = 5;
     private DateTime _burstSuppressUntil = DateTime.MinValue;
-    private readonly MareConfigService _configurationService;
+    private readonly UmbraConfigService _configurationService;
     private readonly IContextMenu _dalamudContextMenu;
     private readonly NearbyDiscoveryService? _nearbyDiscoveryService;
     private readonly AutoDetectRequestService? _autoDetectRequestService;
@@ -58,7 +58,7 @@ public sealed class PairManager : DisposableMediatorSubscriberBase
     private bool _groupReapplyProcessing;
 
     public PairManager(ILogger<PairManager> logger, PairFactory pairFactory,
-                MareConfigService configurationService, MareMediator mediator,
+                UmbraConfigService configurationService, MareMediator mediator,
                 IContextMenu dalamudContextMenu, DalamudUtilService dalamudUtilService,
                 IServiceProvider serviceProvider,
                 NearbyDiscoveryService? nearbyDiscoveryService = null,

@@ -33,7 +33,7 @@ public sealed partial class ApiController : DisposableMediatorSubscriberBase, IM
 
     private readonly DalamudUtilService _dalamudUtil;
     private readonly HubFactory _hubFactory;
-    private readonly MareConfigService _configService;
+    private readonly UmbraConfigService _configService;
     private readonly PairManager _pairManager;
     private readonly ServerConfigurationManager _serverManager;
     private readonly TokenProvider _tokenProvider;
@@ -53,7 +53,7 @@ public sealed partial class ApiController : DisposableMediatorSubscriberBase, IM
 
     public ApiController(ILogger<ApiController> logger, HubFactory hubFactory, DalamudUtilService dalamudUtil,
         PairManager pairManager, ServerConfigurationManager serverManager, MareMediator mediator,
-        TokenProvider tokenProvider, NotificationTracker notificationTracker, MareConfigService configService,
+        TokenProvider tokenProvider, NotificationTracker notificationTracker, UmbraConfigService configService,
         PauseCoordinator pauseCoordinator, IModuleRegistry moduleRegistry) : base(logger, mediator)
     {
         _modules = moduleRegistry;

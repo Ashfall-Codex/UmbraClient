@@ -29,7 +29,7 @@ public class StandaloneProfileUi : WindowMediatorSubscriberBase
 {
     private readonly UmbraProfileManager _umbraProfileManager;
     private readonly ServerConfigurationManager _serverManager;
-    private readonly MareConfigService _configService;
+    private readonly UmbraConfigService _configService;
     private readonly ApiController _apiController;
     private readonly UiSharedService _uiSharedService;
     private readonly IpcManager _ipcManager;
@@ -59,7 +59,7 @@ public class StandaloneProfileUi : WindowMediatorSubscriberBase
     }
 
     public StandaloneProfileUi(ILogger<StandaloneProfileUi> logger, MareMediator mediator, UiSharedService uiBuilder,
-        ServerConfigurationManager serverManager, MareConfigService configService, UmbraProfileManager umbraProfileManager, ApiController apiController, Pair pair,
+        ServerConfigurationManager serverManager, UmbraConfigService configService, UmbraProfileManager umbraProfileManager, ApiController apiController, Pair pair,
         PerformanceCollectorService performanceCollector, IpcManager ipcManager, DalamudUtilService dalamudUtil,
         RpJournalService? rpJournal = null)
         : base(logger, mediator, string.Format(System.Globalization.CultureInfo.CurrentCulture, Loc.Get("StandaloneProfile.WindowTitle"), pair.UserData.AliasOrUID) + "###UmbraSyncStandaloneProfileUI" + pair.UserData.AliasOrUID, performanceCollector)

@@ -16,7 +16,7 @@ namespace UmbraSync.Modules.Rp.Services;
 public class ChatEmoteHighlightService : DisposableMediatorSubscriberBase, IRuntimeScopedService
 {
     private readonly IChatGui _chatGui;
-    private readonly MareConfigService _configService;
+    private readonly UmbraConfigService _configService;
     private readonly IDalamudPluginInterface _pluginInterface;
 
 
@@ -28,7 +28,7 @@ public class ChatEmoteHighlightService : DisposableMediatorSubscriberBase, IRunt
     public const ushort QuotesColorKey = 1;
 
     public ChatEmoteHighlightService(ILogger<ChatEmoteHighlightService> logger, MareMediator mediator,
-        IChatGui chatGui, MareConfigService configService, IDalamudPluginInterface pluginInterface)
+        IChatGui chatGui, UmbraConfigService configService, IDalamudPluginInterface pluginInterface)
         : base(logger, mediator)
     {
         _chatGui = chatGui;

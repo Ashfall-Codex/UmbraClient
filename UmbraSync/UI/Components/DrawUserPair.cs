@@ -24,7 +24,7 @@ public class DrawUserPair : DrawPairBase
     private readonly SelectGroupForPairUi _selectGroupForPairUi;
     private readonly CharaDataManager _charaDataManager;
     private readonly ServerConfigurationManager _serverConfigurationManager;
-    private readonly MareConfigService _mareConfig;
+    private readonly UmbraConfigService _mareConfig;
 
     public void UpdateData()
     {
@@ -34,7 +34,7 @@ public class DrawUserPair : DrawPairBase
     public DrawUserPair(string id, Pair entry, UidDisplayHandler displayHandler, ApiController apiController,
         MareMediator mareMediator, SelectGroupForPairUi selectGroupForPairUi,
         UiSharedService uiSharedService, CharaDataManager charaDataManager,
-        ServerConfigurationManager serverConfigurationManager, MareConfigService mareConfig)
+        ServerConfigurationManager serverConfigurationManager, UmbraConfigService mareConfig)
         : base(id, entry, apiController, displayHandler, uiSharedService)
     {
         if (_pair.UserPair == null) throw new ArgumentException("Pair must be UserPair", nameof(entry));

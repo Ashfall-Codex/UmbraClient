@@ -21,7 +21,7 @@ public class NotificationService : DisposableMediatorSubscriberBase, IHostedServ
     private readonly DalamudUtilService _dalamudUtilService;
     private readonly INotificationManager _notificationManager;
     private readonly IChatGui _chatGui;
-    private readonly MareConfigService _configurationService;
+    private readonly UmbraConfigService _configurationService;
     private readonly Services.Notification.NotificationTracker _notificationTracker;
     private readonly PlayerData.Pairs.PairManager _pairManager;
     private readonly IDalamudPluginInterface _pluginInterface;
@@ -29,7 +29,7 @@ public class NotificationService : DisposableMediatorSubscriberBase, IHostedServ
     public NotificationService(ILogger<NotificationService> logger, MareMediator mediator,
         DalamudUtilService dalamudUtilService,
         INotificationManager notificationManager,
-        IChatGui chatGui, MareConfigService configurationService,
+        IChatGui chatGui, UmbraConfigService configurationService,
         Services.Notification.NotificationTracker notificationTracker,
         PlayerData.Pairs.PairManager pairManager,
         IDalamudPluginInterface pluginInterface) : base(logger, mediator)

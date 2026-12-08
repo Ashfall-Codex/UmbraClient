@@ -11,10 +11,10 @@ public sealed class DalamudLoggingProvider : ILoggerProvider
     private readonly ConcurrentDictionary<string, DalamudLogger> _loggers =
         new(StringComparer.OrdinalIgnoreCase);
 
-    private readonly MareConfigService _mareConfigService;
+    private readonly UmbraConfigService _mareConfigService;
     private readonly IPluginLog _pluginLog;
 
-    public DalamudLoggingProvider(MareConfigService mareConfigService, IPluginLog pluginLog)
+    public DalamudLoggingProvider(UmbraConfigService mareConfigService, IPluginLog pluginLog)
     {
         _mareConfigService = mareConfigService;
         _pluginLog = pluginLog;

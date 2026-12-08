@@ -16,7 +16,7 @@ namespace UmbraSync.Modules.Rp.Services;
 public class ChatProximityBlendService : DisposableMediatorSubscriberBase, IRuntimeScopedService
 {
     private readonly IChatGui _chatGui;
-    private readonly MareConfigService _configService;
+    private readonly UmbraConfigService _configService;
     private readonly IDalamudPluginInterface _pluginInterface;
     private readonly DalamudUtilService _dalamudUtil;
     private readonly IObjectTable _objectTable;
@@ -45,7 +45,7 @@ public class ChatProximityBlendService : DisposableMediatorSubscriberBase, IRunt
         ILogger<ChatProximityBlendService> logger,
         MareMediator mediator,
         IChatGui chatGui,
-        MareConfigService configService,
+        UmbraConfigService configService,
         IDalamudPluginInterface pluginInterface,
         DalamudUtilService dalamudUtil,
         IObjectTable objectTable)

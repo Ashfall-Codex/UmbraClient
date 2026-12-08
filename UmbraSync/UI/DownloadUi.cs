@@ -18,7 +18,7 @@ namespace UmbraSync.UI;
 
 public class DownloadUi : WindowMediatorSubscriberBase
 {
-    private readonly MareConfigService _configService;
+    private readonly UmbraConfigService _configService;
     private readonly ConcurrentDictionary<GameObjectHandler, ConcurrentDictionary<string, FileDownloadStatus>> _currentDownloads = new();
     private readonly DalamudUtilService _dalamudUtilService;
     private readonly FileUploadManager _fileTransferManager;
@@ -26,7 +26,7 @@ public class DownloadUi : WindowMediatorSubscriberBase
     private readonly UiSharedService _uiShared;
     private readonly ConcurrentDictionary<GameObjectHandler, bool> _uploadingPlayers = new();
 
-    public DownloadUi(ILogger<DownloadUi> logger, DalamudUtilService dalamudUtilService, MareConfigService configService,
+    public DownloadUi(ILogger<DownloadUi> logger, DalamudUtilService dalamudUtilService, UmbraConfigService configService,
         FileUploadManager fileTransferManager,
         MareMediator mediator, UiSharedService uiShared, PerformanceCollectorService performanceCollectorService,
         HousingShareManager? housingShareManager = null)
