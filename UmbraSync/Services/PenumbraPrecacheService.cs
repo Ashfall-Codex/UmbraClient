@@ -419,7 +419,7 @@ public sealed class PenumbraPrecacheService : DisposableMediatorSubscriberBase, 
 
     private IEnumerable<string> EnumerateEligibleFiles(string root)
     {
-        IEnumerable<string> GetAllFilesSafe(string dir)
+        static IEnumerable<string> GetAllFilesSafe(string dir)
         {
             IEnumerable<string> files;
             try

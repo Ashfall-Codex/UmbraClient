@@ -297,3 +297,7 @@ dotnet_diagnostic.S6667.severity = suggestion                                   
 dotnet_diagnostic.MA0011.severity = suggestion                                      # IFormatProvider missing
 dotnet_diagnostic.MA0160.severity = none                                            # UseRegexSourceGenerator
 dotnet_diagnostic.MA0106.severity = none
+dotnet_diagnostic.S6640.severity = none                                             # Code unsafe - requis par FFXIVClientStructs
+dotnet_diagnostic.S4790.severity = none                                             # SHA-1 - empreinte de contenu, pas un usage cryptographique
+dotnet_diagnostic.S8949.severity = suggestion                                       # CancellationToken non propagé - à traiter dans une passe dédiée
+dotnet_diagnostic.S8969.severity = suggestion                                       # Opérateur ! superflu - à traiter dans une passe dédiée

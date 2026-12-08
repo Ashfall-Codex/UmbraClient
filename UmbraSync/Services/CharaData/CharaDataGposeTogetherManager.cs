@@ -217,7 +217,7 @@ public class CharaDataGposeTogetherManager : DisposableMediatorSubscriberBase
         _lobbyCts.Dispose();
         _lobbyCts = new();
         CurrentGPoseLobbyId = string.Empty;
-        foreach (var user in _usersInLobby.ToDictionary())
+        foreach (var user in _usersInLobby.ToDictionary(StringComparer.Ordinal))
         {
             if (revertCharas)
                 _charaDataManager.RevertChara(user.Value.HandledChara);
@@ -259,19 +259,19 @@ public class CharaDataGposeTogetherManager : DisposableMediatorSubscriberBase
         return node.ToJsonString();
     }
 
-    private PoseData CreatePoseDataFromJson(string json, PoseData? fullPoseData = null)
+    private static PoseData CreatePoseDataFromJson(string json, PoseData? fullPoseData = null)
     {
         PoseData output = new();
         output.Bones = new(StringComparer.Ordinal);
         output.MainHand = new(StringComparer.Ordinal);
         output.OffHand = new(StringComparer.Ordinal);
 
-        float getRounded(string number)
+        static float getRounded(string number)
         {
             return float.Round(float.Parse(number, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture), 5);
         }
 
-        BoneData createBoneData(JsonNode boneJson)
+        static BoneData createBoneData(JsonNode boneJson)
         {
             BoneData outputBoneData = new();
             outputBoneData.Exists = true;

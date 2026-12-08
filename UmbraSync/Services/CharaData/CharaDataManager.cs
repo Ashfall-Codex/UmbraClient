@@ -623,8 +623,8 @@ public sealed class CharaDataManager : DisposableMediatorSubscriberBase
     private void DistributeMetaInfo()
     {
         _distributionSemaphore.Wait();
-        _nearbyManager.UpdateSharedData(_metaInfoCache.ToDictionary());
-        _characterHandler.UpdateHandledData(_metaInfoCache.ToDictionary());
+        _nearbyManager.UpdateSharedData(_metaInfoCache.ToDictionary(StringComparer.Ordinal));
+        _characterHandler.UpdateHandledData(_metaInfoCache.ToDictionary(StringComparer.Ordinal));
         _distributionSemaphore.Release();
     }
 
