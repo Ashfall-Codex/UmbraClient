@@ -318,17 +318,13 @@ public sealed class ChangelogUi : WindowMediatorSubscriberBase
     {
         return new List<ChangelogEntry>
         {
-            new(new Version(3, 2, 5, 1202), "3.2.5.1202", new List<ChangelogLine>
+            new(new Version(3, 2, 6, 1208), "3.2.6.1208", new List<ChangelogLine>
             {
-                new("Sécurité : Un partage de meubles reçu en entrant dans une maison ne peut plus écrire de fichier en dehors du dossier de mod créé pour lui. Le serveur contrôle aussi le contenu de chaque partage."),
-                new("Sécurité : Les données reçues des autres joueurs (synchronisation, MCDF, GPose Together, scénarios PNJ, stages) ne peuvent plus désigner un fichier de votre disque ni un partage réseau."),
-                new("Sécurité : Un fichier MCDF malformé ne peut plus saturer la mémoire du jeu à son ouverture."),
-                new("Sécurité : Un fichier de mod qui dépasserait 1850 Mio une fois décompressé est refusé et n'est plus redemandé pendant la session. Si l'un de vos propres fichiers dépasse cette limite, ou 200 Mio une fois compressé, il n'est pas envoyé et une alerte vous l'indique."),
-                new("Sécurité : Votre jeton de connexion est renouvelé automatiquement avant son échéance, sans coupure."),
-                new("Sécurité : Côté serveur, un compte banni ne peut plus faire bannir le personnage d'un autre joueur, une annonce RP ne peut plus afficher la fiche d'un autre joueur, et un joueur ne peut plus prendre la place d'un autre dans l'AutoDetect."),
-                new("Amélioration : La fenêtre de demande d'appairage de l'AutoDetect affiche l'UID du demandeur à côté de son nom."),
-                new("Correction : Si la synchro housing est désactivée avec l'auteur du partage le plus récent d'une maison, le partage suivant est appliqué au lieu de ne rien afficher."),
-                new("Autre : Un partage de meubles publié dans l'ancien format n'est plus appliqué. S'il s'agit du vôtre, publiez-le de nouveau depuis la maison concernée."),
+                new("Nouveauté : Paramètres > Stockage propose de vider le stockage à chaque fermeture du jeu. L'option est désactivée par défaut. Recharger ou mettre à jour le plugin ne vide rien, et le stockage est conservé après un plantage ou une fermeture forcée du jeu."),
+                new("Amélioration : Après le lancement du jeu, les joueurs dont les mods sont déjà dans votre stockage s'affichent sans nouvelle vérification auprès du serveur."),
+                new("Amélioration : Les cases à cocher sont plus lisibles, avec une bordure et un remplissage aux couleurs du thème."),
+                new("Correction : À l'arrivée d'un joueur à portée, son apparence n'est plus appliquée deux fois de suite."),
+                new("Correction : Un joueur dont vous recevez les textures en version compressée n'est plus redessiné entièrement chaque fois qu'il renvoie les mêmes données."),
             }),
         };
     }
