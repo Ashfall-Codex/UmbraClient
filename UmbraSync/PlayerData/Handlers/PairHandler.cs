@@ -546,7 +546,7 @@ public sealed partial class PairHandler : DisposableMediatorSubscriberBase, IPai
                     try
                     {
                         await Task.Delay(applyJitterMs).ConfigureAwait(false);
-                        ReapplyLatestData(appData, cached);
+                        ReapplyLatestData(appData, cached, unlessAlreadyApplying: true);
                     }
                     catch (Exception ex)
                     {
