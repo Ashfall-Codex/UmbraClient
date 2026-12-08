@@ -87,7 +87,7 @@ public class SelectGroupForPairUi
     {
         var hasTagBefore = _tagHandler.HasTag(pair.UserData.UID, name);
         var hasTag = hasTagBefore;
-        if (ImGui.Checkbox(name, ref hasTag))
+        if (ThemedCheckbox.Draw(name, ref hasTag))
         {
             if (hasTag)
             {

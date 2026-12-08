@@ -95,7 +95,7 @@ public sealed class RgpdConsentPanel
         ImGui.Separator();
         ImGuiHelpers.ScaledDummy(4f);
 
-        ImGui.Checkbox(Loc.Get("Rgpd.Consent.Mandatory"), ref _consentMandatory);
+        ThemedCheckbox.Draw(Loc.Get("Rgpd.Consent.Mandatory"), ref _consentMandatory);
         UiSharedService.ColorTextWrapped(Loc.Get("Rgpd.Consent.Mandatory.Detail"), ImGuiColors.DalamudGrey3);
         ImGuiHelpers.ScaledDummy(4f);
 

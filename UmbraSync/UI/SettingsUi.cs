@@ -2109,7 +2109,7 @@ public class SettingsUi : WindowMediatorSubscriberBase
         UiSharedService.BeginSectionCard(Loc.Get("Settings.Storage.Clear.Title"), FontAwesomeIcon.Trash);
         UiSharedService.TextWrapped(Loc.Get("Settings.Storage.ClearIntro"));
         ImGui.Indent();
-        ImGui.Checkbox("##readClearCache", ref _readClearCache);
+        ThemedCheckbox.Draw("##readClearCache", ref _readClearCache);
         ImGui.SameLine();
         UiSharedService.TextWrapped(Loc.Get("Settings.Storage.ClearDisclaimer"));
         if (!_readClearCache)

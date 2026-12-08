@@ -9,6 +9,7 @@ using System.Numerics;
 using System.Text;
 using UmbraSync.API.Dto.McdfShare;
 using UmbraSync.Localization;
+using UmbraSync.UI.Components;
 
 namespace UmbraSync.UI;
 
@@ -566,7 +567,7 @@ public sealed partial class CharaDataHubUi
         UiSharedService.ColorTextWrapped(Loc.Get("CharaDataHub.Mcdf.Export.Help"), ImGuiColors.DalamudGrey, wrapPos);
         ImGuiHelpers.ScaledDummy(3f);
 
-        ImGui.Checkbox("##readExport", ref _readExport);
+        ThemedCheckbox.Draw("##readExport", ref _readExport);
         ImGui.SameLine();
         UiSharedService.TextWrapped(Loc.Get("CharaDataHub.Mcdf.Export.Consent"), wrapPos);
 
