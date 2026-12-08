@@ -1,8 +1,10 @@
-﻿using Dalamud.Utility;
+﻿using Dalamud.Plugin.Services;
+using Dalamud.Utility;
 using K4os.Compression.LZ4.Streams;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using System.Collections.Concurrent;
+using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 using UmbraSync.Interop.Ipc;
@@ -25,6 +27,7 @@ public sealed class FileCacheManager : DisposableMediatorSubscriberBase, IHosted
     private readonly UmbraConfigService _configService;
     private readonly MareMediator _mareMediator;
     private readonly string _csvPath;
+    private readonly string _pendingClearMarkerPath;
     private readonly ConcurrentDictionary<string, List<FileCacheEntity>> _fileCaches = new(StringComparer.Ordinal);
     private readonly SemaphoreSlim _getCachesByPathsSemaphore = new(1, 1);
     private readonly Lock _fileWriteLock = new();
@@ -32,19 +35,24 @@ public sealed class FileCacheManager : DisposableMediatorSubscriberBase, IHosted
     private readonly IpcManager _ipcManager;
     private readonly ILogger<FileCacheManager> _logger;
     private readonly CacheLeaseRegistry _cacheLeases;
+    private readonly IFramework _framework;
+    private static readonly TimeSpan ExitClearBudget = TimeSpan.FromSeconds(15);
+    private static readonly string[] ArtifactExtensions = [".tmp", ".lz4tmp", ".cdntmp", ".blk"];
     private readonly DateTime _startupUtc = DateTime.UtcNow;
     private bool _hasCheckedPenumbraOnLogin;
 
     public FileCacheManager(ILogger<FileCacheManager> logger, IpcManager ipcManager, UmbraConfigService configService, MareMediator mareMediator,
-        CacheLeaseRegistry cacheLeases)
+        CacheLeaseRegistry cacheLeases, IFramework framework)
         : base(logger, mareMediator)
     {
         _logger = logger;
         _ipcManager = ipcManager;
         _cacheLeases = cacheLeases;
+        _framework = framework;
         _configService = configService;
         _mareMediator = mareMediator;
         _csvPath = Path.Combine(configService.ConfigurationDirectory, "FileCache.csv");
+        _pendingClearMarkerPath = Path.Combine(configService.ConfigurationDirectory, "FileCache.clearpending");
 
         Mediator.Subscribe<DalamudLoginMessage>(this, _ => CheckPenumbraAndNotify());
     }
@@ -770,6 +778,26 @@ public sealed class FileCacheManager : DisposableMediatorSubscriberBase, IHosted
             }
         }
 
+        if (HasPendingClear())
+        {
+            if (!_configService.Current.ClearCacheOnGameExit)
+            {
+                RemovePendingClearMarker();
+            }
+            else if (IsOnlyGameInstance())
+            {
+                try
+                {
+                    if (ClearStorage("startup catch-up", budget: null, cancellationToken)) RemovePendingClearMarker();
+                    WriteOutFullCsv();
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "Finishing the local storage clear at startup failed");
+                }
+            }
+        }
+
         _logger.LogInformation("Started FileCacheManager");
         
         _ = Task.Run(() =>
@@ -787,7 +815,6 @@ public sealed class FileCacheManager : DisposableMediatorSubscriberBase, IHosted
         if (string.IsNullOrEmpty(cacheFolder) || !Directory.Exists(cacheFolder))
             return;
 
-        string[] artifactExtensions = [".tmp", ".lz4tmp", ".cdntmp", ".blk"];
         int removedArtifacts = 0;
         int removedZeroByte = 0;
 
@@ -804,7 +831,7 @@ public sealed class FileCacheManager : DisposableMediatorSubscriberBase, IHosted
                         continue;
 
                     var ext = fileInfo.Extension;
-                    if (artifactExtensions.Contains(ext, StringComparer.OrdinalIgnoreCase))
+                    if (ArtifactExtensions.Contains(ext, StringComparer.OrdinalIgnoreCase))
                     {
                         File.Delete(filePath);
                         removedArtifacts++;
@@ -835,7 +862,144 @@ public sealed class FileCacheManager : DisposableMediatorSubscriberBase, IHosted
 
     public Task StopAsync(CancellationToken cancellationToken)
     {
+        if (_configService.Current.ClearCacheOnGameExit && _framework.IsFrameworkUnloading && IsOnlyGameInstance())
+        {
+            try
+            {
+                WritePendingClearMarker();
+                if (ClearStorage("game exit", ExitClearBudget, cancellationToken)) RemovePendingClearMarker();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Clearing local storage on game exit failed");
+            }
+        }
+
         WriteOutFullCsv();
         return Task.CompletedTask;
+    }
+
+    private bool HasPendingClear()
+    {
+        try
+        {
+            return File.Exists(_pendingClearMarkerPath);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not read the pending clear marker");
+            return false;
+        }
+    }
+
+    private void WritePendingClearMarker()
+    {
+        try
+        {
+            File.WriteAllText(_pendingClearMarkerPath, string.Empty);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not write the pending clear marker");
+        }
+    }
+
+    private void RemovePendingClearMarker()
+    {
+        try
+        {
+            File.Delete(_pendingClearMarkerPath);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not remove the pending clear marker");
+        }
+    }
+
+    private bool IsOnlyGameInstance()
+    {
+        try
+        {
+            using Process current = Process.GetCurrentProcess();
+            Process[] instances = Process.GetProcessesByName(current.ProcessName);
+            int count = instances.Length;
+            foreach (Process instance in instances) instance.Dispose();
+
+            if (count > 1)
+                _logger.LogInformation("Local storage clear skipped: {count} game instances are running", count);
+            return count <= 1;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Could not count game instances, assuming a single one");
+            return true;
+        }
+    }
+
+    private bool ClearStorage(string reason, TimeSpan? budget, CancellationToken cancellationToken)
+    {
+        string cacheFolder = _configService.Current.CacheFolder;
+        if (string.IsNullOrEmpty(cacheFolder) || !Directory.Exists(cacheFolder)) return true;
+
+        Stopwatch elapsed = Stopwatch.StartNew();
+        HashSet<string> deletedPaths = new(StringComparer.OrdinalIgnoreCase);
+        long freedBytes = 0;
+        bool complete = true;
+
+        foreach (string folder in new[] { cacheFolder, SubstFolder })
+        {
+            if (!complete || !Directory.Exists(folder)) continue;
+
+            foreach (string filePath in Directory.EnumerateFiles(folder, "*", SearchOption.TopDirectoryOnly))
+            {
+                if (cancellationToken.IsCancellationRequested || (budget.HasValue && elapsed.Elapsed > budget.Value))
+                {
+                    complete = false;
+                    break;
+                }
+
+                if (!IsStorageFile(filePath)) continue;
+
+                try
+                {
+                    long size = new FileInfo(filePath).Length;
+                    File.Delete(filePath);
+                    deletedPaths.Add(NormalizeFullPath(filePath));
+                    freedBytes += size;
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogDebug(ex, "Cache file could not be deleted, skipped");
+                }
+            }
+        }
+
+        int removedEntries = 0;
+        foreach (FileCacheEntity entry in GetAllFileCaches())
+        {
+            if (!entry.IsCacheEntry && !entry.IsSubstEntry) continue;
+            if (!deletedPaths.Contains(NormalizeFullPath(ReplacePathPrefixes(entry).ResolvedFilepath))) continue;
+
+            RemoveHashedFile(entry.Hash, entry.PrefixedFilePath);
+            removedEntries++;
+        }
+
+        _logger.LogInformation("Local storage cleared ({reason}): {count} file(s), {size} bytes freed, {entries} index entries removed, complete: {complete}, {elapsed} ms",
+            reason, deletedPaths.Count, freedBytes, removedEntries, complete, elapsed.ElapsedMilliseconds);
+        return complete;
+    }
+
+    private static bool IsStorageFile(string filePath)
+    {
+        ReadOnlySpan<char> fileName = Path.GetFileName(filePath.AsSpan());
+        if (FileHash.IsAcceptedFileName(fileName)) return true;
+
+        ReadOnlySpan<char> extension = Path.GetExtension(fileName);
+        foreach (string artifact in ArtifactExtensions)
+        {
+            if (extension.Equals(artifact, StringComparison.OrdinalIgnoreCase)) return true;
+        }
+
+        return false;
     }
 }

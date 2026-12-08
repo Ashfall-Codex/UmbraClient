@@ -13,6 +13,7 @@ public class UmbraConfig : IMareConfiguration
     public int AcceptedTOSVersion { get; set; }
     public bool AcceptedAgreement { get; set; }
     public string CacheFolder { get; set; } = string.Empty;
+    public bool ClearCacheOnGameExit { get; set; }
     public bool DisableOptionalPluginWarnings { get; set; }
     public bool ShareRpProfileWithPlugins { get; set; }
     public bool EnableDtrEntry { get; set; } = true;

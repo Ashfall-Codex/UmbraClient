@@ -2127,6 +2127,18 @@ public class SettingsUi : WindowMediatorSubscriberBase
             ImGui.EndDisabled();
         ImGui.Unindent();
 
+        ImGuiHelpers.ScaledDummy(4f);
+        bool clearOnExit = _configService.Current.ClearCacheOnGameExit;
+        using (ImRaii.Disabled(!clearOnExit && !_readClearCache))
+        {
+            if (ToggleSwitch.Draw(Loc.Get("Settings.Storage.ClearOnExit.Enable") + "##clearCacheOnExit", ref clearOnExit))
+            {
+                _configService.Current.ClearCacheOnGameExit = clearOnExit;
+                _configService.Save();
+            }
+        }
+        _uiShared.DrawHelpText(Loc.Get("Settings.Storage.ClearOnExit.Enable.Help"));
+
         UiSharedService.BeginSectionCard(Loc.Get("CharaDataHub.Mcdf.Local.Title"), FontAwesomeIcon.FolderOpen);
 
         UiSharedService.TextWrapped(Loc.Get("Settings.Storage.McdfFolderDesc"));

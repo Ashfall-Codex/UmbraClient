@@ -5532,6 +5532,12 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
   <data name="Settings.Storage.ClearTooltip" xml:space="preserve">
     <value>Deletes every file received from other players. They will be downloaded again as you meet them.&#xD;&#xA;Useful when an appearance stays incomplete or corrupted while everything else works: a file that went bad on your disk is removed in the process.&#xD;&#xA;Expect a few minutes of re-downloading and some load on your connection.</value>
   </data>
+  <data name="Settings.Storage.ClearOnExit.Enable" xml:space="preserve">
+    <value>Clear storage every time the game closes</value>
+  </data>
+  <data name="Settings.Storage.ClearOnExit.Enable.Help" xml:space="preserve">
+    <value>Deletes the files received from other players each time you quit the game. Everything is downloaded again in the next session, which puts load on the CDN and your connection.&#xD;&#xA;Reloading or updating the plugin clears nothing. If clearing runs out of time, it finishes on the next launch, before connecting. After a crash or a forced quit, the storage is kept.&#xD;&#xA;To turn it on, accept the warning above first.</value>
+  </data>
   <data name="Settings.Storage.ClearedTitle" xml:space="preserve">
     <value>Local storage</value>
   </data>

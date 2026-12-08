@@ -82,6 +82,7 @@ public static class SettingsCatalog
         new(Storage, "Settings.Storage.Compactor.Enable"),
         new(Storage, "Settings.Storage.Validation.Title"),
         new(Storage, "Settings.Storage.Clear.Title"),
+        new(Storage, "Settings.Storage.ClearOnExit.Enable"),
         new(Storage, "CharaDataHub.Mcdf.Local.Title"),
 
         new(Transfers, "Settings.Transfer.Limits.Title"),
