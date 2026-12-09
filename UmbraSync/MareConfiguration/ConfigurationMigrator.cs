@@ -6,10 +6,10 @@ using UmbraSync.UI;
 
 namespace UmbraSync.MareConfiguration;
 
-public class ConfigurationMigrator(ILogger<ConfigurationMigrator> logger, MareConfigService mareConfig, SyncshellConfigService syncshellConfig) : IHostedService
+public class ConfigurationMigrator(ILogger<ConfigurationMigrator> logger, UmbraConfigService mareConfig, SyncshellConfigService syncshellConfig) : IHostedService
 {
     private readonly ILogger<ConfigurationMigrator> _logger = logger;
-    private readonly MareConfigService _mareConfig = mareConfig;
+    private readonly UmbraConfigService _mareConfig = mareConfig;
     private readonly SyncshellConfigService _syncshellConfig = syncshellConfig;
 
     public void Migrate()
@@ -77,7 +77,7 @@ public class ConfigurationMigrator(ILogger<ConfigurationMigrator> logger, MareCo
                 else if (root.TryGetProperty("UiOpacity", out _) && Math.Abs(config.UiOpacity - 0.88f) > 0.001f)
                     config.UiGlass = UiSharedService.GlassFromOpacity(config.UiOpacity);
                 else
-                    config.UiGlass = MareConfig.DefaultGlass;
+                    config.UiGlass = UmbraConfig.DefaultGlass;
                 config.UiReduceTransparency = false;
                 changed = true;
             }

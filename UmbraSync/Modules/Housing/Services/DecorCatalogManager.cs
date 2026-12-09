@@ -27,7 +27,7 @@ public sealed class DecorCatalogManager : IDisposable
     private readonly ApiController _apiController;
     private readonly StageShareManager _stageShareManager;
     private readonly DalamudUtilService _dalamudUtil;
-    private readonly MareConfigService _configService;
+    private readonly UmbraConfigService _configService;
     private readonly MareMediator _mediator;
     private readonly ProfileImageStore _previewStore;
     private readonly ConcurrentDictionary<Guid, Task> _previewTasks = new();
@@ -38,7 +38,7 @@ public sealed class DecorCatalogManager : IDisposable
     private bool _disposed;
 
     public DecorCatalogManager(ILogger<DecorCatalogManager> logger, ApiController apiController, StageShareManager stageShareManager,
-        DalamudUtilService dalamudUtil, IDalamudPluginInterface pluginInterface, MareConfigService configService, MareMediator mediator)
+        DalamudUtilService dalamudUtil, IDalamudPluginInterface pluginInterface, UmbraConfigService configService, MareMediator mediator)
     {
         _logger = logger;
         _apiController = apiController;

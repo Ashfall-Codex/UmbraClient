@@ -24,7 +24,7 @@ public class IpcProvider : IHostedService, IMediatorSubscriber
 
     private readonly ILogger<IpcProvider> _logger;
     private readonly IDalamudPluginInterface _pi;
-    private readonly MareConfigService _mareConfig;
+    private readonly UmbraConfigService _mareConfig;
     private readonly Lazy<PairManager> _pairManager;
     private readonly Lazy<UmbraProfileManager> _profileManager;
     private readonly Lazy<ApiController> _apiController;
@@ -54,7 +54,7 @@ public class IpcProvider : IHostedService, IMediatorSubscriber
 
     public MareMediator Mediator { get; init; }
 
-    public IpcProvider(ILogger<IpcProvider> logger, IDalamudPluginInterface pi, MareConfigService mareConfig,
+    public IpcProvider(ILogger<IpcProvider> logger, IDalamudPluginInterface pi, UmbraConfigService mareConfig,
         CharaDataManager charaDataManager, MareMediator mareMediator, IServiceProvider serviceProvider, IModuleRegistry moduleRegistry)
     {
         _modules = moduleRegistry;

@@ -19,7 +19,7 @@ public class VisibilityService : DisposableMediatorSubscriberBase
     private readonly ConcurrentDictionary<string, TrackedPlayerStatus> _trackedPlayerVisibility = new(StringComparer.Ordinal);
     private readonly HashSet<string> _makeVisibleNextFrame = new(StringComparer.Ordinal);
     private readonly DrawObjectTrackingService _drawTracking;
-    private readonly MareConfigService _configService;
+    private readonly UmbraConfigService _configService;
     private static readonly TimeSpan EventModeSafetyInterval = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan UndrawnReportThreshold = TimeSpan.FromSeconds(5);
     private readonly ConcurrentDictionary<string, (DateTime Since, bool Reported)> _undrawnSinceUtc = new(StringComparer.Ordinal);
@@ -28,7 +28,7 @@ public class VisibilityService : DisposableMediatorSubscriberBase
     private DateTime _lastScanUtc = DateTime.MinValue;
 
     public VisibilityService(ILogger<VisibilityService> logger, MareMediator mediator,
-        DalamudUtilService dalamudUtil, DrawObjectTrackingService drawTracking, MareConfigService configService)
+        DalamudUtilService dalamudUtil, DrawObjectTrackingService drawTracking, UmbraConfigService configService)
         : base(logger, mediator)
     {
         _dalamudUtil = dalamudUtil;

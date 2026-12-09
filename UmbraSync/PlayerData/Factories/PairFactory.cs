@@ -8,13 +8,13 @@ using UmbraSync.Services.ServerConfiguration;
 namespace UmbraSync.PlayerData.Factories;
 
 public class PairFactory(ILoggerFactory loggerFactory, PairHandlerFactory cachedPlayerFactory,
-    MareMediator mareMediator, MareConfigService mareConfig, ServerConfigurationManager serverConfigurationManager,
+    MareMediator mareMediator, UmbraConfigService mareConfig, ServerConfigurationManager serverConfigurationManager,
     PairStateCache pairStateCache)
 {
     private readonly PairHandlerFactory _cachedPlayerFactory = cachedPlayerFactory;
     private readonly ILoggerFactory _loggerFactory = loggerFactory;
     private readonly MareMediator _mareMediator = mareMediator;
-    private readonly MareConfigService _mareConfig = mareConfig;
+    private readonly UmbraConfigService _mareConfig = mareConfig;
     private readonly ServerConfigurationManager _serverConfigurationManager = serverConfigurationManager;
     private readonly PairStateCache _pairStateCache = pairStateCache;
 

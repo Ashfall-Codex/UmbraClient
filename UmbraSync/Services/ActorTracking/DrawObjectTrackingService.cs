@@ -20,7 +20,7 @@ public sealed unsafe class DrawObjectTrackingService : DisposableMediatorSubscri
 
     private readonly IFramework _framework;
     private readonly IGameInteropProvider _interop;
-    private readonly MareConfigService _configService;
+    private readonly UmbraConfigService _configService;
 
     private Hook<GameObject.Delegates.EnableDraw>? _enableDrawHook;
     private Hook<CharacterBase.Delegates.Create>? _createCharacterBaseHook;
@@ -32,7 +32,7 @@ public sealed unsafe class DrawObjectTrackingService : DisposableMediatorSubscri
     public bool HooksActive { get; private set; }
 
     public DrawObjectTrackingService(ILogger<DrawObjectTrackingService> logger, MareMediator mediator,
-        IFramework framework, IGameInteropProvider interop, MareConfigService configService)
+        IFramework framework, IGameInteropProvider interop, UmbraConfigService configService)
         : base(logger, mediator)
     {
         _framework = framework;

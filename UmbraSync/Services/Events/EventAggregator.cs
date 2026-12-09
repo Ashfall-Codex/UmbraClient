@@ -20,7 +20,7 @@ public class EventAggregator : MediatorSubscriberBase, IHostedService
     private static string BuildLogFileName(DateTime time) => $"{time:yyyy-MM-dd}-events.log";
     private DateTime _currentTime;
 
-    public EventAggregator(MareConfigService configService, ILogger<EventAggregator> logger, MareMediator mareMediator) : base(logger, mareMediator)
+    public EventAggregator(UmbraConfigService configService, ILogger<EventAggregator> logger, MareMediator mareMediator) : base(logger, mareMediator)
     {
         Mediator.Subscribe<EventMessage>(this, (msg) =>
         {

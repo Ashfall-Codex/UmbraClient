@@ -26,7 +26,7 @@ public class FileDownloadManager : DisposableMediatorSubscriberBase
     private readonly ConcurrentDictionary<string, FileDownloadStatus> _downloadStatus;
     private readonly FileCompactor _fileCompactor;
     private readonly FileCacheManager _fileDbManager;
-    private readonly MareConfigService _mareConfigService;
+    private readonly UmbraConfigService _mareConfigService;
     private readonly FileTransferOrchestrator _orchestrator;
     private readonly FileDownloadDeduplicator _deduplicator;
     private readonly ConcurrentDictionary<ThrottledStream, byte> _activeDownloadStreams;
@@ -75,7 +75,7 @@ public class FileDownloadManager : DisposableMediatorSubscriberBase
 
     public FileDownloadManager(ILogger<FileDownloadManager> logger, MareMediator mediator,
         FileTransferOrchestrator orchestrator,
-        FileCacheManager fileCacheManager, FileCompactor fileCompactor, MareConfigService mareConfigService,
+        FileCacheManager fileCacheManager, FileCompactor fileCompactor, UmbraConfigService mareConfigService,
         FileDownloadDeduplicator deduplicator, CompressedAlternateManager compressedAlternateManager) : base(logger, mediator)
     {
         _downloadStatus = new ConcurrentDictionary<string, FileDownloadStatus>(StringComparer.Ordinal);
@@ -822,7 +822,7 @@ public class FileDownloadManager : DisposableMediatorSubscriberBase
         return Math.Clamp(downloadSlots, 1, cpuBound);
     }
 
-    private static int ResolveDecompressionLimit(MareConfig config)
+    private static int ResolveDecompressionLimit(UmbraConfig config)
     {
         var userValue = config.MaxDecompressionThreads;
         if (userValue <= 0) return CalculateDecompressionLimit(config.ParallelDownloads);

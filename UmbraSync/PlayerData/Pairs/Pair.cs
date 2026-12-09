@@ -22,7 +22,7 @@ public class Pair : DisposableMediatorSubscriberBase
     private readonly PairHandlerFactory _cachedPlayerFactory;
     private readonly SemaphoreSlim _creationSemaphore = new(1);
     private readonly ILogger<Pair> _logger;
-    private readonly MareConfigService _mareConfig;
+    private readonly UmbraConfigService _mareConfig;
     private readonly ServerConfigurationManager _serverConfigurationManager;
     private readonly PairStateCache _pairStateCache;
     private CancellationTokenSource _applicationCts = new();
@@ -40,7 +40,7 @@ public class Pair : DisposableMediatorSubscriberBase
     private object? _lastForcedApplyHandler;
 
     public Pair(ILogger<Pair> logger, UserData userData, PairHandlerFactory cachedPlayerFactory,
-        MareMediator mediator, MareConfigService mareConfig, ServerConfigurationManager serverConfigurationManager,
+        MareMediator mediator, UmbraConfigService mareConfig, ServerConfigurationManager serverConfigurationManager,
         PairStateCache pairStateCache)
         : base(logger, mediator)
     {
@@ -299,7 +299,7 @@ public class Pair : DisposableMediatorSubscriberBase
         ApplyLastReceivedData();
     }
 
-    public void ApplyLastReceivedData(bool forced = false)
+    public void ApplyLastReceivedData(bool forced = false, bool unlessAlreadyApplying = false)
     {
         _logger.LogDebug("ApplyLastReceivedData called for {uid} (forced: {forced}, Ident: {ident}, HasCachedPlayer: {hasCP}, HasLastData: {hasData})",
             UserData.UID, forced, Ident, CachedPlayer != null, LastReceivedCharacterData != null);
@@ -392,7 +392,7 @@ public class Pair : DisposableMediatorSubscriberBase
         }
 
         _logger.LogDebug("ApplyLastReceivedData: Applying character data for {uid}", UserData.UID);
-        CachedPlayer.ApplyCharacterData(Guid.NewGuid(), RemoveNotSyncedFiles(LastReceivedCharacterData.DeepClone())!, forced);
+        CachedPlayer.ApplyCharacterData(Guid.NewGuid(), RemoveNotSyncedFiles(LastReceivedCharacterData.DeepClone())!, forced, unlessAlreadyApplying);
     }
 
 
@@ -509,7 +509,7 @@ public class Pair : DisposableMediatorSubscriberBase
             HoldApplication("Blacklist", maxValue: 1);
 
         _logger.LogDebug("ApplyLastReceivedDataInternal: Applying character data for {uid}", UserData.UID);
-        CachedPlayer.ApplyCharacterData(Guid.NewGuid(), RemoveNotSyncedFiles(LastReceivedCharacterData.DeepClone())!, forced);
+        CachedPlayer.ApplyCharacterData(Guid.NewGuid(), RemoveNotSyncedFiles(LastReceivedCharacterData.DeepClone())!, forced, unlessAlreadyApplying: true);
     }
 
     public void CreateCachedPlayer(OnlineUserIdentDto? dto = null)

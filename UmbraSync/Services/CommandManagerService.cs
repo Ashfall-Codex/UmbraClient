@@ -22,7 +22,7 @@ public sealed class CommandManagerService : IDisposable
     private readonly ApiController _apiController;
     private readonly ICommandManager _commandManager;
     private readonly MareMediator _mediator;
-    private readonly MareConfigService _mareConfigService;
+    private readonly UmbraConfigService _mareConfigService;
     private readonly PerformanceCollectorService _performanceCollectorService;
     private readonly CacheMonitor _cacheMonitor;
     private readonly ServerConfigurationManager _serverConfigurationManager;
@@ -32,7 +32,7 @@ public sealed class CommandManagerService : IDisposable
 
     public CommandManagerService(ICommandManager commandManager, PerformanceCollectorService performanceCollectorService,
         ServerConfigurationManager serverConfigurationManager, CacheMonitor periodicFileScanner,
-        ApiController apiController, MareMediator mediator, MareConfigService mareConfigService,
+        ApiController apiController, MareMediator mediator, UmbraConfigService mareConfigService,
         IChatGui chatGui, ModulesConfigService modulesConfigService, IModuleRegistry moduleRegistry)
     {
         _chatGui = chatGui;

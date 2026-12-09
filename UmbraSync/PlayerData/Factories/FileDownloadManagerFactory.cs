@@ -11,14 +11,14 @@ public class FileDownloadManagerFactory
     private readonly FileCacheManager _fileCacheManager;
     private readonly FileCompactor _fileCompactor;
     private readonly FileTransferOrchestrator _fileTransferOrchestrator;
-    private readonly MareConfigService _mareConfigService;
+    private readonly UmbraConfigService _mareConfigService;
     private readonly ILoggerFactory _loggerFactory;
     private readonly MareMediator _mareMediator;
     private readonly FileDownloadDeduplicator _deduplicator;
     private readonly CompressedAlternateManager _compressedAlternateManager;
 
     public FileDownloadManagerFactory(ILoggerFactory loggerFactory, MareMediator mareMediator, FileTransferOrchestrator fileTransferOrchestrator,
-        FileCacheManager fileCacheManager, FileCompactor fileCompactor, MareConfigService mareConfigService, FileDownloadDeduplicator deduplicator,
+        FileCacheManager fileCacheManager, FileCompactor fileCompactor, UmbraConfigService mareConfigService, FileDownloadDeduplicator deduplicator,
         CompressedAlternateManager compressedAlternateManager)
     {
         _loggerFactory = loggerFactory;

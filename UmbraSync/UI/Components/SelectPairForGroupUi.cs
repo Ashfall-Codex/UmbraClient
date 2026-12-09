@@ -57,7 +57,7 @@ public class SelectPairForGroupUi
                 .ToList())
             {
                 var isInGroup = _peopleInGroup.Contains(item.UserData.UID);
-                if (ImGui.Checkbox(PairName(item), ref isInGroup))
+                if (ThemedCheckbox.Draw(PairName(item), ref isInGroup))
                 {
                     if (isInGroup)
                     {

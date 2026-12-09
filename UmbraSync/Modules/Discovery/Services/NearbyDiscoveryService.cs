@@ -14,12 +14,12 @@ using UmbraSync.Utils;
 namespace UmbraSync.Modules.Discovery.Services;
 
 public class NearbyDiscoveryService(ILogger<NearbyDiscoveryService> logger, MareMediator mediator,
-    MareConfigService config, DiscoveryConfigProvider configProvider, DalamudUtilService dalamudUtilService,
+    UmbraConfigService config, DiscoveryConfigProvider configProvider, DalamudUtilService dalamudUtilService,
     IObjectTable objectTable, DiscoveryApiClient api) : IHostedService, IMediatorSubscriber
 {
     private readonly ILogger<NearbyDiscoveryService> _logger = logger;
     private readonly MareMediator _mediator = mediator;
-    private readonly MareConfigService _config = config;
+    private readonly UmbraConfigService _config = config;
     private readonly DiscoveryConfigProvider _configProvider = configProvider;
     private readonly DalamudUtilService _dalamud = dalamudUtilService;
     private readonly IObjectTable _objectTable = objectTable;
@@ -505,7 +505,7 @@ public class NearbyDiscoveryService(ILogger<NearbyDiscoveryService> logger, Mare
                 var list = new List<NearbyEntry>();
                 var local = _dalamud.GetPlayerCharacter();
                 var localPos = local?.Position ?? Vector3.Zero;
-                int maxDist = MareConfig.AutoDetectFixedMaxDistanceMeters;
+                int maxDist = UmbraConfig.AutoDetectFixedMaxDistanceMeters;
 
                 int limit = Math.Min(200, _objectTable.Length);
                 for (int i = 0; i < limit; i++)

@@ -228,8 +228,8 @@ public partial class UiSharedService : DisposableMediatorSubscriberBase
         Opaque
     }
 
-    private static MareConfigService? _glassConfig;
-    private static void AttachGlassConfig(MareConfigService configService) => _glassConfig = configService;
+    private static UmbraConfigService? _glassConfig;
+    private static void AttachGlassConfig(UmbraConfigService configService) => _glassConfig = configService;
     private static void DetachGlassConfig() => _glassConfig = null;
     public const float MinOpacity = 0.30f;
     public const float MaxGlassOpacity = 1f;
@@ -267,7 +267,7 @@ public partial class UiSharedService : DisposableMediatorSubscriberBase
     {
         if (requested != GlassLevel.Regular) return requested;
 
-        MareConfigService? cfg = _glassConfig;
+        UmbraConfigService? cfg = _glassConfig;
         return cfg is not null && cfg.Current.UiClearGlassInGpose && ClearGlassContextActive
             ? GlassLevel.Clear
             : GlassLevel.Regular;
@@ -350,7 +350,7 @@ public partial class UiSharedService : DisposableMediatorSubscriberBase
 
     private readonly CacheMonitor _cacheMonitor;
 
-    private readonly MareConfigService _configService;
+    private readonly UmbraConfigService _configService;
 
     private readonly DalamudUtilService _dalamudUtil;
     private readonly IpcManager _ipcManager;
@@ -394,7 +394,7 @@ public partial class UiSharedService : DisposableMediatorSubscriberBase
 
     public UiSharedService(ILogger<UiSharedService> logger, IpcManager ipcManager, ApiController apiController,
         CacheMonitor cacheMonitor, FileDialogManager fileDialogManager,
-        MareConfigService configService, DalamudUtilService dalamudUtil, IDalamudPluginInterface pluginInterface,
+        UmbraConfigService configService, DalamudUtilService dalamudUtil, IDalamudPluginInterface pluginInterface,
         ITextureProvider textureProvider,
         ServerConfigurationManager serverManager, ProfileImageTextureCache profileTextures, MareMediator mediator,
         IModuleRegistry moduleRegistry) : base(logger, mediator)
@@ -485,7 +485,7 @@ public partial class UiSharedService : DisposableMediatorSubscriberBase
     public string PlayerName => _dalamudUtil.GetPlayerName();
 
     public IFontHandle UidFont { get; init; }
-    public MareConfigService ConfigService => _configService;
+    public UmbraConfigService ConfigService => _configService;
     public Dictionary<ushort, string> WorldData => _dalamudUtil.WorldData.Value;
 
     public uint WorldId => _dalamudUtil.GetHomeWorldId();
@@ -809,7 +809,7 @@ public partial class UiSharedService : DisposableMediatorSubscriberBase
     /// Choix du son joué quand ce pair vous cible : réglage global par défaut, silence, ou l'un des
     /// seize effets. Les lignes de paire directe et de membre de syncshell l'affichent à l'identique.
     /// </summary>
-    public static void DrawTargetSoundOverrideCombo(MareConfigService mareConfig, string uid, string idPrefix)
+    public static void DrawTargetSoundOverrideCombo(UmbraConfigService mareConfig, string uid, string idPrefix)
     {
         var overrides = mareConfig.Current.PairTargetSoundOverrides;
         overrides.TryGetValue(uid, out var currentValue); // 0 si absent : pas de surcharge, on affiche « Par défaut »

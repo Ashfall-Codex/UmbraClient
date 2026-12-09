@@ -19,7 +19,7 @@ namespace UmbraSync;
 public class MarePlugin : MediatorSubscriberBase, IHostedService
 {
     private readonly DalamudUtilService _dalamudUtil;
-    private readonly MareConfigService _mareConfigService;
+    private readonly UmbraConfigService _mareConfigService;
     private readonly ServerConfigurationManager _serverConfigurationManager;
     private readonly RgpdDataService _rgpdDataService;
     private readonly IServiceScopeFactory _serviceScopeFactory;
@@ -27,7 +27,7 @@ public class MarePlugin : MediatorSubscriberBase, IHostedService
     private IServiceScope? _runtimeServiceScope;
     private Task? _launchTask;
 
-    public MarePlugin(ILogger<MarePlugin> logger, MareConfigService mareConfigService,
+    public MarePlugin(ILogger<MarePlugin> logger, UmbraConfigService mareConfigService,
         ServerConfigurationManager serverConfigurationManager,
         DalamudUtilService dalamudUtil,
         RgpdDataService rgpdDataService,

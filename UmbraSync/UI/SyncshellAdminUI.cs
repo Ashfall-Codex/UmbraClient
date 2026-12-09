@@ -1344,7 +1344,7 @@ public class SyncshellAdminUI : WindowMediatorSubscriberBase
                 {
                     ImGui.SameLine(0);
                     bool v = _adWeekdays[i];
-                    if (ImGui.Checkbox($"##adwd{i}", ref v))
+                    if (ThemedCheckbox.Draw($"##adwd{i}", ref v))
                     {
                         _adWeekdays[i] = v;
                     }

@@ -16,12 +16,12 @@ namespace UmbraSync.UI;
 
 public sealed class TestBuildWarningUi : WindowMediatorSubscriberBase
 {
-    private readonly MareConfigService _configService;
+    private readonly UmbraConfigService _configService;
     private readonly UiSharedService _uiShared;
     private readonly string _versionLabel;
 
     public TestBuildWarningUi(ILogger<TestBuildWarningUi> logger, MareMediator mediator,
-        MareConfigService configService, UiSharedService uiShared,
+        UmbraConfigService configService, UiSharedService uiShared,
         PerformanceCollectorService performanceCollectorService, IDalamudPluginInterface pluginInterface)
         : base(logger, mediator, Loc.Get("TestBuildWarning.WindowTitle") + "###UmbraSyncTestBuildWarning", performanceCollectorService)
     {

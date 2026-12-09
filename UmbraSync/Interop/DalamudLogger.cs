@@ -8,11 +8,11 @@ namespace UmbraSync.Interop;
 
 internal sealed class DalamudLogger : ILogger
 {
-    private readonly MareConfigService _mareConfigService;
+    private readonly UmbraConfigService _mareConfigService;
     private readonly string _name;
     private readonly IPluginLog _pluginLog;
 
-    public DalamudLogger(string name, MareConfigService mareConfigService, IPluginLog pluginLog)
+    public DalamudLogger(string name, UmbraConfigService mareConfigService, IPluginLog pluginLog)
     {
         _name = name;
         _mareConfigService = mareConfigService;

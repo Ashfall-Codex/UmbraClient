@@ -41,7 +41,7 @@ public sealed partial class CharaDataHubUi : WindowMediatorSubscriberBase
     private readonly ServerConfigurationManager _serverConfigurationManager;
     private readonly UiSharedService _uiSharedService;
     private readonly McdfShareManager _mcdfShareManager;
-    private readonly MareConfigService _mareConfigService;
+    private readonly UmbraConfigService _mareConfigService;
     private readonly HousingShareManager? _housingShareManager_housing;
     private readonly HousingFurnitureScanner? _housingScanner;
     private readonly HousingNpcScenarioService? _housingNpcScenarioService;
@@ -177,7 +177,7 @@ public sealed partial class CharaDataHubUi : WindowMediatorSubscriberBase
                          UiSharedService uiSharedService, ServerConfigurationManager serverConfigurationManager,
                          DalamudUtilService dalamudUtilService, FileDialogManager fileDialogManager, PairManager pairManager,
                          CharaDataGposeTogetherManager charaDataGposeTogetherManager, McdfShareManager mcdfShareManager,
-                         UmbraProfileManager umbraProfileManager, MareConfigService mareConfigService,
+                         UmbraProfileManager umbraProfileManager, UmbraConfigService mareConfigService,
                          ApiController apiController, PairFactory pairFactory,
                          HousingShareManager? housingShareManager = null, HousingFurnitureScanner? housingScanner = null,
                          HousingNpcScenarioService? housingNpcScenarioService = null,

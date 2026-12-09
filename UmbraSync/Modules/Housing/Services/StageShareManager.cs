@@ -51,7 +51,7 @@ public sealed partial class StageShareManager : IDisposable
     private readonly FileCacheManager _fileCacheManager;
     private readonly FileUploadManager _fileUploadManager;
     private readonly FileDownloadManagerFactory _fileDownloadManagerFactory;
-    private readonly MareConfigService _configService;
+    private readonly UmbraConfigService _configService;
     private readonly MareMediator _mediator;
     private readonly SemaphoreSlim _operationSemaphore = new(1, 1);
     private readonly List<StageShareEntryDto> _ownShares = [];
@@ -65,7 +65,7 @@ public sealed partial class StageShareManager : IDisposable
 
     public StageShareManager(ILogger<StageShareManager> logger, ApiController apiController, IpcCallerStagehand stagehand,
         IpcCallerPenumbra penumbra, FileCacheManager fileCacheManager, FileUploadManager fileUploadManager,
-        FileDownloadManagerFactory fileDownloadManagerFactory, MareConfigService configService, MareMediator mediator)
+        FileDownloadManagerFactory fileDownloadManagerFactory, UmbraConfigService configService, MareMediator mediator)
     {
         _logger = logger;
         _apiController = apiController;
@@ -574,7 +574,7 @@ public sealed partial class StageShareManager : IDisposable
         });
     }
 
-    private static bool IsDisabledForOwner(MareConfig config, string ownerUid)
+    private static bool IsDisabledForOwner(UmbraConfig config, string ownerUid)
     {
         var pairOverride = config.PairSyncOverrides.TryGetValue(ownerUid, out var entry) ? entry : null;
         return pairOverride?.DisableStages ?? config.DefaultDisableStages;

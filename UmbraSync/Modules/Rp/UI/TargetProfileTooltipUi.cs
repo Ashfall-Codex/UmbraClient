@@ -32,7 +32,7 @@ public sealed class TargetProfileTooltipUi : WindowMediatorSubscriberBase
     private readonly ITargetManager _targetManager;
     private readonly PairManager _pairManager;
     private readonly UmbraProfileManager _profileManager;
-    private readonly MareConfigService _configService;
+    private readonly UmbraConfigService _configService;
     private readonly UiSharedService _uiSharedService;
     private readonly ServerConfigurationManager _serverManager;
     private readonly DalamudUtilService _dalamudUtil;
@@ -52,7 +52,7 @@ public sealed class TargetProfileTooltipUi : WindowMediatorSubscriberBase
 
     public TargetProfileTooltipUi(ILogger<TargetProfileTooltipUi> logger, MareMediator mediator,
         ITargetManager targetManager, PairManager pairManager, UmbraProfileManager profileManager,
-        MareConfigService configService, UiSharedService uiSharedService,
+        UmbraConfigService configService, UiSharedService uiSharedService,
         ServerConfigurationManager serverManager, DalamudUtilService dalamudUtil, IGameGui gameGui,
         RpJournalService journal, PerformanceCollectorService performanceCollectorService)
         : base(logger, mediator, "###UmbraSyncTargetProfileTooltip", performanceCollectorService)

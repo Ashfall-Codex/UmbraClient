@@ -14,11 +14,11 @@ namespace UmbraSync.PlayerData.Handlers;
 public sealed partial class PairHandler
 {
 
-    public void ApplyCharacterData(Guid applicationBase, CharacterData characterData, bool forceApplyCustomization = false)
+    public void ApplyCharacterData(Guid applicationBase, CharacterData characterData, bool forceApplyCustomization = false, bool unlessAlreadyApplying = false)
     {
         lock (_applyGate)
         {
-            ApplyCharacterDataCore(applicationBase, characterData, forceApplyCustomization, allowRedrawSettle: true);
+            ApplyCharacterDataCore(applicationBase, characterData, forceApplyCustomization, allowRedrawSettle: true, unlessAlreadyApplying);
             if (!ReferenceEquals(_redrawSettleData, characterData))
                 CancelRedrawSettle();
         }
@@ -87,7 +87,8 @@ public sealed partial class PairHandler
         _redrawSettleData = null;
     }
 
-    private void ApplyCharacterDataCore(Guid applicationBase, CharacterData characterData, bool forceApplyCustomization, bool allowRedrawSettle)
+    private void ApplyCharacterDataCore(Guid applicationBase, CharacterData characterData, bool forceApplyCustomization, bool allowRedrawSettle,
+        bool unlessAlreadyApplying = false)
     {
         _state.LastApplyAttemptAt = DateTime.UtcNow;
         ClearFailureState();
@@ -148,8 +149,10 @@ public sealed partial class PairHandler
             Logger.LogDebug("[BASE-{appbase}] Applying data for {player}, forceApplyCustomization: {forced}, forceApplyMods: {forceMods}", applicationBase, this, forceApplyCustomization, _state.ForceApplyMods);
         Logger.LogDebug("[BASE-{appbase}] Hash for data is {newHash}, last applied hash is {oldHash}", applicationBase, characterData.DataHash.Value, _state.LastAppliedData?.DataHash.Value ?? "NODATA");
 
-        if (!forceApplyCustomization && !_state.ForceApplyMods && IsApplyingOrDownloading
-            && string.Equals(characterData.DataHash.Value, _inFlightDataHash, StringComparison.Ordinal))
+        bool sameDataInFlight = IsApplyingOrDownloading
+            && string.Equals(characterData.DataHash.Value, _inFlightDataHash, StringComparison.Ordinal);
+        if (InFlightApplyPolicy.IsDuplicate(sameDataInFlight, forceApplyCustomization, _state.ForceApplyMods,
+                unlessAlreadyApplying, _inFlightCoversFullApply, sameDataInFlight && _inFlightToken.IsCancellationRequested))
         {
             Logger.LogDebug("[BASE-{appbase}] Hash {hash} is already being applied, ignoring", applicationBase, characterData.DataHash.Value);
             return;
@@ -197,6 +200,7 @@ public sealed partial class PairHandler
         Mediator.Publish(new EventMessage(new Event(PlayerName, Pair.UserData, nameof(PairHandler), EventSeverity.Informational,
             "Applying Character Data")));
 
+        bool coversFullApply = forceApplyCustomization || _state.LastAppliedData == null;
         _state.ForceApplyMods |= forceApplyCustomization || hasMissingFiles;
 
         // Diff contre la dernière donnée réellement appliquée : CachedData peut contenir une donnée
@@ -250,7 +254,7 @@ public sealed partial class PairHandler
         if (redrawForcedExternally && redrawDecisions != null)
             redrawDecisions[ObjectKind.Player] = PairRedrawDecision.HardRedraw;
 
-        DownloadAndApplyCharacter(applicationBase, characterData.DeepClone(), charaDataToUpdate, redrawDecisions);
+        DownloadAndApplyCharacter(applicationBase, characterData.DeepClone(), charaDataToUpdate, redrawDecisions, coversFullApply);
     }
 
     private async Task ApplyCustomizationDataAsync(Guid applicationId, KeyValuePair<ObjectKind, HashSet<PlayerChanges>> changes, CharacterData charaData,
@@ -388,7 +392,7 @@ public sealed partial class PairHandler
     }
 
     private void DownloadAndApplyCharacter(Guid applicationBase, CharacterData charaData, Dictionary<ObjectKind, HashSet<PlayerChanges>> updatedData,
-        IReadOnlyDictionary<ObjectKind, PairRedrawDecision>? redrawDecisions)
+        IReadOnlyDictionary<ObjectKind, PairRedrawDecision>? redrawDecisions, bool coversFullApply)
     {
         if (updatedData.Count == 0)
         {
@@ -414,6 +418,8 @@ public sealed partial class PairHandler
         var downloadToken = attemptCts.Token;
         var dataHash = charaData.DataHash.Value;
         _inFlightDataHash = dataHash;
+        _inFlightCoversFullApply = coversFullApply;
+        _inFlightToken = downloadToken;
         _downloadTask = Task.Run(async () =>
         {
             // Bail propre à cette passe : protège de l'éviction les fichiers téléchargés mais pas encore appliqués
@@ -480,6 +486,8 @@ public sealed partial class PairHandler
     private DateTime _lastRedrawDataAt = DateTime.MinValue;
 
     private string? _inFlightDataHash;
+    private bool _inFlightCoversFullApply;
+    private CancellationToken _inFlightToken;
 
     private Task? _pairDownloadTask;
 
@@ -1021,12 +1029,12 @@ public sealed partial class PairHandler
     /// Relance depuis la dernière donnée reçue du serveur (filtrée par la paire), et non depuis
     /// CachedData qui peut être une donnée plus ancienne restée en plan.
     /// </summary>
-    private void ReapplyLatestData(Guid applicationBase, CharacterData? fallback)
+    private void ReapplyLatestData(Guid applicationBase, CharacterData? fallback, bool unlessAlreadyApplying = false)
     {
         if (Pair.LastReceivedCharacterData != null)
-            Pair.ApplyLastReceivedData(forced: true);
+            Pair.ApplyLastReceivedData(forced: true, unlessAlreadyApplying);
         else if (fallback != null)
-            ApplyCharacterData(applicationBase, fallback, forceApplyCustomization: true);
+            ApplyCharacterData(applicationBase, fallback, forceApplyCustomization: true, unlessAlreadyApplying);
     }
 
     private static readonly TimeSpan IpcReadyReapplyCooldown = TimeSpan.FromSeconds(10);

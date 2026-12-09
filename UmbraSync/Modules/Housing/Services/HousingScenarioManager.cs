@@ -25,7 +25,7 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
     private readonly ApiController _apiController;
     private readonly MareMediator _mediator;
     private readonly HousingNpcScenarioService _npcService;
-    private readonly MareConfigService _configService;
+    private readonly UmbraConfigService _configService;
     private readonly FileCacheManager _fileCacheManager;
     private readonly FileUploadManager _fileUploadManager;
     private readonly FileDownloadManagerFactory _fileDownloadManagerFactory;
@@ -43,7 +43,7 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
         ApiController apiController,
         MareMediator mediator,
         HousingNpcScenarioService npcService,
-        MareConfigService configService,
+        UmbraConfigService configService,
         FileCacheManager fileCacheManager,
         FileUploadManager fileUploadManager,
         FileDownloadManagerFactory fileDownloadManagerFactory)

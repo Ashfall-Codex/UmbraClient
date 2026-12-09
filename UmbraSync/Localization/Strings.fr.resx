@@ -5445,6 +5445,12 @@ Note : Les armes ne s'afficheront pas correctement sauf si vous utilisez le m&#x
   <data name="Settings.Storage.ClearTooltip" xml:space="preserve">
     <value>Supprime tous les fichiers reçus des autres joueurs. Ils seront retéléchargés au fil de vos rencontres.&#xD;&#xA;Utile si une apparence reste incomplète ou déformée alors que le reste fonctionne : un fichier abîmé sur votre disque est retiré au passage.&#xD;&#xA;Comptez quelques minutes de rechargement, et un peu de charge sur votre connexion.</value>
   </data>
+  <data name="Settings.Storage.ClearOnExit.Enable" xml:space="preserve">
+    <value>Vider le stockage à chaque fermeture du jeu</value>
+  </data>
+  <data name="Settings.Storage.ClearOnExit.Enable.Help" xml:space="preserve">
+    <value>Supprime les fichiers reçus des autres joueurs chaque fois que vous quittez le jeu. Tout sera retéléchargé à la session suivante, ce qui sollicite le CDN et votre connexion.&#xD;&#xA;Recharger ou mettre à jour le plugin ne vide rien. Si le vidage n'a pas le temps de finir, il se termine au lancement suivant, avant la connexion. Après un plantage ou une fermeture forcée du jeu, le stockage est conservé.&#xD;&#xA;Pour l'activer, acceptez d'abord l'avertissement ci-dessus.</value>
+  </data>
   <data name="Settings.Storage.ClearedTitle" xml:space="preserve">
     <value>Stockage local</value>
   </data>

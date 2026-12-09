@@ -29,7 +29,7 @@ public class DrawGroupPair : DrawPairBase
     private readonly CharaDataManager _charaDataManager;
     private readonly AutoDetectRequestService? _autoDetectRequestService;
     private readonly ServerConfigurationManager _serverConfigurationManager;
-    private readonly MareConfigService _mareConfig;
+    private readonly UmbraConfigService _mareConfig;
     public void UpdateData(GroupFullInfoDto group, GroupPairFullInfoDto fullInfoDto)
     {
         _group = group;
@@ -40,7 +40,7 @@ public class DrawGroupPair : DrawPairBase
         MareMediator mareMediator, GroupFullInfoDto group, GroupPairFullInfoDto fullInfoDto,
         UidDisplayHandler handler, UiSharedService uiSharedService, CharaDataManager charaDataManager,
         AutoDetectRequestService? autoDetectRequestService, ServerConfigurationManager serverConfigurationManager,
-        MareConfigService mareConfig)
+        UmbraConfigService mareConfig)
         : base(id, entry, apiController, handler, uiSharedService)
     {
         _group = group;

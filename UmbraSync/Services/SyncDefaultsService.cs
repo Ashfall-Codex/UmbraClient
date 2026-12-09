@@ -16,11 +16,11 @@ namespace UmbraSync.Services;
 public sealed class SyncDefaultsService : DisposableMediatorSubscriberBase
 {
     private readonly ApiController _apiController;
-    private readonly MareConfigService _configService;
+    private readonly UmbraConfigService _configService;
     private readonly PairManager _pairManager;
 
     public SyncDefaultsService(ILogger<SyncDefaultsService> logger, MareMediator mediator,
-        MareConfigService configService, ApiController apiController, PairManager pairManager) : base(logger, mediator)
+        UmbraConfigService configService, ApiController apiController, PairManager pairManager) : base(logger, mediator)
     {
         _configService = configService;
         _apiController = apiController;
@@ -184,7 +184,7 @@ public sealed class SyncDefaultsService : DisposableMediatorSubscriberBase
         StoreOverride(overrides, message.Gid, entry);
     }
     
-    private static bool ApplyRequestedOverrides(SyncOverrideEntry entry, MareConfig config, ISyncOverrideChange requested)
+    private static bool ApplyRequestedOverrides(SyncOverrideEntry entry, UmbraConfig config, ISyncOverrideChange requested)
     {
         bool changed = false;
 
@@ -249,13 +249,13 @@ public sealed class SyncDefaultsService : DisposableMediatorSubscriberBase
         return overrides.TryGetValue(gid, out var entry) ? entry : null;
     }
 
-    private static (bool Sounds, bool Animations, bool Vfx, bool Housing) TargetPermissions(MareConfig config, SyncOverrideEntry? overrides)
+    private static (bool Sounds, bool Animations, bool Vfx, bool Housing) TargetPermissions(UmbraConfig config, SyncOverrideEntry? overrides)
         => (overrides?.DisableSounds ?? config.DefaultDisableSounds,
             overrides?.DisableAnimations ?? config.DefaultDisableAnimations,
             overrides?.DisableVfx ?? config.DefaultDisableVfx,
             overrides?.DisableHousingMods ?? config.DefaultDisableHousingMods);
 
-    private static bool ApplyDefaults(ref UserPermissions permissions, MareConfig config, SyncOverrideEntry? overrides)
+    private static bool ApplyDefaults(ref UserPermissions permissions, UmbraConfig config, SyncOverrideEntry? overrides)
     {
         var target = TargetPermissions(config, overrides);
         bool changed = false;
@@ -268,7 +268,7 @@ public sealed class SyncDefaultsService : DisposableMediatorSubscriberBase
         return changed;
     }
 
-    private static bool ApplyDefaults(ref GroupUserPermissions permissions, MareConfig config, SyncOverrideEntry? overrides)
+    private static bool ApplyDefaults(ref GroupUserPermissions permissions, UmbraConfig config, SyncOverrideEntry? overrides)
     {
         var target = TargetPermissions(config, overrides);
         bool changed = false;

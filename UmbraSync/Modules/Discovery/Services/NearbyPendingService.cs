@@ -22,7 +22,7 @@ public sealed class NearbyPendingService : IMediatorSubscriber, IDisposable
     private readonly ApiController _api;
     private readonly AutoDetectRequestService _requestService;
     private readonly NotificationTracker _notificationTracker;
-    private readonly MareConfigService _configService;
+    private readonly UmbraConfigService _configService;
     private readonly Lazy<PairManager> _pairManager;
     private readonly ConcurrentDictionary<string, PendingEntry> _pending = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, DateTime> _declineCooldowns = new(StringComparer.Ordinal);
@@ -31,7 +31,7 @@ public sealed class NearbyPendingService : IMediatorSubscriber, IDisposable
     private CancellationTokenSource _connectionCts = new();
     private bool _disposed;
 
-    public NearbyPendingService(ILogger<NearbyPendingService> logger, MareMediator mediator, ApiController api, AutoDetectRequestService requestService, NotificationTracker notificationTracker, MareConfigService configService, IServiceProvider serviceProvider)
+    public NearbyPendingService(ILogger<NearbyPendingService> logger, MareMediator mediator, ApiController api, AutoDetectRequestService requestService, NotificationTracker notificationTracker, UmbraConfigService configService, IServiceProvider serviceProvider)
     {
         _logger = logger;
         _mediator = mediator;

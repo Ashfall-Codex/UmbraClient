@@ -7,12 +7,13 @@ using UmbraSync.UI;
 namespace UmbraSync.MareConfiguration.Configurations;
 
 [Serializable]
-public class MareConfig : IMareConfiguration
+public class UmbraConfig : IMareConfiguration
 {
     public int ExpectedTOSVersion = 2;
     public int AcceptedTOSVersion { get; set; }
     public bool AcceptedAgreement { get; set; }
     public string CacheFolder { get; set; } = string.Empty;
+    public bool ClearCacheOnGameExit { get; set; }
     public bool DisableOptionalPluginWarnings { get; set; }
     public bool ShareRpProfileWithPlugins { get; set; }
     public bool EnableDtrEntry { get; set; } = true;
@@ -175,7 +176,7 @@ public class MareConfig : IMareConfiguration
 
     [SuppressMessage("Major Code Smell", "S1133:Do not forget to remove this deprecated code someday", Justification = "Legacy config needed for migration")]
     [SuppressMessage("Major Code Smell", "S1123:Add an explanation", Justification = "Legacy config needed for migration")]
-    [Obsolete]
+    [Obsolete("Replaced by UmbraAPI, kept to migrate legacy configurations")]
     [JsonPropertyName("MareAPI")]
     public bool MareAPI { get => UmbraAPI; set => UmbraAPI = value; }
 }

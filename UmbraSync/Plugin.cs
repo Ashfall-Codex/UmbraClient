@@ -108,7 +108,7 @@ public sealed class Plugin : IDalamudPlugin
         pluginInterface.UiBuilder.OpenConfigUi += () => { };
         pluginInterface.UiBuilder.OpenMainUi += () => { };
 
-        var configService = _host.Services.GetRequiredService<MareConfigService>();
+        var configService = _host.Services.GetRequiredService<UmbraConfigService>();
         Loc.Initialize(configService.Current.UiLanguage);
         if (!string.Equals(configService.Current.UiLanguage, Loc.CurrentLanguage, StringComparison.OrdinalIgnoreCase))
         {
@@ -219,7 +219,7 @@ public sealed class Plugin : IDalamudPlugin
         collection.AddSingleton<PictomancyService>();
 
         collection.AddSingleton((s) => new RpConfigService(pluginInterface.ConfigDirectory.FullName, s.GetRequiredService<DalamudUtilService>()));
-        collection.AddSingleton((s) => new MareConfigService(pluginInterface.ConfigDirectory.FullName));
+        collection.AddSingleton((s) => new UmbraConfigService(pluginInterface.ConfigDirectory.FullName));
         collection.AddSingleton((s) => new ServerConfigService(pluginInterface.ConfigDirectory.FullName));
         collection.AddSingleton((s) => new NotesConfigService(pluginInterface.ConfigDirectory.FullName));
         collection.AddSingleton((s) => new ServerTagConfigService(pluginInterface.ConfigDirectory.FullName));
@@ -233,7 +233,7 @@ public sealed class Plugin : IDalamudPlugin
         collection.AddSingleton((s) => new CharaDataConfigService(pluginInterface.ConfigDirectory.FullName));
         collection.AddSingleton((s) => new RemoteConfigCacheService(pluginInterface.ConfigDirectory.FullName));
         collection.AddSingleton((s) => new NotificationsConfigService(pluginInterface.ConfigDirectory.FullName));
-        collection.AddSingleton<IConfigService<IMareConfiguration>>(s => s.GetRequiredService<MareConfigService>());
+        collection.AddSingleton<IConfigService<IMareConfiguration>>(s => s.GetRequiredService<UmbraConfigService>());
         collection.AddSingleton<IConfigService<IMareConfiguration>>(s => s.GetRequiredService<ServerConfigService>());
         collection.AddSingleton<IConfigService<IMareConfiguration>>(s => s.GetRequiredService<NotesConfigService>());
         collection.AddSingleton<IConfigService<IMareConfiguration>>(s => s.GetRequiredService<ServerTagConfigService>());

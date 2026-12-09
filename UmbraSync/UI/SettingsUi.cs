@@ -45,7 +45,7 @@ public class SettingsUi : WindowMediatorSubscriberBase
     private readonly IpcProvider _ipcProvider;
     private readonly CacheMonitor _cacheMonitor;
     private readonly DalamudUtilService _dalamudUtilService;
-    private readonly MareConfigService _configService;
+    private readonly UmbraConfigService _configService;
     private readonly ConcurrentDictionary<GameObjectHandler, ConcurrentDictionary<string, FileDownloadStatus>> _currentDownloads = new();
     private readonly FileCompactor _fileCompactor;
     private readonly FileUploadManager _fileTransferManager;
@@ -148,7 +148,7 @@ public class SettingsUi : WindowMediatorSubscriberBase
     ];
 
     public SettingsUi(ILogger<SettingsUi> logger,
-        UiSharedService uiShared, MareConfigService configService,
+        UiSharedService uiShared, UmbraConfigService configService,
         PairManager pairManager, GuiHookService guiHookService,
         ServerConfigurationManager serverConfigurationManager,
         PlayerPerformanceConfigService playerPerformanceConfigService,
@@ -2109,7 +2109,7 @@ public class SettingsUi : WindowMediatorSubscriberBase
         UiSharedService.BeginSectionCard(Loc.Get("Settings.Storage.Clear.Title"), FontAwesomeIcon.Trash);
         UiSharedService.TextWrapped(Loc.Get("Settings.Storage.ClearIntro"));
         ImGui.Indent();
-        ImGui.Checkbox("##readClearCache", ref _readClearCache);
+        ThemedCheckbox.Draw("##readClearCache", ref _readClearCache);
         ImGui.SameLine();
         UiSharedService.TextWrapped(Loc.Get("Settings.Storage.ClearDisclaimer"));
         if (!_readClearCache)
@@ -2126,6 +2126,18 @@ public class SettingsUi : WindowMediatorSubscriberBase
         if (!_readClearCache)
             ImGui.EndDisabled();
         ImGui.Unindent();
+
+        ImGuiHelpers.ScaledDummy(4f);
+        bool clearOnExit = _configService.Current.ClearCacheOnGameExit;
+        using (ImRaii.Disabled(!clearOnExit && !_readClearCache))
+        {
+            if (ToggleSwitch.Draw(Loc.Get("Settings.Storage.ClearOnExit.Enable") + "##clearCacheOnExit", ref clearOnExit))
+            {
+                _configService.Current.ClearCacheOnGameExit = clearOnExit;
+                _configService.Save();
+            }
+        }
+        _uiShared.DrawHelpText(Loc.Get("Settings.Storage.ClearOnExit.Enable.Help"));
 
         UiSharedService.BeginSectionCard(Loc.Get("CharaDataHub.Mcdf.Local.Title"), FontAwesomeIcon.FolderOpen);
 

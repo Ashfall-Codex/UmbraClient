@@ -21,7 +21,7 @@ public sealed class ChatTwoCompatibilityService : MediatorSubscriberBase, IHoste
     private readonly IDalamudPluginInterface _pluginInterface;
     private readonly TypingIndicatorStateService _typingIndicatorStateService;
     private readonly TypingRemoteNotificationService _typingRemoteNotifier;
-    private readonly MareConfigService _configService;
+    private readonly UmbraConfigService _configService;
     private readonly ApiController _apiController;
     private readonly PairManager _pairManager;
     private readonly IPartyList _partyList;
@@ -43,7 +43,7 @@ public sealed class ChatTwoCompatibilityService : MediatorSubscriberBase, IHoste
 
     public ChatTwoCompatibilityService(ILogger<ChatTwoCompatibilityService> logger, IDalamudPluginInterface pluginInterface,
         MareMediator mediator, TypingIndicatorStateService typingIndicatorStateService, TypingRemoteNotificationService typingRemoteNotifier,
-        MareConfigService configService, ApiController apiController, PairManager pairManager, IPartyList partyList)
+        UmbraConfigService configService, ApiController apiController, PairManager pairManager, IPartyList partyList)
         : base(logger, mediator)
     {
         _pluginInterface = pluginInterface;

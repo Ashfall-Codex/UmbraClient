@@ -18,7 +18,7 @@ namespace UmbraSync.UI.Handlers;
 
 public class UidDisplayHandler
 {
-    private readonly MareConfigService _mareConfigService;
+    private readonly UmbraConfigService _mareConfigService;
     private readonly MareMediator _mediator;
     private readonly PairManager _pairManager;
     private readonly ServerConfigurationManager _serverManager;
@@ -33,7 +33,7 @@ public class UidDisplayHandler
     private DateTime _lastProfileRequestUtc = DateTime.MinValue;
 
     public UidDisplayHandler(MareMediator mediator, PairManager pairManager,
-        ServerConfigurationManager serverManager, MareConfigService mareConfigService,
+        ServerConfigurationManager serverManager, UmbraConfigService mareConfigService,
         UmbraProfileManager profileManager, UiSharedService uiSharedService)
     {
         _profileManager = profileManager;

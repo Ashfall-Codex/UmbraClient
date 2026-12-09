@@ -11,11 +11,11 @@ public sealed class ArrPathResolver
 
     private readonly ILogger<ArrPathResolver> _logger;
     private readonly IDalamudPluginInterface _pluginInterface;
-    private readonly MareConfigService _configService;
+    private readonly UmbraConfigService _configService;
     private bool _missingLogged;
 
     public ArrPathResolver(ILogger<ArrPathResolver> logger, IDalamudPluginInterface pluginInterface,
-        MareConfigService configService)
+        UmbraConfigService configService)
     {
         _logger = logger;
         _pluginInterface = pluginInterface;

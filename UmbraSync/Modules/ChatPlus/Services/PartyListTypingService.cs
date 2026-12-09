@@ -12,7 +12,7 @@ public class PartyListTypingService(ILogger<PartyListTypingService> logger,
     MareMediator mediator,
     IPartyList partyList,
     PairManager pairManager,
-    MareConfigService configService,
+    UmbraConfigService configService,
     TypingIndicatorStateService typingStateService,
     IUiBuilder uiBuilder)
     : DisposableMediatorSubscriberBase(logger, mediator), IHostedService
@@ -20,7 +20,7 @@ public class PartyListTypingService(ILogger<PartyListTypingService> logger,
     private readonly ILogger<PartyListTypingService> _logger = logger;
     private readonly IUiBuilder _uiBuilder = uiBuilder;
     private readonly IPartyList _partyList = partyList;
-    private readonly MareConfigService _configService = configService;
+    private readonly UmbraConfigService _configService = configService;
     private readonly PairManager _pairManager = pairManager;
     private readonly TypingIndicatorStateService _typingStateService = typingStateService;
     private static readonly TimeSpan TypingDisplayTime = TimeSpan.FromSeconds(2);

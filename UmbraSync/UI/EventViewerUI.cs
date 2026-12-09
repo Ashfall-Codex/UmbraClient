@@ -19,7 +19,7 @@ internal class EventViewerUI : WindowMediatorSubscriberBase
 {
     private readonly EventAggregator _eventAggregator;
     private readonly UiSharedService _uiSharedService;
-    private readonly MareConfigService _configService;
+    private readonly UmbraConfigService _configService;
     private List<Event> _currentEvents = new();
     private Lazy<List<Event>> _filteredEvents;
     private string _filterFreeText = string.Empty;
@@ -39,7 +39,7 @@ internal class EventViewerUI : WindowMediatorSubscriberBase
     }
 
     public EventViewerUI(ILogger<EventViewerUI> logger, MareMediator mediator,
-        EventAggregator eventAggregator, UiSharedService uiSharedService, MareConfigService configService,
+        EventAggregator eventAggregator, UiSharedService uiSharedService, UmbraConfigService configService,
         PerformanceCollectorService performanceCollectorService)
         : base(logger, mediator, Loc.Get("EventViewer.WindowTitle") + "###UmbraSyncEventViewer", performanceCollectorService)
     {

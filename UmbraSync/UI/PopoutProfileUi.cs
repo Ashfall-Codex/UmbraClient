@@ -23,7 +23,7 @@ public class PopoutProfileUi : WindowMediatorSubscriberBase
 {
     private readonly UmbraProfileManager _umbraProfileManager;
     private readonly ServerConfigurationManager _serverManager;
-    private readonly MareConfigService _configService;
+    private readonly UmbraConfigService _configService;
     private readonly UiSharedService _uiSharedService;
     private Vector2 _lastMainPos = Vector2.Zero;
     private Vector2 _lastMainSize = Vector2.Zero;
@@ -32,7 +32,7 @@ public class PopoutProfileUi : WindowMediatorSubscriberBase
     private bool _isRpTab;
 
     public PopoutProfileUi(ILogger<PopoutProfileUi> logger, MareMediator mediator, UiSharedService uiSharedService,
-        ServerConfigurationManager serverManager, MareConfigService mareConfigService,
+        ServerConfigurationManager serverManager, UmbraConfigService mareConfigService,
         UmbraProfileManager umbraProfileManager, PerformanceCollectorService performanceCollectorService) : base(logger, mediator, "###UmbraSyncPopoutProfileUI", performanceCollectorService)
     {
         _uiSharedService = uiSharedService;

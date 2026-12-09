@@ -34,7 +34,7 @@ public partial class CompactUi : WindowMediatorSubscriberBase
     public float TransferPartHeight { get; internal set; }
     public float WindowContentWidth { get; private set; }
     private readonly ApiController _apiController;
-    private readonly MareConfigService _configService;
+    private readonly UmbraConfigService _configService;
     private readonly ConcurrentDictionary<GameObjectHandler, ConcurrentDictionary<string, FileDownloadStatus>> _currentDownloads = new();
     private readonly FileUploadManager _fileTransferManager;
     private readonly GroupPanel _groupPanel;
@@ -92,7 +92,7 @@ public partial class CompactUi : WindowMediatorSubscriberBase
         DirectoryWildRp
     }
 
-    public CompactUi(ILogger<CompactUi> logger, UiSharedService uiShared, MareConfigService configService, ApiController apiController, PairManager pairManager,
+    public CompactUi(ILogger<CompactUi> logger, UiSharedService uiShared, UmbraConfigService configService, ApiController apiController, PairManager pairManager,
         ServerConfigurationManager serverManager, MareMediator mediator, FileUploadManager fileTransferManager, UidDisplayHandler uidDisplayHandler, CharaDataManager charaDataManager,
         CharacterAnalyzer characterAnalyzer,
         PerformanceCollectorService performanceCollectorService,

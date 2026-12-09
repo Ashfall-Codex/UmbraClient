@@ -13,7 +13,7 @@ public sealed class RpJournalContextMenuService : IDisposable, IRuntimeScopedSer
 {
     private readonly ILogger<RpJournalContextMenuService> _logger;
     private readonly IContextMenu _contextMenu;
-    private readonly MareConfigService _configService;
+    private readonly UmbraConfigService _configService;
     private readonly RpJournalService _journal;
     private readonly PairManager _pairManager;
     private readonly MareMediator _mediator;
@@ -21,7 +21,7 @@ public sealed class RpJournalContextMenuService : IDisposable, IRuntimeScopedSer
     private bool _subscribed;
 
     public RpJournalContextMenuService(ILogger<RpJournalContextMenuService> logger, IContextMenu contextMenu,
-        MareConfigService configService, RpJournalService journal, PairManager pairManager, MareMediator mediator,
+        UmbraConfigService configService, RpJournalService journal, PairManager pairManager, MareMediator mediator,
         NearbyDiscoveryService? nearbyDiscovery = null)
     {
         _logger = logger;

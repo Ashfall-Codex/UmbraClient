@@ -131,7 +131,7 @@ API <code>v5001</code> &middot; C# 13 / .NET 10 &middot; Dalamud SDK 15.0
 
 ### Conformité RGPD
 
-- **Consentement versionné** : écran de consentement au premier lancement, détaillant le périmètre exact des traitements. Toute extension de ce périmètre incrémente `MareConfig.ExpectedRgpdVersion` et déclenche une nouvelle demande de consentement au lancement suivant
+- **Consentement versionné** : écran de consentement au premier lancement, détaillant le périmètre exact des traitements. Toute extension de ce périmètre incrémente `UmbraConfig.ExpectedRgpdVersion` et déclenche une nouvelle demande de consentement au lancement suivant
 - **Export local** : export JSON du contenu réel conservé sur la machine — fiches RP, notes et groupes de paires, joueurs bloqués, favoris de syncshells et de MCDF, établissements, réglages et inventaire des journaux de diagnostic
 - **Export serveur** : récapitulatif de ce que le serveur détient sur le compte (UID, appairages, syncshells, profils, partages, fichiers envoyés)
 - **Suppression locale** : effacement des données personnelles de la machine, sauvegardes de configuration comprises

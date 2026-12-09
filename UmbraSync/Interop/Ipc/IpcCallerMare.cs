@@ -11,10 +11,10 @@ public sealed class IpcCallerMare : DisposableMediatorSubscriberBase
 
     private readonly DalamudUtilService _dalamudUtil;
     private readonly IpcCallerPenumbra _penumbra;
-    private readonly MareConfigService _configService;
+    private readonly UmbraConfigService _configService;
 
     public IpcCallerMare(ILogger<IpcCallerMare> logger, MareMediator mediator,
-        DalamudUtilService dalamudUtil, IpcCallerPenumbra penumbra, MareConfigService configService) : base(logger, mediator)
+        DalamudUtilService dalamudUtil, IpcCallerPenumbra penumbra, UmbraConfigService configService) : base(logger, mediator)
     {
         _dalamudUtil = dalamudUtil;
         _penumbra = penumbra;

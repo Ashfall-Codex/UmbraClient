@@ -15,12 +15,12 @@ namespace UmbraSync.UI.Components;
 public class PairGroupsUi
 {
     private readonly ApiController _apiController;
-    private readonly MareConfigService _mareConfig;
+    private readonly UmbraConfigService _mareConfig;
     private readonly SelectPairForGroupUi _selectGroupForPairUi;
     private readonly TagHandler _tagHandler;
     private readonly UiSharedService _uiSharedService;
 
-    public PairGroupsUi(MareConfigService mareConfig, TagHandler tagHandler, ApiController apiController,
+    public PairGroupsUi(UmbraConfigService mareConfig, TagHandler tagHandler, ApiController apiController,
         SelectPairForGroupUi selectGroupForPairUi, UiSharedService uiSharedService)
     {
         _mareConfig = mareConfig;

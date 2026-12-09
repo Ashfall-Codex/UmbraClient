@@ -15,7 +15,7 @@ public class GuiHookService : DisposableMediatorSubscriberBase
 {
     private readonly IModuleRegistry _modules;
     private readonly DalamudUtilService _dalamudUtil;
-    private readonly MareConfigService _configService;
+    private readonly UmbraConfigService _configService;
     private readonly INamePlateGui _namePlateGui;
     private readonly IGameConfig _gameConfig;
     private readonly IPartyList _partyList;
@@ -28,7 +28,7 @@ public class GuiHookService : DisposableMediatorSubscriberBase
     private bool _isInDuty;
     private bool _namePlateRoleColorsEnabled;
 
-    public GuiHookService(ILogger<GuiHookService> logger, DalamudUtilService dalamudUtil, MareMediator mediator, MareConfigService configService,
+    public GuiHookService(ILogger<GuiHookService> logger, DalamudUtilService dalamudUtil, MareMediator mediator, UmbraConfigService configService,
         INamePlateGui namePlateGui, IGameConfig gameConfig, IPartyList partyList, IObjectTable objectTable,
         PairManager pairManager, UmbraProfileManager umbraProfileManager, ApiController apiController, IModuleRegistry moduleRegistry)
         : base(logger, mediator)

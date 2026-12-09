@@ -17,7 +17,7 @@ public class PairHandlerFactory(ILoggerFactory loggerFactory, GameObjectHandlerF
     PluginWarningNotificationService pluginWarningNotificationManager, IHostApplicationLifetime hostApplicationLifetime,
     FileCacheManager fileCacheManager, MareMediator mareMediator, PlayerPerformanceService playerPerformanceService,
     PairAnalyzerFactory pairAnalyzerFactory,
-    MareConfigService configService, VisibilityService visibilityService,
+    UmbraConfigService configService, VisibilityService visibilityService,
     ApplicationSemaphoreService applicationSemaphoreService, ServerConfigurationManager serverConfigurationManager,
     PairRedrawCoordinator pairRedrawCoordinator, CompressedAlternateManager compressedAlternateManager,
     PlayerPerformanceConfigService playerPerformanceConfigService, CacheLeaseRegistry cacheLeaseRegistry)
@@ -25,7 +25,7 @@ public class PairHandlerFactory(ILoggerFactory loggerFactory, GameObjectHandlerF
     private readonly CacheLeaseRegistry _cacheLeaseRegistry = cacheLeaseRegistry;
     private readonly CompressedAlternateManager _compressedAlternateManager = compressedAlternateManager;
     private readonly PlayerPerformanceConfigService _playerPerformanceConfigService = playerPerformanceConfigService;
-    private readonly MareConfigService _configService = configService;
+    private readonly UmbraConfigService _configService = configService;
     private readonly DalamudUtilService _dalamudUtilService = dalamudUtilService;
     private readonly FileCacheManager _fileCacheManager = fileCacheManager;
     private readonly FileDownloadManagerFactory _fileDownloadManagerFactory = fileDownloadManagerFactory;

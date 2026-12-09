@@ -11,7 +11,7 @@ using UmbraSync.Services.Mediator;
 namespace UmbraSync.Modules.Discovery.Services;
 
 public sealed class AutoDetectSuppressionService(ILogger<AutoDetectSuppressionService> logger,
-    MareConfigService configService,
+    UmbraConfigService configService,
     IClientState clientState,
     IDataManager dataManager,
     DalamudUtilService dalamudUtilService,
@@ -34,7 +34,7 @@ public sealed class AutoDetectSuppressionService(ILogger<AutoDetectSuppressionSe
     ];
 
     private readonly ILogger<AutoDetectSuppressionService> _logger = logger;
-    private readonly MareConfigService _configService = configService;
+    private readonly UmbraConfigService _configService = configService;
     private readonly IClientState _clientState = clientState;
     private readonly IDataManager _dataManager = dataManager;
     private readonly MareMediator _mediator = mediator;

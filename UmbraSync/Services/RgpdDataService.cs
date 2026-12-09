@@ -10,7 +10,7 @@ namespace UmbraSync.Services;
 
 public class RgpdDataService : DisposableMediatorSubscriberBase
 {
-    private readonly MareConfigService _configService;
+    private readonly UmbraConfigService _configService;
     private readonly NotesConfigService _notesConfigService;
     private readonly ServerTagConfigService _serverTagConfigService;
     private readonly RpConfigService _rpConfigService;
@@ -32,7 +32,7 @@ public class RgpdDataService : DisposableMediatorSubscriberBase
     };
 
     public RgpdDataService(ILogger<RgpdDataService> logger, MareMediator mediator,
-        MareConfigService configService,
+        UmbraConfigService configService,
         NotesConfigService notesConfigService,
         ServerTagConfigService serverTagConfigService,
         RpConfigService rpConfigService,
@@ -66,7 +66,7 @@ public class RgpdDataService : DisposableMediatorSubscriberBase
     public bool IsRgpdConsentValid => _configService.Current.HasValidRgpdConsent();
 
     public bool IsRgpdConsentOutdated => _configService.Current.RgpdConsentGiven
-        && _configService.Current.AcceptedRgpdVersion < MareConfig.ExpectedRgpdVersion;
+        && _configService.Current.AcceptedRgpdVersion < UmbraConfig.ExpectedRgpdVersion;
 
     /// <summary>Traitements facultatifs : chacun correspond à un réglage que l'utilisateur peut couper à tout moment.</summary>
     /// <param name="NearbyDiscovery">Détection des joueurs UmbraSync à proximité.</param>
@@ -85,7 +85,7 @@ public class RgpdDataService : DisposableMediatorSubscriberBase
     {
         _configService.Current.RgpdConsentGiven = true;
         _configService.Current.RgpdConsentDate = DateTime.UtcNow;
-        _configService.Current.AcceptedRgpdVersion = MareConfig.ExpectedRgpdVersion;
+        _configService.Current.AcceptedRgpdVersion = UmbraConfig.ExpectedRgpdVersion;
         _configService.Current.RgpdConsentDataCollection = true;
         _configService.Current.RgpdConsentDataSharing = true;
         _configService.Current.RgpdConsentThirdPartyPlugins = choices.PluginSharing;
@@ -140,7 +140,7 @@ public class RgpdDataService : DisposableMediatorSubscriberBase
                 {
                     ["given"] = _configService.Current.RgpdConsentGiven,
                     ["accepted_version"] = _configService.Current.AcceptedRgpdVersion,
-                    ["expected_version"] = MareConfig.ExpectedRgpdVersion,
+                    ["expected_version"] = UmbraConfig.ExpectedRgpdVersion,
                     ["date"] = _configService.Current.RgpdConsentDate?.ToString("O"),
                     ["data_collection"] = _configService.Current.RgpdConsentDataCollection,
                     ["data_sharing"] = _configService.Current.RgpdConsentDataSharing,
@@ -447,7 +447,7 @@ public class RgpdDataService : DisposableMediatorSubscriberBase
             TransientConfigService.ConfigName,
             PlayerPerformanceConfigService.ConfigName,
             NotificationsConfigService.ConfigName,
-            MareConfigService.ConfigName,
+            UmbraConfigService.ConfigName,
         ];
 
         foreach (var configName in purgedConfigs)

@@ -43,7 +43,7 @@ public partial class IntroUi : WindowMediatorSubscriberBase
     private static readonly TimeSpan TermsDelay = TimeSpan.FromSeconds(10);
 #endif
 
-    private readonly MareConfigService _configService;
+    private readonly UmbraConfigService _configService;
     private readonly CacheMonitor _cacheMonitor;
     private readonly ServerConfigurationManager _serverConfigurationManager;
     private readonly DalamudUtilService _dalamudUtilService;
@@ -71,7 +71,7 @@ public partial class IntroUi : WindowMediatorSubscriberBase
     private string? _registrationMessage;
     private RegisterReplyDto? _registrationReply;
 
-    public IntroUi(ILogger<IntroUi> logger, UiSharedService uiShared, MareConfigService configService,
+    public IntroUi(ILogger<IntroUi> logger, UiSharedService uiShared, UmbraConfigService configService,
         CacheMonitor fileCacheManager, ServerConfigurationManager serverConfigurationManager, MareMediator mareMediator,
         PerformanceCollectorService performanceCollectorService, DalamudUtilService dalamudUtilService, AccountRegistrationService registerService,
         RgpdDataService gdprDataService, IDalamudPluginInterface pluginInterface) : base(logger, mareMediator, Loc.Get("CompactUi.IntroUi.WindowTitle") + "###UmbraSyncIntro", performanceCollectorService)

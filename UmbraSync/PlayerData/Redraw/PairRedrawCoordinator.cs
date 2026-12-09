@@ -16,7 +16,7 @@ public readonly record struct PairRedrawBaseline(nint Address, int ObjectIndex, 
 
 public sealed class PairRedrawCoordinator : DisposableMediatorSubscriberBase
 {
-    private readonly MareConfigService _configService;
+    private readonly UmbraConfigService _configService;
     private readonly IpcManager _ipcManager;
     private readonly DalamudUtilService _dalamudUtil;
     private readonly SemaphoreSlim _gate = new(1, 1);
@@ -26,7 +26,7 @@ public sealed class PairRedrawCoordinator : DisposableMediatorSubscriberBase
     private DateTime _lastRedrawAtUtc = DateTime.MinValue;
 
     public PairRedrawCoordinator(ILogger<PairRedrawCoordinator> logger, MareMediator mediator,
-        MareConfigService configService, IpcManager ipcManager, DalamudUtilService dalamudUtil)
+        UmbraConfigService configService, IpcManager ipcManager, DalamudUtilService dalamudUtil)
         : base(logger, mediator)
     {
         _configService = configService;

@@ -15,7 +15,7 @@ public interface IPairHandlerAdapter : IDisposable
     DateTime? LastSuccessfulApplyAt { get; }
     bool IsApplyingOrDownloading { get; }
     void Initialize(string name);
-    void ApplyCharacterData(Guid applicationBase, CharacterData characterData, bool forceApplyCustomization = false);
+    void ApplyCharacterData(Guid applicationBase, CharacterData characterData, bool forceApplyCustomization = false, bool unlessAlreadyApplying = false);
     void OnDataReceived();
     void SetUploading(bool isUploading);
     void Invalidate();

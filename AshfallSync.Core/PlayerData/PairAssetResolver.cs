@@ -115,6 +115,7 @@ public sealed class PairAssetResolver
                 var fileCache = _fileCache.GetByHash(item.Hash, preferSubst: true);
                 // "confirmed" = on connaît le statut d'alternate de ce hash (existe ou n'existera jamais).
                 bool confirmed = _compressedAlternateManager.TryGetCachedCompressedAlternate(item.Hash, out var altHash);
+                if (!confirmed && !CanHaveCompressedAlternate(item.GamePaths)) confirmed = true;
 
                 if (compressedUsage == TextureCompressionMode.AlwaysSourceQuality)
                 {
@@ -198,9 +199,25 @@ public sealed class PairAssetResolver
         return new Resolution([.. missingFiles], locallyPresentFiles, moddedDictionary);
     }
     
+    private static bool CanHaveCompressedAlternate(string[] gamePaths)
+    {
+        foreach (string gamePath in gamePaths)
+        {
+            if (string.IsNullOrEmpty(gamePath)) continue;
+            if (gamePath.EndsWith(".tex", StringComparison.OrdinalIgnoreCase)
+                || gamePath.EndsWith(".atex", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public bool HasMissingFiles(CharacterData data)
     {
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        bool usesAlternates = ComputeCompressedAlternateUsage() != TextureCompressionMode.AlwaysSourceQuality;
         foreach (var replacement in data.FileReplacements.SelectMany(k => k.Value))
         {
             if (!string.IsNullOrEmpty(replacement.FileSwapPath))
@@ -210,18 +227,35 @@ public sealed class PairAssetResolver
             if (string.IsNullOrWhiteSpace(hash) || !seen.Add(hash))
                 continue;
 
-            // preferSubst : avec TextureShrinkDeleteOriginal, seule la version réduite reste sur disque.
-            var fileCache = _fileCache.GetByHash(hash, preferSubst: true);
-            if (fileCache is null || !_fileCache.Exists(fileCache))
-            {
-                if (fileCache is not null)
-                    _fileCache.Remove(fileCache.Hash, fileCache.PrefixedFilePath);
+            if (IsOnDisk(hash))
+                continue;
 
-                if (!_forbiddenTransfers.IsForbidden(hash))
-                    return true;
+            if (usesAlternates
+                && _compressedAlternateManager.TryGetCachedCompressedAlternate(hash, out var alternateHash)
+                && alternateHash != null
+                && IsOnDisk(alternateHash))
+            {
+                continue;
             }
+
+            if (!_forbiddenTransfers.IsForbidden(hash))
+                return true;
         }
 
+        return false;
+    }
+
+    private bool IsOnDisk(string hash)
+    {
+        // preferSubst : avec TextureShrinkDeleteOriginal, seule la version réduite reste sur disque.
+        var fileCache = _fileCache.GetByHash(hash, preferSubst: true);
+        if (fileCache is null)
+            return false;
+
+        if (_fileCache.Exists(fileCache))
+            return true;
+
+        _fileCache.Remove(fileCache.Hash, fileCache.PrefixedFilePath);
         return false;
     }
 }

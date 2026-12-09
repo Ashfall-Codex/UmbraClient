@@ -635,7 +635,7 @@ public class DataAnalysisUi : WindowMediatorSubscriberBase
 
         var filePath = item.FilePaths[0];
         bool toConvert = _texturesToConvert.ContainsKey(filePath);
-        if (ImGui.Checkbox("###convert" + item.Hash, ref toConvert))
+        if (ThemedCheckbox.Draw("###convert" + item.Hash, ref toConvert))
         {
             if (toConvert)
                 _texturesToConvert[filePath] = item.FilePaths.Skip(1).ToArray();

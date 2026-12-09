@@ -11,13 +11,13 @@ public sealed class HousingFurnitureSyncService : IHostedService, IMediatorSubsc
     private readonly ILogger<HousingFurnitureSyncService> _logger;
     private readonly MareMediator _mediator;
     private readonly HousingShareManager _housingShareManager;
-    private readonly MareConfigService _configService;
+    private readonly UmbraConfigService _configService;
 
     public HousingFurnitureSyncService(
         ILogger<HousingFurnitureSyncService> logger,
         MareMediator mediator,
         HousingShareManager housingShareManager,
-        MareConfigService configService)
+        UmbraConfigService configService)
     {
         _logger = logger;
         _mediator = mediator;

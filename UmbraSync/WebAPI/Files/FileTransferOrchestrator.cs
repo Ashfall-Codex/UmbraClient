@@ -14,7 +14,7 @@ public class FileTransferOrchestrator : DisposableMediatorSubscriberBase
 {
     private readonly ConcurrentDictionary<Guid, bool> _downloadReady = new();
     private readonly HttpClient _httpClient;
-    private readonly MareConfigService _mareConfig;
+    private readonly UmbraConfigService _mareConfig;
     private readonly Lock _semaphoreModificationLock = new();
     private readonly TokenProvider _tokenProvider;
     private int _availableDownloadSlots;
@@ -24,7 +24,7 @@ public class FileTransferOrchestrator : DisposableMediatorSubscriberBase
     private readonly Lock _forbiddenLock = new();
     private TaskCompletionSource _initialized = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    public FileTransferOrchestrator(ILogger<FileTransferOrchestrator> logger, MareConfigService mareConfig,
+    public FileTransferOrchestrator(ILogger<FileTransferOrchestrator> logger, UmbraConfigService mareConfig,
         MareMediator mediator, TokenProvider tokenProvider) : base(logger, mediator)
     {
         _mareConfig = mareConfig;

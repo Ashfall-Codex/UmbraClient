@@ -9,7 +9,7 @@ namespace UmbraSync.Services.Network;
 public sealed class NetworkDiagnosticService : IHostedService, IDisposable
 {
     private readonly ILogger<NetworkDiagnosticService> _logger;
-    private readonly MareConfigService _configService;
+    private readonly UmbraConfigService _configService;
     private readonly string _logFilesDirectory;
     private volatile Channel<string>? _channel;
     private CancellationTokenSource? _cts;
@@ -22,7 +22,7 @@ public sealed class NetworkDiagnosticService : IHostedService, IDisposable
     private bool _disposed;
 
     public NetworkDiagnosticService(ILogger<NetworkDiagnosticService> logger,
-        MareConfigService configService,
+        UmbraConfigService configService,
         Dalamud.Plugin.IDalamudPluginInterface pluginInterface)
     {
         _logger = logger;
