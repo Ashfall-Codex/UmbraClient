@@ -307,6 +307,8 @@ public sealed partial class CharaDataHubUi : WindowMediatorSubscriberBase
             _selfPair = null;
             _decorCropEditor?.Dispose();
             _decorCropEditor = null;
+            _decorPublishPreviewTexture?.Dispose();
+            _decorPublishPreviewTexture = null;
         }
 
         base.Dispose(disposing);
@@ -440,7 +442,7 @@ public sealed partial class CharaDataHubUi : WindowMediatorSubscriberBase
 
     private List<SideRailEntry> BuildHubRail(bool inGpose)
     {
-        var entries = new List<SideRailEntry>(15)
+        var entries = new List<SideRailEntry>(16)
         {
             SideRailEntry.Group(Loc.Get("CharaDataHub.Nav.Group.Together")),
             Page(HubPage.GposeTogether, "CharaDataHub.Lobby.GposeTogether", FontAwesomeIcon.Camera),
@@ -462,10 +464,14 @@ public sealed partial class CharaDataHubUi : WindowMediatorSubscriberBase
             entries.Add(SideRailEntry.Group(Loc.Get("CharaDataHub.Tab.HousingShare")));
             entries.Add(Page(HubPage.HousingFurniture, "CharaDataHub.Nav.Furniture", FontAwesomeIcon.Couch, creation: true));
             entries.Add(Page(HubPage.HousingNpc, "CharaDataHub.Nav.Npc", FontAwesomeIcon.Users, creation: true));
-            if (_stageShareManager != null)
-                entries.Add(Page(HubPage.Stages, "CharaDataHub.Nav.Stages", FontAwesomeIcon.Cubes, creation: true));
-            if (_decorCatalogManager != null)
-                entries.Add(Page(HubPage.DecorCatalog, "CharaDataHub.Nav.DecorCatalog", FontAwesomeIcon.Store, creation: true));
+            if (_stageShareManager != null || _decorCatalogManager != null)
+            {
+                entries.Add(SideRailEntry.Group(Loc.Get("CharaDataHub.Nav.Group.Stages")));
+                if (_stageShareManager != null)
+                    entries.Add(Page(HubPage.Stages, "CharaDataHub.Nav.Stages", FontAwesomeIcon.Cubes, creation: true));
+                if (_decorCatalogManager != null)
+                    entries.Add(Page(HubPage.DecorCatalog, "CharaDataHub.Nav.DecorCatalog", FontAwesomeIcon.Store, creation: true));
+            }
         }
         return entries;
     }

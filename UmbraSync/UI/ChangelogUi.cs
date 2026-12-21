@@ -318,13 +318,14 @@ public sealed class ChangelogUi : WindowMediatorSubscriberBase
     {
         return new List<ChangelogEntry>
         {
-            new(new Version(3, 2, 6, 1208), "3.2.6.1208", new List<ChangelogLine>
+            new(new Version(3, 2, 7, 1221), "3.2.7.1221", new List<ChangelogLine>
             {
-                new("Nouveauté : Paramètres > Stockage propose de vider le stockage à chaque fermeture du jeu. L'option est désactivée par défaut. Recharger ou mettre à jour le plugin ne vide rien, et le stockage est conservé après un plantage ou une fermeture forcée du jeu."),
-                new("Amélioration : Après le lancement du jeu, les joueurs dont les mods sont déjà dans votre stockage s'affichent sans nouvelle vérification auprès du serveur."),
-                new("Amélioration : Les cases à cocher sont plus lisibles, avec une bordure et un remplissage aux couleurs du thème."),
-                new("Correction : À l'arrivée d'un joueur à portée, son apparence n'est plus appliquée deux fois de suite."),
-                new("Correction : Un joueur dont vous recevez les textures en version compressée n'est plus redessiné entièrement chaque fois qu'il renvoie les mêmes données."),
+                new("Correction : Près d'un décor qui contient beaucoup de lumières, l'interface du jeu (minicarte, barres d'action, noms) ne clignote plus. Les ombres des lumières d'un décor reçu ne sont plus calculées au-delà de ce que la lumière éclaire. Aucune lumière ne perd ses ombres."),
+                new("Nouveauté : L'option « Limiter la portée des ombres des lumières », active par défaut, se trouve dans Décors > Sur place, carte « Options ». Si vous la désactivez, cliquez sur « Tout retirer » puis affichez à nouveau le décor pour que le changement s'applique."),
+                new("Amélioration : Les pages des décors ont leur propre groupe « Décors » sous Housing. « Sur place » réunit les décors partagés là où vous êtes et vos publications, « Catalogue » ouvre le catalogue public."),
+                new("Amélioration : Dans le Catalogue, la grille occupe toute la largeur, les fiches ont la même hauteur et le décor affiché porte la mention « Affiché ». Les filtres, la recherche et le tri sont sur une seule rangée."),
+                new("Amélioration : Les formulaires de publication ne sont plus affichés en permanence. Ils s'ouvrent avec « Publier un décor » dans le Catalogue et « Publier un décor ici » dans Sur place."),
+                new("Amélioration : Dans Sur place, le lieu est écrit en clair, avec la zone et le monde. Le dossier des décors se règle dans la carte « Options »."),
             }),
         };
     }

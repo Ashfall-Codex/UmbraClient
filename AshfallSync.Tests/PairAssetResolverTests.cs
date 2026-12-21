@@ -12,11 +12,11 @@ public class PairAssetResolverTests
     private static PairAssetResolver Create(FakeFileCache cache,
         FakeForbiddenTransfers? forbidden = null,
         FakeCompressionSettings? compression = null,
-        string uid = "UID1", string alias = "")
+        string uid = "UID1", string alias = "", CompressedAlternateManager? alternates = null)
         => new(NullLogger.Instance,
             new UserData(uid, string.IsNullOrEmpty(alias) ? null : alias),
             cache,
-            new CompressedAlternateManager(),
+            alternates ?? new CompressedAlternateManager(),
             forbidden ?? new FakeForbiddenTransfers(),
             compression ?? new FakeCompressionSettings());
 
@@ -120,6 +120,31 @@ public class PairAssetResolverTests
         Assert.Single(result.MissingFiles);
         Assert.Contains("SRC", result.LocallyPresentFiles);
         Assert.Empty(result.ModdedPaths);
+    }
+
+    [Fact]
+    public void Toujours_compresse_un_fichier_qui_n_est_pas_une_texture_ne_part_pas_en_decouverte()
+    {
+        var cache = new FakeFileCache().With("MODEL", "/cache/model.mdl");
+        var data = Build.Data(Build.Replacement("MODEL", "chara/body.mdl"));
+
+        var result = Resolve(Create(cache), data, TextureCompressionMode.AlwaysCompressed);
+
+        Assert.Empty(result.MissingFiles);
+        Assert.Empty(result.LocallyPresentFiles);
+        Assert.Equal("/cache/model.mdl", result.ModdedPaths[("chara/body.mdl", "MODEL")]);
+    }
+
+    [Fact]
+    public void Toujours_compresse_une_texture_atex_part_en_decouverte()
+    {
+        var cache = new FakeFileCache().With("VFX", "/cache/vfx.atex");
+        var data = Build.Data(Build.Replacement("VFX", "vfx/common/texture/fire.atex"));
+
+        var result = Resolve(Create(cache), data, TextureCompressionMode.AlwaysCompressed);
+
+        Assert.Single(result.MissingFiles);
+        Assert.Contains("VFX", result.LocallyPresentFiles);
     }
 
     [Fact]
@@ -231,5 +256,42 @@ public class PairAssetResolverTests
         var resolver = Create(new FakeFileCache(), compression: compression);
 
         Assert.Equal(TextureCompressionMode.AlwaysCompressed, resolver.ComputeCompressedAlternateUsage());
+    }
+
+    [Fact]
+    public void HasMissingFiles_accepte_la_version_BC7_quand_la_source_n_est_pas_en_cache()
+    {
+        var alternates = new CompressedAlternateManager();
+        alternates.SetCompressedAlternate("SRC", "BC7", neverWillHaveAlternate: false);
+        var cache = new FakeFileCache().With("BC7", "/cache/bc7.tex");
+        var data = Build.Data(Build.Replacement("SRC", "chara/skin.tex"));
+        var compression = new FakeCompressionSettings { Mode = TextureCompressionMode.AlwaysCompressed };
+
+        Assert.False(Create(cache, compression: compression, alternates: alternates).HasMissingFiles(data));
+    }
+
+    [Fact]
+    public void HasMissingFiles_signale_la_version_BC7_absente_du_disque()
+    {
+        var alternates = new CompressedAlternateManager();
+        alternates.SetCompressedAlternate("SRC", "BC7", neverWillHaveAlternate: false);
+        var cache = new FakeFileCache().With("BC7", "/cache/bc7.tex", existsOnDisk: false);
+        var data = Build.Data(Build.Replacement("SRC", "chara/skin.tex"));
+        var compression = new FakeCompressionSettings { Mode = TextureCompressionMode.AlwaysCompressed };
+
+        Assert.True(Create(cache, compression: compression, alternates: alternates).HasMissingFiles(data));
+        Assert.Equal(["BC7"], cache.Removed);
+    }
+
+    [Fact]
+    public void HasMissingFiles_ignore_la_version_BC7_en_qualite_source()
+    {
+        var alternates = new CompressedAlternateManager();
+        alternates.SetCompressedAlternate("SRC", "BC7", neverWillHaveAlternate: false);
+        var cache = new FakeFileCache().With("BC7", "/cache/bc7.tex");
+        var data = Build.Data(Build.Replacement("SRC", "chara/skin.tex"));
+        var compression = new FakeCompressionSettings { Mode = TextureCompressionMode.AlwaysSourceQuality };
+
+        Assert.True(Create(cache, compression: compression, alternates: alternates).HasMissingFiles(data));
     }
 }
