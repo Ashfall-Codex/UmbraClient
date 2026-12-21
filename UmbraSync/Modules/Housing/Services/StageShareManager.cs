@@ -644,6 +644,13 @@ public sealed partial class StageShareManager : IDisposable
             _logger.LogWarning("Stage {ShareId} : {Count} ressources non résolues retirées", target.ShareId, unresolved.Count);
         _logger.LogDebug("Stage {ShareId} : {Count} ressources résolues", target.ShareId, count);
 
+        if (_configService.Current.StageClampShadowRanges)
+        {
+            int adjusted = StageLightPolicy.ClampShadowRanges(root);
+            if (adjusted > 0)
+                _logger.LogInformation("Stage {ShareId} : portée d'ombre réduite sur {Count} lumières", target.ShareId, adjusted);
+        }
+
         ProgressStatus = Loc.Get("Stages.Progress.Applying");
         ProgressPercent = 0.90f;
 

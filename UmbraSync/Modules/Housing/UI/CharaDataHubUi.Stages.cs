@@ -9,6 +9,7 @@ using System.Numerics;
 using UmbraSync.API.Dto.StageShare;
 using UmbraSync.Localization;
 using UmbraSync.Modules.Housing.Services;
+using UmbraSync.UI.Components;
 
 namespace UmbraSync.UI;
 
@@ -342,6 +343,15 @@ public sealed partial class CharaDataHubUi
                 _ = manager.RefreshAvailableHereAsync();
         }
         UiSharedService.AttachToolTip(Loc.Get("Stages.RefreshHere.Tooltip"));
+        ImGuiHelpers.ScaledDummy(2);
+
+        bool clampShadowRanges = _mareConfigService.Current.StageClampShadowRanges;
+        if (ToggleSwitch.Draw(Loc.Get("Stages.ShadowRange"), ref clampShadowRanges))
+        {
+            _mareConfigService.Current.StageClampShadowRanges = clampShadowRanges;
+            _mareConfigService.Save();
+        }
+        _uiSharedService.DrawHelpText(Loc.Get("Stages.ShadowRange.Help"));
         ImGuiHelpers.ScaledDummy(2);
 
         var available = manager.AvailableStages;

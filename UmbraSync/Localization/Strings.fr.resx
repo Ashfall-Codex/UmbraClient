@@ -8416,6 +8416,12 @@ Expérimental : ces hooks sont bas niveau ; en cas de souci, désactivez l'optio
   <data name="Stages.HideAll.Tooltip" xml:space="preserve">
     <value>Retire les décors chargés à cet endroit. La liste reste disponible pour les réafficher.</value>
   </data>
+  <data name="Stages.ShadowRange" xml:space="preserve">
+    <value>Limiter la portée des ombres des lumières</value>
+  </data>
+  <data name="Stages.ShadowRange.Help" xml:space="preserve">
+    <value>Les ombres des lumières d'un décor ne sont plus calculées au-delà de ce que la lumière éclaire, et jamais au-delà de 50 mètres. Sans cette limite, un décor très éclairé peut faire clignoter l'interface du jeu. Le changement vaut pour les décors chargés ensuite : cliquez sur « Tout retirer », puis affichez à nouveau le décor. Le masquer avec l'œil ne suffit pas.</value>
+  </data>
   <data name="Stages.Access.All" xml:space="preserve">
     <value>Toutes mes paires et syncshells</value>
   </data>

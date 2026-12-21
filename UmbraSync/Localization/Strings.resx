@@ -8503,6 +8503,12 @@ Experimental: these hooks are low level; if anything goes wrong, turn this off (
   <data name="Stages.HideAll.Tooltip" xml:space="preserve">
     <value>Removes the Stages loaded at this place. The list stays available to display them again.</value>
   </data>
+  <data name="Stages.ShadowRange" xml:space="preserve">
+    <value>Limit the shadow range of lights</value>
+  </data>
+  <data name="Stages.ShadowRange.Help" xml:space="preserve">
+    <value>Light shadows in a Stage are no longer computed beyond what the light reaches, and never beyond 50 meters. Without this limit, a heavily lit Stage can make the game interface flicker. The change applies to Stages loaded afterwards: click "Remove all", then display the Stage again. Hiding it with the eye is not enough.</value>
+  </data>
   <data name="Stages.Access.All" xml:space="preserve">
     <value>All my pairs and syncshells</value>
   </data>
