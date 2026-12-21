@@ -7996,6 +7996,9 @@ Expérimental : ces hooks sont bas niveau ; en cas de souci, désactivez l'optio
   <data name="CharaDataHub.Nav.Group.Community" xml:space="preserve">
     <value>Communauté</value>
   </data>
+  <data name="CharaDataHub.Nav.Group.Stages" xml:space="preserve">
+    <value>Décors</value>
+  </data>
   <data name="CharaDataHub.Nav.Library" xml:space="preserve">
     <value>Bibliothèque</value>
   </data>
@@ -8009,7 +8012,7 @@ Expérimental : ces hooks sont bas niveau ; en cas de souci, désactivez l'optio
     <value>PNJ</value>
   </data>
   <data name="CharaDataHub.Nav.Stages" xml:space="preserve">
-    <value>Décors</value>
+    <value>Sur place</value>
   </data>
   <data name="CharaDataHub.Nav.DecorCatalog" xml:space="preserve">
     <value>Catalogue</value>
@@ -8017,8 +8020,14 @@ Expérimental : ces hooks sont bas niveau ; en cas de souci, désactivez l'optio
   <data name="DecorCatalog.Title" xml:space="preserve">
     <value>Catalogue de décors</value>
   </data>
+  <data name="DecorCatalog.Count.One" xml:space="preserve">
+    <value>{0} décor</value>
+  </data>
+  <data name="DecorCatalog.Count.Many" xml:space="preserve">
+    <value>{0} décors</value>
+  </data>
   <data name="DecorCatalog.Intro" xml:space="preserve">
-    <value>Parcourez les décors publiés par la communauté et affichez-en un à l'endroit où vous vous trouvez. Rien n'est écrit dans votre bibliothèque Stagehand.</value>
+    <value>Parcourez les décors publiés par la communauté. Chacun s'affiche là où son auteur l'a placé.</value>
   </data>
   <data name="DecorCatalog.StagehandMissing" xml:space="preserve">
     <value>Stagehand est nécessaire pour afficher un décor. Vous pouvez tout de même parcourir le catalogue.</value>
@@ -8027,7 +8036,13 @@ Expérimental : ces hooks sont bas niveau ; en cas de souci, désactivez l'optio
     <value>Traitement en cours...</value>
   </data>
   <data name="DecorCatalog.Search.Hint" xml:space="preserve">
-    <value>Rechercher un décor...</value>
+    <value>Rechercher un décor</value>
+  </data>
+  <data name="DecorCatalog.Search" xml:space="preserve">
+    <value>Rechercher</value>
+  </data>
+  <data name="DecorCatalog.Sort.Label" xml:space="preserve">
+    <value>Tri : {0}</value>
   </data>
   <data name="DecorCatalog.Sort.Recent" xml:space="preserve">
     <value>Récents</value>
@@ -8036,7 +8051,7 @@ Expérimental : ces hooks sont bas niveau ; en cas de souci, désactivez l'optio
     <value>Les plus affichés</value>
   </data>
   <data name="DecorCatalog.Sort.MostFavorited" xml:space="preserve">
-    <value>Les plus favoris</value>
+    <value>Les plus appréciés</value>
   </data>
   <data name="DecorCatalog.Tab.All" xml:space="preserve">
     <value>Tous</value>
@@ -8051,7 +8066,13 @@ Expérimental : ces hooks sont bas niveau ; en cas de souci, désactivez l'optio
     <value>Actualiser</value>
   </data>
   <data name="DecorCatalog.Page" xml:space="preserve">
-    <value>Page {0}/{1} ({2})</value>
+    <value>Page {0} sur {1}</value>
+  </data>
+  <data name="DecorCatalog.Previous" xml:space="preserve">
+    <value>Page précédente</value>
+  </data>
+  <data name="DecorCatalog.Next" xml:space="preserve">
+    <value>Page suivante</value>
   </data>
   <data name="EmptyState.DecorCatalog.Loading.Title" xml:space="preserve">
     <value>Chargement du catalogue</value>
@@ -8078,7 +8099,7 @@ Expérimental : ces hooks sont bas niveau ; en cas de souci, désactivez l'optio
     <value>Rien de publié</value>
   </data>
   <data name="EmptyState.DecorCatalog.Mine.Hint" xml:space="preserve">
-    <value>Vos décors publiés apparaîtront ici. Le formulaire ci-dessous vous permet d'en publier un.</value>
+    <value>Vos décors publiés apparaîtront ici.</value>
   </data>
   <data name="EmptyState.DecorCatalog.All.Title" xml:space="preserve">
     <value>Le catalogue est vide</value>
@@ -8116,14 +8137,20 @@ Expérimental : ces hooks sont bas niveau ; en cas de souci, désactivez l'optio
   <data name="DecorCatalog.By" xml:space="preserve">
     <value>par {0}</value>
   </data>
-  <data name="DecorCatalog.Displays" xml:space="preserve">
-    <value>{0} affichage(s)</value>
+  <data name="DecorCatalog.ByYou" xml:space="preserve">
+    <value>par vous</value>
   </data>
-  <data name="DecorCatalog.Favorites.Count" xml:space="preserve">
-    <value>{0} favori(s)</value>
+  <data name="DecorCatalog.Displays.One" xml:space="preserve">
+    <value>{0} affichage</value>
   </data>
-  <data name="DecorCatalog.Files" xml:space="preserve">
-    <value>{0} fichier(s), {1}</value>
+  <data name="DecorCatalog.Displays.Many" xml:space="preserve">
+    <value>{0} affichages</value>
+  </data>
+  <data name="DecorCatalog.Files.One" xml:space="preserve">
+    <value>{0} fichier, {1}</value>
+  </data>
+  <data name="DecorCatalog.Files.Many" xml:space="preserve">
+    <value>{0} fichiers, {1}</value>
   </data>
   <data name="DecorCatalog.Favorite.Add" xml:space="preserve">
     <value>Ajouter aux favoris</value>
@@ -8132,10 +8159,10 @@ Expérimental : ces hooks sont bas niveau ; en cas de souci, désactivez l'optio
     <value>Retirer des favoris</value>
   </data>
   <data name="DecorCatalog.DisplayHere" xml:space="preserve">
-    <value>Afficher ici</value>
+    <value>Afficher</value>
   </data>
   <data name="DecorCatalog.DisplayHere.Tooltip" xml:space="preserve">
-    <value>Le décor s'affiche temporairement à l'endroit où son auteur l'a placé, en remplaçant celui déjà affiché. Il disparaît quand vous changez de lieu.</value>
+    <value>Le décor s'affiche temporairement à l'endroit où son auteur l'a placé, en remplaçant celui déjà affiché. Il disparaît quand vous changez de lieu. Rien n'est écrit dans votre bibliothèque Stagehand.</value>
   </data>
   <data name="DecorCatalog.Hide" xml:space="preserve">
     <value>Masquer</value>
@@ -8155,9 +8182,6 @@ Expérimental : ces hooks sont bas niveau ; en cas de souci, désactivez l'optio
   <data name="DecorCatalog.Edit.Cancel" xml:space="preserve">
     <value>Annuler</value>
   </data>
-  <data name="DecorCatalog.Delete" xml:space="preserve">
-    <value>Supprimer</value>
-  </data>
   <data name="DecorCatalog.Delete.Tooltip" xml:space="preserve">
     <value>Maintenez Ctrl pour retirer ce décor du catalogue.</value>
   </data>
@@ -8172,6 +8196,9 @@ Expérimental : ces hooks sont bas niveau ; en cas de souci, désactivez l'optio
   </data>
   <data name="DecorCatalog.Publish" xml:space="preserve">
     <value>Publier</value>
+  </data>
+  <data name="DecorCatalog.Publish.Open" xml:space="preserve">
+    <value>Publier un décor</value>
   </data>
   <data name="DecorCatalog.Publish.Tooltip" xml:space="preserve">
     <value>Le décor sera visible par tous les utilisateurs, ancré à votre position actuelle.</value>
@@ -8282,7 +8309,7 @@ Expérimental : ces hooks sont bas niveau ; en cas de souci, désactivez l'optio
     <value>Décors partagés</value>
   </data>
   <data name="Stages.Intro" xml:space="preserve">
-    <value>Publiez un décor Stagehand à l'endroit où vous vous trouvez : les joueurs autorisés le trouveront en arrivant au même endroit. En logement il s'affiche à l'arrivée ; en extérieur, chacun choisit de l'afficher.</value>
+    <value>Affichez les décors que vos paires ont partagés là où vous êtes, ou publiez le vôtre.</value>
   </data>
   <data name="Stages.StagehandMissing" xml:space="preserve">
     <value>Le plugin Stagehand est nécessaire pour partager et afficher des décors.</value>
@@ -8308,8 +8335,20 @@ Expérimental : ces hooks sont bas niveau ; en cas de souci, désactivez l'optio
   <data name="Stages.LocationFormat" xml:space="preserve">
     <value>Monde {0}, territoire {1}, quartier {2}, parcelle {3}, pièce {4}</value>
   </data>
+  <data name="Stages.Location.Ward" xml:space="preserve">
+    <value>quartier {0}</value>
+  </data>
+  <data name="Stages.Location.Plot" xml:space="preserve">
+    <value>parcelle {0}</value>
+  </data>
+  <data name="Stages.Location.Room" xml:space="preserve">
+    <value>pièce {0}</value>
+  </data>
   <data name="Stages.Publish.Title" xml:space="preserve">
-    <value>Publier un décor</value>
+    <value>Publier à cet endroit</value>
+  </data>
+  <data name="Stages.Publish.Open" xml:space="preserve">
+    <value>Publier un décor ici</value>
   </data>
   <data name="Stages.NoLocalStage" xml:space="preserve">
     <value>Aucun décor dans votre bibliothèque Stagehand.</value>
@@ -8320,9 +8359,6 @@ Expérimental : ces hooks sont bas niveau ; en cas de souci, désactivez l'optio
   <data name="Stages.LocalStage" xml:space="preserve">
     <value>Décor local</value>
   </data>
-  <data name="Stages.LocalStage.Help" xml:space="preserve">
-    <value>La liste vient de votre bibliothèque Stagehand. Le décor est publié tel qu'il est enregistré sur le disque, avec sa position actuelle.</value>
-  </data>
   <data name="Stages.Folder" xml:space="preserve">
     <value>Dossier des décors</value>
   </data>
@@ -8330,7 +8366,10 @@ Expérimental : ces hooks sont bas niveau ; en cas de souci, désactivez l'optio
     <value>Chemin du dossier Stages de Stagehand (Entrée pour valider)</value>
   </data>
   <data name="Stages.Folder.Help" xml:space="preserve">
-    <value>Renseignez ce dossier seulement si UmbraSync ne retrouve pas vos fichiers de décor. Par défaut, Stagehand les range dans Documents\Stages.</value>
+    <value>À renseigner seulement si UmbraSync ne retrouve pas vos fichiers de décor. Par défaut, Stagehand les range dans Documents\Stages.</value>
+  </data>
+  <data name="Stages.Folder.Pointer" xml:space="preserve">
+    <value>Si vos fichiers de décor sont rangés ailleurs, indiquez leur dossier dans la carte « Options », en bas de page.</value>
   </data>
   <data name="Stages.Description" xml:space="preserve">
     <value>Description</value>
@@ -8344,6 +8383,9 @@ Expérimental : ces hooks sont bas niveau ; en cas de souci, désactivez l'optio
   <data name="Stages.Publish.Tooltip" xml:space="preserve">
     <value>Envoie les fichiers de mods du décor puis le publie à votre lieu actuel.</value>
   </data>
+  <data name="Stages.Publish.Blocked.Location" xml:space="preserve">
+    <value>Votre lieu actuel est inconnu.</value>
+  </data>
   <data name="Stages.Republish" xml:space="preserve">
     <value>Republier</value>
   </data>
@@ -8356,11 +8398,8 @@ Expérimental : ces hooks sont bas niveau ; en cas de souci, désactivez l'optio
   <data name="Stages.OwnShares" xml:space="preserve">
     <value>Mes décors publiés</value>
   </data>
-  <data name="Stages.Refresh" xml:space="preserve">
-    <value>Actualiser</value>
-  </data>
   <data name="Stages.NoOwnShares" xml:space="preserve">
-    <value>Vous n'avez publié aucun décor.</value>
+    <value>Vous n'avez encore publié aucun décor. Le bouton « Publier un décor ici » partage celui de votre choix avec vos paires, là où vous êtes.</value>
   </data>
   <data name="Stages.Column.Name" xml:space="preserve">
     <value>Décor</value>
@@ -8392,17 +8431,29 @@ Expérimental : ces hooks sont bas niveau ; en cas de souci, désactivez l'optio
   <data name="Stages.AppliedHere" xml:space="preserve">
     <value>Décors à cet endroit</value>
   </data>
-  <data name="Stages.Here.Help" xml:space="preserve">
-    <value>En extérieur, rien ne s'affiche tout seul : cliquez sur l'œil pour afficher un décor. En logement, le plus récent s'affiche à l'arrivée. Un seul décor est affiché à la fois.</value>
+  <data name="Stages.Here.Help.Outdoor" xml:space="preserve">
+    <value>En extérieur, rien ne s'affiche tout seul : choisissez le décor à afficher. Un seul décor est affiché à la fois.</value>
+  </data>
+  <data name="Stages.Here.Help.Indoor" xml:space="preserve">
+    <value>En logement, le décor le plus récent s'affiche à votre arrivée. Un seul décor est affiché à la fois.</value>
+  </data>
+  <data name="Stages.Origin.Share" xml:space="preserve">
+    <value>Partage</value>
+  </data>
+  <data name="Stages.Row.Displayed" xml:space="preserve">
+    <value>Affiché</value>
+  </data>
+  <data name="Stages.BrowseCatalog" xml:space="preserve">
+    <value>Parcourir le catalogue</value>
   </data>
   <data name="Stages.RefreshHere" xml:space="preserve">
-    <value>Rechercher les décors ici</value>
+    <value>Actualiser</value>
   </data>
   <data name="Stages.RefreshHere.Tooltip" xml:space="preserve">
-    <value>Recharge la liste des décors partagés à cet endroit, par exemple après une publication faite pendant que vous étiez déjà sur place.</value>
+    <value>Recharge les décors partagés à cet endroit et la liste de vos décors publiés.</value>
   </data>
   <data name="Stages.NoneApplied" xml:space="preserve">
-    <value>Aucun décor partagé à cet endroit.</value>
+    <value>Aucune de vos paires n'a partagé de décor à cet endroit.</value>
   </data>
   <data name="Stages.Show" xml:space="preserve">
     <value>Afficher ce décor (celui qui est affiché sera masqué)</value>
@@ -8416,14 +8467,26 @@ Expérimental : ces hooks sont bas niveau ; en cas de souci, désactivez l'optio
   <data name="Stages.HideAll.Tooltip" xml:space="preserve">
     <value>Retire les décors chargés à cet endroit. La liste reste disponible pour les réafficher.</value>
   </data>
+  <data name="Stages.ShadowRange" xml:space="preserve">
+    <value>Limiter la portée des ombres des lumières</value>
+  </data>
+  <data name="Stages.ShadowRange.Help" xml:space="preserve">
+    <value>Évite que l'interface du jeu clignote près d'un décor très éclairé : les ombres d'une lumière ne sont plus calculées au-delà de ce qu'elle éclaire, ni au-delà de 50 mètres. Le changement vaut pour les décors chargés ensuite : cliquez sur « Tout retirer », puis affichez à nouveau le décor. Le masquer ne suffit pas.</value>
+  </data>
+  <data name="Stages.Options" xml:space="preserve">
+    <value>Options</value>
+  </data>
   <data name="Stages.Access.All" xml:space="preserve">
-    <value>Toutes mes paires et syncshells</value>
+    <value>Toutes mes paires et syncshells actuelles</value>
   </data>
   <data name="Stages.Access.Restricted" xml:space="preserve">
-    <value>Accès restreint</value>
+    <value>Seulement les paires et syncshells choisies</value>
   </data>
-  <data name="Stages.Access.Help" xml:space="preserve">
-    <value>Choisissez qui peut voir ce décor. Avec un accès restreint, seules les paires et syncshells listées le recevront.</value>
+  <data name="Stages.Access.Label" xml:space="preserve">
+    <value>Visible par</value>
+  </data>
+  <data name="Stages.Access.Summary" xml:space="preserve">
+    <value>Paires : {0} · Syncshells : {1}</value>
   </data>
   <data name="Stages.Access.Pairs" xml:space="preserve">
     <value>Paires autorisées</value>
@@ -8432,7 +8495,7 @@ Expérimental : ces hooks sont bas niveau ; en cas de souci, désactivez l'optio
     <value>Syncshells autorisées</value>
   </data>
   <data name="Stages.Access.PickSyncshell" xml:space="preserve">
-    <value>Ajouter une syncshell...</value>
+    <value>Ajouter une syncshell</value>
   </data>
   <data name="Stages.Access.Public" xml:space="preserve">
     <value>Visible par tous</value>

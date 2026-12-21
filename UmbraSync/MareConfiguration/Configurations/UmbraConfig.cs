@@ -122,6 +122,7 @@ public class UmbraConfig : IMareConfiguration
     public bool DefaultDisableHousingScenarios { get; set; }
     public string? ArrScenariosPathOverride { get; set; }
     public bool DefaultDisableStages { get; set; }
+    public bool StageClampShadowRanges { get; set; } = true;
     public string? StagehandStagesPathOverride { get; set; }
     public Dictionary<string, string> StageShareSourceFiles { get; set; } = new(StringComparer.Ordinal);
     public Dictionary<string, string> DecorCatalogSourceFiles { get; set; } = new(StringComparer.Ordinal);
