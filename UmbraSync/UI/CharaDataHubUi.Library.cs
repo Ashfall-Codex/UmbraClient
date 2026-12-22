@@ -155,7 +155,7 @@ public sealed partial class CharaDataHubUi
 
         if (!_uiSharedService.IsInGpose) DrawLibraryHeader();
         DrawLibraryStatus();
-        DrawLibraryBanner();
+        UpdateLibraryBanner();
         DrawMcdfPendingAccess();
 
         if (!string.IsNullOrEmpty(_mcdfShareSourceId)) DrawMcdfShareForm();
@@ -169,6 +169,7 @@ public sealed partial class CharaDataHubUi
         DrawLibraryRenamePopup();
         DrawMcdfDownloadPopup();
         DrawMcdfDeleteConfirm();
+        _libraryBanner.DrawOverlay("library-banner");
     }
 
     private void EnsureLibraryInitialized()
@@ -205,7 +206,7 @@ public sealed partial class CharaDataHubUi
     private bool IsLibraryFetching
         => _libraryFetchTask is { IsCompleted: false } || (!_mcdfShareInitialized && _apiController.IsConnected);
 
-    private void DrawLibraryBanner()
+    private void UpdateLibraryBanner()
     {
         int frame = ImGui.GetFrameCount();
         if (frame - _libraryBannerFrame > 1) _libraryBanner.Hide();
@@ -215,9 +216,6 @@ public sealed partial class CharaDataHubUi
         var fetch = DescribeLibraryFetch(visible);
         var transfer = DescribeLibraryTransfer(visible);
         _libraryBanner.Update(transfer ?? fetch, ImGui.GetIO().DeltaTime);
-        if (_libraryBanner.Opacity <= 0f) return;
-        _libraryBanner.DrawInline();
-        ImGuiHelpers.ScaledDummy(4f);
     }
 
     private ActivityBannerContent? DescribeLibraryFetch(bool visible)
@@ -719,6 +717,7 @@ public sealed partial class CharaDataHubUi
             if (!detailOnly) return;
             if (CapsuleButton.Draw(Loc.Get("CharaDataHub.Library.Back"), FontAwesomeIcon.ArrowLeft)) _librarySelectedKey = string.Empty;
             DrawLibraryDetail(selected);
+            _libraryBanner.ReserveOverlaySpace();
             return;
         }
 
@@ -733,14 +732,20 @@ public sealed partial class CharaDataHubUi
             {
                 DrawLibraryToolbar();
                 using var rows = ImRaii.Child("library-rows", Vector2.Zero, false);
-                if (rows) DrawLibraryRows(selected);
+                if (rows)
+                {
+                    DrawLibraryRows(selected);
+                    _libraryBanner.ReserveOverlaySpace();
+                }
             }
         }
 
         if (!showDetail) return;
         ImGui.SameLine(0f, gap);
         using var detail = ImRaii.Child("library-detail", new Vector2(0f, height), false);
-        if (detail) DrawLibraryDetail(selected!);
+        if (!detail) return;
+        DrawLibraryDetail(selected!);
+        _libraryBanner.ReserveOverlaySpace();
     }
 
     private void DrawLibraryToolbar()

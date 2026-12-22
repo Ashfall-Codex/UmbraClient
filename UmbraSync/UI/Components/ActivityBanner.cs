@@ -22,6 +22,7 @@ public sealed class ActivityBanner
     private const float LineSpacing = 3f;
     private const float BarSpacing = 10f;
     private const float BarHeight = 5f;
+    private const float SlideDistance = 6f;
     private const float FadeInSeconds = 0.18f;
     private const float FadeOutSeconds = 0.35f;
     private const float CompletedHoldSeconds = 1.8f;
@@ -100,6 +101,34 @@ public sealed class ActivityBanner
         ImGui.Dummy(new Vector2(width, height));
     }
 
+    public void DrawOverlay(string id)
+    {
+        if (Opacity <= 0f) return;
+
+        var windowPos = ImGui.GetWindowPos();
+        float left = ImGui.GetWindowContentRegionMin().X;
+        var size = new Vector2(ImGui.GetWindowContentRegionMax().X - left, MeasureHeight() + SlideDistance * ImGuiHelpers.GlobalScale);
+        ImGui.SetCursorScreenPos(new Vector2(windowPos.X + left, windowPos.Y + ImGui.GetWindowHeight() - size.Y));
+
+        using var background = ImRaii.PushColor(ImGuiCol.ChildBg, Vector4.Zero);
+        using var layer = ImRaii.Child(id, size, false, ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse);
+        if (!layer) return;
+        var start = ImGui.GetWindowPos();
+        Draw(ImGui.GetWindowDrawList(), start with { X = start.X + size.X / 2f }, size.X);
+    }
+
+    public void ReserveOverlaySpace()
+    {
+        if (Opacity > 0f && ImGui.GetScrollMaxY() > 0f) ImGui.Dummy(new Vector2(1f, (MeasureHeight() + Spacing * ImGuiHelpers.GlobalScale) * Opacity));
+    }
+
+    private static float MeasureHeight()
+    {
+        float scale = ImGuiHelpers.GlobalScale;
+        float headHeight = MathF.Max(ImGui.GetTextLineHeight() * 2f + LineSpacing * scale, IconRadius * scale * 2f);
+        return Padding * scale * 2f + headHeight + (BarSpacing + BarHeight) * scale;
+    }
+
     public float Draw(ImDrawListPtr drawList, Vector2 topCenter, float? availableWidth = null)
     {
         if (Opacity <= 0f) return 0f;
@@ -119,15 +148,15 @@ public sealed class ActivityBanner
         float titleRow = ImGui.CalcTextSize(_shown.Title).X + 24f * scale + ImGui.CalcTextSize("100 %").X;
         float textWidth = MathF.Max(titleRow, ImGui.CalcTextSize(_shown.Detail).X);
         _width = availableWidth ?? MathF.Max(MathF.Max(MinimumWidth * scale, _width), textOffset + textWidth + padding);
-        float height = padding + headHeight + BarSpacing * scale + barHeight + padding;
+        float height = MeasureHeight();
 
         var start = new Vector2(
             MathF.Round(topCenter.X - _width / 2f),
-            MathF.Round(topCenter.Y + (1f - Opacity) * 6f * scale));
+            MathF.Round(topCenter.Y + (1f - Opacity) * SlideDistance * scale));
         var end = start + new Vector2(_width, height);
         float rounding = UiSharedService.RadiusWindow * scale;
 
-        drawList.AddRectFilled(start, end, Fade(UiSharedService.WithAlpha(UiSharedService.ThemeCapsule, 0.92f)), rounding);
+        drawList.AddRectFilled(start, end, Fade(UiSharedService.WithAlpha(UiSharedService.ThemeCapsule, availableWidth == null ? 0.92f : 1f)), rounding);
         drawList.AddRect(start, end, Fade(UiSharedService.ThemeCapsuleBorder), rounding, ImDrawFlags.RoundCornersAll, scale);
 
         DrawIcon(drawList, new Vector2(start.X + padding + iconRadius, start.Y + padding + headHeight / 2f), iconRadius);
