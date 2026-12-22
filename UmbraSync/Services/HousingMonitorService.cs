@@ -11,6 +11,8 @@ public class HousingMonitorService : IHostedService, IMediatorSubscriber
     private readonly MareMediator _mediator;
     private readonly DalamudUtilService _dalamudUtil;
     private const int PlotSettleDelayMs = 3000;
+    private const int LoggedOutRetryDelayMs = 5000;
+    private const int ZoningRetryDelayMs = 500;
     private LocationInfo _lastLocation = new();
     private long? _plotEnteredAtTicks;
     private CancellationTokenSource? _loopCts;
@@ -50,7 +52,7 @@ public class HousingMonitorService : IHostedService, IMediatorSubscriber
                 var currentLocation = await _dalamudUtil.GetMapDataAsync().ConfigureAwait(false);
                 if (currentLocation.ServerId == 0)
                 {
-                    await Task.Delay(5000, ct).ConfigureAwait(false);
+                    await Task.Delay(_lastLocation.ServerId == 0 ? LoggedOutRetryDelayMs : ZoningRetryDelayMs, ct).ConfigureAwait(false);
                     continue;
                 }
                 // Détecter les changements de plot AVANT l'update de position,

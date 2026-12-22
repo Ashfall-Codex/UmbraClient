@@ -39,4 +39,5 @@ public class FileDownloadStatus
     }
 
     public void AddTransferredBytes(long delta) => Interlocked.Add(ref _transferredBytes, delta);
+    public void AddTransferredFile() => Interlocked.Increment(ref _transferredFiles);
 }

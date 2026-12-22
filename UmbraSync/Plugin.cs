@@ -223,6 +223,9 @@ public sealed class Plugin : IDalamudPlugin
             LegacyCacheMigration.Run(pluginInterface.ConfigDirectory.FullName, folders, s.GetRequiredService<ILogger<CacheFolders>>());
             return folders;
         });
+        collection.AddSingleton((s) => new HousingContentStore(s.GetRequiredService<ILogger<HousingContentStore>>(),
+            s.GetRequiredService<CacheFolders>().Housing,
+            () => s.GetRequiredService<UmbraConfigService>().Current is { KeepHousingContent: true, ClearCacheOnGameExit: false }));
         collection.AddSingleton<PictomancyService>();
 
         collection.AddSingleton((s) => new RpConfigService(pluginInterface.ConfigDirectory.FullName, s.GetRequiredService<DalamudUtilService>()));

@@ -263,6 +263,17 @@ public sealed unsafe class NativeNpcSpawner
         return false;
     }
 
+    public void DespawnIfOwned(nint address, string name)
+    {
+        if (address == nint.Zero) return;
+        foreach (var obj in _objectTable)
+        {
+            if (obj == null || obj.Address != address) continue;
+            if (string.Equals(obj.Name.TextValue, name, StringComparison.Ordinal)) Despawn(address);
+            return;
+        }
+    }
+
     public int GetObjectTableIndex(nint address)
     {
         if (address == nint.Zero) return -1;

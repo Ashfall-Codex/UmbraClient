@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using UmbraSync.API.Dto.CharaData;
+using UmbraSync.Services;
 using UmbraSync.Services.Mediator;
 
 namespace UmbraSync.Modules.Housing.Services;
@@ -13,16 +14,20 @@ public sealed class HousingScenarioSyncService : IHostedService, IMediatorSubscr
     private readonly ILogger<HousingScenarioSyncService> _logger;
     private readonly MareMediator _mediator;
     private readonly HousingScenarioManager _manager;
+    private readonly DalamudUtilService _dalamudUtil;
+    private readonly HousingVisitScope _visit = new();
     private LocationInfo? _currentPlotLocation;
 
     public HousingScenarioSyncService(
         ILogger<HousingScenarioSyncService> logger,
         MareMediator mediator,
-        HousingScenarioManager manager)
+        HousingScenarioManager manager,
+        DalamudUtilService dalamudUtil)
     {
         _logger = logger;
         _mediator = mediator;
         _manager = manager;
+        _dalamudUtil = dalamudUtil;
     }
 
     public MareMediator Mediator => _mediator;
@@ -37,7 +42,11 @@ public sealed class HousingScenarioSyncService : IHostedService, IMediatorSubscr
         _mediator.Subscribe<HousingPlotEnteredMessage>(this, OnHousingPlotEntered);
         _mediator.Subscribe<HousingPlotSettledMessage>(this, OnHousingPlotSettled);
         _mediator.Subscribe<HousingPlotLeftMessage>(this, _ => OnHousingPlotLeft());
-        _mediator.Subscribe<ZoneSwitchStartMessage>(this, _ => _manager.InvalidateApplied("changement de zone"));
+        _mediator.Subscribe<ZoneSwitchStartMessage>(this, _ =>
+        {
+            _visit.Cancel();
+            _manager.InvalidateApplied("changement de zone");
+        });
         _mediator.Subscribe<HousingNpcSharedScenePurgedMessage>(this, _ => OnSharedScenePurged());
         _mediator.Subscribe<ConnectedMessage>(this, _ => OnConnected());
         _mediator.Subscribe<HousingNpcShareTestMessage>(this, _ => OnShareTest());
@@ -49,6 +58,7 @@ public sealed class HousingScenarioSyncService : IHostedService, IMediatorSubscr
     public Task StopAsync(CancellationToken cancellationToken)
     {
         _logger.LogInformation("Stopping HousingScenarioSyncService");
+        _visit.Stop();
         _mediator.UnsubscribeAll(this);
         return Task.CompletedTask;
     }
@@ -59,6 +69,20 @@ public sealed class HousingScenarioSyncService : IHostedService, IMediatorSubscr
             msg.LocationInfo.ServerId, msg.LocationInfo.TerritoryId, msg.LocationInfo.WardId, msg.LocationInfo.HouseId);
 
         _currentPlotLocation = msg.LocationInfo;
+        var token = _visit.Renew();
+        if (_dalamudUtil.IsZoning) _ = PrepareScenarioAsync(msg.LocationInfo, token);
+    }
+
+    private async Task PrepareScenarioAsync(LocationInfo location, CancellationToken token)
+    {
+        try
+        {
+            await _manager.PrepareForLocationAsync(location, token).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Préparation du scénario à l'entrée échouée");
+        }
     }
 
     // La recherche du scénario attend le message « stabilisé » (3 s après l'entrée) : juste après
@@ -66,7 +90,7 @@ public sealed class HousingScenarioSyncService : IHostedService, IMediatorSubscr
     // ou avec l'apparence du joueur.
     private void OnHousingPlotSettled(HousingPlotSettledMessage msg)
     {
-        if (_currentPlotLocation != msg.LocationInfo)
+        if (_currentPlotLocation != msg.LocationInfo || _dalamudUtil.IsZoning)
         {
             _logger.LogDebug("Scenario sync : plot settled ignoré, localisation changée entre-temps");
             return;
@@ -79,6 +103,7 @@ public sealed class HousingScenarioSyncService : IHostedService, IMediatorSubscr
     {
         _logger.LogDebug("Scenario sync : left housing plot");
         _currentPlotLocation = null;
+        _visit.Cancel();
         _manager.ScheduleDelayedCleanup();
     }
     
@@ -124,14 +149,19 @@ public sealed class HousingScenarioSyncService : IHostedService, IMediatorSubscr
         // Anti-burst (règle post-mortem 2026-05-05) : jitter 2-8s avant le premier RPC pour
         // étaler le burst de requêtes des services abonnés à ConnectedMessage au lieu de tout
         // concentrer sur la première seconde de la connexion.
+        var token = _visit.EnsureActive();
         _ = Task.Run(async () =>
         {
             try
             {
-                await Task.Delay(Random.Shared.Next(2000, 8000)).ConfigureAwait(false);
+                await Task.Delay(Random.Shared.Next(2000, 8000), token).ConfigureAwait(false);
                 var current = _currentPlotLocation;
                 if (current == null) return; // housing quitté pendant le jitter
-                await _manager.CheckAndApplyForLocationAsync(current.Value).ConfigureAwait(false);
+                await _manager.CheckAndApplyForLocationAsync(current.Value, token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                _logger.LogDebug("Scenario sync au connect annulé : logement quitté");
             }
             catch (Exception ex)
             {
@@ -144,7 +174,7 @@ public sealed class HousingScenarioSyncService : IHostedService, IMediatorSubscr
     {
         try
         {
-            await _manager.CheckAndApplyForLocationAsync(location).ConfigureAwait(false);
+            await _manager.CheckAndApplyForLocationAsync(location, _visit.EnsureActive()).ConfigureAwait(false);
         }
         catch (Exception ex)
         {

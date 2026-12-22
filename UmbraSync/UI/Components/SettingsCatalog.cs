@@ -80,6 +80,8 @@ public static class SettingsCatalog
 
         new(Storage, "Settings.Storage.Cache.Title"),
         new(Storage, "Settings.Storage.Compactor.Enable"),
+        new(Storage, "Settings.Storage.Housing.Title"),
+        new(Storage, "Settings.Storage.Housing.Keep", "Settings.Storage.Housing.Keep.Help"),
         new(Storage, "Settings.Storage.Validation.Title"),
         new(Storage, "Settings.Storage.Clear.Title"),
         new(Storage, "Settings.Storage.ClearOnExit.Enable"),

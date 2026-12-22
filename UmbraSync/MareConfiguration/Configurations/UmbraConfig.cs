@@ -14,6 +14,7 @@ public class UmbraConfig : IMareConfiguration
     public bool AcceptedAgreement { get; set; }
     public string CacheFolder { get; set; } = string.Empty;
     public bool ClearCacheOnGameExit { get; set; }
+    public bool KeepHousingContent { get; set; } = true;
     public bool DisableOptionalPluginWarnings { get; set; }
     public bool ShareRpProfileWithPlugins { get; set; }
     public bool EnableDtrEntry { get; set; } = true;

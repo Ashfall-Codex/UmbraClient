@@ -23,6 +23,7 @@ public class RgpdDataService : DisposableMediatorSubscriberBase
     private readonly PlayerPerformanceConfigService _playerPerformanceConfigService;
     private readonly NotificationTracker _notificationTracker;
     private readonly UmbraProfileManager _umbraProfileManager;
+    private readonly HousingContentStore _housingContentStore;
     private readonly CacheFolders _cacheFolders;
     private readonly string _configDirectory;
     private static readonly TimeSpan BackupPurgeDelay = TimeSpan.FromSeconds(8);
@@ -47,6 +48,7 @@ public class RgpdDataService : DisposableMediatorSubscriberBase
         PlayerPerformanceConfigService playerPerformanceConfigService,
         NotificationTracker notificationTracker,
         UmbraProfileManager umbraProfileManager,
+        HousingContentStore housingContentStore,
         CacheFolders cacheFolders,
         Dalamud.Plugin.IDalamudPluginInterface pluginInterface) : base(logger, mediator)
     {
@@ -63,6 +65,7 @@ public class RgpdDataService : DisposableMediatorSubscriberBase
         _playerPerformanceConfigService = playerPerformanceConfigService;
         _notificationTracker = notificationTracker;
         _umbraProfileManager = umbraProfileManager;
+        _housingContentStore = housingContentStore;
         _cacheFolders = cacheFolders;
         _configDirectory = pluginInterface.ConfigDirectory.FullName;
 
@@ -366,6 +369,7 @@ public class RgpdDataService : DisposableMediatorSubscriberBase
     private void DeleteCaches()
     {
         LegacyCacheMigration.Run(_configDirectory, _cacheFolders, Logger);
+        _housingContentStore.Clear();
 
         foreach (var directory in new[] { _cacheFolders.Profiles, _cacheFolders.Syncshells, _cacheFolders.Previews })
         {

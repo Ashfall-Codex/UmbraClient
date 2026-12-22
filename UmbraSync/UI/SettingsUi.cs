@@ -110,6 +110,7 @@ public class SettingsUi : WindowMediatorSubscriberBase
     private readonly PenumbraPrecacheService _precacheService;
     private readonly ModulesConfigService _modulesConfigService;
     private readonly IModuleRegistry _moduleRegistry;
+    private readonly HousingContentStore _housingContentStore;
     private const float SettingsSidebarWidth = 140f;
     private const int PrivacySettingsTab = 7;
     private readonly SideRail _settingsRail = new();
@@ -167,6 +168,7 @@ public class SettingsUi : WindowMediatorSubscriberBase
         Services.CharaData.ShareKeyring shareKeyring,
         NetworkDiagnosticService networkDiagnostic,
         ModulesConfigService modulesConfigService, IModuleRegistry moduleRegistry,
+        HousingContentStore housingContentStore,
         ChatTypingDetectionService? chatTypingDetectionService = null,
         AutoDetectSuppressionService? autoDetectSuppressionService = null,
         NearbyDiscoveryService? nearbyDiscoveryService = null,
@@ -196,6 +198,7 @@ public class SettingsUi : WindowMediatorSubscriberBase
         _precacheService = precacheService;
         _modulesConfigService = modulesConfigService;
         _moduleRegistry = moduleRegistry;
+        _housingContentStore = housingContentStore;
         _chatTypingDetectionService = chatTypingDetectionService;
         _rgpdDataService = gdprDataService;
         _establishmentConfigService = establishmentConfigService;
@@ -1973,6 +1976,36 @@ public class SettingsUi : WindowMediatorSubscriberBase
         ImGuiHelpers.ScaledDummy(new Vector2(5, 5));
     }
 
+    private void DrawHousingContentStorage()
+    {
+        UiSharedService.BeginSectionCard(Loc.Get("Settings.Storage.Housing.Title"), FontAwesomeIcon.Home);
+        UiSharedService.TextWrapped(Loc.Get("Settings.Storage.Housing.Intro"));
+
+        bool clearOnExit = _configService.Current.ClearCacheOnGameExit;
+        bool keep = _configService.Current.KeepHousingContent && !clearOnExit;
+        using (ImRaii.Disabled(clearOnExit))
+        {
+            if (ToggleSwitch.Draw(Loc.Get("Settings.Storage.Housing.Keep") + "##keepHousingContent", ref keep))
+            {
+                _configService.Current.KeepHousingContent = keep;
+                _configService.Save();
+                if (!keep) _ = Task.Run(_housingContentStore.Clear);
+            }
+        }
+        _uiShared.DrawHelpText(Loc.Get("Settings.Storage.Housing.Keep.Help", HousingContentStore.RetentionDays));
+
+        if (_housingContentStore.Usage is not { Count: > 0 } usage) return;
+
+        ImGui.AlignTextToFramePadding();
+        ImGui.TextUnformatted(Loc.Get("Settings.Storage.Housing.Used", usage.Count, UiSharedService.ByteToString(usage.Bytes)));
+        ImGui.SameLine();
+        if (_uiShared.IconTextButton(FontAwesomeIcon.Trash, Loc.Get("Settings.Storage.Housing.Clear")))
+        {
+            _ = Task.Run(_housingContentStore.Clear);
+        }
+        UiSharedService.AttachToolTip(Loc.Get("Settings.Storage.Housing.Clear.Tooltip"));
+    }
+
     private void DrawFileStorageSettings()
     {
         _lastTab = "FileCache";
@@ -2087,6 +2120,8 @@ public class SettingsUi : WindowMediatorSubscriberBase
             ImGui.TextUnformatted(Loc.Get("Settings.Storage.Compactor.WindowsOnly"));
         }
 
+        DrawHousingContentStorage();
+
         UiSharedService.BeginSectionCard(Loc.Get("Settings.Storage.Validation.Title"), FontAwesomeIcon.CheckDouble);
         UiSharedService.TextWrapped(Loc.Get("Settings.Storage.Validation.Intro"));
         using (ImRaii.Disabled(_validationTask != null && !_validationTask.IsCompleted))
@@ -2155,6 +2190,7 @@ public class SettingsUi : WindowMediatorSubscriberBase
             {
                 _configService.Current.ClearCacheOnGameExit = clearOnExit;
                 _configService.Save();
+                if (clearOnExit) _ = Task.Run(_housingContentStore.Clear);
             }
         }
         _uiShared.DrawHelpText(Loc.Get("Settings.Storage.ClearOnExit.Enable.Help"));

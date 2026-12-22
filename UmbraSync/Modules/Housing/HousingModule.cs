@@ -23,6 +23,8 @@ public sealed class HousingModule : IUmbraModule
         services.AddSingleton<HousingFurnitureSyncService>();
         services.AddSingleton<ArrPathResolver>();
         services.AddSingleton<ArrScenarioFileService>();
+        services.AddSingleton<HousingLoadTracker>();
+        services.AddSingleton<NpcSceneFileResolver>();
         services.AddSingleton<HousingScenarioManager>();
         services.AddSingleton<HousingScenarioSyncService>();
         services.AddSingleton<NativeNpcSpawner>();
@@ -46,6 +48,6 @@ public sealed class HousingModule : IUmbraModule
         services.AddScoped<HousingNpcSceneEditorUi>();
         services.AddScoped<WindowMediatorSubscriberBase>(sp => sp.GetRequiredService<HousingNpcSceneEditorUi>());
         services.AddScoped<WindowMediatorSubscriberBase, HousingNpcGizmoOverlayUi>();
-        services.AddScoped<WindowMediatorSubscriberBase, HousingNpcApplyOverlayUi>();
+        services.AddScoped<WindowMediatorSubscriberBase, HousingLoadingOverlayUi>();
     }
 }

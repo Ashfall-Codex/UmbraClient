@@ -2,6 +2,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using UmbraSync.API.Dto.CharaData;
 using UmbraSync.MareConfiguration;
+using UmbraSync.Services;
 using UmbraSync.Services.Mediator;
 
 namespace UmbraSync.Modules.Housing.Services;
@@ -12,17 +13,22 @@ public sealed class HousingFurnitureSyncService : IHostedService, IMediatorSubsc
     private readonly MareMediator _mediator;
     private readonly HousingShareManager _housingShareManager;
     private readonly UmbraConfigService _configService;
+    private readonly DalamudUtilService _dalamudUtil;
+    private readonly HousingVisitScope _visit = new();
+    private LocationInfo? _currentPlotLocation;
 
     public HousingFurnitureSyncService(
         ILogger<HousingFurnitureSyncService> logger,
         MareMediator mediator,
         HousingShareManager housingShareManager,
-        UmbraConfigService configService)
+        UmbraConfigService configService,
+        DalamudUtilService dalamudUtil)
     {
         _logger = logger;
         _mediator = mediator;
         _housingShareManager = housingShareManager;
         _configService = configService;
+        _dalamudUtil = dalamudUtil;
     }
 
     public MareMediator Mediator => _mediator;
@@ -34,8 +40,10 @@ public sealed class HousingFurnitureSyncService : IHostedService, IMediatorSubsc
         // Nettoyer les mods housing orphelins de sessions précédentes
         _housingShareManager.CleanupStaleMods();
 
+        _mediator.Subscribe<HousingPlotEnteredMessage>(this, OnHousingPlotEntered);
         _mediator.Subscribe<HousingPlotSettledMessage>(this, OnHousingPlotSettled);
         _mediator.Subscribe<HousingPlotLeftMessage>(this, _ => OnHousingPlotLeft());
+        _mediator.Subscribe<ZoneSwitchStartMessage>(this, _ => _visit.Cancel());
         _mediator.Subscribe<ApplyDefaultsToAllSyncsMessage>(this, OnDefaultsChanged);
 
         return Task.CompletedTask;
@@ -44,8 +52,28 @@ public sealed class HousingFurnitureSyncService : IHostedService, IMediatorSubsc
     public Task StopAsync(CancellationToken cancellationToken)
     {
         _logger.LogInformation("Stopping HousingFurnitureSyncService");
+        _visit.Stop();
         _mediator.UnsubscribeAll(this);
         return Task.CompletedTask;
+    }
+
+    private void OnHousingPlotEntered(HousingPlotEnteredMessage msg)
+    {
+        _currentPlotLocation = msg.LocationInfo;
+        var token = _visit.Renew();
+        if (_dalamudUtil.IsZoning) _ = PrepareHousingModsAsync(msg.LocationInfo, token);
+    }
+
+    private async Task PrepareHousingModsAsync(LocationInfo location, CancellationToken token)
+    {
+        try
+        {
+            await _housingShareManager.PrepareForLocationAsync(location, token).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Préparation des meubles à l'entrée échouée");
+        }
     }
 
     private void OnHousingPlotSettled(HousingPlotSettledMessage msg)
@@ -53,10 +81,17 @@ public sealed class HousingFurnitureSyncService : IHostedService, IMediatorSubsc
         _logger.LogDebug("Settled in housing plot {Server}:{Territory}:{Ward}:{House}",
             msg.LocationInfo.ServerId, msg.LocationInfo.TerritoryId, msg.LocationInfo.WardId, msg.LocationInfo.HouseId);
 
+        if (_currentPlotLocation != msg.LocationInfo || _dalamudUtil.IsZoning)
+        {
+            _logger.LogDebug("Meubles : stabilisation ignorée, localisation changée entre-temps");
+            return;
+        }
+
         //Global : si la synchro housing est désactivée, ne pas appliquer
         if (_configService.Current.DefaultDisableHousingMods)
         {
             _logger.LogInformation("Synchro housing globalement désactivée, skip");
+            _visit.Cancel();
             return;
         }
 
@@ -66,7 +101,10 @@ public sealed class HousingFurnitureSyncService : IHostedService, IMediatorSubsc
     private void OnDefaultsChanged(ApplyDefaultsToAllSyncsMessage msg)
     {
         // Réagir quand housing est désactivé alors qu'un mod est déjà appliqué
-        if (!_configService.Current.DefaultDisableHousingMods || !_housingShareManager.IsApplied) return;
+        if (!_configService.Current.DefaultDisableHousingMods) return;
+
+        _visit.Cancel();
+        if (!_housingShareManager.IsApplied) return;
 
         _logger.LogInformation("Housing désactivé globalement, suppression du mod appliqué");
         _ = RemoveAndRedrawAsync();
@@ -89,6 +127,8 @@ public sealed class HousingFurnitureSyncService : IHostedService, IMediatorSubsc
     private void OnHousingPlotLeft()
     {
         _logger.LogDebug("Left housing plot");
+        _currentPlotLocation = null;
+        _visit.Cancel();
         _housingShareManager.ScheduleDelayedCleanup();
     }
 
@@ -96,7 +136,7 @@ public sealed class HousingFurnitureSyncService : IHostedService, IMediatorSubsc
     {
         try
         {
-            await _housingShareManager.CheckAndApplyForLocationAsync(location).ConfigureAwait(false);
+            await _housingShareManager.CheckAndApplyForLocationAsync(location, _visit.EnsureActive()).ConfigureAwait(false);
         }
         catch (Exception ex)
         {

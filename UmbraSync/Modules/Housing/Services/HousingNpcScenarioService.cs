@@ -19,6 +19,13 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
     private readonly ArrScenarioFileService _arrScenarioFiles;
     private readonly DalamudUtilService _dalamudUtil;
     private readonly NpcPoseCatalog _poseCatalog;
+    private readonly HousingLoadTracker _loadTracker;
+    private readonly NpcSceneFileResolver _sceneFiles;
+    private readonly ApplicationSemaphoreService _applicationLimits;
+
+    private const int MaxParallelSpawns = 3;
+    private readonly HousingVisitScope _visit = new();
+    private TaskCompletionSource _localPassStarted = CompletedPass();
 
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly Lock _stateLock = new();
@@ -90,7 +97,8 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
     public HousingNpcScenarioService(ILogger<HousingNpcScenarioService> logger, MareMediator mediator,
         HousingNpcScenarioStore store, NativeNpcSpawner spawner, LookAtService lookAt,
         NpcLiveAppearanceService liveAppearance, ArrScenarioFileService arrScenarioFiles,
-        DalamudUtilService dalamudUtil, NpcPoseCatalog poseCatalog)
+        DalamudUtilService dalamudUtil, NpcPoseCatalog poseCatalog, HousingLoadTracker loadTracker,
+        NpcSceneFileResolver sceneFiles, ApplicationSemaphoreService applicationLimits)
         : base(logger, mediator)
     {
         _store = store;
@@ -100,15 +108,33 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
         _arrScenarioFiles = arrScenarioFiles;
         _dalamudUtil = dalamudUtil;
         _poseCatalog = poseCatalog;
+        _loadTracker = loadTracker;
+        _sceneFiles = sceneFiles;
+        _applicationLimits = applicationLimits;
 
-        Mediator.Subscribe<HousingPlotEnteredMessage>(this, msg => _currentLocation = msg.LocationInfo);
+        Mediator.Subscribe<HousingPlotEnteredMessage>(this, msg =>
+        {
+            _currentLocation = msg.LocationInfo;
+            _visit.Renew();
+            Interlocked.Exchange(ref _localPassStarted, NewPass()).TrySetResult();
+        });
         Mediator.Subscribe<HousingPlotSettledMessage>(this, msg =>
         {
-            if (_currentLocation != msg.LocationInfo) return;
+            if (_currentLocation != msg.LocationInfo || _dalamudUtil.IsZoning) return;
+            _visit.EnsureActive();
             _ = OnEnteredAsync(msg.LocationInfo);
         });
-        Mediator.Subscribe<HousingPlotLeftMessage>(this, m => { _ = OnLeftAsync(); });
-        Mediator.Subscribe<ZoneSwitchStartMessage>(this, _ => ForgetSpawned());
+        Mediator.Subscribe<HousingPlotLeftMessage>(this, m =>
+        {
+            _visit.Cancel();
+            _localPassStarted.TrySetResult();
+            _ = OnLeftAsync();
+        });
+        Mediator.Subscribe<ZoneSwitchStartMessage>(this, _ =>
+        {
+            _visit.Cancel();
+            ForgetSpawned();
+        });
         Mediator.Subscribe<HousingNpcAddRequestMessage>(this, m => { _ = DebugAddFromSelfAsync(); });
         Mediator.Subscribe<HousingNpcWipeMessage>(this, m => { _ = WipeCurrentRoomAsync(); });
         Mediator.Subscribe<FrameworkUpdateMessage>(this, m => OnFrameworkUpdate());
@@ -117,38 +143,69 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
     public Task StartAsync(CancellationToken cancellationToken) => Task.CompletedTask;
     public async Task StopAsync(CancellationToken cancellationToken)
     {
+        _visit.Stop();
+        bool gateHeld = false;
         try
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            timeout.CancelAfter(TimeSpan.FromSeconds(5));
+            timeout.CancelAfter(TimeSpan.FromSeconds(6));
+            gateHeld = await _gate.WaitAsync(TimeSpan.FromSeconds(3), timeout.Token).ConfigureAwait(false);
             await DespawnAllInternalAsync(notifySharedPurged: false).WaitAsync(timeout.Token).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
             Logger.LogWarning(ex, "Despawn des PNJ à l'arrêt incomplet");
         }
+        finally
+        {
+            if (gateHeld) _gate.Release();
+        }
     }
     public LocationInfo? CurrentLocation => _currentLocation;
 
-    private int _applyTotal;
-    private int _applyDone;
-    public (int Done, int Total) ApplyProgress => (Volatile.Read(ref _applyDone), Volatile.Read(ref _applyTotal));
-    private ApplyScope BeginApply(int total)
+    private static TaskCompletionSource NewPass() => new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    private static TaskCompletionSource CompletedPass()
     {
-        Volatile.Write(ref _applyDone, 0);
-        Volatile.Write(ref _applyTotal, total);
-        return new ApplyScope(this);
+        var pass = NewPass();
+        pass.SetResult();
+        return pass;
     }
 
-    private void StepApply() => Interlocked.Increment(ref _applyDone);
-
-    private sealed class ApplyScope(HousingNpcScenarioService owner) : IDisposable
+    private async Task WaitForLocalPassAsync(CancellationToken token)
     {
-        public void Dispose()
+        try
         {
-            Volatile.Write(ref owner._applyTotal, 0);
-            Volatile.Write(ref owner._applyDone, 0);
+            await _localPassStarted.Task.WaitAsync(TimeSpan.FromSeconds(10), token).ConfigureAwait(false);
         }
+        catch (TimeoutException)
+        {
+            Logger.LogDebug("Scènes locales toujours pas démarrées, la scène partagée n'attend plus");
+        }
+    }
+
+    private async Task SpawnEntriesAsync(IReadOnlyCollection<(HousingNpcEntry Entry, string GroupId)> entries, bool shared,
+        IReadOnlyDictionary<string, string> files, HousingLoadTracker.Operation load, CancellationToken token)
+    {
+        load.Enter(HousingLoadPhase.Placing, entries.Count);
+        var options = new ParallelOptions
+        {
+            CancellationToken = token,
+            MaxDegreeOfParallelism = Math.Clamp(_applicationLimits.GetSnapshot().Limit, 1, MaxParallelSpawns),
+        };
+        await Parallel.ForEachAsync(entries, options, async (item, _) =>
+        {
+            using var progress = load.BeginItem();
+            try
+            {
+                await SpawnEntryInternalAsync(item.Entry, item.GroupId, shared, files, token, progress).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException || !token.IsCancellationRequested)
+            {
+                Logger.LogWarning(ex, "PNJ {EntryId} non créé, les autres continuent", item.Entry.Id);
+            }
+        }).ConfigureAwait(false);
+        if (entries.Count > 0) load.Complete();
     }
 
     /// <summary>Plan intérieur du logement courant (0 si inconnu / hors housing).</summary>
@@ -401,7 +458,9 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
         }
 
         bool nothingHere = false;
-        await _gate.WaitAsync().ConfigureAwait(false);
+        var token = _visit.Token;
+        await _gate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
+        _localPassStarted.TrySetResult();
         try
         {
             await DespawnAllInternalAsync().ConfigureAwait(false);
@@ -417,13 +476,16 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
             Logger.LogInformation("Scènes PNJ : {SceneCount} scène(s) activée(s), {NpcCount} PNJ pour la room {Server}:{Territory}:{Ward}:{House}:{Division}:{Room}",
                 scenes.Count, total, loc.ServerId, loc.TerritoryId, loc.WardId, loc.HouseId, loc.DivisionId, loc.RoomId);
 
-            using var progress = BeginApply(total);
-            foreach (var scene in scenes)
-                foreach (var entry in scene.Entries)
-                {
-                    await SpawnEntryInternalAsync(entry, scene.Id).ConfigureAwait(false);
-                    StepApply();
-                }
+            var elapsed = System.Diagnostics.Stopwatch.StartNew();
+            var entries = scenes.SelectMany(s => s.Entries.Select(e => (Entry: e, GroupId: s.Id))).ToList();
+            using var load = _loadTracker.Begin(HousingLoadPhase.CheckingFiles);
+            var files = await _sceneFiles.ResolveAsync(NpcSceneFileResolver.CollectFiles(entries.Select(e => e.Entry)).Keys, load, token).ConfigureAwait(false);
+            await SpawnEntriesAsync(entries, shared: false, files, load, token).ConfigureAwait(false);
+            Logger.LogInformation("Scènes PNJ : {NpcCount} PNJ en place en {Elapsed} ms", total, elapsed.ElapsedMilliseconds);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            Logger.LogDebug("Scènes PNJ interrompues : logement quitté");
         }
         catch (Exception ex)
         {
@@ -482,20 +544,25 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
 
     
     
-    public async Task ApplySharedSceneAsync(HousingNpcScenario scene)
+    public async Task ApplySharedSceneAsync(HousingNpcScenario scene, IReadOnlyDictionary<string, string> files,
+        HousingLoadTracker.Operation load, CancellationToken token)
     {
-        await _gate.WaitAsync().ConfigureAwait(false);
+        await WaitForLocalPassAsync(token).ConfigureAwait(false);
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, _visit.Token);
+        await _gate.WaitAsync(linked.Token).ConfigureAwait(false);
         try
         {
             await DespawnSharedInternalAsync().ConfigureAwait(false);
-            using var progress = BeginApply(scene.Entries.Count);
-            foreach (var entry in scene.Entries)
-            {
-                entry.MigrateLegacyToActions();
-                await SpawnEntryInternalAsync(entry, scene.Id, shared: true).ConfigureAwait(false);
-                StepApply();
-            }
-            Logger.LogInformation("Scène partagée appliquée : {Count} PNJ", scene.Entries.Count);
+            var elapsed = System.Diagnostics.Stopwatch.StartNew();
+            foreach (var entry in scene.Entries) entry.MigrateLegacyToActions();
+
+            await SpawnEntriesAsync(scene.Entries.Select(e => (e, scene.Id)).ToList(), shared: true, files, load, linked.Token).ConfigureAwait(false);
+            Logger.LogInformation("Scène partagée appliquée : {Count} PNJ en {Elapsed} ms", scene.Entries.Count, elapsed.ElapsedMilliseconds);
+        }
+        catch (OperationCanceledException) when (linked.IsCancellationRequested)
+        {
+            await DespawnSharedInternalAsync().ConfigureAwait(false);
+            throw;
         }
         finally { _gate.Release(); }
     }
@@ -536,9 +603,14 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
         await ReleaseGPoseSlotIfIdleAsync().ConfigureAwait(false);
     }
 
-    private async Task SpawnEntryInternalAsync(HousingNpcEntry entry, string groupId, bool shared = false)
+    private Task SpawnEntryInternalAsync(HousingNpcEntry entry, string groupId, bool shared = false)
+        => SpawnEntryInternalAsync(entry, groupId, shared, files: null, _visit.Token);
+
+    private async Task SpawnEntryInternalAsync(HousingNpcEntry entry, string groupId, bool shared,
+        IReadOnlyDictionary<string, string>? files, CancellationToken token, HousingLoadTracker.Operation.Item? progress = null)
     {
-        var name = MakeNpcName(_nameSeq++);
+        token.ThrowIfCancellationRequested();
+        var name = MakeNpcName(Interlocked.Increment(ref _nameSeq) - 1);
         var pos = new System.Numerics.Vector3(entry.X, entry.Y, entry.Z);
         bool hasLive = entry.LiveData != null;
 
@@ -552,41 +624,52 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
         NpcLiveHandle? live = null;
         if (hasLive)
         {
-            var preparation = await _liveAppearance.PrepareCollectionAsync(actor.Address, entry.LiveData!).ConfigureAwait(false);
-            live = preparation.Handle;
-            if (!preparation.SafeToDraw)
-            {
-                Logger.LogWarning("Spawn du PNJ abandonné : collection non confirmée sur son index, l'acteur est retiré");
-                await _dalamudUtil.RunOnFrameworkThread(() => _spawner.Despawn(actor.Address)).ConfigureAwait(false);
-                return;
-            }
-
             try
             {
+                var preparation = await _liveAppearance.PrepareCollectionAsync(actor.Address, entry.LiveData!, files, token).ConfigureAwait(false);
+                live = preparation.Handle;
+                progress?.Reach(0.25f);
+                if (!preparation.SafeToDraw)
+                {
+                    Logger.LogWarning("Spawn du PNJ abandonné : collection non confirmée sur son index, l'acteur est retiré");
+                    await _dalamudUtil.RunOnFrameworkThread(() => _spawner.DespawnIfOwned(actor.Address, name)).ConfigureAwait(false);
+                    return;
+                }
+
+                token.ThrowIfCancellationRequested();
+
                 // Le draw ne démarre qu'ici, collection assignée ET confirmée effective.
                 await _dalamudUtil.RunOnFrameworkThread(
                     () => _spawner.BeginDraw(actor.Address, entry.Appearance)).ConfigureAwait(false);
 
-                await WaitUntilRenderedAsync(actor.Address).ConfigureAwait(false);
+                await WaitUntilRenderedAsync(actor.Address, token).ConfigureAwait(false);
+                progress?.Reach(0.6f);
 
                 if (live != null)
-                    await _liveAppearance.FinalizeAsync(live, entry.LiveData!, CancellationToken.None).ConfigureAwait(false);
+                    await _liveAppearance.FinalizeAsync(live, entry.LiveData!, token).ConfigureAwait(false);
+
+                token.ThrowIfCancellationRequested();
 
                 await _dalamudUtil.RunOnFrameworkThread(
                     () => NativeNpcSpawner.ApplyDisplayFlags(actor.Address, entry.Appearance)).ConfigureAwait(false);
             }
             catch (Exception ex)
             {
-                Logger.LogWarning(ex, "Spawn du PNJ interrompu, nettoyage de l'acteur et de sa collection");
+                bool cancelled = ex is OperationCanceledException && token.IsCancellationRequested;
+                if (cancelled)
+                    Logger.LogDebug("Spawn du PNJ annulé, nettoyage de l'acteur et de sa collection");
+                else
+                    Logger.LogWarning(ex, "Spawn du PNJ interrompu, nettoyage de l'acteur et de sa collection");
                 try
                 {
                     if (live != null) await _liveAppearance.RevertAsync(live).ConfigureAwait(false);
-                    await _dalamudUtil.RunOnFrameworkThread(() => _spawner.Despawn(actor.Address)).ConfigureAwait(false);
+                    await _dalamudUtil.RunOnFrameworkThread(() => _spawner.DespawnIfOwned(actor.Address, name)).ConfigureAwait(false);
                 }
                 catch (Exception cleanupEx)
                 {
                     Logger.LogWarning(cleanupEx, "Nettoyage après spawn interrompu incomplet");
                 }
+                if (cancelled) throw;
                 // On abandonne ce PNJ sans propager : les autres entrées de la scène doivent aboutir.
                 return;
             }
@@ -632,7 +715,7 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
         }
     }
     
-    private async Task WaitUntilRenderedAsync(nint address, int timeoutMs = 6000)
+    private async Task WaitUntilRenderedAsync(nint address, CancellationToken token, int timeoutMs = 6000)
     {
         const int stepMs = 100;
         for (int elapsed = 0; elapsed < timeoutMs; elapsed += stepMs)
@@ -640,7 +723,7 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
             bool rendered = await _dalamudUtil.RunOnFrameworkThread(
                 () => _spawner.IsAlive(address) && NativeNpcSpawner.HasDrawObject(address)).ConfigureAwait(false);
             if (rendered) return;
-            await Task.Delay(stepMs).ConfigureAwait(false);
+            await Task.Delay(stepMs, token).ConfigureAwait(false);
         }
         Logger.LogWarning("PNJ {Addr:X} non rendu après {Timeout}ms — apparence appliquée malgré tout", address, timeoutMs);
     }

@@ -1,15 +1,17 @@
 using MessagePack;
 using Microsoft.Extensions.Logging;
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using UmbraSync.API.Data;
 using UmbraSync.API.Dto.CharaData;
 using UmbraSync.API.Dto.HousingScenario;
-using UmbraSync.FileCache;
 using UmbraSync.MareConfiguration;
 using UmbraSync.PlayerData.Factories;
+using UmbraSync.Services;
 using UmbraSync.Services.Mediator;
 using UmbraSync.WebAPI.Files;
+using UmbraSync.WebAPI.Files.Models;
 
 namespace UmbraSync.Modules.Housing.Services;
 
@@ -26,7 +28,6 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
     private readonly MareMediator _mediator;
     private readonly HousingNpcScenarioService _npcService;
     private readonly UmbraConfigService _configService;
-    private readonly FileCacheManager _fileCacheManager;
     private readonly FileUploadManager _fileUploadManager;
     private readonly FileDownloadManagerFactory _fileDownloadManagerFactory;
     private FileDownloadManager? _fileDownloadManager;
@@ -37,6 +38,15 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
     private Task? _currentTask;
     private CancellationTokenSource? _cleanupDelayCts;
     private Guid? _lastOwnerReminderShareId;
+    private static readonly TimeSpan PreparedSharesLifetime = TimeSpan.FromSeconds(30);
+    private readonly HousingLoadTracker _loadTracker;
+    private readonly NpcSceneFileResolver _sceneFiles;
+    private readonly HousingContentCache _sceneCache;
+    private PreparedShares? _preparedShares;
+    private HousingLoadTracker.Operation? _pendingLoad;
+
+    private sealed record PreparedShares(LocationInfo Location, List<HousingScenarioEntryDto> Shares, DateTime FetchedUtc);
+    private sealed record LoadedScene(HousingNpcScenario Scene, IReadOnlyDictionary<string, string> Files);
 
     public HousingScenarioManager(
         ILogger<HousingScenarioManager> logger,
@@ -44,18 +54,22 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
         MareMediator mediator,
         HousingNpcScenarioService npcService,
         UmbraConfigService configService,
-        FileCacheManager fileCacheManager,
         FileUploadManager fileUploadManager,
-        FileDownloadManagerFactory fileDownloadManagerFactory)
+        FileDownloadManagerFactory fileDownloadManagerFactory,
+        HousingLoadTracker loadTracker,
+        NpcSceneFileResolver sceneFiles,
+        HousingContentStore contentStore)
     {
         _logger = logger;
         _apiController = apiController;
         _mediator = mediator;
         _npcService = npcService;
         _configService = configService;
-        _fileCacheManager = fileCacheManager;
         _fileUploadManager = fileUploadManager;
         _fileDownloadManagerFactory = fileDownloadManagerFactory;
+        _loadTracker = loadTracker;
+        _sceneFiles = sceneFiles;
+        _sceneCache = new HousingContentCache(contentStore, "npc");
 
         _mediator.Subscribe<ConnectedMessage>(this, msg => { _ = RefreshDelegationsOnConnectAsync(); });
     }
@@ -275,78 +289,138 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
         });
     }
 
+    public Task PrepareForLocationAsync(LocationInfo location, CancellationToken token)
+    {
+        if (!_apiController.IsConnected || _configService.Current.DefaultDisableHousingScenarios) return Task.CompletedTask;
+
+        return RunOperation(async () =>
+        {
+            var shares = await _apiController.HousingScenarioGetForLocation(location).ConfigureAwait(false);
+            token.ThrowIfCancellationRequested();
+            _preparedShares = new PreparedShares(location, shares, DateTime.UtcNow);
+
+            var share = SelectShareToApply(shares, location);
+            if (share == null || (IsApplied && AppliedShareId == share.Id)) return;
+
+            var load = _loadTracker.Begin(HousingLoadPhase.Fetching);
+            try
+            {
+                var loaded = await LoadSceneAsync(share, load, token).ConfigureAwait(false);
+                if (loaded == null) return;
+
+                token.ThrowIfCancellationRequested();
+                load.Enter(HousingLoadPhase.Placing, loaded.Scene.Entries.Count);
+                ReplacePendingLoad(load);
+                token.Register(load.Dispose);
+                load = null;
+            }
+            finally
+            {
+                load?.Dispose();
+            }
+        }, token);
+    }
+
+    private void ReplacePendingLoad(HousingLoadTracker.Operation? load)
+        => Interlocked.Exchange(ref _pendingLoad, load)?.Dispose();
+
+    private List<HousingScenarioEntryDto>? TakePreparedShares(LocationInfo location)
+    {
+        var prepared = Interlocked.Exchange(ref _preparedShares, null);
+        return prepared != null && LocationMatches(prepared.Location, location)
+            && DateTime.UtcNow - prepared.FetchedUtc < PreparedSharesLifetime
+            ? prepared.Shares
+            : null;
+    }
+
+    private HousingScenarioEntryDto? SelectShareToApply(List<HousingScenarioEntryDto> shares, LocationInfo location)
+    {
+        var pairOverrides = _configService.Current.PairSyncOverrides;
+        return shares.Find(s => LocationMatches(s.Location, location)
+            && !s.IsOwner
+            && (string.IsNullOrEmpty(s.OwnerUid)
+                || !pairOverrides.TryGetValue(s.OwnerUid, out var ov)
+                || ov.DisableHousingScenarios != true));
+    }
+
     /// <summary>
     /// Cherche un scénario partagé pour la location courante et l'applique en file-drop dans le dossier ARR.
     /// </summary>
-    public Task CheckAndApplyForLocationAsync(LocationInfo location)
+    public Task CheckAndApplyForLocationAsync(LocationInfo location, CancellationToken token = default)
     {
         CancelDelayedCleanup();
 
         return RunOperation(async () =>
         {
-            if (_configService.Current.DefaultDisableHousingScenarios)
+            try
             {
-                _logger.LogDebug("Scénarios housing désactivés globalement, apply skip");
-                if (IsApplied)
-                    await RemoveAppliedInternalAsync().ConfigureAwait(false);
-                return;
+                await CheckAndApplyInternalAsync(location, token).ConfigureAwait(false);
             }
-
-            var shares = await _apiController.HousingScenarioGetForLocation(location).ConfigureAwait(false);
-
-            shares.RemoveAll(s => !LocationMatches(s.Location, location));
-
-            _editableSharesHere = shares.Where(s => s.CanEdit && !s.IsOwner).ToList();
-            var ownShare = shares.Find(s => s.IsOwner);
-            if (ownShare != null && _lastOwnerReminderShareId != ownShare.Id)
+            finally
             {
-                _lastOwnerReminderShareId = ownShare.Id;
-                var reminderBody = string.IsNullOrWhiteSpace(ownShare.Description)
-                    ? Localization.Loc.Get("HousingScenario.Notification.OwnerReminder")
-                    : string.Format(System.Globalization.CultureInfo.CurrentCulture,
-                        Localization.Loc.Get("HousingScenario.Notification.OwnerReminderWithDescription"), ownShare.Description);
-                _mediator.Publish(new NotificationMessage(
-                    Localization.Loc.Get("HousingScenario.Notification.Title"),
-                    reminderBody,
-                    MareConfiguration.Models.NotificationType.Info,
-                    TimeSpan.FromSeconds(6)));
+                ReplacePendingLoad(null);
             }
-            shares.RemoveAll(s => s.IsOwner);
+        }, token);
+    }
 
-            // Override per-pair : on ignore les shares dont l'owner a été explicitement désactivé.
-            var pairOverrides = _configService.Current.PairSyncOverrides;
-            shares.RemoveAll(s => !string.IsNullOrEmpty(s.OwnerUid)
-                && pairOverrides.TryGetValue(s.OwnerUid, out var ov)
-                && ov.DisableHousingScenarios == true);
+    private async Task CheckAndApplyInternalAsync(LocationInfo location, CancellationToken token)
+    {
+        if (_configService.Current.DefaultDisableHousingScenarios)
+        {
+            _logger.LogDebug("Scénarios housing désactivés globalement, apply skip");
+            if (IsApplied)
+                await RemoveAppliedInternalAsync().ConfigureAwait(false);
+            return;
+        }
 
-            if (shares.Count == 0)
-            {
-                _logger.LogDebug("Aucun scénario partagé pour cette location");
-                if (IsApplied)
-                {
-                    await RemoveAppliedInternalAsync().ConfigureAwait(false);
-                }
-                return;
-            }
+        var shares = TakePreparedShares(location)
+            ?? await _apiController.HousingScenarioGetForLocation(location).ConfigureAwait(false);
+        token.ThrowIfCancellationRequested();
 
-            // 1 seul actif par housing : le plus récent (décision produit)
-            var share = shares[0];
+        shares.RemoveAll(s => !LocationMatches(s.Location, location));
 
-            if (IsApplied && AppliedShareId == share.Id)
-            {
-                _logger.LogDebug("Scénario {ShareId} déjà appliqué, skip", share.Id);
-                return;
-            }
+        _editableSharesHere = shares.Where(s => s.CanEdit && !s.IsOwner).ToList();
+        var ownShare = shares.Find(s => s.IsOwner);
+        if (ownShare != null && _lastOwnerReminderShareId != ownShare.Id)
+        {
+            _lastOwnerReminderShareId = ownShare.Id;
+            var reminderBody = string.IsNullOrWhiteSpace(ownShare.Description)
+                ? Localization.Loc.Get("HousingScenario.Notification.OwnerReminder")
+                : string.Format(System.Globalization.CultureInfo.CurrentCulture,
+                    Localization.Loc.Get("HousingScenario.Notification.OwnerReminderWithDescription"), ownShare.Description);
+            _mediator.Publish(new NotificationMessage(
+                Localization.Loc.Get("HousingScenario.Notification.Title"),
+                reminderBody,
+                MareConfiguration.Models.NotificationType.Info,
+                TimeSpan.FromSeconds(6)));
+        }
 
-            // Si un autre scénario est appliqué, on le nettoie d'abord
+        // 1 seul actif par housing : le plus récent (décision produit)
+        var share = SelectShareToApply(shares, location);
+        if (share == null)
+        {
+            _logger.LogDebug("Aucun scénario partagé pour cette location");
             if (IsApplied)
             {
                 await RemoveAppliedInternalAsync().ConfigureAwait(false);
             }
+            return;
+        }
 
-            AppliedShareOwnerUid = share.OwnerUid;
-            await ApplyAsync(share, location).ConfigureAwait(false);
-        });
+        if (IsApplied && AppliedShareId == share.Id)
+        {
+            _logger.LogDebug("Scénario {ShareId} déjà appliqué, skip", share.Id);
+            return;
+        }
+
+        // Si un autre scénario est appliqué, on le nettoie d'abord
+        if (IsApplied)
+        {
+            await RemoveAppliedInternalAsync().ConfigureAwait(false);
+        }
+
+        AppliedShareOwnerUid = share.OwnerUid;
+        await ApplyAsync(share, location, token).ConfigureAwait(false);
     }
 
 
@@ -396,7 +470,7 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
             var share = shares[0];
             AppliedShareOwnerUid = share.OwnerUid;
             _logger.LogInformation("npcsharetest : application forcée du partage {ShareId} (owner={IsOwner})", share.Id, share.IsOwner);
-            await ApplyAsync(share, location).ConfigureAwait(false);
+            await ApplyAsync(share, location, CancellationToken.None).ConfigureAwait(false);
 
             if (!string.IsNullOrEmpty(LastError))
                 Toast(LastError!, MareConfiguration.Models.NotificationType.Error);
@@ -410,6 +484,12 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
     /// si le payload est indisponible, illisible, obsolète (v1 ARR) ou vide.
     /// </summary>
     private async Task<HousingNpcScenario?> DownloadAndDecryptSceneAsync(Guid shareId)
+    {
+        var sceneJson = await DownloadSceneJsonAsync(shareId).ConfigureAwait(false);
+        return sceneJson == null ? null : ParseScene(sceneJson, shareId);
+    }
+
+    private async Task<string?> DownloadSceneJsonAsync(Guid shareId)
     {
         var payload = await _apiController.HousingScenarioDownload(shareId).ConfigureAwait(false);
         if (payload == null)
@@ -456,12 +536,25 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
             return null;
         }
 
+        try
+        {
+            return MessagePackSerializer.Deserialize<HousingScenarioPlaintextV2>(
+                new ReadOnlyMemory<byte>(plaintext, 1, plaintext.Length - 1)).SceneJson;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Désérialisation payload scénario échouée {ShareId}", shareId);
+            LastError = Localization.Loc.Get("HousingScenario.Error.Deserialize");
+            return null;
+        }
+    }
+
+    private HousingNpcScenario? ParseScene(string sceneJson, Guid shareId)
+    {
         HousingNpcScenario? scene;
         try
         {
-            var plaintextDto = MessagePackSerializer.Deserialize<HousingScenarioPlaintextV2>(
-                new ReadOnlyMemory<byte>(plaintext, 1, plaintext.Length - 1));
-            scene = JsonSerializer.Deserialize<HousingNpcScenario>(plaintextDto.SceneJson);
+            scene = JsonSerializer.Deserialize<HousingNpcScenario>(sceneJson);
         }
         catch (Exception ex)
         {
@@ -485,41 +578,68 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
         return scene;
     }
 
-    private async Task ApplyAsync(HousingScenarioEntryDto share, LocationInfo location)
+    private async Task<LoadedScene?> LoadSceneAsync(HousingScenarioEntryDto share, HousingLoadTracker.Operation load, CancellationToken token)
+    {
+        load.Enter(HousingLoadPhase.Fetching);
+        var modifiedUtc = share.UpdatedUtc ?? share.CreatedUtc;
+        var cached = _sceneCache.Find(share.Id, share.ContentRevision, modifiedUtc);
+        if (cached == null)
+        {
+            var sceneJson = await DownloadSceneJsonAsync(share.Id).ConfigureAwait(false);
+            if (sceneJson == null) return null;
+            token.ThrowIfCancellationRequested();
+            cached = _sceneCache.Store(share.Id, share.ContentRevision, modifiedUtc, Encoding.UTF8.GetBytes(sceneJson));
+            _logger.LogInformation("Scénario {ShareId} récupéré (révision {Revision})", share.Id, share.ContentRevision);
+        }
+        else
+        {
+            _logger.LogInformation("Scénario {ShareId} inchangé (révision {Revision}), repris du cache", share.Id, share.ContentRevision);
+        }
+
+        var scene = ParseScene(Encoding.UTF8.GetString(cached.Content), share.Id);
+        if (scene == null)
+        {
+            _sceneCache.Remove(share.Id);
+            return null;
+        }
+
+        if (cached.GetFreshFiles(DateTime.UtcNow) is { } known) return new LoadedScene(scene, known);
+
+        var wanted = NpcSceneFileResolver.CollectFiles(scene.Entries);
+        var files = await _sceneFiles.ResolveAsync(wanted.Keys, load, token).ConfigureAwait(false);
+        var missing = wanted.Where(f => !files.ContainsKey(f.Key))
+            .Select(f => new FileReplacementData { Hash = f.Key, GamePaths = f.Value.GamePaths })
+            .ToList();
+        if (missing.Count > 0)
+        {
+            await DownloadMissingModsAsync(missing, share.Id, load, token).ConfigureAwait(false);
+            var downloaded = await _sceneFiles.ResolveAsync(missing.Select(f => f.Hash).ToList(), load, token).ConfigureAwait(false);
+            foreach (var (hash, path) in downloaded) files[hash] = path;
+        }
+
+        cached.SetFiles(files, DateTime.UtcNow);
+        return new LoadedScene(scene, files);
+    }
+
+    private async Task ApplyAsync(HousingScenarioEntryDto share, LocationInfo location, CancellationToken token)
     {
         Guid shareId = share.Id;
-        var scene = await DownloadAndDecryptSceneAsync(shareId).ConfigureAwait(false);
-        if (scene == null) return; // LastError déjà posé
-
-        _mediator.Publish(new NotificationMessage(
-            Localization.Loc.Get("HousingScenario.Notification.Title"),
-            Localization.Loc.Get("HousingScenario.Notification.Applying"),
-            MareConfiguration.Models.NotificationType.Info,
-            TimeSpan.FromSeconds(5)));
-
-        // Les mods du partage doivent être en cache local avant le spawn, sinon la couche live
-        // s'appliquerait avec des fichiers manquants (PNJ en apparence brute).
-        await DownloadMissingModsAsync(scene, shareId).ConfigureAwait(false);
+        using var load = _loadTracker.Begin(HousingLoadPhase.Fetching);
+        var loaded = await LoadSceneAsync(share, load, token).ConfigureAwait(false);
+        if (loaded == null) return; // LastError déjà posé
+        var scene = loaded.Scene;
+        load.Enter(HousingLoadPhase.Placing, scene.Entries.Count);
+        ReplacePendingLoad(null);
 
         // Spawn natif : aucun fichier écrit, aucune dépendance à ARR. Le confinement à la room
         // exacte est garanti par le matching serveur (LocationInfo complet, RoomId inclus).
-        await _npcService.ApplySharedSceneAsync(scene).ConfigureAwait(false);
+        await _npcService.ApplySharedSceneAsync(scene, loaded.Files, load, token).ConfigureAwait(false);
+        token.ThrowIfCancellationRequested();
 
         IsApplied = true;
         AppliedShareId = shareId;
         LastSuccess = Localization.Loc.Get("HousingScenario.Success.Applied");
         _logger.LogInformation("Scène partagée {ShareId} appliquée ({Count} PNJ)", shareId, scene.Entries.Count);
-
-        // Informe l'utilisateur (toast/chat selon ses préférences de notification).
-        var notifBody = string.IsNullOrWhiteSpace(share.Description)
-            ? Localization.Loc.Get("HousingScenario.Notification.Applied")
-            : string.Format(System.Globalization.CultureInfo.CurrentCulture,
-                Localization.Loc.Get("HousingScenario.Notification.AppliedWithDescription"), share.Description);
-        _mediator.Publish(new NotificationMessage(
-            Localization.Loc.Get("HousingScenario.Notification.Title"),
-            notifBody,
-            MareConfiguration.Models.NotificationType.Info,
-            TimeSpan.FromSeconds(6)));
         _mediator.Publish(new HousingScenarioAppliedMessage(shareId, location, share.OwnerUid));
     }
 
@@ -806,15 +926,24 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
                 LastError = "Suppression scénario refusée.";
                 return;
             }
+            _sceneCache.Remove(shareId);
             _ownShares = _ownShares.Where(s => s.Id != shareId).ToList();
             LastSuccess = "Scénario supprimé.";
         });
     }
 
 
-    private async Task RunOperation(Func<Task> action)
+    private async Task RunOperation(Func<Task> action, CancellationToken token = default)
     {
-        await _operationSemaphore.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            await _operationSemaphore.WaitAsync(token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
         try
         {
             LastError = null;
@@ -822,6 +951,11 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
             ConflictShareId = null;
             _currentTask = action();
             await _currentTask.ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (token.CanBeCanceled)
+        {
+            _logger.LogInformation("Chargement du scénario interrompu : logement quitté");
+            if (!IsApplied) AppliedShareOwnerUid = null;
         }
         catch (Exception ex)
         {
@@ -912,39 +1046,26 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
     }
 
     /// <summary>Télécharge les fichiers de mods du partage absents du cache local.</summary>
-    private async Task DownloadMissingModsAsync(HousingNpcScenario scene, Guid shareId)
+    private async Task DownloadMissingModsAsync(List<FileReplacementData> missing, Guid shareId,
+        HousingLoadTracker.Operation load, CancellationToken token)
     {
-        var missing = new List<FileReplacementData>();
-        foreach (var entry in scene.Entries)
-        {
-            if (entry.LiveData == null) continue;
-            foreach (var replacements in entry.LiveData.FileReplacements.Values)
-            {
-                foreach (var rep in replacements)
-                {
-                    if (!string.IsNullOrEmpty(rep.FileSwapPath) || string.IsNullOrEmpty(rep.Hash)) continue;
-                    if (_fileCacheManager.GetFileCacheByHash(rep.Hash) != null) continue;
-                    if (missing.Exists(f => string.Equals(f.Hash, rep.Hash, StringComparison.Ordinal))) continue;
-                    missing.Add(new FileReplacementData { Hash = rep.Hash, GamePaths = rep.GamePaths });
-                }
-            }
-        }
-
-        if (missing.Count == 0) return;
-
         _logger.LogInformation("Scène partagée {ShareId} : téléchargement de {Count} fichier(s) de mod", shareId, missing.Count);
         _fileDownloadManager ??= _fileDownloadManagerFactory.Create();
-        using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(10));
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(token);
+        cts.CancelAfter(TimeSpan.FromMinutes(10));
+        var progress = new FileDownloadStatus { TotalFiles = missing.Count };
+        load.EnterDownload(progress);
         var downloadId = $"HousingNpc_{shareId:N}";
         try
         {
             await _fileDownloadManager.InitiateDownloadList(downloadId, missing, cts.Token).ConfigureAwait(false);
-            await _fileDownloadManager.DownloadFiles(downloadId, missing, cts.Token).ConfigureAwait(false);
+            await _fileDownloadManager.DownloadFiles(downloadId, missing, cts.Token, progress).ConfigureAwait(false);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!token.IsCancellationRequested)
         {
             _logger.LogWarning(ex, "Téléchargement des mods de la scène partagée {ShareId} échoué", shareId);
         }
+        token.ThrowIfCancellationRequested();
     }
 
     public void Dispose()
@@ -952,6 +1073,5 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
         _mediator.UnsubscribeAll(this);
         CancelDelayedCleanup();
         _fileDownloadManager?.Dispose();
-        _operationSemaphore.Dispose();
     }
 }

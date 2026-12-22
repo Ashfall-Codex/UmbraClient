@@ -5343,6 +5343,27 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
   <data name="Settings.Advanced.Debug.NetworkDiag.Enable.Help" xml:space="preserve">
     <value>Records every SignalR message (sent/received), Hub lifecycle events and low-level .NET socket events to a dedicated file. Useful to diagnose disconnection issues. A reconnect is required for the message-level logging to take effect (the file is created immediately for hub events).</value>
   </data>
+  <data name="Settings.Storage.Housing.Title" xml:space="preserve">
+    <value>NPC scenarios and shared furniture</value>
+  </data>
+  <data name="Settings.Storage.Housing.Intro" xml:space="preserve">
+    <value>Scenarios and furniture from the houses you visit are kept on your computer. If the author has changed their share since, the new version replaces the kept one on your next visit.</value>
+  </data>
+  <data name="Settings.Storage.Housing.Keep" xml:space="preserve">
+    <value>Keep visited scenarios and furniture</value>
+  </data>
+  <data name="Settings.Storage.Housing.Keep.Help" xml:space="preserve">
+    <value>They remain available after reloading the plugin or restarting the game, then are deleted {0} days after your last visit.&#xD;&#xA;Turning this off deletes what is kept right away.&#xD;&#xA;Unavailable when storage is cleared every time the game closes.</value>
+  </data>
+  <data name="Settings.Storage.Housing.Used" xml:space="preserve">
+    <value>Shares kept: {0} ({1})</value>
+  </data>
+  <data name="Settings.Storage.Housing.Clear" xml:space="preserve">
+    <value>Delete kept shares</value>
+  </data>
+  <data name="Settings.Storage.Housing.Clear.Tooltip" xml:space="preserve">
+    <value>They will be fetched again on your next visit.</value>
+  </data>
   <data name="Settings.Storage.ClearIntro" xml:space="preserve">
     <value>To clear the local storage, accept the following disclaimer</value>
   </data>
@@ -5482,7 +5503,7 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
     <value>Server connection required.</value>
   </data>
   <data name="HousingShare.Processing" xml:space="preserve">
-    <value>Processing...</value>
+    <value>Processing</value>
   </data>
   <data name="HousingShare.Actions" xml:space="preserve">
     <value>Actions</value>
@@ -5538,11 +5559,11 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
   <data name="HousingShare.Notification.ReenterForEffect" xml:space="preserve">
     <value>Mods registered. Re-enter the house for them to take effect.</value>
   </data>
-  <data name="HousingShare.Notification.FurnitureApplied" xml:space="preserve">
-    <value>Furniture mods applied successfully!</value>
+  <data name="HousingShare.Overlay.Installing" xml:space="preserve">
+    <value>Files installed: {0} of {1}</value>
   </data>
   <data name="HousingShare.Overlay.Title" xml:space="preserve">
-    <value>Modded housing detection</value>
+    <value>Modded furniture</value>
   </data>
   <data name="HousingShare.MustBeInHousingEditMode" xml:space="preserve">
     <value>You must be in Housing Edit Mode to scan and publish furniture mods. This proves ownership of the housing.</value>
@@ -5915,28 +5936,28 @@ The server is ready, awaiting integration with A Quest Reborn.</value>
     <value>Tick the box above to continue: it is required to use the service. Optional processing remains your choice.</value>
   </data>
   <data name="HousingShare.Progress.Hashing" xml:space="preserve">
-    <value>Hashing files...</value>
+    <value>Hashing files</value>
   </data>
   <data name="HousingShare.Progress.Uploading" xml:space="preserve">
-    <value>Uploading files...</value>
-  </data>
-  <data name="HousingShare.Progress.Downloading" xml:space="preserve">
-    <value>Downloading files... ({0}/{1})</value>
+    <value>Uploading files</value>
   </data>
   <data name="HousingShare.Progress.Applying" xml:space="preserve">
-    <value>Applying mods...</value>
+    <value>Saving the share</value>
   </data>
   <data name="HousingShare.Progress.CreatingMod" xml:space="preserve">
-    <value>Creating Penumbra mod...</value>
+    <value>Creating the Penumbra mod</value>
   </data>
   <data name="HousingShare.Progress.RegisteringMod" xml:space="preserve">
-    <value>Registering mod in Penumbra...</value>
+    <value>Registering the mod in Penumbra</value>
   </data>
   <data name="HousingShare.Progress.RedrawFurniture" xml:space="preserve">
-    <value>Reloading furniture...</value>
+    <value>Reloading furniture</value>
+  </data>
+  <data name="HousingShare.Progress.Fetching" xml:space="preserve">
+    <value>Fetching the share</value>
   </data>
   <data name="HousingShare.Progress.Searching" xml:space="preserve">
-    <value>Searching for housing mods...</value>
+    <value>Looking for modded furniture</value>
   </data>
   <data name="HousingShare.Error.HashingFailed" xml:space="preserve">
     <value>Failed to hash mod files. Make sure Penumbra is configured properly.</value>
@@ -6714,15 +6735,6 @@ The server is ready, awaiting integration with A Quest Reborn.</value>
   <data name="HousingScenario.Notification.Title" xml:space="preserve">
     <value>NPC scenario</value>
   </data>
-  <data name="HousingScenario.Notification.Applying" xml:space="preserve">
-    <value>Applying an NPC scenario... Please wait a few seconds.</value>
-  </data>
-  <data name="HousingScenario.Notification.Applied" xml:space="preserve">
-    <value>A shared NPC scenario is applied in this housing.</value>
-  </data>
-  <data name="HousingScenario.Notification.AppliedWithDescription" xml:space="preserve">
-    <value>A shared NPC scenario is applied in this housing: "{0}"</value>
-  </data>
   <data name="HousingScenario.Notification.OwnerReminder" xml:space="preserve">
     <value>Reminder: your shared NPC scenario is active in this housing.</value>
   </data>
@@ -6942,11 +6954,26 @@ The server is ready, awaiting integration with A Quest Reborn.</value>
   <data name="HousingNpc.Notif.Title" xml:space="preserve">
     <value>NPC scene</value>
   </data>
+  <data name="HousingLoading.Completed" xml:space="preserve">
+    <value>All set</value>
+  </data>
+  <data name="HousingNpc.ApplyOverlay.Fetching" xml:space="preserve">
+    <value>Fetching the scenario</value>
+  </data>
+  <data name="HousingLoading.Checking" xml:space="preserve">
+    <value>Files checked: {0} of {1}</value>
+  </data>
+  <data name="HousingLoading.Downloading" xml:space="preserve">
+    <value>Files downloaded: {0} of {1}</value>
+  </data>
+  <data name="HousingLoading.DownloadingBytes" xml:space="preserve">
+    <value>Files downloaded: {0} of {1} ({2} of {3})</value>
+  </data>
   <data name="HousingNpc.ApplyOverlay.Title" xml:space="preserve">
-    <value>Placing NPCs</value>
+    <value>NPC scenario</value>
   </data>
   <data name="HousingNpc.ApplyOverlay.Progress" xml:space="preserve">
-    <value>{0} / {1} character(s) placed</value>
+    <value>Characters in place: {0} of {1}</value>
   </data>
   <data name="HousingNpc.Notif.NeedHousing" xml:space="preserve">
     <value>You must be in a house.</value>
