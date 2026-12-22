@@ -16,7 +16,6 @@ namespace UmbraSync.UI;
 public sealed partial class CharaDataHubUi
 {
     private const float StageFieldWidth = 480f;
-    private const float StagePagePadding = 8f;
 
     private static readonly TimeSpan StageLocationPollInterval = TimeSpan.FromMilliseconds(500);
     private static readonly TimeSpan LocalStagesPollInterval = TimeSpan.FromSeconds(3);
@@ -61,7 +60,7 @@ public sealed partial class CharaDataHubUi
             ImGuiHelpers.ScaledDummy(3);
             UiSharedService.ColorTextWrapped(Loc.Get("Stages.StagehandRepo.Hint"), ImGuiColors.DalamudGrey);
             ImGuiHelpers.ScaledDummy(2);
-            if (_uiSharedService.IconTextButton(FontAwesomeIcon.Copy, Loc.Get("Stages.StagehandRepo")))
+            if (CapsuleButton.Draw(Loc.Get("Stages.StagehandRepo"), FontAwesomeIcon.Copy))
             {
                 ImGui.SetClipboardText(Constants.StagehandRepoUrl);
                 _stagehandLinkCopiedAt = DateTime.UtcNow;
@@ -84,9 +83,9 @@ public sealed partial class CharaDataHubUi
         StageLocationDto? location = _stageLocationPoll.Poll(_logger);
         LocalStageDefinition[] localStages = _localStagesPoll.Poll(_logger);
 
-        if (DrawStagePageHeader(Loc.Get("Stages.Intro"), Loc.Get("Stages.Publish.Open"), FontAwesomeIcon.Upload))
+        if (DrawHubPageHeader(Loc.Get("Stages.Intro"), Loc.Get("Stages.Publish.Open"), FontAwesomeIcon.Upload))
             _stagePublishOpen = !_stagePublishOpen;
-        DrawStagePageStatus(manager.IsBusy ? manager.ProgressStatus ?? Loc.Get("Stages.Processing") : null,
+        DrawHubPageStatus(manager.IsBusy ? manager.ProgressStatus ?? Loc.Get("Stages.Processing") : null,
             manager.LastError, manager.LastSuccess);
 
         if (_stagePublishOpen)
@@ -95,73 +94,6 @@ public sealed partial class CharaDataHubUi
         DrawStageOwnShares(manager, localStages);
         DrawStageOptions();
         UiSharedService.EndSectionCard();
-    }
-
-    private static Vector2 BeginTrailingRow(float rowWidth, float trailingWidth, out float textLimitX)
-    {
-        float startX = ImGui.GetCursorPosX();
-        float rowY = ImGui.GetCursorPosY();
-        textLimitX = startX + rowWidth - trailingWidth - ImGui.GetStyle().ItemSpacing.X * 2f;
-        ImGui.SetCursorPosY(rowY + MathF.Max(0f, (CapsuleButton.HitRegionHeight - ImGui.GetTextLineHeight()) / 2f));
-        return new Vector2(startX + rowWidth - trailingWidth, rowY);
-    }
-
-    private static bool DrawStagePageHeader(string intro, string actionLabel, FontAwesomeIcon actionIcon)
-    {
-        float pad = StagePagePadding * ImGuiHelpers.GlobalScale;
-        using var indent = ImRaii.PushIndent(pad, false);
-        var pos = BeginTrailingRow(ImGui.GetContentRegionAvail().X - pad, CapsuleButton.MeasureWidth(actionLabel, actionIcon), out float limit);
-        ImGui.PushTextWrapPos(limit);
-        ImGui.TextColored(ImGuiColors.DalamudGrey, intro);
-        ImGui.PopTextWrapPos();
-        ImGui.SameLine();
-        ImGui.SetCursorPos(pos);
-        return CapsuleButton.Draw(actionLabel, actionIcon);
-    }
-
-    private static void DrawStagePageStatus(string? progress, string? error, string? success, string? warning = null)
-    {
-        bool hasProgress = !string.IsNullOrEmpty(progress);
-        bool hasError = !string.IsNullOrEmpty(error);
-        bool hasSuccess = !hasError && !string.IsNullOrEmpty(success);
-        bool hasWarning = !string.IsNullOrEmpty(warning);
-        if (hasProgress || hasError || hasSuccess || hasWarning)
-        {
-            float pad = StagePagePadding * ImGuiHelpers.GlobalScale;
-            using var indent = ImRaii.PushIndent(pad, false);
-            float wrap = ImGui.GetCursorPosX() + ImGui.GetContentRegionAvail().X - pad;
-            if (hasWarning) UiSharedService.ColorTextWrapped(warning!, ImGuiColors.DalamudYellow, wrap);
-            if (hasProgress) UiSharedService.ColorTextWrapped(progress!, ImGuiColors.DalamudYellow, wrap);
-            if (hasError) UiSharedService.ColorTextWrapped(error!, ImGuiColors.DalamudRed, wrap);
-            if (hasSuccess) UiSharedService.ColorTextWrapped(success!, ImGuiColors.HealerGreen, wrap);
-        }
-        ImGuiHelpers.ScaledDummy(2f);
-    }
-
-    private static bool DrawStageFormFooter(string? hint, string cancelLabel, string confirmLabel, FontAwesomeIcon confirmIcon,
-        bool canConfirm, string? confirmTooltip, out bool cancelled)
-    {
-        float trailing = CapsuleButton.MeasureWidth(cancelLabel) + ImGui.GetStyle().ItemSpacing.X + CapsuleButton.MeasureWidth(confirmLabel, confirmIcon);
-        var pos = BeginTrailingRow(ImGui.GetContentRegionAvail().X, trailing, out float limit);
-        if (!string.IsNullOrEmpty(hint))
-        {
-            ImGui.PushTextWrapPos(limit);
-            ImGui.TextColored(ImGuiColors.DalamudGrey, hint);
-            ImGui.PopTextWrapPos();
-            ImGui.SameLine();
-        }
-        ImGui.SetCursorPos(pos);
-        cancelled = CapsuleButton.Draw(cancelLabel);
-        ImGui.SameLine();
-        ImGui.SetCursorPosY(pos.Y);
-        bool confirmed;
-        using (ImRaii.Disabled(!canConfirm))
-        {
-            confirmed = CapsuleButton.Draw(confirmLabel, confirmIcon) && canConfirm;
-        }
-        if (!string.IsNullOrEmpty(confirmTooltip))
-            UiSharedService.AttachToolTip(confirmTooltip);
-        return confirmed;
     }
 
     private static void DrawStageRow(StageShareManager stages, Guid id, string name, bool visible, bool applied, string origin, string? description)
@@ -284,7 +216,7 @@ public sealed partial class CharaDataHubUi
         else if (location == null) blocked = Loc.Get("Stages.Publish.Blocked.Location");
         bool canPublish = blocked == null && !manager.IsBusy;
 
-        if (DrawStageFormFooter(blocked, Loc.Get("Stages.Edit.Cancel"), Loc.Get("Stages.Publish"), FontAwesomeIcon.Upload,
+        if (DrawHubFormFooter(blocked, Loc.Get("Stages.Edit.Cancel"), Loc.Get("Stages.Publish"), FontAwesomeIcon.Upload,
                 canPublish, Loc.Get("Stages.Publish.Tooltip"), out bool cancelled))
         {
             var (individuals, syncshells) = ResolveStageAccess(_stageToAll, _stageAllowedIndividuals, _stageAllowedSyncshells);
@@ -396,7 +328,8 @@ public sealed partial class CharaDataHubUi
             ImGui.TableSetupColumn(Loc.Get("Stages.Column.Location"));
             ImGui.TableSetupColumn(Loc.Get("Stages.Column.Created"));
             ImGui.TableSetupColumn(Loc.Get("Stages.Column.Access"));
-            ImGui.TableSetupColumn(Loc.Get("Stages.Column.Actions"), ImGuiTableColumnFlags.WidthFixed, 200f * ImGuiHelpers.GlobalScale);
+            ImGui.TableSetupColumn(Loc.Get("Stages.Column.Actions"), ImGuiTableColumnFlags.WidthFixed,
+                ActionColumnWidth(Loc.Get("HousingScenario.Edit"), Loc.Get("Stages.Republish"), Loc.Get("HousingShare.Delete")));
             ImGui.TableHeadersRow();
 
             foreach (var entry in manager.OwnShares.ToArray())
@@ -422,7 +355,7 @@ public sealed partial class CharaDataHubUi
                     DrawStageAccessTooltip(entry);
 
                 ImGui.TableNextColumn();
-                if (ImGui.SmallButton(Loc.Get("HousingScenario.Edit")))
+                if (CapsuleButton.DrawInline(Loc.Get("HousingScenario.Edit")))
                 {
                     if (_stageEditingId == entry.Id)
                     {
@@ -455,12 +388,11 @@ public sealed partial class CharaDataHubUi
                 }
                 if (source != null)
                 {
-                    ImGui.SameLine();
+                    CapsuleButton.ContinueRow(CapsuleButton.MeasureWidth(Loc.Get("Stages.Republish")));
                     bool pending = manager.PendingRepublish.ContainsKey(entry.Id);
-                    using (ImRaii.PushColor(ImGuiCol.Text, ImGuiColors.DalamudYellow, pending))
                     using (ImRaii.Disabled(manager.IsBusy))
                     {
-                        if (ImGui.SmallButton(Loc.Get("Stages.Republish")))
+                        if (CapsuleButton.DrawInline(Loc.Get("Stages.Republish"), role: pending ? CapsuleButtonRole.Warning : CapsuleButtonRole.Normal))
                         {
                             _ = manager.PublishAsync(source.Value, entry.Location, entry.Description,
                                 [.. entry.AllowedIndividuals], [.. entry.AllowedSyncshells], entry.Id);
@@ -469,10 +401,10 @@ public sealed partial class CharaDataHubUi
                     UiSharedService.AttachToolTip(pending ? Loc.Get("Stages.EditedLocally") : Loc.Get("Stages.Republish.Tooltip"));
                 }
 
-                ImGui.SameLine();
+                CapsuleButton.ContinueRow(CapsuleButton.MeasureWidth(Loc.Get("HousingShare.Delete")));
                 using (ImRaii.Disabled(!UiSharedService.CtrlPressed() || manager.IsBusy))
                 {
-                    if (ImGui.SmallButton(Loc.Get("HousingShare.Delete")))
+                    if (CapsuleButton.DrawInline(Loc.Get("HousingShare.Delete"), role: CapsuleButtonRole.Destructive))
                     {
                         _ = manager.DeleteAsync(entry.Id);
                         if (_stageEditingId == entry.Id) _stageEditingId = null;
@@ -501,7 +433,7 @@ public sealed partial class CharaDataHubUi
         ImGuiHelpers.ScaledDummy(4f);
         DrawStageAccessEditor("stageEditAccess", ref _stageEditToAll, _stageEditAllowedIndividuals, _stageEditAllowedSyncshells);
         ImGuiHelpers.ScaledDummy(6f);
-        if (DrawStageFormFooter(null, Loc.Get("Stages.Edit.Cancel"), Loc.Get("Stages.Edit.Save"), FontAwesomeIcon.Save,
+        if (DrawHubFormFooter(null, Loc.Get("Stages.Edit.Cancel"), Loc.Get("Stages.Edit.Save"), FontAwesomeIcon.Save,
                 !manager.IsBusy, null, out bool cancelled))
         {
             var (individuals, syncshells) = ResolveStageAccess(_stageEditToAll, _stageEditAllowedIndividuals, _stageEditAllowedSyncshells);
@@ -560,9 +492,10 @@ public sealed partial class CharaDataHubUi
             foreach (var uid in individuals.ToArray())
             {
                 using var uidId = ImRaii.PushId("uid" + uid);
+                ImGui.AlignTextToFramePadding();
                 ImGui.BulletText(FormatPairLabel(uid));
                 ImGui.SameLine();
-                if (ImGui.SmallButton(Loc.Get("HousingScenario.Remove")))
+                if (CapsuleButton.DrawInline(Loc.Get("HousingScenario.Remove")))
                     individuals.Remove(uid);
             }
 
@@ -572,9 +505,10 @@ public sealed partial class CharaDataHubUi
             foreach (var gid in syncshells.ToArray())
             {
                 using var gidId = ImRaii.PushId("gid" + gid);
+                ImGui.AlignTextToFramePadding();
                 ImGui.BulletText(FormatSyncshellLabel(gid));
                 ImGui.SameLine();
-                if (ImGui.SmallButton(Loc.Get("HousingScenario.Remove")))
+                if (CapsuleButton.DrawInline(Loc.Get("HousingScenario.Remove")))
                     syncshells.Remove(gid);
             }
         }

@@ -150,7 +150,7 @@ public sealed partial class CharaDataHubUi
                     _ = GposePoseAction(currentStart =>
                     {
                         ImGui.SetCursorPosX(currentStart);
-                        if (_uiSharedService.IconTextButton(FontAwesomeIcon.ArrowRight, Loc.Get("CharaDataHub.NearbyPoses.ApplyPose")))
+                        if (CapsuleButton.Draw(Loc.Get("CharaDataHub.NearbyPoses.ApplyPose"), FontAwesomeIcon.ArrowRight))
                         {
                             _charaDataManager.ApplyFullPoseDataToGposeTarget(pose.Key);
                         }
@@ -160,7 +160,7 @@ public sealed partial class CharaDataHubUi
                     ImGui.SameLine();
                     GposeMetaInfoAction((_) =>
                     {
-                        if (_uiSharedService.IconTextButton(FontAwesomeIcon.Plus, Loc.Get("CharaDataHub.NearbyPoses.SpawnAndPose")))
+                        if (CapsuleButton.Draw(Loc.Get("CharaDataHub.NearbyPoses.SpawnAndPose"), FontAwesomeIcon.Plus))
                         {
                             _charaDataManager.SpawnAndApplyWorldTransform(pose.Key.MetaInfo, pose.Key);
                         }
@@ -206,7 +206,7 @@ public sealed partial class CharaDataHubUi
         using (ImRaii.Disabled(_charaDataManager.GetAllDataTask != null
             || (_charaDataManager.GetSharedWithYouTimeoutTask != null && !_charaDataManager.GetSharedWithYouTimeoutTask.IsCompleted)))
         {
-            if (_uiSharedService.IconTextButton(FontAwesomeIcon.ArrowCircleDown, Loc.Get("CharaDataHub.NearbyPoses.UpdateShared")))
+            if (CapsuleButton.Draw(Loc.Get("CharaDataHub.NearbyPoses.UpdateShared"), FontAwesomeIcon.ArrowCircleDown))
             {
                 var cts = EnsureFreshCts(ref _disposalCts);
                 _ = _charaDataManager.GetAllSharedData(cts.Token);

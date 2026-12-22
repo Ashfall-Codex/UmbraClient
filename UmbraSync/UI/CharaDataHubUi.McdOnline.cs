@@ -53,12 +53,12 @@ public sealed partial class CharaDataHubUi
                     ImGui.SameLine();
                     using (ImRaii.Disabled(_charaDataManager.CharaUpdateTask != null && !_charaDataManager.CharaUpdateTask.IsCompleted))
                     {
-                        if (_uiSharedService.IconTextButton(FontAwesomeIcon.ArrowCircleUp, Loc.Get("CharaDataHub.Mcd.Edit.Save")))
+                        if (CapsuleButton.DrawInline(Loc.Get("CharaDataHub.Mcd.Edit.Save"), FontAwesomeIcon.ArrowCircleUp))
                         {
                             _charaDataManager.UploadCharaData(dataDto.Id);
                         }
                         ImGui.SameLine();
-                        if (_uiSharedService.IconTextButton(FontAwesomeIcon.Undo, Loc.Get("CharaDataHub.Mcd.Edit.UndoAll")))
+                        if (CapsuleButton.DrawInline(Loc.Get("CharaDataHub.Mcd.Edit.UndoAll"), FontAwesomeIcon.Undo))
                         {
                             updateDto.UndoChanges();
                         }
@@ -77,7 +77,7 @@ public sealed partial class CharaDataHubUi
                         {
                             UiSharedService.ColorTextWrapped(_charaDataManager.UploadProgress.Value ?? string.Empty, UiSharedService.AccentColor);
                         }
-                        if ((!_charaDataManager.UploadTask?.IsCompleted ?? false) && _uiSharedService.IconTextButton(FontAwesomeIcon.Ban, Loc.Get("CharaDataHub.Mcd.Edit.CancelUpload")))
+                        if ((!_charaDataManager.UploadTask?.IsCompleted ?? false) && CapsuleButton.Draw(Loc.Get("CharaDataHub.Mcd.Edit.CancelUpload"), FontAwesomeIcon.Ban))
                         {
                             _charaDataManager.CancelUpload();
                         }
@@ -127,24 +127,19 @@ public sealed partial class CharaDataHubUi
             (AccessTypeDto.Public,      ShareTypeDto.Private, FontAwesomeIcon.Globe,        "CharaDataHub.Mcd.Access.Mode.Public",     "CharaDataHub.Mcd.Access.Mode.PublicDesc",     null),
         };
 
-        foreach (var mode in modes)
+        int activeMode = Array.FindIndex(modes, mode => updateDto.AccessType == mode.Access
+            && (!mode.GroupMode.HasValue || _liveGroupMode == mode.GroupMode.Value));
+        int pickedMode = activeMode;
+        DrawSubTabButtons([.. modes.Select(mode => Loc.Get(mode.LabelKey))], [.. modes.Select(mode => mode.Icon)], ref pickedMode, UiSharedService.AccentColor);
+        if (pickedMode != activeMode)
         {
-            bool selected = mode.GroupMode.HasValue
-                ? updateDto.AccessType == mode.Access && _liveGroupMode == mode.GroupMode.Value
-                : updateDto.AccessType == mode.Access;
-            if (selected) ImGui.PushStyleColor(ImGuiCol.Button, ImGui.GetStyle().Colors[(int)ImGuiCol.ButtonActive]);
-            bool clicked = _uiSharedService.IconTextButton(mode.Icon, Loc.Get(mode.LabelKey));
-            if (selected) ImGui.PopStyleColor();
-            if (clicked)
-            {
-                updateDto.AccessType = mode.Access;
-                updateDto.ShareType = mode.Share;
-                if (mode.GroupMode.HasValue) _liveGroupMode = mode.GroupMode.Value;
-            }
-            UiSharedService.AttachToolTip(Loc.Get(mode.DescKey));
-            ImGui.SameLine();
+            var picked = modes[pickedMode];
+            updateDto.AccessType = picked.Access;
+            updateDto.ShareType = picked.Share;
+            if (picked.GroupMode.HasValue) _liveGroupMode = picked.GroupMode.Value;
         }
-        ImGui.NewLine();
+        ImGuiHelpers.ScaledDummy(2f);
+        if (pickedMode >= 0) UiSharedService.ColorTextWrapped(Loc.Get(modes[pickedMode].DescKey), ImGuiColors.DalamudGrey);
 
         ImGuiHelpers.ScaledDummy(5);
 
@@ -176,7 +171,7 @@ public sealed partial class CharaDataHubUi
 
         ImGuiHelpers.ScaledDummy(3);
 
-        if (_uiSharedService.IconTextButton(FontAwesomeIcon.Camera, Loc.Get("CharaDataHub.Edit.SetAppearance")))
+        if (CapsuleButton.DrawInline(Loc.Get("CharaDataHub.Edit.SetAppearance"), FontAwesomeIcon.Camera))
         {
             _charaDataManager.SetAppearanceData(dataDto.Id);
         }
@@ -184,7 +179,7 @@ public sealed partial class CharaDataHubUi
         ImGui.SameLine();
         using (ImRaii.Disabled(dataDto.HasMissingFiles || !updateDto.IsAppearanceEqual || _charaDataManager.DataApplicationTask != null))
         {
-            if (_uiSharedService.IconTextButton(FontAwesomeIcon.CheckCircle, Loc.Get("CharaDataHub.Edit.PreviewAppearance")))
+            if (CapsuleButton.DrawInline(Loc.Get("CharaDataHub.Edit.PreviewAppearance"), FontAwesomeIcon.CheckCircle))
             {
                 _charaDataManager.ApplyDataToSelf(dataDto);
             }
@@ -227,7 +222,7 @@ public sealed partial class CharaDataHubUi
                 UiSharedService.ColorTextWrapped(string.Format(CultureInfo.CurrentCulture, Loc.Get("CharaDataHub.Edit.FilesMissing"), dataDto.MissingFiles.DistinctBy(k => k.HashOrFileSwap, StringComparer.Ordinal).Count()), UiSharedService.AccentColor);
                 ImGui.NewLine();
                 ImGui.SameLine(pos);
-                if (_uiSharedService.IconTextButton(FontAwesomeIcon.ArrowCircleUp, Loc.Get("CharaDataHub.Edit.UploadMissing")))
+                if (CapsuleButton.DrawInline(Loc.Get("CharaDataHub.Edit.UploadMissing"), FontAwesomeIcon.ArrowCircleUp))
                 {
                     _charaDataManager.UploadMissingFiles(dataDto.Id);
                 }
@@ -256,10 +251,6 @@ public sealed partial class CharaDataHubUi
     private void DrawEditCharaDataGeneral(CharaDataFullExtendedDto dataDto, CharaDataExtendedUpdateDto updateDto)
     {
         UiSharedService.BeginSectionCard(Loc.Get("CharaDataHub.Mcd.Appearance.Title"), FontAwesomeIcon.InfoCircle);
-        if (_uiSharedService.IconButton(FontAwesomeIcon.Times))
-            SelectedDtoId = string.Empty;
-        UiSharedService.AttachToolTip(Loc.Get("CharaDataHub.Mcd.Edit.Close"));
-
         string creationTime = dataDto.CreatedDate.ToLocalTime().ToString("g", CultureInfo.CurrentCulture);
         string updateTime = dataDto.UpdatedDate.ToLocalTime().ToString("g", CultureInfo.CurrentCulture);
         string downloadCount = dataDto.DownloadCount.ToString(CultureInfo.CurrentCulture);
@@ -292,7 +283,8 @@ public sealed partial class CharaDataHubUi
         ImGui.TextUnformatted(Loc.Get("CharaDataHub.Mcd.Appearance.DownloadCount"));
 
         string description = updateDto.Description;
-        ImGui.SetNextItemWidth(735);
+        float descriptionLabelWidth = ImGui.CalcTextSize(Loc.Get("CharaDataHub.Mcd.Appearance.DescriptionLabel")).X + 40f * ImGuiHelpers.GlobalScale;
+        ImGui.SetNextItemWidth(MathF.Min(735f * ImGuiHelpers.GlobalScale, MathF.Max(200f * ImGuiHelpers.GlobalScale, ImGui.GetContentRegionAvail().X - descriptionLabelWidth)));
         if (ImGui.InputText("##Description", ref description, 200))
         {
             updateDto.Description = description;
@@ -357,7 +349,7 @@ public sealed partial class CharaDataHubUi
 
         using (ImRaii.Disabled(!UiSharedService.CtrlPressed()))
         {
-            if (_uiSharedService.IconTextButton(FontAwesomeIcon.Trash, Loc.Get("CharaDataHub.Mcd.Appearance.Delete")))
+            if (CapsuleButton.Draw(Loc.Get("CharaDataHub.Mcd.Appearance.Delete"), FontAwesomeIcon.Trash, CapsuleButtonRole.Destructive))
             {
                 _ = _charaDataManager.DeleteCharaData(dataDto);
                 SelectedDtoId = string.Empty;
@@ -375,7 +367,7 @@ public sealed partial class CharaDataHubUi
         var poseCount = updateDto.PoseList.Count();
         using (ImRaii.Disabled(poseCount >= maxPoses))
         {
-            if (_uiSharedService.IconTextButton(FontAwesomeIcon.Plus, Loc.Get("CharaDataHub.Mcd.Poses.Add")))
+            if (CapsuleButton.DrawInline(Loc.Get("CharaDataHub.Mcd.Poses.Add"), FontAwesomeIcon.Plus))
             {
                 updateDto.AddPose();
             }
@@ -436,7 +428,7 @@ public sealed partial class CharaDataHubUi
                     updateDto.UpdatePoseList();
                 }
                 ImGui.SameLine();
-                if (_uiSharedService.IconTextButton(FontAwesomeIcon.Trash, Loc.Get("CharaDataHub.Mcd.Poses.Delete")))
+                if (CapsuleButton.DrawInline(Loc.Get("CharaDataHub.Mcd.Poses.Delete"), FontAwesomeIcon.Trash))
                 {
                     updateDto.RemovePose(pose);
                 }
@@ -515,7 +507,7 @@ public sealed partial class CharaDataHubUi
             if (poseHasChanges)
             {
                 ImGui.SameLine();
-                if (_uiSharedService.IconTextButton(FontAwesomeIcon.Undo, "Undo"))
+                if (CapsuleButton.DrawInline(Loc.Get("CharaDataHub.Mcd.Poses.Undo"), FontAwesomeIcon.Undo))
                 {
                     updateDto.RevertDeletion(pose);
                 }
@@ -525,168 +517,8 @@ public sealed partial class CharaDataHubUi
         }
     }
 
-    private void DrawMcdOnline()
-    {
-        if (_onlineDataSubTab == 0)
-        {
-            DrawMcdfPage();
-            return;
-        }
-
-        UiSharedService.BeginSectionCard(Loc.Get("CharaDataHub.Mcd.Online.Title"), FontAwesomeIcon.Database);
-
-        DrawHelpFoldout(Loc.Get("CharaDataHub.Mcd.Online.Help"));
-
-        EnsureMcdOnlineInitialized();
-
-        ImGuiHelpers.ScaledDummy(5);
-        DrawMcdOnlineRefreshButton(withLabel: true);
-
-        _uiSharedService.IconText(FontAwesomeIcon.Search, ImGuiColors.DalamudGrey);
-        ImGui.SameLine();
-        ImGui.SetNextItemWidth(250);
-        ImGui.InputTextWithHint("##mcdfOnlineSearch", Loc.Get("CharaDataHub.Mcd.Online.Search"), ref _mcdfOnlineSearch, 128);
-        ImGuiHelpers.ScaledDummy(3);
-
-        var filteredLiveData = _charaDataManager.OwnCharaData.Values
-            .Where(e => string.IsNullOrWhiteSpace(_mcdfOnlineSearch)
-                || (e.Description ?? string.Empty).Contains(_mcdfOnlineSearch, StringComparison.OrdinalIgnoreCase))
-            .OrderBy(b => b.CreatedDate)
-            .ToList();
-
-        if (filteredLiveData.Count == 0)
-        {
-            UiSharedService.ColorTextWrapped(Loc.Get("CharaDataHub.Mcd.Online.NoLiveEntries"), ImGuiColors.DalamudGrey);
-        }
-        else
-        {
-            float liveTableHeight = Math.Min(26f + filteredLiveData.Count * 26f, 300f);
-            using (var table = ImRaii.Table("LiveData", 5, ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.ScrollY | ImGuiTableFlags.BordersOuter | ImGuiTableFlags.PadOuterX,
-                new Vector2(ImGui.GetContentRegionAvail().X, liveTableHeight)))
-            {
-                if (table)
-                {
-                    ImGui.TableSetupColumn("", ImGuiTableColumnFlags.WidthFixed, 18);
-                    ImGui.TableSetupColumn(Loc.Get("CharaDataHub.Mcd.Online.Table.Description"), ImGuiTableColumnFlags.WidthStretch);
-                    ImGui.TableSetupColumn(Loc.Get("CharaDataHub.Mcd.Online.Table.Updated"), ImGuiTableColumnFlags.WidthFixed, 150);
-                    ImGui.TableSetupColumn(Loc.Get("CharaDataHub.Mcdf.OwnShares.Downloads"), ImGuiTableColumnFlags.WidthFixed, 40);
-                    ImGui.TableSetupColumn("Actions", ImGuiTableColumnFlags.WidthFixed, 90);
-                    ImGui.TableSetupScrollFreeze(0, 1);
-                    ImGui.TableHeadersRow();
-
-                    foreach (var entry in filteredLiveData)
-                    {
-                        var uDto = _charaDataManager.GetUpdateDto(entry.Id);
-                        ImGui.TableNextRow(ImGuiTableRowFlags.None, 26f);
-
-                        ImGui.TableNextColumn();
-                        ImGui.AlignTextToFramePadding();
-                        if (string.Equals(entry.Id, SelectedDtoId, StringComparison.Ordinal))
-                            _uiSharedService.IconText(FontAwesomeIcon.CaretRight);
-
-                        ImGui.TableNextColumn();
-                        ImGui.AlignTextToFramePadding();
-                        DrawAddOrRemoveFavorite(entry);
-                        ImGui.SameLine();
-                        if (uDto?.HasChanges ?? false)
-                        {
-                            UiSharedService.ColorText(entry.Description, UiSharedService.AccentColor);
-                            UiSharedService.AttachToolTip(Loc.Get("CharaDataHub.Mcd.Online.UnsavedEntry"));
-                        }
-                        else
-                        {
-                            ImGui.TextUnformatted(string.IsNullOrEmpty(entry.Description) ? entry.Id : entry.Description);
-                        }
-                        if (ImGui.IsItemClicked()) SelectedDtoId = string.Equals(SelectedDtoId, entry.Id, StringComparison.Ordinal) ? string.Empty : entry.Id;
-
-                        ImGui.TableNextColumn();
-                        ImGui.AlignTextToFramePadding();
-                        ImGui.TextUnformatted(entry.UpdatedDate.ToLocalTime().ToString("dd/MM/yyyy HH:mm"));
-                        if (ImGui.IsItemClicked()) SelectedDtoId = string.Equals(SelectedDtoId, entry.Id, StringComparison.Ordinal) ? string.Empty : entry.Id;
-
-                        ImGui.TableNextColumn();
-                        ImGui.AlignTextToFramePadding();
-                        ImGui.TextUnformatted(entry.DownloadCount.ToString(CultureInfo.CurrentCulture));
-                        if (ImGui.IsItemClicked()) SelectedDtoId = string.Equals(SelectedDtoId, entry.Id, StringComparison.Ordinal) ? string.Empty : entry.Id;
-
-                        ImGui.TableNextColumn();
-                        using (ImRaii.PushId("live" + entry.Id))
-                        {
-                            if (_uiSharedService.IconButton(FontAwesomeIcon.Copy))
-                                ImGui.SetClipboardText(entry.Id);
-                            UiSharedService.AttachToolTip(Loc.Get("CharaDataHub.Mcd.Online.CopyCode"));
-                            ImGui.SameLine();
-                            if (_uiSharedService.IconButton(FontAwesomeIcon.Trash))
-                            {
-                                _ = _charaDataManager.DeleteCharaData(entry);
-                                SelectedDtoId = string.Empty;
-                            }
-                            UiSharedService.AttachToolTip(Loc.Get("CharaDataHub.Mcdf.Online.DeleteTooltip"));
-                        }
-                    }
-                }
-            }
-        }
-
-        var liveCount = _charaDataManager.OwnCharaData.Count;
-
-        using (ImRaii.Disabled(!_charaDataManager.Initialized || _charaDataManager.DataCreationTask != null || liveCount >= _charaDataManager.MaxCreatableCharaData))
-        {
-            if (_uiSharedService.IconTextButton(FontAwesomeIcon.Plus, Loc.Get("CharaDataHub.Mcd.Online.NewEntry")))
-            {
-                var cts = EnsureFreshCts(ref _closalCts);
-                _charaDataManager.CreateCharaDataEntry(cts.Token);
-                _selectNewEntry = true;
-            }
-        }
-        UiSharedService.AttachToolTip(_charaDataManager.DataCreationTask != null
-            ? Loc.Get("CharaDataHub.Mcd.Online.NewEntryCooldown")
-            : Loc.Get("CharaDataHub.Mcd.Online.NewEntryTooltip"));
-
-        if (!_charaDataManager.Initialized)
-        {
-            UiSharedService.AttachToolTip(Loc.Get("CharaDataHub.Mcd.Online.InitNotice"));
-        }
-
-        if (_charaDataManager.Initialized)
-        {
-            ImGui.SameLine();
-            ImGui.AlignTextToFramePadding();
-            UiSharedService.TextWrapped(string.Format(CultureInfo.CurrentCulture, Loc.Get("CharaDataHub.Mcd.Online.EntryCount"), liveCount, _charaDataManager.MaxCreatableCharaData));
-            if (liveCount >= _charaDataManager.MaxCreatableCharaData)
-            {
-                ImGui.AlignTextToFramePadding();
-                UiSharedService.ColorTextWrapped(Loc.Get("CharaDataHub.Mcd.Online.EntryMaxed"), UiSharedService.AccentColor);
-            }
-        }
-
-        if (_charaDataManager.DataCreationTask != null && !_charaDataManager.DataCreationTask.IsCompleted)
-        {
-            UiSharedService.ColorTextWrapped(Loc.Get("CharaDataHub.Mcd.Online.Creating"), UiSharedService.AccentColor);
-        }
-        else if (_charaDataManager.DataCreationTask is { IsCompletedSuccessfully: true })
-        {
-            var color = _charaDataManager.DataCreationTask.Result.Success ? ImGuiColors.HealerGreen : UiSharedService.AccentColor;
-            UiSharedService.ColorTextWrapped(_charaDataManager.DataCreationTask.Result.Output, color);
-        }
-
-        UiSharedService.EndSectionCard();
-
-        var charaDataEntries = _charaDataManager.OwnCharaData.Count;
-        if (charaDataEntries != _dataEntries && _selectNewEntry && _charaDataManager.OwnCharaData.Any())
-        {
-            SelectedDtoId = _charaDataManager.OwnCharaData.OrderBy(o => o.Value.CreatedDate).Last().Value.Id;
-            _selectNewEntry = false;
-        }
-        _dataEntries = _charaDataManager.OwnCharaData.Count;
-
-        _ = _charaDataManager.OwnCharaData.TryGetValue(SelectedDtoId, out var dto);
-        DrawEditCharaData(dto);
-    }
-
     bool _selectNewEntry = false;
     int _dataEntries = 0;
-    int _onlineDataSubTab = 0;
 
     private Task? _localMcdfScanTask;
 
@@ -811,9 +643,9 @@ public sealed partial class CharaDataHubUi
                 UiSharedService.ColorText(text, ImGuiColors.DalamudRed);
                 ImGuiHelpers.ScaledDummy(3);
                 var btnText = Loc.Get("CharaDataHub.Mcdf.Download.Close");
-                var btnWidth = ImGui.CalcTextSize(btnText).X + ImGui.GetStyle().FramePadding.X * 2;
+                var btnWidth = CapsuleButton.MeasureWidth(btnText);
                 ImGui.SetCursorPosX((300 - btnWidth) / 2f + ImGui.GetCursorPosX());
-                if (ImGui.Button(btnText))
+                if (CapsuleButton.Draw(btnText))
                     ImGui.CloseCurrentPopup();
             }
             else
@@ -829,9 +661,9 @@ public sealed partial class CharaDataHubUi
                 }
                 ImGuiHelpers.ScaledDummy(3);
                 var btnText = Loc.Get("CharaDataHub.Mcdf.Download.Close");
-                var btnWidth = ImGui.CalcTextSize(btnText).X + ImGui.GetStyle().FramePadding.X * 2;
+                var btnWidth = CapsuleButton.MeasureWidth(btnText);
                 ImGui.SetCursorPosX((300 - btnWidth) / 2f + ImGui.GetCursorPosX());
-                if (ImGui.Button(btnText))
+                if (CapsuleButton.Draw(btnText))
                 {
                     _localMcdfScanTime = DateTime.MinValue;
                     ImGui.CloseCurrentPopup();
@@ -896,10 +728,9 @@ public sealed partial class CharaDataHubUi
 
         // Bouton télécharger centré
         var dlBtnText = Loc.Get("CharaDataHub.Mcdf.Download.Start");
-        var dlBtnWidth = Math.Max(ImGui.CalcTextSize(dlBtnText).X + ImGui.GetStyle().FramePadding.X * 2, 200);
+        var dlBtnWidth = CapsuleButton.MeasureWidth(dlBtnText, FontAwesomeIcon.Download);
         ImGui.SetCursorPosX((ImGui.GetContentRegionAvail().X - dlBtnWidth) / 2f + ImGui.GetCursorPosX());
-        using (ImRaii.PushColor(ImGuiCol.Button, UiSharedService.AccentColor))
-        if (ImGui.Button(dlBtnText, new Vector2(dlBtnWidth, 28)))
+        if (CapsuleButton.Draw(dlBtnText, FontAwesomeIcon.Download))
         {
             var safeName = string.Join("_", description.Split(Path.GetInvalidFileNameChars()));
             var targetDir = string.IsNullOrEmpty(_mcdfDownloadFolder) ? localFolder : Path.Combine(localFolder, _mcdfDownloadFolder);
@@ -957,7 +788,7 @@ public sealed partial class CharaDataHubUi
 
                     using (ImRaii.Disabled(string.IsNullOrEmpty(_selectedSpecificUserIndividual)))
                     {
-                        if (_uiSharedService.IconTextButton(FontAwesomeIcon.Trash, Loc.Get("CharaDataHub.Mcd.Specific.RemoveUser")))
+                        if (CapsuleButton.Draw(Loc.Get("CharaDataHub.Mcd.Specific.RemoveUser"), FontAwesomeIcon.Trash))
                         {
                             updateDto.RemoveUserFromList(_selectedSpecificUserIndividual);
                             _selectedSpecificUserIndividual = string.Empty;
@@ -1004,7 +835,7 @@ public sealed partial class CharaDataHubUi
 
                     using (ImRaii.Disabled(string.IsNullOrEmpty(_selectedSpecificGroupIndividual)))
                     {
-                        if (_uiSharedService.IconTextButton(FontAwesomeIcon.Trash, Loc.Get("CharaDataHub.Mcd.Specific.RemoveGroup")))
+                        if (CapsuleButton.Draw(Loc.Get("CharaDataHub.Mcd.Specific.RemoveGroup"), FontAwesomeIcon.Trash))
                         {
                             updateDto.RemoveGroupFromList(_selectedSpecificGroupIndividual);
                             _selectedSpecificGroupIndividual = string.Empty;

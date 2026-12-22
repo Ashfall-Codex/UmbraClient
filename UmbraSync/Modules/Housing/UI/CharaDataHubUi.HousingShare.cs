@@ -150,7 +150,7 @@ public sealed partial class CharaDataHubUi
                     UiSharedService.AccentColor);
                 ImGuiHelpers.ScaledDummy(3);
 
-                if (_uiSharedService.IconTextButton(FontAwesomeIcon.Stop, Loc.Get("HousingShare.StopScan")))
+                if (CapsuleButton.Draw(Loc.Get("HousingShare.StopScan"), FontAwesomeIcon.Stop))
                 {
                     scanner.StopScan();
                 }
@@ -159,7 +159,7 @@ public sealed partial class CharaDataHubUi
             {
                 using (ImRaii.Disabled(!isInHousingEditMode))
                 {
-                    if (_uiSharedService.IconTextButton(FontAwesomeIcon.Search, Loc.Get("HousingShare.ScanButton")))
+                    if (CapsuleButton.Draw(Loc.Get("HousingShare.ScanButton"), FontAwesomeIcon.Search))
                     {
                         scanner.StartScan(currentLocation);
                     }
@@ -198,7 +198,7 @@ public sealed partial class CharaDataHubUi
                     using (ImRaii.Disabled(string.IsNullOrEmpty(normalizedUid)
                         || _housingShareAllowedIndividuals.Any(p => string.Equals(p, normalizedUid, StringComparison.OrdinalIgnoreCase))))
                     {
-                        if (ImGui.SmallButton("Ajouter##housingUid"))
+                        if (CapsuleButton.DrawInline(Loc.Get("CharaDataHub.Mcdf.Share.Add") + "##housingUid"))
                         {
                             _housingShareAllowedIndividuals.Add(normalizedUid);
                             _housingShareIndividualInput = string.Empty;
@@ -213,9 +213,10 @@ public sealed partial class CharaDataHubUi
                     {
                         using (ImRaii.PushId("housingShareUid" + uid))
                         {
+                            ImGui.AlignTextToFramePadding();
                             ImGui.BulletText(FormatPairLabel(uid));
                             ImGui.SameLine();
-                            if (ImGui.SmallButton(Loc.Get("HousingScenario.Remove")))
+                            if (CapsuleButton.DrawInline(Loc.Get("HousingScenario.Remove")))
                             {
                                 _housingShareAllowedIndividuals.Remove(uid);
                             }
@@ -235,7 +236,7 @@ public sealed partial class CharaDataHubUi
                     using (ImRaii.Disabled(string.IsNullOrEmpty(normalizedSyncshell)
                         || _housingShareAllowedSyncshells.Any(p => string.Equals(p, normalizedSyncshell, StringComparison.OrdinalIgnoreCase))))
                     {
-                        if (ImGui.SmallButton("Ajouter##housingSyncshell"))
+                        if (CapsuleButton.DrawInline(Loc.Get("CharaDataHub.Mcdf.Share.Add") + "##housingSyncshell"))
                         {
                             _housingShareAllowedSyncshells.Add(normalizedSyncshell);
                             _housingShareSyncshellInput = string.Empty;
@@ -250,9 +251,10 @@ public sealed partial class CharaDataHubUi
                     {
                         using (ImRaii.PushId("housingShareShell" + shell))
                         {
+                            ImGui.AlignTextToFramePadding();
                             ImGui.BulletText(FormatSyncshellLabel(shell));
                             ImGui.SameLine();
-                            if (ImGui.SmallButton(Loc.Get("HousingScenario.Remove")))
+                            if (CapsuleButton.DrawInline(Loc.Get("HousingScenario.Remove")))
                             {
                                 _housingShareAllowedSyncshells.Remove(shell);
                             }
@@ -269,7 +271,7 @@ public sealed partial class CharaDataHubUi
 
                 using (ImRaii.Disabled(!isInHousingEditMode || housingShareManager.IsBusy))
                 {
-                    if (_uiSharedService.IconTextButton(FontAwesomeIcon.Upload, Loc.Get("HousingShare.PublishButton")))
+                    if (CapsuleButton.Draw(Loc.Get("HousingShare.PublishButton"), FontAwesomeIcon.Upload))
                     {
                         var individuals = _housingShareToAll
                             ? _pairManager.DirectPairs.Select(p => p.UserData.UID).ToList()
@@ -297,7 +299,7 @@ public sealed partial class CharaDataHubUi
                 ImGuiHelpers.ScaledDummy(5);
                 UiSharedService.DistanceSeparator();
                 UiSharedService.ColorTextWrapped(Loc.Get("HousingShare.ModsCurrentlyApplied"), ImGuiColors.HealerGreen);
-                if (_uiSharedService.IconTextButton(FontAwesomeIcon.Trash, Loc.Get("HousingShare.RemoveMods")))
+                if (CapsuleButton.Draw(Loc.Get("HousingShare.RemoveMods"), FontAwesomeIcon.Trash, CapsuleButtonRole.Destructive))
                 {
                     _ = housingShareManager.RemoveAppliedModsAsync();
                 }
@@ -307,7 +309,7 @@ public sealed partial class CharaDataHubUi
         // Own shares list
         UiSharedService.BeginSectionCard(Loc.Get("HousingShare.OwnShares"), FontAwesomeIcon.List);
 
-        if (_uiSharedService.IconTextButton(FontAwesomeIcon.Sync, Loc.Get("HousingShare.Refresh")))
+        if (CapsuleButton.Draw(Loc.Get("HousingShare.Refresh"), FontAwesomeIcon.Sync))
         {
             _ = housingShareManager.RefreshAsync();
         }
@@ -324,7 +326,8 @@ public sealed partial class CharaDataHubUi
             ImGui.TableSetupColumn(Loc.Get("HousingShare.Location"));
             ImGui.TableSetupColumn(Loc.Get("HousingShare.CreatedAt"));
             ImGui.TableSetupColumn("Acc\u00e8s");
-            ImGui.TableSetupColumn(Loc.Get("HousingShare.Actions"), ImGuiTableColumnFlags.WidthFixed, 140);
+            ImGui.TableSetupColumn(Loc.Get("HousingShare.Actions"), ImGuiTableColumnFlags.WidthFixed,
+                ActionColumnWidth(Loc.Get("HousingScenario.Edit"), Loc.Get("HousingShare.Delete")));
             ImGui.TableHeadersRow();
 
             foreach (var entry in housingShareManager.OwnShares)
@@ -373,7 +376,7 @@ public sealed partial class CharaDataHubUi
                 ImGui.TableNextColumn();
                 using (ImRaii.PushId("housingShare" + entry.Id))
                 {
-                    if (ImGui.SmallButton(Loc.Get("HousingScenario.Edit")))
+                    if (CapsuleButton.DrawInline(Loc.Get("HousingScenario.Edit")))
                     {
                         if (_housingShareEditingId == entry.Id)
                         {
@@ -398,8 +401,8 @@ public sealed partial class CharaDataHubUi
                             _housingShareEditSyncshellDropdownSelection = string.Empty;
                         }
                     }
-                    ImGui.SameLine();
-                    if (ImGui.SmallButton(Loc.Get("HousingShare.Delete")))
+                    CapsuleButton.ContinueRow(CapsuleButton.MeasureWidth(Loc.Get("HousingShare.Delete")));
+                    if (CapsuleButton.DrawInline(Loc.Get("HousingShare.Delete"), role: CapsuleButtonRole.Destructive))
                     {
                         _ = housingShareManager.DeleteAsync(entry.Id);
                         if (_housingShareEditingId == entry.Id) _housingShareEditingId = null;
@@ -452,7 +455,7 @@ public sealed partial class CharaDataHubUi
             using (ImRaii.Disabled(string.IsNullOrEmpty(normalizedUid)
                 || _housingShareEditAllowedIndividuals.Any(p => string.Equals(p, normalizedUid, StringComparison.OrdinalIgnoreCase))))
             {
-                if (ImGui.SmallButton("Ajouter##housingEditUid"))
+                if (CapsuleButton.DrawInline(Loc.Get("CharaDataHub.Mcdf.Share.Add") + "##housingEditUid"))
                 {
                     _housingShareEditAllowedIndividuals.Add(normalizedUid);
                     _housingShareEditIndividualInput = string.Empty;
@@ -466,9 +469,10 @@ public sealed partial class CharaDataHubUi
             {
                 using (ImRaii.PushId("housingShareEditUid" + uid))
                 {
+                    ImGui.AlignTextToFramePadding();
                     ImGui.BulletText(FormatPairLabel(uid));
                     ImGui.SameLine();
-                    if (ImGui.SmallButton(Loc.Get("HousingScenario.Remove")))
+                    if (CapsuleButton.DrawInline(Loc.Get("HousingScenario.Remove")))
                     {
                         _housingShareEditAllowedIndividuals.Remove(uid);
                     }
@@ -488,7 +492,7 @@ public sealed partial class CharaDataHubUi
             using (ImRaii.Disabled(string.IsNullOrEmpty(normalizedSyncshell)
                 || _housingShareEditAllowedSyncshells.Any(p => string.Equals(p, normalizedSyncshell, StringComparison.OrdinalIgnoreCase))))
             {
-                if (ImGui.SmallButton("Ajouter##housingEditSyncshell"))
+                if (CapsuleButton.DrawInline(Loc.Get("CharaDataHub.Mcdf.Share.Add") + "##housingEditSyncshell"))
                 {
                     _housingShareEditAllowedSyncshells.Add(normalizedSyncshell);
                     _housingShareEditSyncshellInput = string.Empty;
@@ -502,9 +506,10 @@ public sealed partial class CharaDataHubUi
             {
                 using (ImRaii.PushId("housingShareEditShell" + shell))
                 {
+                    ImGui.AlignTextToFramePadding();
                     ImGui.BulletText(FormatSyncshellLabel(shell));
                     ImGui.SameLine();
-                    if (ImGui.SmallButton(Loc.Get("HousingScenario.Remove")))
+                    if (CapsuleButton.DrawInline(Loc.Get("HousingScenario.Remove")))
                     {
                         _housingShareEditAllowedSyncshells.Remove(shell);
                     }
@@ -514,22 +519,19 @@ public sealed partial class CharaDataHubUi
 
         ImGuiHelpers.ScaledDummy(3);
 
-        using (ImRaii.Disabled(housingShareManager.IsBusy))
+        if (DrawHubFormFooter(null, Loc.Get("Common.Cancel"), Loc.Get("HousingScenario.Save"), FontAwesomeIcon.Save,
+            !housingShareManager.IsBusy, null, out bool cancelled))
         {
-            if (_uiSharedService.IconTextButton(FontAwesomeIcon.Save, Loc.Get("HousingScenario.Save")))
-            {
-                var editIndividuals = _housingShareEditToAll
-                    ? _pairManager.DirectPairs.Select(p => p.UserData.UID).ToList()
-                    : new List<string>(_housingShareEditAllowedIndividuals);
-                var editSyncshells = _housingShareEditToAll
-                    ? _pairManager.Groups.Values.Select(g => g.GID).ToList()
-                    : new List<string>(_housingShareEditAllowedSyncshells);
-                _ = housingShareManager.UpdateVisibilityAsync(entry.Id, _housingShareEditDescription, editIndividuals, editSyncshells);
-                _housingShareEditingId = null;
-            }
+            var editIndividuals = _housingShareEditToAll
+                ? _pairManager.DirectPairs.Select(p => p.UserData.UID).ToList()
+                : new List<string>(_housingShareEditAllowedIndividuals);
+            var editSyncshells = _housingShareEditToAll
+                ? _pairManager.Groups.Values.Select(g => g.GID).ToList()
+                : new List<string>(_housingShareEditAllowedSyncshells);
+            _ = housingShareManager.UpdateVisibilityAsync(entry.Id, _housingShareEditDescription, editIndividuals, editSyncshells);
+            _housingShareEditingId = null;
         }
-        ImGui.SameLine();
-        if (ImGui.Button("Annuler"))
+        else if (cancelled)
         {
             _housingShareEditingId = null;
         }
@@ -708,7 +710,7 @@ public sealed partial class CharaDataHubUi
 
             using (ImRaii.Disabled(!hasPermissions))
             {
-                if (_uiSharedService.IconTextButton(FontAwesomeIcon.Users, Loc.Get("HousingScenario.OpenEditor")))
+                if (CapsuleButton.Draw(Loc.Get("HousingScenario.OpenEditor"), FontAwesomeIcon.Users))
                     Mediator.Publish(new UiToggleMessage(typeof(HousingNpcSceneEditorUi)));
 
                 ImGuiHelpers.ScaledDummy(3);
@@ -723,7 +725,7 @@ public sealed partial class CharaDataHubUi
             ImGuiHelpers.ScaledDummy(5);
             UiSharedService.DistanceSeparator();
             UiSharedService.ColorTextWrapped(Loc.Get("HousingScenario.AppliedNotice"), ImGuiColors.HealerGreen);
-            if (_uiSharedService.IconTextButton(FontAwesomeIcon.Trash, Loc.Get("HousingScenario.RemoveManually")))
+            if (CapsuleButton.Draw(Loc.Get("HousingScenario.RemoveManually"), FontAwesomeIcon.Trash, CapsuleButtonRole.Destructive))
             {
                 _ = scenarioManager.RemoveAppliedAsync();
             }
@@ -732,7 +734,7 @@ public sealed partial class CharaDataHubUi
         // Mes scénarios partagés
         UiSharedService.BeginSectionCard(Loc.Get("HousingScenario.OwnSharesTitle"), FontAwesomeIcon.List);
 
-        if (_uiSharedService.IconTextButton(FontAwesomeIcon.Sync, Loc.Get("HousingScenario.Refresh")))
+        if (CapsuleButton.Draw(Loc.Get("HousingScenario.Refresh"), FontAwesomeIcon.Sync))
         {
             RefreshLocalScenarios();
             _ = scenarioManager.RefreshAsync();
@@ -772,7 +774,7 @@ public sealed partial class CharaDataHubUi
 
     private void DrawHousingScenarioPublishForm(HousingScenarioManager scenarioManager, API.Dto.CharaData.LocationInfo currentLocation)
     {
-        if (_uiSharedService.IconTextButton(FontAwesomeIcon.Sync, Loc.Get("HousingScenario.RefreshList")))
+        if (CapsuleButton.Draw(Loc.Get("HousingScenario.RefreshList"), FontAwesomeIcon.Sync))
             RefreshLocalScenarios();
         ImGuiHelpers.ScaledDummy(3);
         
@@ -830,7 +832,7 @@ public sealed partial class CharaDataHubUi
             using (ImRaii.Disabled(string.IsNullOrEmpty(normalizedUid)
                 || _housingScenarioAllowedIndividuals.Any(p => string.Equals(p, normalizedUid, StringComparison.OrdinalIgnoreCase))))
             {
-                if (ImGui.SmallButton("Ajouter##scenarioUid"))
+                if (CapsuleButton.DrawInline(Loc.Get("CharaDataHub.Mcdf.Share.Add") + "##scenarioUid"))
                 {
                     _housingScenarioAllowedIndividuals.Add(normalizedUid);
                     _housingScenarioIndividualInput = string.Empty;
@@ -844,9 +846,10 @@ public sealed partial class CharaDataHubUi
             {
                 using (ImRaii.PushId("scenarioUid" + uid))
                 {
+                    ImGui.AlignTextToFramePadding();
                     ImGui.BulletText(FormatPairLabel(uid));
                     ImGui.SameLine();
-                    if (ImGui.SmallButton(Loc.Get("HousingScenario.Remove")))
+                    if (CapsuleButton.DrawInline(Loc.Get("HousingScenario.Remove")))
                     {
                         _housingScenarioAllowedIndividuals.Remove(uid);
                     }
@@ -865,7 +868,7 @@ public sealed partial class CharaDataHubUi
             using (ImRaii.Disabled(string.IsNullOrEmpty(normalizedSyncshell)
                 || _housingScenarioAllowedSyncshells.Any(p => string.Equals(p, normalizedSyncshell, StringComparison.OrdinalIgnoreCase))))
             {
-                if (ImGui.SmallButton("Ajouter##scenarioSyncshell"))
+                if (CapsuleButton.DrawInline(Loc.Get("CharaDataHub.Mcdf.Share.Add") + "##scenarioSyncshell"))
                 {
                     _housingScenarioAllowedSyncshells.Add(normalizedSyncshell);
                     _housingScenarioSyncshellInput = string.Empty;
@@ -879,9 +882,10 @@ public sealed partial class CharaDataHubUi
             {
                 using (ImRaii.PushId("scenarioShell" + shell))
                 {
+                    ImGui.AlignTextToFramePadding();
                     ImGui.BulletText(FormatSyncshellLabel(shell));
                     ImGui.SameLine();
-                    if (ImGui.SmallButton(Loc.Get("HousingScenario.Remove")))
+                    if (CapsuleButton.DrawInline(Loc.Get("HousingScenario.Remove")))
                     {
                         _housingScenarioAllowedSyncshells.Remove(shell);
                     }
@@ -893,7 +897,7 @@ public sealed partial class CharaDataHubUi
 
         using (ImRaii.Disabled(scenarioManager.IsBusy))
         {
-            if (_uiSharedService.IconTextButton(FontAwesomeIcon.Upload, Loc.Get("HousingScenario.Publish")))
+            if (CapsuleButton.Draw(Loc.Get("HousingScenario.Publish"), FontAwesomeIcon.Upload))
             {
                 var individuals = _housingScenarioToAll
                     ? _pairManager.DirectPairs.Select(p => p.UserData.UID).ToList()
@@ -965,6 +969,10 @@ public sealed partial class CharaDataHubUi
             return;
         }
 
+        var currentHome = _housingNpcScenarioService?.CurrentLocation;
+        if (currentHome != null && !_dalamudUtilService.OwnsCurrentHouse()) currentHome = null;
+        bool canRepublish = currentHome is { } home && scenarioManager.OwnShares.Any(share => !LocationEquals(home, share.Location));
+
         if (!ImGui.BeginTable("scenario-own-shares", 5, ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.RowBg | ImGuiTableFlags.BordersOuter))
             return;
 
@@ -972,7 +980,9 @@ public sealed partial class CharaDataHubUi
         ImGui.TableSetupColumn(Loc.Get("HousingScenario.ColLocation"));
         ImGui.TableSetupColumn(Loc.Get("HousingScenario.ColCreated"));
         ImGui.TableSetupColumn(Loc.Get("HousingScenario.ColAccess"));
-        ImGui.TableSetupColumn(Loc.Get("HousingScenario.ColActions"), ImGuiTableColumnFlags.WidthFixed, 140);
+        ImGui.TableSetupColumn(Loc.Get("HousingScenario.ColActions"), ImGuiTableColumnFlags.WidthFixed, canRepublish
+            ? ActionColumnWidth(Loc.Get("HousingScenario.Edit"), Loc.Get("HousingScenario.Delete"), Loc.Get("HousingScenario.RepublishHere"))
+            : ActionColumnWidth(Loc.Get("HousingScenario.Edit"), Loc.Get("HousingScenario.Delete")));
         ImGui.TableHeadersRow();
 
         foreach (var entry in scenarioManager.OwnShares)
@@ -1029,7 +1039,7 @@ public sealed partial class CharaDataHubUi
             ImGui.TableNextColumn();
             using (ImRaii.PushId("scenarioShare" + entry.Id))
             {
-                if (ImGui.SmallButton(Loc.Get("HousingScenario.Edit")))
+                if (CapsuleButton.DrawInline(Loc.Get("HousingScenario.Edit")))
                 {
                     if (_housingScenarioEditingId == entry.Id)
                     {
@@ -1056,8 +1066,8 @@ public sealed partial class CharaDataHubUi
                         _housingScenarioEditSyncshellDropdownSelection = string.Empty;
                     }
                 }
-                ImGui.SameLine();
-                if (ImGui.SmallButton(Loc.Get("HousingScenario.Delete")))
+                CapsuleButton.ContinueRow(CapsuleButton.MeasureWidth(Loc.Get("HousingScenario.Delete")));
+                if (CapsuleButton.DrawInline(Loc.Get("HousingScenario.Delete"), role: CapsuleButtonRole.Destructive))
                 {
                     _ = scenarioManager.DeleteAsync(entry.Id);
                     if (_housingScenarioEditingId == entry.Id) _housingScenarioEditingId = null;
@@ -1065,14 +1075,12 @@ public sealed partial class CharaDataHubUi
 
                 // La localisation d'un partage est immuable côté serveur : après un déménagement,
                 // la seule issue est de republier le contenu à la nouvelle adresse.
-                if (_housingNpcScenarioService?.CurrentLocation is { } here
-                    && !LocationEquals(here, entry.Location)
-                    && _dalamudUtilService.OwnsCurrentHouse())
+                if (currentHome is { } here && !LocationEquals(here, entry.Location))
                 {
-                    ImGui.SameLine();
+                    CapsuleButton.ContinueRow(CapsuleButton.MeasureWidth(Loc.Get("HousingScenario.RepublishHere")));
                     using (ImRaii.Disabled(scenarioManager.IsBusy || !UiSharedService.CtrlPressed()))
                     {
-                        if (ImGui.SmallButton(Loc.Get("HousingScenario.RepublishHere")))
+                        if (CapsuleButton.DrawInline(Loc.Get("HousingScenario.RepublishHere")))
                         {
                             _ = scenarioManager.RepublishAtAsync(entry.Id, here);
                             if (_housingScenarioEditingId == entry.Id) _housingScenarioEditingId = null;
@@ -1114,7 +1122,7 @@ public sealed partial class CharaDataHubUi
             using (ImRaii.Disabled(string.IsNullOrEmpty(normalizedUid)
                 || _housingScenarioEditAllowedIndividuals.Any(p => string.Equals(p, normalizedUid, StringComparison.OrdinalIgnoreCase))))
             {
-                if (ImGui.SmallButton("Ajouter##scenarioEditUid"))
+                if (CapsuleButton.DrawInline(Loc.Get("CharaDataHub.Mcdf.Share.Add") + "##scenarioEditUid"))
                 {
                     _housingScenarioEditAllowedIndividuals.Add(normalizedUid);
                     _housingScenarioEditIndividualInput = string.Empty;
@@ -1126,9 +1134,10 @@ public sealed partial class CharaDataHubUi
             {
                 using (ImRaii.PushId("scenarioEditUid" + uid))
                 {
+                    ImGui.AlignTextToFramePadding();
                     ImGui.BulletText(FormatPairLabel(uid));
                     ImGui.SameLine();
-                    if (ImGui.SmallButton(Loc.Get("HousingScenario.Remove")))
+                    if (CapsuleButton.DrawInline(Loc.Get("HousingScenario.Remove")))
                     {
                         _housingScenarioEditAllowedIndividuals.Remove(uid);
                     }
@@ -1147,7 +1156,7 @@ public sealed partial class CharaDataHubUi
             using (ImRaii.Disabled(string.IsNullOrEmpty(normalizedSyncshell)
                 || _housingScenarioEditAllowedSyncshells.Any(p => string.Equals(p, normalizedSyncshell, StringComparison.OrdinalIgnoreCase))))
             {
-                if (ImGui.SmallButton("Ajouter##scenarioEditSyncshell"))
+                if (CapsuleButton.DrawInline(Loc.Get("CharaDataHub.Mcdf.Share.Add") + "##scenarioEditSyncshell"))
                 {
                     _housingScenarioEditAllowedSyncshells.Add(normalizedSyncshell);
                     _housingScenarioEditSyncshellInput = string.Empty;
@@ -1159,9 +1168,10 @@ public sealed partial class CharaDataHubUi
             {
                 using (ImRaii.PushId("scenarioEditShell" + shell))
                 {
+                    ImGui.AlignTextToFramePadding();
                     ImGui.BulletText(FormatSyncshellLabel(shell));
                     ImGui.SameLine();
-                    if (ImGui.SmallButton(Loc.Get("HousingScenario.Remove")))
+                    if (CapsuleButton.DrawInline(Loc.Get("HousingScenario.Remove")))
                     {
                         _housingScenarioEditAllowedSyncshells.Remove(shell);
                     }
@@ -1184,7 +1194,7 @@ public sealed partial class CharaDataHubUi
         using (ImRaii.Disabled(string.IsNullOrEmpty(normalizedEditor)
             || _housingScenarioEditAllowedEditors.Any(p => string.Equals(p, normalizedEditor, StringComparison.OrdinalIgnoreCase))))
         {
-            if (ImGui.SmallButton(Loc.Get("HousingScenario.Editors.Add") + "##scenarioEditor"))
+            if (CapsuleButton.DrawInline(Loc.Get("HousingScenario.Editors.Add") + "##scenarioEditor"))
             {
                 _housingScenarioEditAllowedEditors.Add(normalizedEditor);
                 _housingScenarioEditEditorInput = string.Empty;
@@ -1201,9 +1211,10 @@ public sealed partial class CharaDataHubUi
             {
                 using (ImRaii.PushId("scenarioEditor" + uid))
                 {
+                    ImGui.AlignTextToFramePadding();
                     ImGui.BulletText(FormatPairLabel(uid));
                     ImGui.SameLine();
-                    if (ImGui.SmallButton(Loc.Get("HousingScenario.Editors.Remove")))
+                    if (CapsuleButton.DrawInline(Loc.Get("HousingScenario.Editors.Remove")))
                     {
                         _housingScenarioEditAllowedEditors.Remove(uid);
                     }
@@ -1212,23 +1223,20 @@ public sealed partial class CharaDataHubUi
         }
 
         ImGuiHelpers.ScaledDummy(3);
-        using (ImRaii.Disabled(scenarioManager.IsBusy))
+        if (DrawHubFormFooter(null, Loc.Get("Common.Cancel"), Loc.Get("HousingScenario.Save"), FontAwesomeIcon.Save,
+            !scenarioManager.IsBusy, null, out bool cancelled))
         {
-            if (_uiSharedService.IconTextButton(FontAwesomeIcon.Save, Loc.Get("HousingScenario.Save")))
-            {
-                var editIndividuals = _housingScenarioEditToAll
-                    ? _pairManager.DirectPairs.Select(p => p.UserData.UID).ToList()
-                    : new List<string>(_housingScenarioEditAllowedIndividuals);
-                var editSyncshells = _housingScenarioEditToAll
-                    ? _pairManager.Groups.Values.Select(g => g.GID).ToList()
-                    : new List<string>(_housingScenarioEditAllowedSyncshells);
-                _ = scenarioManager.UpdateVisibilityAsync(entry.Id, _housingScenarioEditDescription, editIndividuals, editSyncshells,
-                    new List<string>(_housingScenarioEditAllowedEditors));
-                _housingScenarioEditingId = null;
-            }
+            var editIndividuals = _housingScenarioEditToAll
+                ? _pairManager.DirectPairs.Select(p => p.UserData.UID).ToList()
+                : new List<string>(_housingScenarioEditAllowedIndividuals);
+            var editSyncshells = _housingScenarioEditToAll
+                ? _pairManager.Groups.Values.Select(g => g.GID).ToList()
+                : new List<string>(_housingScenarioEditAllowedSyncshells);
+            _ = scenarioManager.UpdateVisibilityAsync(entry.Id, _housingScenarioEditDescription, editIndividuals, editSyncshells,
+                new List<string>(_housingScenarioEditAllowedEditors));
+            _housingScenarioEditingId = null;
         }
-        ImGui.SameLine();
-        if (ImGui.Button("Annuler##scenarioEdit"))
+        else if (cancelled)
         {
             _housingScenarioEditingId = null;
         }

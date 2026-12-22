@@ -55,9 +55,6 @@ public sealed partial class CharaDataHubUi : WindowMediatorSubscriberBase
     private bool _disableUI = false;
     private CancellationTokenSource? _disposalCts = new();
     private string _exportDescription = string.Empty;
-    private string _filterCodeNote = string.Empty;
-    private string _filterDescription = string.Empty;
-    private Dictionary<string, (CharaDataFavorite Favorite, CharaDataMetaInfoExtendedDto? MetaInfo, bool DownloadedMetaInfo)> _filteredFavorites = [];
     private bool _filterPoseOnly = false;
     private bool _filterWorldOnly = false;
     private string _gposeTarget = string.Empty;
@@ -65,9 +62,7 @@ public sealed partial class CharaDataHubUi : WindowMediatorSubscriberBase
     private readonly PolledUiValue<(bool CanApply, string TargetName)> _gposeTargetPoll;
     private readonly PolledUiValue<nint> _gposeTargetAddressPoll;
     private bool _isHandlingSelf = false;
-    private DateTime _lastFavoriteUpdateTime = DateTime.UtcNow;
     private PoseEntryExtended? _nearbyHovered;
-    private bool _openMcdOnlineOnNextRun = false;
     private bool _readExport;
     private string _selectedDtoId = string.Empty;
     private string SelectedDtoId
@@ -107,9 +102,7 @@ public sealed partial class CharaDataHubUi : WindowMediatorSubscriberBase
         QuestSync,
         GposeActors,
         NearbyPoses,
-        ApplyData,
-        McdfData,
-        LiveData,
+        Library,
         HousingFurniture,
         HousingNpc,
         Stages,
@@ -117,25 +110,11 @@ public sealed partial class CharaDataHubUi : WindowMediatorSubscriberBase
     }
 
     private readonly SideRail _hubRail = new();
-    private HubPage _hubPage = HubPage.GposeTogether;
-    private int _dataApplicationSubTab;
+    private HubPage _hubPage = HubPage.Library;
     private bool _mcdfShareInitialized;
-    private string _mcdfSnapshotName = string.Empty;
     private List<LocalMcdfEntry> _localMcdfFiles = [];
     private DateTime _localMcdfScanTime = DateTime.MinValue;
     private readonly HashSet<string> _collapsedMcdfFolders = [];
-    private string _mcdfLocalSearch = string.Empty;
-    private string _mcdfOnlineSearch = string.Empty;
-    private const int LibraryAll = 0;
-    private const int LibraryFavorites = 1;
-    private const int LibraryOwn = 2;
-    private const int LibraryImported = 3;
-    private const int LibraryShared = 4;
-    private string _librarySearch = string.Empty;
-    private List<FileInfo> _importedFiles = [];
-    private DateTime _importedFilesScanTime = DateTime.MinValue;
-    private enum McdfPanel { None, Export, Import }
-    private McdfPanel _mcdfPanel = McdfPanel.None;
     private string _mcdfShareTargetName = string.Empty;
     private string _mcdfNewFolderName = string.Empty;
     private bool _mcdfShowNewFolderInput;
@@ -233,17 +212,22 @@ public sealed partial class CharaDataHubUi : WindowMediatorSubscriberBase
         Mediator.Subscribe<OpenCharaDataHubWithFilterMessage>(this, (msg) =>
         {
             IsOpen = true;
-            _openDataApplicationShared = true;
+            OpenLibraryReceived(msg.UserData);
         });
         Mediator.Subscribe<ConnectedMessage>(this, (_) =>
         {
+            _libraryFetchAfter = DateTime.UtcNow.AddMilliseconds(Random.Shared.Next(2000, 8000));
             _mcdfShareManager.EnsureSubscribed();
             _mcdfShareManager.StartKeySession();
 
             if (_mareConfigService.Current.AutoFetchMcdfOnConnect)
                 _mcdfShareManager.StartBackgroundPolling();
         });
-        Mediator.Subscribe<DisconnectedMessage>(this, (_) => _mcdfShareManager.StopBackgroundPolling());
+        Mediator.Subscribe<DisconnectedMessage>(this, (_) =>
+        {
+            _mcdfShareInitialized = false;
+            _mcdfShareManager.StopBackgroundPolling();
+        });
         if (_stageShareManager != null)
         {
             Mediator.Subscribe<OpenStagesHubMessage>(this, (_) =>
@@ -254,8 +238,6 @@ public sealed partial class CharaDataHubUi : WindowMediatorSubscriberBase
         }
         InitQuestSyncSubscriptions();
     }
-
-    private bool _openDataApplicationShared = false;
 
     public string CharaName(string name)
     {
@@ -338,15 +320,14 @@ public sealed partial class CharaDataHubUi : WindowMediatorSubscriberBase
         _comboHybridUsedLastFrame = false;
 
         _disableUI = !(_charaDataManager.UiBlockingComputation?.IsCompleted ?? true);
-        if (DateTime.UtcNow.Subtract(_lastFavoriteUpdateTime).TotalSeconds > 2)
-        {
-            _lastFavoriteUpdateTime = DateTime.UtcNow;
-            UpdateFilteredFavorites();
-        }
-
         (_hasValidGposeTarget, _gposeTarget) = _gposeTargetPoll.Poll(_logger);
 
-        if (!_charaDataManager.BrioAvailable)
+        bool inGpose = _uiSharedService.IsInGpose;
+        _isHandlingSelf = _charaDataManager.HandledCharaData.Any(c => c.Value.IsSelf);
+        if (inGpose ? !IsGposePage(_hubPage) : _hubPage == HubPage.GposeActors) _hubPage = HubPage.Library;
+        if (_isHandlingSelf && IsCreationPage(_hubPage)) _hubPage = HubPage.Library;
+
+        if (!_charaDataManager.BrioAvailable && (inGpose || _hubPage is HubPage.GposeTogether or HubPage.NearbyPoses))
         {
             ImGuiHelpers.ScaledDummy(3);
             UiSharedService.DrawGroupedCenteredColorText(Loc.Get("CharaDataHub.BrioRequired"), UiSharedService.AccentColor);
@@ -355,50 +336,6 @@ public sealed partial class CharaDataHubUi : WindowMediatorSubscriberBase
 
         using var disabled = ImRaii.Disabled(_disableUI);
 
-        DisableDisabled(() =>
-        {
-            if (_charaDataManager.DataApplicationTask != null)
-            {
-                ImGui.AlignTextToFramePadding();
-                ImGui.TextUnformatted(Loc.Get("CharaDataHub.ApplyingData"));
-                ImGui.SameLine();
-                if (_uiSharedService.IconTextButton(FontAwesomeIcon.Ban, Loc.Get("CharaDataHub.CancelApplication")))
-                {
-                    _charaDataManager.CancelDataApplication();
-                }
-            }
-            if (!string.IsNullOrEmpty(_charaDataManager.DataApplicationProgress))
-            {
-                UiSharedService.ColorTextWrapped(_charaDataManager.DataApplicationProgress, UiSharedService.AccentColor);
-            }
-            if (_charaDataManager.DataApplicationTask != null)
-            {
-                UiSharedService.ColorTextWrapped(Loc.Get("CharaDataHub.ApplicationWarning"), UiSharedService.AccentColor);
-                ImGuiHelpers.ScaledDummy(5);
-                ImGui.Separator();
-            }
-        });
-
-        _isHandlingSelf = _charaDataManager.HandledCharaData.Any(c => c.Value.IsSelf);
-        if (_isHandlingSelf) _openMcdOnlineOnNextRun = false;
-
-        if (_openDataApplicationShared)
-        {
-            _hubPage = HubPage.ApplyData;
-            _dataApplicationSubTab = LibraryShared;
-            _openDataApplicationShared = false;
-        }
-        if (_openMcdOnlineOnNextRun)
-        {
-            _hubPage = HubPage.LiveData;
-            _openMcdOnlineOnNextRun = false;
-        }
-
-        bool inGpose = _uiSharedService.IsInGpose;
-        if (inGpose && !IsGposePage(_hubPage)) _hubPage = HubPage.ApplyData;
-        if (_isHandlingSelf && IsCreationPage(_hubPage)) _hubPage = HubPage.ApplyData;
-
-        _onlineDataSubTab = _hubPage == HubPage.LiveData ? 1 : 0;
         _charaDataNearbyManager.ComputeNearbyData = _hubPage == HubPage.NearbyPoses;
 
         float railWidth = SideRail.WidthFor(ImGui.GetContentRegionAvail().X);
@@ -427,53 +364,46 @@ public sealed partial class CharaDataHubUi : WindowMediatorSubscriberBase
         {
             if (content)
             {
+                if (inGpose) DrawGposeTargetBar();
+                else DrawApplicationProgress();
                 DrawHubPage(_hubPage);
                 UiSharedService.EndSectionCard();
             }
         }
 
-        SetWindowSizeConstraints(IsGposePage(_hubPage));
+        SetWindowSizeConstraints(inGpose && !IsLibraryEditorOpen);
     }
 
     private static bool IsGposePage(HubPage page)
-        => page is HubPage.GposeTogether or HubPage.QuestSync or HubPage.GposeActors or HubPage.NearbyPoses or HubPage.ApplyData;
+        => page is HubPage.GposeTogether or HubPage.GposeActors or HubPage.NearbyPoses or HubPage.Library;
 
     private static bool IsCreationPage(HubPage page)
-        => page is HubPage.McdfData or HubPage.LiveData or HubPage.HousingFurniture or HubPage.HousingNpc or HubPage.Stages or HubPage.DecorCatalog;
+        => page is HubPage.HousingFurniture or HubPage.HousingNpc or HubPage.Stages or HubPage.DecorCatalog;
 
     private List<SideRailEntry> BuildHubRail(bool inGpose)
     {
-        var entries = new List<SideRailEntry>(16)
+        var entries = new List<SideRailEntry>(12)
         {
-            SideRailEntry.Group(Loc.Get("CharaDataHub.Nav.Group.Together")),
-            Page(HubPage.GposeTogether, "CharaDataHub.Lobby.GposeTogether", FontAwesomeIcon.Camera),
-            Page(HubPage.QuestSync, "CharaDataHub.Lobby.QuestSync", FontAwesomeIcon.Scroll),
-            SideRailEntry.Group(Loc.Get("CharaDataHub.Nav.Group.Apply")),
-            Page(HubPage.GposeActors, "CharaDataHub.Tab.GposeActors", FontAwesomeIcon.UserFriends),
-            Page(HubPage.NearbyPoses, "CharaDataHub.Tab.PosesNearby", FontAwesomeIcon.MapMarkerAlt),
-            Page(HubPage.ApplyData, "CharaDataHub.Nav.Library", FontAwesomeIcon.BookOpen),
+            SideRailEntry.Group(Loc.Get("CharaDataHub.Nav.Group.Characters")),
+            Page(HubPage.Library, "CharaDataHub.Nav.Library", FontAwesomeIcon.BookOpen),
         };
+        if (inGpose) entries.Add(Page(HubPage.GposeActors, "CharaDataHub.Nav.Actors", FontAwesomeIcon.UserFriends));
+        entries.Add(Page(HubPage.NearbyPoses, "CharaDataHub.Tab.PosesNearby", FontAwesomeIcon.MapMarkerAlt));
 
-        // En GPose, la création n'a pas lieu d'être : le rail se limite à ce qui sert sur place.
-        if (inGpose) return entries;
-
-        entries.Add(SideRailEntry.Group(Loc.Get("CharaDataHub.Nav.Group.Data")));
-        entries.Add(Page(HubPage.McdfData, "CharaDataHub.Mcd.Online.TabMcdf", FontAwesomeIcon.FileArchive, creation: true));
-        entries.Add(Page(HubPage.LiveData, "CharaDataHub.Nav.LiveData", FontAwesomeIcon.Edit, creation: true));
-        if (_housingShareManager_housing != null)
+        if (!inGpose && _housingShareManager_housing != null)
         {
-            entries.Add(SideRailEntry.Group(Loc.Get("CharaDataHub.Tab.HousingShare")));
+            entries.Add(SideRailEntry.Group(Loc.Get("CharaDataHub.Nav.Group.Places")));
+            if (_stageShareManager != null)
+                entries.Add(Page(HubPage.Stages, "CharaDataHub.Nav.Stages", FontAwesomeIcon.Cubes, creation: true));
             entries.Add(Page(HubPage.HousingFurniture, "CharaDataHub.Nav.Furniture", FontAwesomeIcon.Couch, creation: true));
             entries.Add(Page(HubPage.HousingNpc, "CharaDataHub.Nav.Npc", FontAwesomeIcon.Users, creation: true));
-            if (_stageShareManager != null || _decorCatalogManager != null)
-            {
-                entries.Add(SideRailEntry.Group(Loc.Get("CharaDataHub.Nav.Group.Stages")));
-                if (_stageShareManager != null)
-                    entries.Add(Page(HubPage.Stages, "CharaDataHub.Nav.Stages", FontAwesomeIcon.Cubes, creation: true));
-                if (_decorCatalogManager != null)
-                    entries.Add(Page(HubPage.DecorCatalog, "CharaDataHub.Nav.DecorCatalog", FontAwesomeIcon.Store, creation: true));
-            }
+            if (_decorCatalogManager != null)
+                entries.Add(Page(HubPage.DecorCatalog, "CharaDataHub.Nav.DecorCatalog", FontAwesomeIcon.Store, creation: true));
         }
+
+        entries.Add(SideRailEntry.Group(Loc.Get("CharaDataHub.Nav.Group.Together")));
+        entries.Add(Page(HubPage.GposeTogether, "CharaDataHub.Nav.GposeTogether", FontAwesomeIcon.Camera));
+        if (!inGpose) entries.Add(Page(HubPage.QuestSync, "CharaDataHub.Nav.Quests", FontAwesomeIcon.Scroll));
         return entries;
     }
 
@@ -483,7 +413,6 @@ public sealed partial class CharaDataHubUi : WindowMediatorSubscriberBase
 
     private void DrawHubPage(HubPage page)
     {
-        var accent = UiSharedService.AccentColor;
         using var disabled = ImRaii.Disabled(IsCreationPage(page) && _isHandlingSelf);
 
         switch (page)
@@ -495,30 +424,16 @@ public sealed partial class CharaDataHubUi : WindowMediatorSubscriberBase
                 DrawQuestSync();
                 break;
             case HubPage.GposeActors:
-                if (_uiSharedService.IsInGpose)
-                {
-                    using var id = ImRaii.PushId("gposeControls");
+                using (ImRaii.PushId("gposeControls"))
                     DrawGposeControls();
-                }
-                else
-                {
-                    _uiSharedService.DrawEmptyState(FontAwesomeIcon.Camera,
-                        Loc.Get("EmptyState.GposeActors.Title"), Loc.Get("EmptyState.GposeActors.Hint"));
-                }
                 break;
             case HubPage.NearbyPoses:
                 using (ImRaii.PushId("nearbyPoseControls"))
                     DrawNearbyPoses();
                 break;
-            case HubPage.ApplyData:
-                using (ImRaii.PushId("applyData"))
-                    DrawDataApplication(accent);
-                break;
-            case HubPage.McdfData:
-            case HubPage.LiveData:
-                using (ImRaii.PushId("mcdf"))
-                using (ImRaii.PushId("mcdOnline"))
-                    DrawMcdOnline();
+            case HubPage.Library:
+                using (ImRaii.PushId("library"))
+                    DrawLibraryPage();
                 break;
             case HubPage.HousingFurniture:
             case HubPage.HousingNpc:
@@ -534,17 +449,6 @@ public sealed partial class CharaDataHubUi : WindowMediatorSubscriberBase
                     DrawDecorCatalogPage();
                 break;
         }
-    }
-
-    private void DrawAddOrRemoveFavorite(CharaDataFullDto dto)
-    {
-        DrawFavorite(dto.Uploader.UID + ":" + dto.Id);
-    }
-
-    private void DrawAddOrRemoveFavorite(CharaDataMetaInfoExtendedDto? dto)
-    {
-        if (dto == null) return;
-        DrawFavorite(dto.FullId);
     }
 
     private void DrawFavorite(string id, string? defaultDescription = null)
@@ -629,571 +533,6 @@ public sealed partial class CharaDataHubUi : WindowMediatorSubscriberBase
         }
     }
 
-    private void DrawDataApplication(System.Numerics.Vector4 accent)
-    {
-        UiSharedService.BeginSectionCard(Loc.Get("CharaDataHub.Apply.Title"), FontAwesomeIcon.FileImport);
-
-        ImGuiHelpers.ScaledDummy(5);
-
-        if (_uiSharedService.IsInGpose)
-        {
-            ImGui.TextUnformatted(Loc.Get("CharaDataHub.Apply.TargetLabel"));
-            ImGui.SameLine(200);
-            UiSharedService.ColorText(CharaName(_gposeTarget), UiSharedService.GetSuccessColor(_hasValidGposeTarget));
-        }
-
-        if (!_hasValidGposeTarget)
-        {
-            ImGuiHelpers.ScaledDummy(3);
-            UiSharedService.DrawGroupedCenteredColorText(Loc.Get("CharaDataHub.Apply.TargetWarning"), UiSharedService.AccentColor, 350);
-        }
-
-        UiSharedService.EndSectionCard();
-
-        if (!_mcdfShareInitialized && !_mcdfShareManager.IsBusy)
-        {
-            _mcdfShareInitialized = true;
-            var cts = EnsureFreshCts(ref _disposalCts);
-            _ = _charaDataManager.GetAllData(cts.Token);
-            _ = _mcdfShareManager.RefreshAsync(CancellationToken.None);
-        }
-
-        using (ImRaii.Disabled((!_charaDataManager.GetAllDataTask?.IsCompleted ?? false)
-            || (_charaDataManager.DataGetTimeoutTask != null && !_charaDataManager.DataGetTimeoutTask.IsCompleted)
-            || _mcdfShareManager.IsBusy))
-        {
-            if (_uiSharedService.IconTextButton(FontAwesomeIcon.ArrowsSpin, Loc.Get("CharaDataHub.Mcd.Online.Refresh")))
-            {
-                var cts = EnsureFreshCts(ref _disposalCts);
-                _ = _charaDataManager.GetAllData(cts.Token);
-                _ = _mcdfShareManager.RefreshAsync(CancellationToken.None);
-                _importedFilesScanTime = DateTime.MinValue;
-            }
-        }
-        if (_charaDataManager.DataGetTimeoutTask != null && !_charaDataManager.DataGetTimeoutTask.IsCompleted)
-        {
-            UiSharedService.AttachToolTip(Loc.Get("CharaDataHub.Apply.YourOwn.Cooldown"));
-        }
-
-        ImGui.SameLine();
-        _uiSharedService.IconText(FontAwesomeIcon.Search, ImGuiColors.DalamudGrey);
-        ImGui.SameLine();
-        ImGui.SetNextItemWidth(MathF.Min(250f * ImGuiHelpers.GlobalScale, ImGui.GetContentRegionAvail().X));
-        ImGui.InputTextWithHint("##librarySearch", Loc.Get("CharaDataHub.Mcd.Online.Search"), ref _librarySearch, 128);
-
-        ImGuiHelpers.ScaledDummy(3);
-
-        var originLabels = new[]
-        {
-            Loc.Get("CharaDataHub.Library.All"),
-            Loc.Get("CharaDataHub.Apply.Tabs.Favorites"),
-            Loc.Get("CharaDataHub.Apply.Tabs.YourOwn"),
-            Loc.Get("CharaDataHub.Apply.Tabs.Imported"),
-            Loc.Get("CharaDataHub.Apply.Tabs.SharedWithYou"),
-        };
-        var originIcons = new[]
-        {
-            FontAwesomeIcon.LayerGroup,
-            FontAwesomeIcon.Star,
-            FontAwesomeIcon.User,
-            FontAwesomeIcon.FileImport,
-            FontAwesomeIcon.ShareAlt,
-        };
-        DrawSubTabButtons(originLabels, originIcons, ref _dataApplicationSubTab, accent);
-
-        ImGuiHelpers.ScaledDummy(5);
-
-        int origin = _dataApplicationSubTab;
-        bool all = origin == LibraryAll;
-
-        if (all || origin == LibraryFavorites)
-        {
-            UiSharedService.DrawTree(Loc.Get("CharaDataHub.Apply.Filters.Title"), () =>
-            {
-                var maxIndent = ImGui.GetWindowContentRegionMax();
-                ImGui.SetNextItemWidth(maxIndent.X - ImGui.GetCursorPosX());
-                ImGui.InputTextWithHint("##ownFilter", Loc.Get("CharaDataHub.Apply.Filters.CodeOwner"), ref _filterCodeNote, 100);
-                ImGui.SetNextItemWidth(maxIndent.X - ImGui.GetCursorPosX());
-                ImGui.InputTextWithHint("##descFilter", Loc.Get("CharaDataHub.Apply.Filters.Description"), ref _filterDescription, 100);
-                ToggleSwitch.Draw(Loc.Get("CharaDataHub.Apply.Filters.OnlyPose"), ref _filterPoseOnly);
-                ToggleSwitch.Draw(Loc.Get("CharaDataHub.Apply.Filters.OnlyWorld"), ref _filterWorldOnly);
-                if (_uiSharedService.IconTextButton(FontAwesomeIcon.Ban, Loc.Get("CharaDataHub.Apply.Filters.Reset")))
-                {
-                    _filterCodeNote = string.Empty;
-                    _filterDescription = string.Empty;
-                    _filterPoseOnly = false;
-                    _filterWorldOnly = false;
-                }
-            });
-        }
-
-        if (origin == LibraryOwn)
-        {
-            DrawHelpFoldout(Loc.Get("CharaDataHub.Apply.YourOwn.Help"));
-        }
-
-        ImGuiHelpers.ScaledDummy(3);
-        ImGui.Separator();
-
-        using var list = ImRaii.Child("libraryList");
-        if (!list) return;
-
-        ImGuiHelpers.ScaledDummy(5);
-        using var listIndent = ImRaii.PushIndent(5f);
-
-        int shown = 0;
-        if (all || origin == LibraryFavorites) shown += DrawLibraryFavorites(_librarySearch, all);
-        if (all || origin == LibraryOwn) shown += DrawLibraryOwn(_librarySearch, all);
-        if (all || origin == LibraryImported) shown += DrawLibraryImported(_librarySearch, all);
-        if (all || origin == LibraryShared) shown += DrawLibraryShared(_librarySearch, all);
-
-        if (shown == 0)
-        {
-            var emptyKey = origin switch
-            {
-                LibraryFavorites => "CharaDataHub.Apply.NoFavorites",
-                LibraryImported => string.IsNullOrEmpty(_configService.Current.McdfLocalFolder)
-                    ? "CharaDataHub.Mcdf.Import.NoFolderConfigured"
-                    : "CharaDataHub.Apply.Imported.Empty",
-                LibraryShared => "CharaDataHub.Apply.SharedWithYou.None",
-                _ => "CharaDataHub.Library.Empty",
-            };
-            UiSharedService.ColorTextWrapped(Loc.Get(emptyKey), ImGuiColors.DalamudGrey);
-        }
-    }
-
-    private static bool MatchesSearch(string search, string? value)
-        => string.IsNullOrWhiteSpace(search) || (value?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false);
-
-    // Vue « Tout » : l'origine s'annonce au premier élément affiché, jamais pour un groupe vide.
-    private static void LibraryItemStart(ref int count, bool grouped, string headingKey)
-    {
-        if (count == 0 && grouped)
-        {
-            ImGuiHelpers.ScaledDummy(3f);
-            UiSharedService.ColorText(Loc.Get(headingKey), UiSharedService.ThemeTextAccent);
-            ImGuiHelpers.ScaledDummy(2f);
-        }
-
-        count++;
-    }
-
-    private int DrawLibraryFavorites(string search, bool grouped)
-    {
-        int count = 0;
-        var cursorPos = ImGui.GetCursorPos();
-        var max = ImGui.GetWindowContentRegionMax();
-
-        // MCDF favorites
-        foreach (var favorite in _configService.Current.FavoriteCodes
-            .Where(f => f.Key.StartsWith("mcdf:", StringComparison.Ordinal))
-            .OrderByDescending(f => f.Value.LastDownloaded))
-        {
-            var mcdfGuidStr = favorite.Key["mcdf:".Length..];
-            if (!Guid.TryParse(mcdfGuidStr, out var mcdfGuid)) continue;
-            var shareEntry = _mcdfShareManager.OwnShares.FirstOrDefault(s => s.Id == mcdfGuid)
-                ?? _mcdfShareManager.SharedShares.FirstOrDefault(s => s.Id == mcdfGuid);
-            var favEntry = _configService.Current.FavoriteCodes.TryGetValue(favorite.Key, out var fav) ? fav : null;
-
-            // Auto-update stored description from share if empty
-            if (favEntry != null && string.IsNullOrEmpty(favEntry.CustomDescription) && shareEntry != null && !string.IsNullOrEmpty(shareEntry.Description))
-            {
-                favEntry.CustomDescription = shareEntry.Description;
-                _configService.Save();
-            }
-
-            string displayName;
-            if (shareEntry != null && !string.IsNullOrEmpty(shareEntry.Description)) displayName = shareEntry.Description;
-            else if (!string.IsNullOrEmpty(favEntry?.CustomDescription)) displayName = favEntry.CustomDescription;
-            else displayName = mcdfGuidStr;
-
-            if (!MatchesSearch(search, displayName)) continue;
-            LibraryItemStart(ref count, grouped, "CharaDataHub.Apply.Tabs.Favorites");
-
-            UiSharedService.DrawGrouped(() =>
-            {
-                using var tableid = ImRaii.PushId(favorite.Key);
-                ImGui.AlignTextToFramePadding();
-                DrawFavorite(favorite.Key);
-                ImGui.SameLine();
-                _uiSharedService.IconText(FontAwesomeIcon.FileArchive, ImGuiColors.DalamudGrey);
-                ImGui.SameLine();
-                ImGui.TextUnformatted(displayName);
-
-                ImGui.SameLine();
-                using (ImRaii.Disabled(!_hasValidGposeTarget || shareEntry == null))
-                {
-                    if (_uiSharedService.IconButton(FontAwesomeIcon.ArrowRight))
-                    {
-                        _ = _mcdfShareManager.ApplyShareAsync(mcdfGuid, CancellationToken.None);
-                    }
-                }
-                UiSharedService.AttachToolTip(Loc.Get("CharaDataHub.Apply.Favorites.ApplyTooltip"));
-
-                UiSharedService.ColorText($"[{Loc.Get("CharaDataHub.Mcd.Online.TypeMcdf")}]", ImGuiColors.DalamudGrey);
-
-                ImGui.TextUnformatted(Loc.Get("CharaDataHub.Apply.LastUse"));
-                ImGui.SameLine();
-                ImGui.TextUnformatted(favorite.Value.LastDownloaded == DateTime.MaxValue
-                    ? Loc.Get("CharaDataHub.Apply.Never")
-                    : favorite.Value.LastDownloaded.ToString(CultureInfo.CurrentCulture));
-
-                var desc = favorite.Value.CustomDescription;
-                ImGui.SetNextItemWidth(max.X - cursorPos.X - 25f);
-                if (ImGui.InputTextWithHint("##desc", Loc.Get("CharaDataHub.Apply.FavoriteDescPlaceholder"), ref desc, 100))
-                {
-                    favorite.Value.CustomDescription = desc;
-                    _configService.Save();
-                }
-            });
-            ImGuiHelpers.ScaledDummy(5);
-        }
-
-        // CharaData favorites
-        foreach (var favorite in _filteredFavorites
-            .Where(f => !f.Key.StartsWith("mcdf:", StringComparison.Ordinal))
-            .OrderByDescending(k => k.Value.Favorite.LastDownloaded))
-        {
-            if (!MatchesSearch(search, favorite.Value.MetaInfo?.Description) && !MatchesSearch(search, favorite.Key)
-                && !MatchesSearch(search, favorite.Value.Favorite.CustomDescription)) continue;
-            LibraryItemStart(ref count, grouped, "CharaDataHub.Apply.Tabs.Favorites");
-
-            UiSharedService.DrawGrouped(() =>
-            {
-                using var tableid = ImRaii.PushId(favorite.Key);
-                ImGui.AlignTextToFramePadding();
-                DrawFavorite(favorite.Key);
-                using var innerIndent = ImRaii.PushIndent(25f);
-                ImGui.SameLine();
-                var xPos = ImGui.GetCursorPosX();
-                var maxPos = (max.X - cursorPos.X);
-
-                bool metaInfoDownloaded = favorite.Value.DownloadedMetaInfo;
-                var metaInfo = favorite.Value.MetaInfo;
-
-                ImGui.AlignTextToFramePadding();
-                using (ImRaii.PushColor(ImGuiCol.Text, ImGuiColors.DalamudGrey, !metaInfoDownloaded))
-                using (ImRaii.PushColor(ImGuiCol.Text, UiSharedService.GetBoolColor(metaInfo != null), metaInfoDownloaded))
-                    ImGui.TextUnformatted(string.IsNullOrEmpty(metaInfo?.Description) ? favorite.Key : metaInfo.Description);
-
-                var iconSize = _uiSharedService.GetIconData(FontAwesomeIcon.Check);
-                var refreshButtonSize = _uiSharedService.GetIconButtonSize(FontAwesomeIcon.ArrowsSpin);
-                var applyButtonSize = _uiSharedService.GetIconButtonSize(FontAwesomeIcon.ArrowRight);
-                var addButtonSize = _uiSharedService.GetIconButtonSize(FontAwesomeIcon.Plus);
-                var offsetFromRight = maxPos - (iconSize.X + refreshButtonSize.X + applyButtonSize.X + addButtonSize.X + (ImGui.GetStyle().ItemSpacing.X * 3.5f));
-
-                ImGui.SameLine();
-                ImGui.SetCursorPosX(offsetFromRight);
-                if (metaInfoDownloaded)
-                {
-                    _uiSharedService.BooleanToColoredIcon(metaInfo != null, false);
-                    if (metaInfo != null)
-                    {
-                        UiSharedService.AttachToolTip(Loc.Get("CharaDataHub.Apply.Favorites.MetaInfoPresent") + UiSharedService.TooltipSeparator
-                            + string.Format(CultureInfo.CurrentCulture, Loc.Get("CharaDataHub.Apply.Favorites.MetaUpdated"), metaInfo.UpdatedDate) + Environment.NewLine
-                            + string.Format(CultureInfo.CurrentCulture, Loc.Get("CharaDataHub.Apply.Favorites.MetaDescription"), metaInfo.Description) + Environment.NewLine
-                            + string.Format(CultureInfo.CurrentCulture, Loc.Get("CharaDataHub.Apply.Favorites.MetaPoses"), metaInfo.PoseData.Count));
-                    }
-                    else
-                    {
-                        UiSharedService.AttachToolTip(Loc.Get("CharaDataHub.Apply.Favorites.MetaNotDownloaded") + UiSharedService.TooltipSeparator
-                            + Loc.Get("CharaDataHub.Apply.Favorites.MetaNotAccessible"));
-                    }
-                }
-                else
-                {
-                    _uiSharedService.IconText(FontAwesomeIcon.QuestionCircle, ImGuiColors.DalamudGrey);
-                    UiSharedService.AttachToolTip(Loc.Get("CharaDataHub.Apply.Favorites.MetaUnknown"));
-                }
-
-                ImGui.SameLine();
-                bool isInTimeout = _charaDataManager.IsInTimeout(favorite.Key);
-                using (ImRaii.Disabled(isInTimeout))
-                {
-                    if (_uiSharedService.IconButton(FontAwesomeIcon.ArrowsSpin))
-                    {
-                        _charaDataManager.DownloadMetaInfo(favorite.Key, false);
-                    }
-                }
-                UiSharedService.AttachToolTip(isInTimeout ? Loc.Get("CharaDataHub.Apply.Favorites.RefreshTimeout")
-                    : Loc.Get("CharaDataHub.Apply.Favorites.RefreshTooltip"));
-
-                ImGui.SameLine();
-                GposeMetaInfoAction((meta) =>
-                {
-                    if (_uiSharedService.IconButton(FontAwesomeIcon.ArrowRight) && meta != null)
-                    {
-                        _ = _charaDataManager.ApplyCharaDataToGposeTarget(meta);
-                    }
-                }, Loc.Get("CharaDataHub.Apply.Favorites.ApplyTooltip"), metaInfo, _hasValidGposeTarget, false);
-                ImGui.SameLine();
-                GposeMetaInfoAction((meta) =>
-                {
-                    if (_uiSharedService.IconButton(FontAwesomeIcon.Plus) && meta != null)
-                    {
-                        _ = _charaDataManager.SpawnAndApplyData(meta);
-                    }
-                }, Loc.Get("CharaDataHub.Apply.Favorites.SpawnTooltip"), metaInfo, _hasValidGposeTarget, true);
-
-                var uid = favorite.Key.Split(":")[0];
-                string uidText;
-                if (metaInfo != null)
-                {
-                    uidText = metaInfo.Uploader.AliasOrUID;
-                }
-                else
-                {
-                    uidText = uid;
-                }
-
-                var uidNote = _serverConfigurationManager.GetNoteForUid(uid);
-                if (uidNote != null)
-                {
-                    uidText = $"{uidNote} ({uidText})";
-                }
-                UiSharedService.ColorText($"[{Loc.Get("CharaDataHub.Mcd.Online.TypeCharaData")}] {uidText}", ImGuiColors.HealerGreen);
-
-                ImGui.TextUnformatted(Loc.Get("CharaDataHub.Apply.LastUse"));
-                ImGui.SameLine();
-                ImGui.TextUnformatted(favorite.Value.Favorite.LastDownloaded == DateTime.MaxValue
-                    ? Loc.Get("CharaDataHub.Apply.Never")
-                    : favorite.Value.Favorite.LastDownloaded.ToString(CultureInfo.CurrentCulture));
-
-                var desc = favorite.Value.Favorite.CustomDescription;
-                ImGui.SetNextItemWidth(maxPos - xPos);
-                if (ImGui.InputTextWithHint("##desc", Loc.Get("CharaDataHub.Apply.FavoriteDescPlaceholder"), ref desc, 100))
-                {
-                    favorite.Value.Favorite.CustomDescription = desc;
-                    _configService.Save();
-                }
-
-                DrawPoseData(metaInfo, _gposeTarget, _hasValidGposeTarget);
-            });
-
-            ImGuiHelpers.ScaledDummy(5);
-        }
-
-        return count;
-    }
-
-    private int DrawLibraryOwn(string search, bool grouped)
-    {
-        int count = 0;
-
-        // Live entries
-        foreach (var data in _charaDataManager.OwnCharaData.Values)
-        {
-            var hasMetaInfo = _charaDataManager.TryGetMetaInfo(data.FullId, out var metaInfo);
-            if (!hasMetaInfo || metaInfo == null) continue;
-            if (!string.IsNullOrWhiteSpace(search)
-                && !(data.Description ?? string.Empty).Contains(search, StringComparison.OrdinalIgnoreCase)
-                && !data.FullId.Contains(search, StringComparison.OrdinalIgnoreCase))
-                continue;
-            LibraryItemStart(ref count, grouped, "CharaDataHub.Apply.Tabs.YourOwn");
-            DrawMetaInfoData(_gposeTarget, _hasValidGposeTarget, metaInfo, true);
-        }
-
-        var localDescriptions = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var localMcdfFolder = _configService.Current.McdfLocalFolder;
-        if (!string.IsNullOrEmpty(localMcdfFolder) && Directory.Exists(localMcdfFolder))
-        {
-            foreach (var file in _localMcdfFiles.Where(f => !string.IsNullOrEmpty(f.FilePath)
-                && !string.Equals(f.SubFolder, "Import", StringComparison.OrdinalIgnoreCase)
-                && (string.IsNullOrWhiteSpace(search) || f.Description.Contains(search, StringComparison.OrdinalIgnoreCase))))
-            {
-                localDescriptions.Add(file.Description);
-
-                LibraryItemStart(ref count, grouped, "CharaDataHub.Apply.Tabs.YourOwn");
-                ImGuiHelpers.ScaledDummy(5);
-                UiSharedService.DrawCard("localOwn" + file.FilePath, () =>
-                {
-                    ImGui.AlignTextToFramePadding();
-                    _uiSharedService.IconText(FontAwesomeIcon.FileArchive, ImGuiColors.DalamudGrey);
-                    ImGui.SameLine();
-                    var folderTag = string.IsNullOrEmpty(file.SubFolder) ? "" : $"{file.SubFolder}/";
-                    UiSharedService.ColorText("[Local]", ImGuiColors.DalamudGrey);
-                    ImGui.SameLine();
-                    ImGui.TextUnformatted($"{folderTag}{file.Description}");
-
-                    ImGui.SameLine();
-                    using (ImRaii.Disabled(!_hasValidGposeTarget))
-                    {
-                        if (_uiSharedService.IconButton(FontAwesomeIcon.ArrowRight))
-                        {
-                            _charaDataManager.LoadMcdf(file.FilePath);
-                            _ = _charaDataManager.McdfApplyToGposeTarget();
-                        }
-                    }
-                    UiSharedService.AttachToolTip(Loc.Get("CharaDataHub.Apply.Favorites.ApplyTooltip"));
-
-                    UiSharedService.ColorTextWrapped(string.Format(CultureInfo.CurrentCulture, Loc.Get("CharaDataHub.Apply.Meta.LastUpdate"), file.LastModified.ToString("dd/MM/yyyy HH:mm")), ImGuiColors.DalamudGrey);
-                }, stretchWidth: true);
-            }
-        }
-
-        // MCDF cloud entries (skip if a local copy exists)
-        foreach (var entry in _mcdfShareManager.OwnShares)
-        {
-            var displayName = string.IsNullOrEmpty(entry.Description) ? entry.Id.ToString("D", CultureInfo.InvariantCulture) : entry.Description;
-            if (localDescriptions.Contains(displayName)) continue;
-            if (!string.IsNullOrWhiteSpace(search) && !displayName.Contains(search, StringComparison.OrdinalIgnoreCase)) continue;
-
-            LibraryItemStart(ref count, grouped, "CharaDataHub.Apply.Tabs.YourOwn");
-            ImGuiHelpers.ScaledDummy(5);
-            UiSharedService.DrawCard("mcdfOwn" + entry.Id, () =>
-            {
-                ImGui.AlignTextToFramePadding();
-                var mcdfFavId = $"mcdf:{entry.Id:D}";
-                DrawFavorite(mcdfFavId, displayName);
-                ImGui.SameLine();
-                _uiSharedService.IconText(FontAwesomeIcon.CloudUploadAlt, UiSharedService.AccentColor);
-                ImGui.SameLine();
-                UiSharedService.ColorText($"[{Loc.Get("CharaDataHub.Mcd.Online.TypeMcdf")}]", UiSharedService.AccentColor);
-                ImGui.SameLine();
-                ImGui.TextUnformatted(displayName);
-
-                ImGui.SameLine();
-                using (ImRaii.Disabled(!_hasValidGposeTarget))
-                {
-                    if (_uiSharedService.IconButton(FontAwesomeIcon.ArrowRight))
-                    {
-                        _ = _mcdfShareManager.ApplyShareAsync(entry.Id, CancellationToken.None);
-                    }
-                }
-                UiSharedService.AttachToolTip(Loc.Get("CharaDataHub.Apply.Favorites.ApplyTooltip"));
-
-                UiSharedService.ColorTextWrapped(string.Format(CultureInfo.CurrentCulture, Loc.Get("CharaDataHub.Apply.Meta.LastUpdate"), entry.CreatedUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm")), ImGuiColors.DalamudGrey);
-            }, stretchWidth: true);
-        }
-
-        return count;
-    }
-
-    private int DrawLibraryImported(string search, bool grouped)
-    {
-        int count = 0;
-        var mcdfFolder = _configService.Current.McdfLocalFolder;
-        if (string.IsNullOrEmpty(mcdfFolder)) return 0;
-
-        if ((DateTime.UtcNow - _importedFilesScanTime).TotalSeconds > 2)
-        {
-            _importedFilesScanTime = DateTime.UtcNow;
-            var importDir = Path.Combine(mcdfFolder, "Import");
-            try
-            {
-                _importedFiles = Directory.Exists(importDir)
-                    ? Directory.EnumerateFiles(importDir, "*.mcdf")
-                        .Select(f => new FileInfo(f))
-                        .OrderByDescending(f => f.LastWriteTime)
-                        .ToList()
-                    : [];
-            }
-            catch (IOException ex)
-            {
-                _logger.LogDebug(ex, "Lecture du dossier d'import MCDF impossible");
-                _importedFiles = [];
-            }
-        }
-
-        foreach (var fi in _importedFiles)
-        {
-            var desc = fi.Name.Replace(".mcdf", string.Empty, StringComparison.OrdinalIgnoreCase);
-            if (!MatchesSearch(search, desc)) continue;
-            LibraryItemStart(ref count, grouped, "CharaDataHub.Apply.Tabs.Imported");
-
-            ImGuiHelpers.ScaledDummy(5);
-            UiSharedService.DrawCard("imported" + fi.FullName, () =>
-            {
-                ImGui.AlignTextToFramePadding();
-                _uiSharedService.IconText(FontAwesomeIcon.FileImport, ImGuiColors.DalamudGrey);
-                ImGui.SameLine();
-                ImGui.TextUnformatted(desc);
-
-                ImGui.SameLine();
-                using (ImRaii.Disabled(!_hasValidGposeTarget))
-                {
-                    if (_uiSharedService.IconButton(FontAwesomeIcon.ArrowRight))
-                    {
-                        _charaDataManager.LoadMcdf(fi.FullName);
-                        _ = _charaDataManager.McdfApplyToGposeTarget();
-                    }
-                }
-                UiSharedService.AttachToolTip(Loc.Get("CharaDataHub.Apply.Imported.ApplyTooltip"));
-                ImGui.SameLine();
-                if (_uiSharedService.IconButton(FontAwesomeIcon.Trash))
-                {
-                    try { File.Delete(fi.FullName); } catch (IOException) { /* best-effort delete */ }
-                    _importedFilesScanTime = DateTime.MinValue;
-                }
-                UiSharedService.AttachToolTip(Loc.Get("CharaDataHub.Mcdf.Local.DeleteTooltip"));
-
-                UiSharedService.ColorTextWrapped($"{FormatFileSize(fi.Length)} - {fi.LastWriteTime.ToString("dd/MM/yyyy HH:mm")}", ImGuiColors.DalamudGrey);
-            }, stretchWidth: true);
-        }
-
-        return count;
-    }
-
-    private int DrawLibraryShared(string search, bool grouped)
-    {
-        int count = 0;
-
-        foreach (var entry in _mcdfShareManager.SharedShares)
-        {
-            var name = string.IsNullOrEmpty(entry.Description) ? entry.Id.ToString("D", CultureInfo.InvariantCulture) : entry.Description;
-            var owner = string.IsNullOrEmpty(entry.OwnerAlias) ? entry.OwnerUid : entry.OwnerAlias;
-            if (!MatchesSearch(search, name) && !MatchesSearch(search, owner)) continue;
-            LibraryItemStart(ref count, grouped, "CharaDataHub.Apply.Tabs.SharedWithYou");
-            bool canOpen = entry.Format == 0 || entry.CanDecrypt;
-
-            ImGuiHelpers.ScaledDummy(5);
-            UiSharedService.DrawCard("sharedShare" + entry.Id, () =>
-            {
-                ImGui.AlignTextToFramePadding();
-                _uiSharedService.IconText(FontAwesomeIcon.ShareAlt, UiSharedService.AccentColor);
-                ImGui.SameLine();
-                ImGui.TextUnformatted(name);
-
-                ImGui.SameLine();
-                using (ImRaii.Disabled(!_hasValidGposeTarget || !canOpen))
-                {
-                    if (_uiSharedService.IconButton(FontAwesomeIcon.ArrowRight))
-                    {
-                        _ = _mcdfShareManager.ApplyShareAsync(entry.Id, CancellationToken.None);
-                    }
-                }
-                UiSharedService.AttachToolTip(Loc.Get("CharaDataHub.Apply.SharedWithYou.ApplyTarget"));
-                ImGui.SameLine();
-                using (ImRaii.Disabled(!canOpen))
-                {
-                    if (_uiSharedService.IconButton(FontAwesomeIcon.Save))
-                    {
-                        var baseName = SanitizeFileName(entry.Description, entry.Id.ToString("D", CultureInfo.InvariantCulture));
-                        _fileDialogManager.SaveFileDialog(Loc.Get("CharaDataHub.Apply.SharedWithYou.SaveDialog"), ".mcdf", baseName + ".mcdf", ".mcdf", (success, path) =>
-                        {
-                            if (!success || string.IsNullOrEmpty(path)) return;
-                            _ = _mcdfShareManager.ExportShareAsync(entry.Id, path, CancellationToken.None);
-                        });
-                    }
-                }
-                UiSharedService.AttachToolTip(Loc.Get("CharaDataHub.Apply.SharedWithYou.Save"));
-
-                if (!canOpen)
-                    UiSharedService.ColorTextWrapped(Loc.Get("CharaDataHub.Mcdf.Encryption.WaitingForAuthor"), ImGuiColors.DalamudYellow);
-
-                var expires = entry.ExpiresAtUtc.HasValue
-                    ? entry.ExpiresAtUtc.Value.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)
-                    : Loc.Get("CharaDataHub.Apply.Never");
-                UiSharedService.ColorTextWrapped(
-                    $"{owner} - {Loc.Get("CharaDataHub.Apply.SharedWithYou.Expires")} : {expires}",
-                    ImGuiColors.DalamudGrey);
-                UiSharedService.AttachToolTip(string.Format(CultureInfo.CurrentCulture, Loc.Get("CharaDataHub.Apply.SharedWithYou.OwnerUid"), entry.OwnerUid));
-            }, stretchWidth: true);
-        }
-
-        return count;
-    }
-
     private void BeginMcdfShare(string sourceId, bool isLocal, string name,
         IEnumerable<string>? individuals = null, IEnumerable<string>? syncshells = null, DateTime? expiresAtUtc = null)
     {
@@ -1239,12 +578,21 @@ public sealed partial class CharaDataHubUi : WindowMediatorSubscriberBase
         }
 
         ImGuiHelpers.ScaledDummy(3);
+        SetLibraryFieldWidth();
         ImGui.InputTextWithHint("##mcdfShareDescription", Loc.Get("CharaDataHub.Mcd.Online.Table.Description"), ref _mcdfShareDescription, 128);
+        ImGui.SetNextItemWidth(160f * ImGuiHelpers.GlobalScale);
         ImGui.InputInt(Loc.Get("CharaDataHub.Mcdf.Share.Expiration"), ref _mcdfShareExpireDays);
 
-        DrawMcdfShareIndividualDropdown();
+        float addWidth = CapsuleButton.MeasureWidth(Loc.Get("CharaDataHub.Mcdf.Share.Add"));
+        float pickerWidth = MathF.Min(220f * ImGuiHelpers.GlobalScale,
+            (ImGui.GetContentRegionAvail().X - addWidth - ImGui.GetStyle().ItemSpacing.X * 2f) / 2f);
+
+        ImGuiHelpers.ScaledDummy(2f);
+        UiSharedService.ColorText(Loc.Get("CharaDataHub.Mcdf.Share.PairLabel"), ImGuiColors.DalamudGrey);
+        _uiSharedService.DrawHelpText(Loc.Get("CharaDataHub.Mcdf.Share.PairHelp"));
+        DrawMcdfShareIndividualDropdown(pickerWidth);
         ImGui.SameLine();
-        ImGui.SetNextItemWidth(220f);
+        ImGui.SetNextItemWidth(pickerWidth);
         if (ImGui.InputTextWithHint("##mcdfShareUidInput", Loc.Get("CharaDataHub.Mcdf.Share.PairPlaceholder"), ref _mcdfShareIndividualInput, 32))
         {
             _mcdfShareIndividualDropdownSelection = string.Empty;
@@ -1254,33 +602,34 @@ public sealed partial class CharaDataHubUi : WindowMediatorSubscriberBase
         using (ImRaii.Disabled(string.IsNullOrEmpty(normalizedUid)
             || _mcdfShareAllowedIndividuals.Any(p => string.Equals(p, normalizedUid, StringComparison.OrdinalIgnoreCase))))
         {
-            if (ImGui.SmallButton(Loc.Get("CharaDataHub.Mcdf.Share.Add")))
+            if (CapsuleButton.DrawInline(Loc.Get("CharaDataHub.Mcdf.Share.Add") + "##mcdfShareUid"))
             {
                 _mcdfShareAllowedIndividuals.Add(normalizedUid);
                 _mcdfShareIndividualInput = string.Empty;
                 _mcdfShareIndividualDropdownSelection = string.Empty;
             }
         }
-        ImGui.SameLine();
-        ImGui.TextUnformatted(Loc.Get("CharaDataHub.Mcdf.Share.PairLabel"));
-        _uiSharedService.DrawHelpText(Loc.Get("CharaDataHub.Mcdf.Share.PairHelp"));
 
         foreach (var uid in _mcdfShareAllowedIndividuals.ToArray())
         {
             using (ImRaii.PushId("mcdfShareUid" + uid))
             {
+                ImGui.AlignTextToFramePadding();
                 ImGui.BulletText(FormatPairLabel(uid));
                 ImGui.SameLine();
-                if (ImGui.SmallButton(Loc.Get("CharaDataHub.Mcdf.Share.Remove")))
+                if (CapsuleButton.DrawInline(Loc.Get("CharaDataHub.Mcdf.Share.Remove")))
                 {
                     _mcdfShareAllowedIndividuals.Remove(uid);
                 }
             }
         }
 
-        DrawMcdfShareSyncshellDropdown();
+        ImGuiHelpers.ScaledDummy(2f);
+        UiSharedService.ColorText(Loc.Get("CharaDataHub.Mcdf.Share.SyncshellLabel"), ImGuiColors.DalamudGrey);
+        _uiSharedService.DrawHelpText(Loc.Get("CharaDataHub.Mcdf.Share.SyncshellHelp"));
+        DrawMcdfShareSyncshellDropdown(pickerWidth);
         ImGui.SameLine();
-        ImGui.SetNextItemWidth(220f);
+        ImGui.SetNextItemWidth(pickerWidth);
         if (ImGui.InputTextWithHint("##mcdfShareSyncshellInput", Loc.Get("CharaDataHub.Mcdf.Share.SyncshellPlaceholder"), ref _mcdfShareSyncshellInput, 32))
         {
             _mcdfShareSyncshellDropdownSelection = string.Empty;
@@ -1290,71 +639,38 @@ public sealed partial class CharaDataHubUi : WindowMediatorSubscriberBase
         using (ImRaii.Disabled(string.IsNullOrEmpty(normalizedSyncshell)
             || _mcdfShareAllowedSyncshells.Any(p => string.Equals(p, normalizedSyncshell, StringComparison.OrdinalIgnoreCase))))
         {
-            if (ImGui.SmallButton(Loc.Get("CharaDataHub.Mcdf.Share.Add")))
+            if (CapsuleButton.DrawInline(Loc.Get("CharaDataHub.Mcdf.Share.Add") + "##mcdfShareShell"))
             {
                 _mcdfShareAllowedSyncshells.Add(normalizedSyncshell);
                 _mcdfShareSyncshellInput = string.Empty;
                 _mcdfShareSyncshellDropdownSelection = string.Empty;
             }
         }
-        ImGui.SameLine();
-        ImGui.TextUnformatted(Loc.Get("CharaDataHub.Mcdf.Share.SyncshellLabel"));
-        _uiSharedService.DrawHelpText(Loc.Get("CharaDataHub.Mcdf.Share.SyncshellHelp"));
 
         foreach (var shell in _mcdfShareAllowedSyncshells.ToArray())
         {
             using (ImRaii.PushId("mcdfShareShell" + shell))
             {
+                ImGui.AlignTextToFramePadding();
                 ImGui.BulletText(FormatSyncshellLabel(shell));
                 ImGui.SameLine();
-                if (ImGui.SmallButton(Loc.Get("CharaDataHub.Mcdf.Share.Remove")))
+                if (CapsuleButton.DrawInline(Loc.Get("CharaDataHub.Mcdf.Share.Remove")))
                 {
                     _mcdfShareAllowedSyncshells.Remove(shell);
                 }
             }
         }
 
-        using (ImRaii.Disabled(_mcdfShareManager.IsBusy
-            || (_mcdfShareAllowedIndividuals.Count == 0 && _mcdfShareAllowedSyncshells.Count == 0)))
-        {
-            if (ImGui.Button(Loc.Get("CharaDataHub.Mcdf.Share.Create")))
-            {
-                DateTime? expiresAt = _mcdfShareExpireDays <= 0 ? null : DateTime.UtcNow.AddDays(_mcdfShareExpireDays);
-                if (_mcdfShareSourceIsLocal)
-                {
-                    _ = _mcdfShareManager.CreateShareFromFileAsync(_mcdfShareDescription, _mcdfShareSourceId, _mcdfShareAllowedIndividuals.ToList(), _mcdfShareAllowedSyncshells.ToList(), expiresAt, CancellationToken.None);
-                }
-                else
-                {
-                    // Server share: update access lists on existing share
-                    var shareGuid = Guid.Parse(_mcdfShareSourceId);
-                    _ = _mcdfShareManager.UpdateShareAsync(new UmbraSync.API.Dto.McdfShare.McdfShareUpdateRequestDto
-                    {
-                        ShareId = shareGuid,
-                        Description = _mcdfShareDescription,
-                        AllowedIndividuals = _mcdfShareAllowedIndividuals.ToList(),
-                        AllowedSyncshells = _mcdfShareAllowedSyncshells.ToList(),
-                        ExpiresAtUtc = expiresAt,
-                    });
-                }
-                ResetMcdfShare();
-            }
-        }
-        ImGui.SameLine();
-        if (ImGui.Button(Loc.Get("CharaDataHub.Mcdf.Share.Cancel")))
-        {
-            ResetMcdfShare();
-        }
-
-        // Remplace l'ancien « Révoquer » de la liste des partages : le MCDF reste sur le serveur, plus personne n'y a accès.
+        ImGuiHelpers.ScaledDummy(4f);
+        string cancelLabel = Loc.Get("CharaDataHub.Mcdf.Share.Cancel");
+        string shareLabel = Loc.Get("CharaDataHub.Mcdf.Share.Create");
         if (!_mcdfShareSourceIsLocal && Guid.TryParse(_mcdfShareSourceId, out var revokeId)
             && _mcdfShareManager.OwnShares.FirstOrDefault(e => e.Id == revokeId) is { } current
             && (current.AllowedIndividuals.Count > 0 || current.AllowedSyncshells.Count > 0))
         {
-            ImGui.SameLine();
             using (ImRaii.Disabled(_mcdfShareManager.IsBusy))
             {
-                if (ImGui.Button(Loc.Get("CharaDataHub.Mcdf.Share.RevokeAll")))
+                if (CapsuleButton.Draw(Loc.Get("CharaDataHub.Mcdf.Share.RevokeAll"), role: CapsuleButtonRole.Destructive))
                 {
                     _ = _mcdfShareManager.UpdateShareAsync(new UmbraSync.API.Dto.McdfShare.McdfShareUpdateRequestDto
                     {
@@ -1365,20 +681,54 @@ public sealed partial class CharaDataHubUi : WindowMediatorSubscriberBase
                         ExpiresAtUtc = current.ExpiresAtUtc,
                     });
                     ResetMcdfShare();
+                    return;
                 }
             }
             UiSharedService.AttachToolTip(Loc.Get("CharaDataHub.Mcdf.Share.RevokeAllTooltip"));
+            CapsuleButton.ContinueRow(CapsuleButton.MeasureWidth(cancelLabel) + CapsuleButton.MeasureWidth(shareLabel, FontAwesomeIcon.ShareAlt) + ImGui.GetStyle().ItemSpacing.X);
+        }
+
+        bool canShare = !_mcdfShareManager.IsBusy && (_mcdfShareAllowedIndividuals.Count > 0 || _mcdfShareAllowedSyncshells.Count > 0);
+        if (DrawHubFormFooter(null, cancelLabel, shareLabel, FontAwesomeIcon.ShareAlt, canShare, null, out bool cancelled))
+        {
+            DateTime? expiresAt = _mcdfShareExpireDays <= 0 ? null : DateTime.UtcNow.AddDays(_mcdfShareExpireDays);
+            if (_mcdfShareSourceIsLocal)
+            {
+                var description = _mcdfShareDescription;
+                var filePath = _mcdfShareSourceId;
+                var individuals = _mcdfShareAllowedIndividuals.ToList();
+                var syncshells = _mcdfShareAllowedSyncshells.ToList();
+                _libraryUploadTask = RunLibraryTask(() => _mcdfShareManager.CreateShareFromFileAsync(description, filePath, individuals, syncshells, expiresAt, CancellationToken.None));
+            }
+            else
+            {
+                // Server share: update access lists on existing share
+                var shareGuid = Guid.Parse(_mcdfShareSourceId);
+                _ = _mcdfShareManager.UpdateShareAsync(new UmbraSync.API.Dto.McdfShare.McdfShareUpdateRequestDto
+                {
+                    ShareId = shareGuid,
+                    Description = _mcdfShareDescription,
+                    AllowedIndividuals = _mcdfShareAllowedIndividuals.ToList(),
+                    AllowedSyncshells = _mcdfShareAllowedSyncshells.ToList(),
+                    ExpiresAtUtc = expiresAt,
+                });
+            }
+            ResetMcdfShare();
+        }
+        else if (cancelled)
+        {
+            ResetMcdfShare();
         }
     }
 
-    private void DrawMcdfShareIndividualDropdown()
+    private void DrawMcdfShareIndividualDropdown(float width)
     {
-        ImGui.SetNextItemWidth(220f);
+        ImGui.SetNextItemWidth(width);
         var previewSource = string.IsNullOrEmpty(_mcdfShareIndividualDropdownSelection)
             ? _mcdfShareIndividualInput
             : _mcdfShareIndividualDropdownSelection;
         var previewLabel = string.IsNullOrEmpty(previewSource)
-            ? "Sélectionner un pair synchronisé..."
+            ? Loc.Get("CharaDataHub.Mcdf.Share.PickPair")
             : FormatPairLabel(previewSource);
 
         using var combo = UiSharedService.Combo("##mcdfShareUidDropdown", previewLabel, ImGuiComboFlags.None);
@@ -1401,14 +751,14 @@ public sealed partial class CharaDataHubUi : WindowMediatorSubscriberBase
         }
     }
 
-    private void DrawMcdfShareSyncshellDropdown()
+    private void DrawMcdfShareSyncshellDropdown(float width)
     {
-        ImGui.SetNextItemWidth(220f);
+        ImGui.SetNextItemWidth(width);
         var previewSource = string.IsNullOrEmpty(_mcdfShareSyncshellDropdownSelection)
             ? _mcdfShareSyncshellInput
             : _mcdfShareSyncshellDropdownSelection;
         var previewLabel = string.IsNullOrEmpty(previewSource)
-            ? "Sélectionner une syncshell..."
+            ? Loc.Get("CharaDataHub.Mcdf.Share.PickSyncshell")
             : FormatSyncshellLabel(previewSource);
 
         using var combo = UiSharedService.Combo("##mcdfShareSyncshellDropdown", previewLabel, ImGuiComboFlags.None);
@@ -1548,84 +898,6 @@ public sealed partial class CharaDataHubUi : WindowMediatorSubscriberBase
         }
 
         return candidate;
-    }
-
-    private void DrawMetaInfoData(string selectedGposeActor, bool hasValidGposeTarget, CharaDataMetaInfoExtendedDto data, bool canOpen = false)
-    {
-        ImGuiHelpers.ScaledDummy(5);
-        using var entryId = ImRaii.PushId(data.FullId);
-
-        var startPos = ImGui.GetCursorPosX();
-        var maxPos = ImGui.GetWindowContentRegionMax().X;
-        var availableWidth = maxPos - startPos;
-        UiSharedService.DrawGrouped(() =>
-        {
-            ImGui.AlignTextToFramePadding();
-            DrawAddOrRemoveFavorite(data);
-
-            ImGui.SameLine();
-            var favPos = ImGui.GetCursorPosX();
-            ImGui.AlignTextToFramePadding();
-            UiSharedService.ColorText(data.FullId, UiSharedService.GetSuccessColor(data.CanBeDownloaded));
-            if (!data.CanBeDownloaded)
-            {
-                UiSharedService.AttachToolTip(Loc.Get("CharaDataHub.Apply.Meta.Incomplete"));
-            }
-
-            var offsetFromRight = availableWidth - _uiSharedService.GetIconData(FontAwesomeIcon.Calendar).X - _uiSharedService.GetIconButtonSize(FontAwesomeIcon.ArrowRight).X
-                - _uiSharedService.GetIconButtonSize(FontAwesomeIcon.Plus).X - ImGui.GetStyle().ItemSpacing.X * 2;
-
-            ImGui.SameLine();
-            ImGui.SetCursorPosX(offsetFromRight);
-            _uiSharedService.IconText(FontAwesomeIcon.Calendar);
-            UiSharedService.AttachToolTip(string.Format(CultureInfo.CurrentCulture, Loc.Get("CharaDataHub.Apply.Meta.LastUpdate"), data.UpdatedDate));
-
-            ImGui.SameLine();
-            GposeMetaInfoAction((meta) =>
-            {
-                if (_uiSharedService.IconButton(FontAwesomeIcon.ArrowRight) && meta != null)
-                {
-                    _ = _charaDataManager.ApplyCharaDataToGposeTarget(meta);
-                }
-            }, string.Format(CultureInfo.CurrentCulture, Loc.Get("CharaDataHub.Apply.Meta.ApplyToTarget"), CharaName(selectedGposeActor)), data, hasValidGposeTarget, false);
-            ImGui.SameLine();
-            GposeMetaInfoAction((meta) =>
-            {
-                if (_uiSharedService.IconButton(FontAwesomeIcon.Plus) && meta != null)
-                {
-                    _ = _charaDataManager.SpawnAndApplyData(meta);
-                }
-            }, Loc.Get("CharaDataHub.Apply.Meta.SpawnAndApply"), data, hasValidGposeTarget, true);
-
-            using var indent = ImRaii.PushIndent(favPos - startPos);
-
-            if (canOpen)
-            {
-                using (ImRaii.Disabled(_isHandlingSelf))
-                {
-                    if (_uiSharedService.IconTextButton(FontAwesomeIcon.Edit, Loc.Get("CharaDataHub.Apply.Meta.OpenEditor")))
-                    {
-                        SelectedDtoId = data.Id;
-                        _openMcdOnlineOnNextRun = true;
-                    }
-                }
-                if (_isHandlingSelf)
-                {
-                    UiSharedService.AttachToolTip(Loc.Get("CharaDataHub.Apply.Meta.CannotWhileApplied"));
-                }
-            }
-
-            if (string.IsNullOrEmpty(data.Description))
-            {
-                UiSharedService.ColorTextWrapped(Loc.Get("CharaDataHub.Apply.Meta.NoDescription"), ImGuiColors.DalamudGrey, availableWidth);
-            }
-            else
-            {
-                UiSharedService.TextWrapped(data.Description, availableWidth);
-            }
-
-            DrawPoseData(data, selectedGposeActor, hasValidGposeTarget);
-        });
     }
 
 
@@ -2240,7 +1512,7 @@ public sealed partial class CharaDataHubUi : WindowMediatorSubscriberBase
         if (_configService.Current.ShowHelpTexts)
         {
             ImGuiHelpers.ScaledDummy(5);
-            UiSharedService.DrawTree("Qu'est-ce que c'est ? (Explication / Aide)", () =>
+            UiSharedService.DrawTree(Loc.Get("CharaDataHub.HelpFoldout"), () =>
             {
                 UiSharedService.TextWrapped(text);
             });

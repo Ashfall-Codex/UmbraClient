@@ -86,9 +86,10 @@ public partial class UiSharedService : DisposableMediatorSubscriberBase
     public static readonly Vector4 ThemeCapsule = new(0.09f, 0.09f, 0.11f, 0.72f);
     public static readonly Vector4 ThemeCapsuleHovered = new(0.15f, 0.15f, 0.17f, 0.85f);
     public static readonly Vector4 ThemeCapsulePressed = new(0.04f, 0.04f, 0.05f, 0.86f);
-    public static readonly Vector4 ThemeCapsuleBorder = new(1f, 1f, 1f, 0.16f);
-    public static readonly Vector4 ThemeCapsuleBorderHovered = new(1f, 1f, 1f, 0.30f);
+    public static Vector4 ThemeCapsuleBorder => WithAlpha(AccentColor, 0.70f);
+    public static Vector4 ThemeCapsuleBorderHovered => WithAlpha(AccentColor, 1f);
     public static readonly Vector4 ThemeCapsuleLabel = new(1f, 1f, 1f, 1f);
+    public static readonly Vector4 ThemeSuccess = new(0.19f, 0.82f, 0.35f, 1f);
     public static readonly Vector4 ThemeDestructive = new(1f, 0.27f, 0.23f, 1f);
     public static Vector4 ThemeCardBorder => WithAlpha(AccentColor, 0.45f);
     public static Vector4 ThemeCardBg => WithAlpha(ThemeButtonBg, CardAlpha());

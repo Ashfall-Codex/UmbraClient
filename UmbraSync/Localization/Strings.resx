@@ -1775,7 +1775,7 @@ Click to change.</value>
     <value>To utilize any features related to posing or spawning characters you require to have Brio installed.</value>
   </data>
   <data name="CharaDataHub.CancelApplication" xml:space="preserve">
-    <value>Cancel Application</value>
+    <value>Cancel</value>
   </data>
   <data name="CharaDataHub.CreationDisabledTooltip" xml:space="preserve">
     <value>Cannot use creation tools while having Character Data applied to self.</value>
@@ -2008,9 +2008,6 @@ Click to change.</value>
   <data name="CharaDataHub.Mcd.Edit.SelectEntry" xml:space="preserve">
     <value>Select an entry above to edit its data.</value>
   </data>
-  <data name="CharaDataHub.Mcd.Edit.Close" xml:space="preserve">
-    <value>Close editor</value>
-  </data>
   <data name="CharaDataHub.Mcd.Edit.UndoAll" xml:space="preserve">
     <value>Undo all changes</value>
   </data>
@@ -2158,25 +2155,8 @@ Click to change.</value>
   <data name="CharaDataHub.Mcd.Online.McdfEntryCount" xml:space="preserve">
     <value>MCDF Files on Server: {0}/&#x221E;</value>
   </data>
-  <data name="CharaDataHub.Mcd.Online.Help" xml:space="preserve">
-    <value>This tab centralizes your character data, whether stored on the server or locally on your machine.
-There are two types of server entries:
-- Live: editable entry (appearance, poses, access settings). You can update it at any time.
-- MCDF: frozen snapshot of your character, uploaded from a local file. Cannot be edited after upload.
-The bottom section lists MCDF files from your local folder. You can upload them to the server or delete them.
-Sharing with other players is managed in the "Shares" tab.</value>
-  </data>
-  <data name="CharaDataHub.Mcd.Online.InitNotice" xml:space="preserve">
-    <value>Please use the button "Get Own Chara Data" once before you can add new data entries.</value>
-  </data>
-  <data name="CharaDataHub.Mcd.Online.NewEntry" xml:space="preserve">
-    <value>Generate a Live file</value>
-  </data>
   <data name="CharaDataHub.Mcd.Online.NewEntryCooldown" xml:space="preserve">
     <value>You can only create new character data every few seconds. Please wait.</value>
-  </data>
-  <data name="CharaDataHub.Mcd.Online.NewEntryTooltip" xml:space="preserve">
-    <value>Creates an online entry linked to your account. It updates in real time with your current appearance while you are online, and your friends can apply it to a GPose target.</value>
   </data>
   <data name="CharaDataHub.Mcd.Online.Table.Code" xml:space="preserve">
     <value>Code</value>
@@ -2189,12 +2169,6 @@ Sharing with other players is managed in the "Shares" tab.</value>
   </data>
   <data name="CharaDataHub.Mcd.Online.Table.Type" xml:space="preserve">
     <value>Type</value>
-  </data>
-  <data name="CharaDataHub.Mcd.Online.TypeCharaData" xml:space="preserve">
-    <value>Live</value>
-  </data>
-  <data name="CharaDataHub.Mcd.Online.TypeMcdf" xml:space="preserve">
-    <value>MCDF</value>
   </data>
   <data name="CharaDataHub.Mcd.Online.Table.Description" xml:space="preserve">
     <value>Description</value>
@@ -2217,14 +2191,8 @@ Sharing with other players is managed in the "Shares" tab.</value>
   <data name="CharaDataHub.Mcd.Online.Table.Title" xml:space="preserve">
     <value>Own Character Data</value>
   </data>
-  <data name="CharaDataHub.Mcd.Online.Table.Updated" xml:space="preserve">
-    <value>Updated</value>
-  </data>
   <data name="CharaDataHub.Mcd.Online.TabLive" xml:space="preserve">
     <value>Live</value>
-  </data>
-  <data name="CharaDataHub.Mcd.Online.TabMcdf" xml:space="preserve">
-    <value>MCDF</value>
   </data>
   <data name="CharaDataHub.Partages.Sub.Mcdf" xml:space="preserve">
     <value>MCDF</value>
@@ -2240,9 +2208,6 @@ Sharing with other players is managed in the "Shares" tab.</value>
   </data>
   <data name="CharaDataHub.Partages.Live.SelectEntry" xml:space="preserve">
     <value>Select a Live file to configure its access settings.</value>
-  </data>
-  <data name="CharaDataHub.Mcd.Online.Title" xml:space="preserve">
-    <value>Online Character Data</value>
   </data>
   <data name="CharaDataHub.Mcd.Online.UnsavedEntry" xml:space="preserve">
     <value>This entry has unsaved changes</value>
@@ -2313,47 +2278,17 @@ Sharing with other players is managed in the "Shares" tab.</value>
   <data name="CharaDataHub.Mcd.Specific.UserLabel" xml:space="preserve">
     <value>UID/Vanity UID to Add</value>
   </data>
-  <data name="CharaDataHub.Apply.Favorites.MetaDescription" xml:space="preserve">
-    <value>Description: {0}</value>
-  </data>
-  <data name="CharaDataHub.Apply.Favorites.MetaInfoPresent" xml:space="preserve">
-    <value>Metainfo present</value>
-  </data>
-  <data name="CharaDataHub.Apply.Favorites.MetaNotAccessible" xml:space="preserve">
-    <value>The data associated with the code is either not present on the server anymore or you have no access to it</value>
-  </data>
-  <data name="CharaDataHub.Apply.Favorites.MetaNotDownloaded" xml:space="preserve">
-    <value>Metainfo could not be downloaded.</value>
-  </data>
-  <data name="CharaDataHub.Apply.Favorites.MetaPoses" xml:space="preserve">
-    <value>Poses: {0}</value>
-  </data>
-  <data name="CharaDataHub.Apply.Favorites.MetaUnknown" xml:space="preserve">
-    <value>Unknown accessibility state. Click the button on the right to refresh.</value>
-  </data>
-  <data name="CharaDataHub.Apply.Favorites.MetaUpdated" xml:space="preserve">
-    <value>Last Updated: {0}</value>
-  </data>
   <data name="CharaDataHub.Apply.Favorites.RefreshTimeout" xml:space="preserve">
     <value>Timeout for refreshing active, please wait before refreshing again.</value>
   </data>
   <data name="CharaDataHub.Apply.Favorites.RefreshTooltip" xml:space="preserve">
     <value>Refresh data for this entry from the Server.</value>
   </data>
-  <data name="CharaDataHub.Apply.Filters.CodeOwner" xml:space="preserve">
-    <value>Code/Owner Filter</value>
-  </data>
-  <data name="CharaDataHub.Apply.Filters.Description" xml:space="preserve">
-    <value>Custom Description Filter</value>
-  </data>
   <data name="CharaDataHub.Apply.Filters.OnlyPose" xml:space="preserve">
     <value>Only show entries with pose data</value>
   </data>
   <data name="CharaDataHub.Apply.Filters.OnlyWorld" xml:space="preserve">
     <value>Only show entries with world data</value>
-  </data>
-  <data name="CharaDataHub.Apply.Filters.Reset" xml:space="preserve">
-    <value>Reset Filter</value>
   </data>
   <data name="CharaDataHub.Apply.Filters.Title" xml:space="preserve">
     <value>Filters</value>
@@ -2382,9 +2317,6 @@ Sharing with other players is managed in the "Shares" tab.</value>
   <data name="CharaDataHub.Apply.TargetLabel" xml:space="preserve">
     <value>GPose Target</value>
   </data>
-  <data name="CharaDataHub.Apply.TargetWarning" xml:space="preserve">
-    <value>Applying data is only available in GPose with a valid selected GPose target.</value>
-  </data>
   <data name="CharaDataHub.Apply.Tabs.Favorites" xml:space="preserve">
     <value>Favorites</value>
   </data>
@@ -2394,29 +2326,14 @@ Sharing with other players is managed in the "Shares" tab.</value>
   <data name="CharaDataHub.Apply.Tabs.YourOwn" xml:space="preserve">
     <value>Your Own</value>
   </data>
-  <data name="CharaDataHub.Apply.Tabs.SharedWithYou" xml:space="preserve">
-    <value>Shared With You</value>
-  </data>
   <data name="CharaDataHub.Apply.Tabs.FromMcdf" xml:space="preserve">
     <value>From MCDF</value>
-  </data>
-  <data name="CharaDataHub.Apply.LastUse" xml:space="preserve">
-    <value>Last Use: </value>
   </data>
   <data name="CharaDataHub.Apply.Never" xml:space="preserve">
     <value>Never</value>
   </data>
   <data name="CharaDataHub.Apply.FavoriteDescPlaceholder" xml:space="preserve">
     <value>Custom Description for Favorite</value>
-  </data>
-  <data name="CharaDataHub.Apply.NoFavorites" xml:space="preserve">
-    <value>You have no favorites added. Add Favorites through the other tabs before you can use this tab.</value>
-  </data>
-  <data name="CharaDataHub.Apply.Favorites.ApplyTooltip" xml:space="preserve">
-    <value>Apply Character Data to GPose Target</value>
-  </data>
-  <data name="CharaDataHub.Apply.Favorites.SpawnTooltip" xml:space="preserve">
-    <value>Spawn Actor with Brio and apply Character Data</value>
   </data>
   <data name="CharaDataHub.Apply.Code.Help" xml:space="preserve">
     <value>You can apply character data you have a code for in this tab. Provide the code in it's given format "OwnerUID:DataId" into the field below and click on "Get Info from Code". This will provide you basic information about the data behind the code. Afterwards select an actor in GPose and press on "Download and apply to &lt;actor&gt;".
@@ -2460,15 +2377,8 @@ To download a code the code requires correct access permissions to be set by the
   <data name="CharaDataHub.Apply.Poses" xml:space="preserve">
     <value>Poses</value>
   </data>
-  <data name="CharaDataHub.Apply.YourOwn.Help" xml:space="preserve">
-    <value>This tab lists your character data (Live and MCDF) stored on the server. Click "Refresh" to update the list.
-To create or manage your data, go to "Data Creation" &gt; "MCDF" &gt; "My Data".</value>
-  </data>
   <data name="CharaDataHub.Apply.YourOwn.Download" xml:space="preserve">
     <value>Download your Character Data</value>
-  </data>
-  <data name="CharaDataHub.Apply.YourOwn.Cooldown" xml:space="preserve">
-    <value>You can only refresh all character data from server every minute. Please wait.</value>
   </data>
   <data name="CharaDataHub.Apply.SharedWithYou.Help" xml:space="preserve">
     <value>You can apply character data shared with you implicitly in this tab. Shared Character Data are Character Data entries that have "Sharing" set to "Shared" and you have access through those by meeting the access restrictions, i.e. you were specified by your UID to gain access or are paired with the other user according to the Access Restrictions setting.
@@ -2530,17 +2440,11 @@ MCDF to share with others can be generated using the "MCDF Export" tab at the to
   <data name="CharaDataHub.Apply.Mcdf.PickFile" xml:space="preserve">
     <value>Pick MCDF file</value>
   </data>
-  <data name="CharaDataHub.Apply.Title" xml:space="preserve">
-    <value>Apply Character Appearance</value>
-  </data>
   <data name="CharaDataHub.Mcdf.Import.Title" xml:space="preserve">
     <value>Import MCDF File</value>
   </data>
   <data name="CharaDataHub.Mcdf.Import.Help" xml:space="preserve">
-    <value>You can apply character data shared with you using a MCDF file in this section.
-
-Load the MCDF first via the "Load MCDF" button which will give you the basic description that the owner has set during export.
-You can then apply it to any handled GPose actor.</value>
+    <value>Load an MCDF file someone sent you, then copy it to your Import folder to find it in the library.</value>
   </data>
   <data name="CharaDataHub.Mcdf.Import.Load" xml:space="preserve">
     <value>Load MCDF</value>
@@ -2584,23 +2488,14 @@ You can then apply it to any handled GPose actor.</value>
   <data name="CharaDataHub.Apply.Meta.Incomplete" xml:space="preserve">
     <value>This data is incomplete on the server and cannot be downloaded. Contact the owner so they can fix it. If you are the owner, review the data in the Online Data tab.</value>
   </data>
-  <data name="CharaDataHub.Apply.Meta.LastUpdate" xml:space="preserve">
-    <value>Last Update: {0}</value>
-  </data>
   <data name="CharaDataHub.Apply.Meta.ApplyToTarget" xml:space="preserve">
     <value>Apply Character data to {0}</value>
   </data>
   <data name="CharaDataHub.Apply.Meta.SpawnAndApply" xml:space="preserve">
     <value>Spawn and Apply Character data</value>
   </data>
-  <data name="CharaDataHub.Apply.Meta.OpenEditor" xml:space="preserve">
-    <value>Open in Online Data Editor</value>
-  </data>
   <data name="CharaDataHub.Apply.Meta.CannotWhileApplied" xml:space="preserve">
     <value>Cannot use Online Data while having Character Data applied to self.</value>
-  </data>
-  <data name="CharaDataHub.Apply.Meta.NoDescription" xml:space="preserve">
-    <value>No description set</value>
   </data>
   <data name="CharaDataHub.Apply.Pose.NoDescription" xml:space="preserve">
     <value>No description set</value>
@@ -2626,26 +2521,11 @@ You can then apply it to any handled GPose actor.</value>
   <data name="CharaDataHub.Apply.SharedWithYou.Refresh" xml:space="preserve">
     <value>Refresh shares</value>
   </data>
-  <data name="CharaDataHub.Apply.SharedWithYou.None" xml:space="preserve">
-    <value>No MCDF shares received.</value>
-  </data>
   <data name="CharaDataHub.Apply.SharedWithYou.Owner" xml:space="preserve">
     <value>Owner</value>
   </data>
-  <data name="CharaDataHub.Apply.SharedWithYou.Expires" xml:space="preserve">
-    <value>Expires</value>
-  </data>
-  <data name="CharaDataHub.Apply.SharedWithYou.ApplyTarget" xml:space="preserve">
-    <value>Apply to target</value>
-  </data>
-  <data name="CharaDataHub.Apply.SharedWithYou.Save" xml:space="preserve">
-    <value>Save</value>
-  </data>
   <data name="CharaDataHub.Apply.SharedWithYou.SaveDialog" xml:space="preserve">
     <value>Save MCDF share</value>
-  </data>
-  <data name="CharaDataHub.Apply.SharedWithYou.OwnerUid" xml:space="preserve">
-    <value>Owner UID: {0}</value>
   </data>
   <data name="CharaDataHub.Edit.Appearance" xml:space="preserve">
     <value>Appearance</value>
@@ -2696,14 +2576,8 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
   <data name="CharaDataHub.Mcdf.Upload.Button" xml:space="preserve">
     <value>Upload from MCDF</value>
   </data>
-  <data name="CharaDataHub.Mcdf.NewSnapshot" xml:space="preserve">
-    <value>Generate a MCDF</value>
-  </data>
   <data name="CharaDataHub.Mcdf.NewSnapshot.Placeholder" xml:space="preserve">
     <value>MCDF name</value>
-  </data>
-  <data name="CharaDataHub.Mcdf.NewSnapshot.Tooltip" xml:space="preserve">
-    <value>Capture your current character appearance and upload it as a MCDF on the server.</value>
   </data>
   <data name="CharaDataHub.Mcdf.Upload.Tooltip" xml:space="preserve">
     <value>Upload a MCDF file as a share on the server. The file will be available in your shares.</value>
@@ -2735,17 +2609,8 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
   <data name="CharaDataHub.Mcdf.Local.PickFolder" xml:space="preserve">
     <value>Select MCDF folder</value>
   </data>
-  <data name="CharaDataHub.Mcdf.Local.Refresh" xml:space="preserve">
-    <value>Refresh file list</value>
-  </data>
   <data name="CharaDataHub.Mcdf.Local.NoFolder" xml:space="preserve">
     <value>Configure a local folder to list your MCDF files.</value>
-  </data>
-  <data name="CharaDataHub.Mcdf.Local.FolderNotFound" xml:space="preserve">
-    <value>The configured folder does not exist.</value>
-  </data>
-  <data name="CharaDataHub.Mcdf.Local.NoFiles" xml:space="preserve">
-    <value>No MCDF files found in this folder.</value>
   </data>
   <data name="CharaDataHub.Mcdf.Local.ColName" xml:space="preserve">
     <value>Name</value>
@@ -2754,7 +2619,7 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
     <value>Size</value>
   </data>
   <data name="CharaDataHub.Mcdf.Local.ColDate" xml:space="preserve">
-    <value>Modified</value>
+    <value>Date</value>
   </data>
   <data name="CharaDataHub.Mcdf.Local.Upload" xml:space="preserve">
     <value>Upload</value>
@@ -2762,38 +2627,14 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
   <data name="CharaDataHub.Mcdf.Local.UploadTooltip" xml:space="preserve">
     <value>Upload this MCDF to the server</value>
   </data>
-  <data name="CharaDataHub.Mcdf.Local.DeleteTooltip" xml:space="preserve">
-    <value>Delete this local MCDF file</value>
-  </data>
   <data name="CharaDataHub.Mcdf.Local.Uploading" xml:space="preserve">
     <value>Uploading MCDF to server, please wait...</value>
   </data>
   <data name="CharaDataHub.Mcdf.OwnShares.Title" xml:space="preserve">
     <value>Server MCDF Files</value>
   </data>
-  <data name="CharaDataHub.Mcdf.OwnShares.None" xml:space="preserve">
-    <value>No MCDF files on server. Upload a local file to get started.</value>
-  </data>
-  <data name="CharaDataHub.Mcdf.OwnShares.Downloads" xml:space="preserve">
-    <value>DL</value>
-  </data>
   <data name="CharaDataHub.Mcdf.Local.Delete" xml:space="preserve">
     <value>Delete</value>
-  </data>
-  <data name="CharaDataHub.Mcdf.Local.Search" xml:space="preserve">
-    <value>Search...</value>
-  </data>
-  <data name="CharaDataHub.Mcdf.Local.FolderSettingsHint" xml:space="preserve">
-    <value>To change the folder, go to Settings &gt; Storage</value>
-  </data>
-  <data name="CharaDataHub.Apply.Tabs.Imported" xml:space="preserve">
-    <value>Imported</value>
-  </data>
-  <data name="CharaDataHub.Apply.Imported.Empty" xml:space="preserve">
-    <value>No imported files. Use the Import tab in Data Creation to import MCDF files.</value>
-  </data>
-  <data name="CharaDataHub.Apply.Imported.ApplyTooltip" xml:space="preserve">
-    <value>Apply this character to the GPose target</value>
   </data>
   <data name="CharaDataHub.Mcdf.Import.SaveToImport" xml:space="preserve">
     <value>Save to Import folder</value>
@@ -2808,16 +2649,10 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
     <value>No MCDF folder configured. Set one in Settings &gt; Storage.</value>
   </data>
   <data name="CharaDataHub.Mcdf.Import.ApplyHint" xml:space="preserve">
-    <value>To apply an imported file, go to Data Application &gt; Imported.</value>
+    <value>Once copied, it appears in the Files tab. You can apply it in GPose.</value>
   </data>
   <data name="Settings.Storage.McdfFolderDesc" xml:space="preserve">
     <value>Local storage folder for MCDF files (exported characters). Files downloaded from the server will be saved to this folder.</value>
-  </data>
-  <data name="CharaDataHub.Mcd.Online.Search" xml:space="preserve">
-    <value>Search...</value>
-  </data>
-  <data name="CharaDataHub.Mcd.Online.NoLiveEntries" xml:space="preserve">
-    <value>No Live entries. Use the "Create a Live file" button to create one.</value>
   </data>
   <data name="CharaDataHub.Mcdf.Local.NewFolder" xml:space="preserve">
     <value>Create a folder</value>
@@ -2857,9 +2692,6 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
   </data>
   <data name="CharaDataHub.Mcdf.Online.DownloadTooltip" xml:space="preserve">
     <value>Download this MCDF to the local folder</value>
-  </data>
-  <data name="CharaDataHub.Mcdf.Online.DeleteTooltip" xml:space="preserve">
-    <value>Delete this MCDF from the server</value>
   </data>
   <data name="DataAnalysis.AndMore" xml:space="preserve">
     <value>and {0} more</value>
@@ -4190,20 +4022,11 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
   <data name="CharaDataHub.GposeOnlyTooltip" xml:space="preserve">
     <value>GPose Actors are only available while in GPose.</value>
   </data>
-  <data name="CharaDataHub.Tab.GposeActors" xml:space="preserve">
-    <value>GPose Actors</value>
-  </data>
   <data name="CharaDataHub.Tab.GposeTogether" xml:space="preserve">
     <value>GPose Together</value>
   </data>
   <data name="CharaDataHub.Tab.Lobby" xml:space="preserve">
     <value>Lobby</value>
-  </data>
-  <data name="CharaDataHub.Lobby.GposeTogether" xml:space="preserve">
-    <value>GPose Together</value>
-  </data>
-  <data name="CharaDataHub.Lobby.QuestSync" xml:space="preserve">
-    <value>Quest Sync</value>
   </data>
   <data name="CharaDataHub.Tab.Mcdf" xml:space="preserve">
     <value>Character</value>
@@ -5589,9 +5412,6 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
   <data name="Settings.Advanced.Debug.ActiveBlocks" xml:space="preserve">
     <value>Active Character Blocks</value>
   </data>
-  <data name="CharaDataHub.Tab.HousingShare" xml:space="preserve">
-    <value>Housing</value>
-  </data>
   <data name="HousingShare.Title" xml:space="preserve">
     <value>Housing Furniture Mod Sync</value>
   </data>
@@ -6838,7 +6658,7 @@ The server is ready, awaiting integration with A Quest Reborn.</value>
     <value>NPC scenario entrusted to you</value>
   </data>
   <data name="HousingScenario.Delegated.NotifBody" xml:space="preserve">
-    <value>{0} lets you edit their scene "{1}". Find it under Data Creation &gt; Housing &gt; NPC, in the "Shared with me" section.</value>
+    <value>{0} lets you edit their scene "{1}". Find it under Data Hub &gt; Places &gt; NPC, in the "Shared with me" section.</value>
   </data>
   <data name="HousingScenario.Delegated.RevokedTitle" xml:space="preserve">
     <value>Access revoked</value>
@@ -8072,25 +7892,13 @@ Experimental: these hooks are low level; if anything goes wrong, turn this off (
     <value>Slots</value>
   </data>
   <data name="CharaDataHub.Nav.Group.Together" xml:space="preserve">
-    <value>Play together</value>
-  </data>
-  <data name="CharaDataHub.Nav.Group.Apply" xml:space="preserve">
-    <value>Apply</value>
-  </data>
-  <data name="CharaDataHub.Nav.Group.Data" xml:space="preserve">
-    <value>My data</value>
+    <value>Together</value>
   </data>
   <data name="CharaDataHub.Nav.Group.Community" xml:space="preserve">
     <value>Community</value>
   </data>
-  <data name="CharaDataHub.Nav.Group.Stages" xml:space="preserve">
-    <value>Stages</value>
-  </data>
   <data name="CharaDataHub.Nav.Library" xml:space="preserve">
     <value>Library</value>
-  </data>
-  <data name="CharaDataHub.Nav.LiveData" xml:space="preserve">
-    <value>Live data</value>
   </data>
   <data name="CharaDataHub.Nav.Furniture" xml:space="preserve">
     <value>Furniture</value>
@@ -8659,9 +8467,6 @@ Experimental: these hooks are low level; if anything goes wrong, turn this off (
   <data name="CharaDataHub.Library.All" xml:space="preserve">
     <value>All</value>
   </data>
-  <data name="CharaDataHub.Library.Empty" xml:space="preserve">
-    <value>Nothing to show.</value>
-  </data>
   <data name="CharaDataHub.Mcdf.Share.TitleFor" xml:space="preserve">
     <value>Share: {0}</value>
   </data>
@@ -8763,12 +8568,6 @@ Experimental: these hooks are low level; if anything goes wrong, turn this off (
   </data>
   <data name="EmptyState.Favorites.Button" xml:space="preserve">
     <value>Browse the directory</value>
-  </data>
-  <data name="EmptyState.GposeActors.Title" xml:space="preserve">
-    <value>Available in GPose</value>
-  </data>
-  <data name="EmptyState.GposeActors.Hint" xml:space="preserve">
-    <value>Enter GPose to see the actors in the scene and apply an appearance to them.</value>
   </data>
   <data name="EmptyState.ServerRequired.Title" xml:space="preserve">
     <value>Connection required</value>
@@ -8982,40 +8781,6 @@ Moderators can kick, ban and pin members and clean up the Syncshell.</value>
     <value>Hold CTRL+SHIFT and click to transfer ownership of the Syncshell to {0}.
 WARNING: this cannot be undone.</value>
   </data>
-  <data name="CharaDataHub.Mcdf.Server.Title" xml:space="preserve">
-    <value>On the server</value>
-  </data>
-  <data name="CharaDataHub.Mcdf.Server.Summary" xml:space="preserve">
-    <value>{0} MCDF · {1}</value>
-  </data>
-  <data name="CharaDataHub.Mcdf.Server.Help" xml:space="preserve">
-    <value>MCDF files uploaded to the server. Those with the group icon are shared with pairs or Syncshells; the others are only visible to you.
-"Generate MCDF" captures your current appearance and uploads it straight to the server.</value>
-  </data>
-  <data name="CharaDataHub.Mcdf.NoResults" xml:space="preserve">
-    <value>No results for this search.</value>
-  </data>
-  <data name="CharaDataHub.Mcdf.Row.Downloads" xml:space="preserve">
-    <value>{0} DL</value>
-  </data>
-  <data name="CharaDataHub.Mcdf.Row.Expires" xml:space="preserve">
-    <value>expires {0}</value>
-  </data>
-  <data name="CharaDataHub.Mcdf.Local.CardTitle" xml:space="preserve">
-    <value>On my computer</value>
-  </data>
-  <data name="CharaDataHub.Mcdf.Local.Summary" xml:space="preserve">
-    <value>{0} file(s) · {1}</value>
-  </data>
-  <data name="CharaDataHub.Mcdf.Export.Tooltip" xml:space="preserve">
-    <value>Save your current appearance to a .mcdf file</value>
-  </data>
-  <data name="CharaDataHub.Mcdf.Import.Tooltip" xml:space="preserve">
-    <value>Load a .mcdf file you received from someone</value>
-  </data>
-  <data name="CharaDataHub.Mcdf.Export.Title" xml:space="preserve">
-    <value>Export my appearance</value>
-  </data>
   <data name="CharaDataHub.Mcdf.Export.Help" xml:space="preserve">
     <value>Packs your character into an MCDF file that you can send to other people yourself. MCDF files are imported during GPose. Unofficial exporters may be able to extract the data it contains.</value>
   </data>
@@ -9024,9 +8789,6 @@ WARNING: this cannot be undone.</value>
   </data>
   <data name="CharaDataHub.Mcdf.Export.DescriptionHint" xml:space="preserve">
     <value>Description shown when the file is loaded</value>
-  </data>
-  <data name="CharaDataHub.Mcdf.Export.Button" xml:space="preserve">
-    <value>Export as MCDF</value>
   </data>
   <data name="CharaDataHub.Mcdf.Export.DialogTitle" xml:space="preserve">
     <value>Export character to file</value>
@@ -9051,12 +8813,6 @@ WARNING: this cannot be undone.</value>
   </data>
   <data name="CharaDataHub.Mcdf.Share.RevokeAllTooltip" xml:space="preserve">
     <value>The MCDF stays on the server, but no pair or Syncshell can access it anymore.</value>
-  </data>
-  <data name="CharaDataHub.Mcdf.Action.Export" xml:space="preserve">
-    <value>Export my appearance</value>
-  </data>
-  <data name="CharaDataHub.Mcdf.Action.Import" xml:space="preserve">
-    <value>Import an MCDF file</value>
   </data>
   <data name="Settings.AutoDetect.Group.Visibility" xml:space="preserve">
     <value>Visibility</value>
@@ -9897,7 +9653,7 @@ WARNING: this cannot be undone.</value>
 
 Good to know:
 • your recipients need an up-to-date version of the plugin;
-• someone who joins a Syncshell after you shared needs your approval, in the MCDF tab;
+• someone who joins a Syncshell after you shared needs your approval, on the Library page;
 • if you lose your secret key, your encrypted MCDF files are lost: keep a copy of it.
 
 When disabled, MCDF files are uploaded as before, and the server is technically able to read them.</value>
@@ -9961,5 +9717,248 @@ When disabled, MCDF files are uploaded as before, and the server is technically 
   </data>
   <data name="CharaDataHub.Mcdf.Encryption.Pending.More" xml:space="preserve">
     <value>And {0} more.</value>
+  </data>
+  <data name="CharaDataHub.Nav.Group.Characters" xml:space="preserve">
+    <value>Characters</value>
+  </data>
+  <data name="CharaDataHub.Nav.Group.Places" xml:space="preserve">
+    <value>Places</value>
+  </data>
+  <data name="CharaDataHub.Nav.Actors" xml:space="preserve">
+    <value>Actors</value>
+  </data>
+  <data name="CharaDataHub.Nav.GposeTogether" xml:space="preserve">
+    <value>Group GPose</value>
+  </data>
+  <data name="CharaDataHub.Nav.Quests" xml:space="preserve">
+    <value>Quests</value>
+  </data>
+  <data name="CharaDataHub.HelpFoldout" xml:space="preserve">
+    <value>What is this?</value>
+  </data>
+  <data name="CharaDataHub.Target.Change" xml:space="preserve">
+    <value>Change</value>
+  </data>
+  <data name="CharaDataHub.Target.Change.Tooltip" xml:space="preserve">
+    <value>Choose the GPose actor that will receive the appearance</value>
+  </data>
+  <data name="CharaDataHub.Target.Revert" xml:space="preserve">
+    <value>Revert</value>
+  </data>
+  <data name="CharaDataHub.Target.Revert.Tooltip" xml:space="preserve">
+    <value>Remove the data applied to this actor</value>
+  </data>
+  <data name="CharaDataHub.Target.None" xml:space="preserve">
+    <value>No target</value>
+  </data>
+  <data name="CharaDataHub.Target.None.Tooltip" xml:space="preserve">
+    <value>Choose a GPose target first.</value>
+  </data>
+  <data name="CharaDataHub.Target.NoActors" xml:space="preserve">
+    <value>No actor in the scene.</value>
+  </data>
+  <data name="CharaDataHub.Library.Intro" xml:space="preserve">
+    <value>Your appearances: online, on your computer or received.</value>
+  </data>
+  <data name="CharaDataHub.Library.View.List" xml:space="preserve">
+    <value>Show as list</value>
+  </data>
+  <data name="CharaDataHub.Library.View.Icons" xml:space="preserve">
+    <value>Show as icons</value>
+  </data>
+  <data name="CharaDataHub.Library.Search" xml:space="preserve">
+    <value>Search for an appearance</value>
+  </data>
+  <data name="CharaDataHub.Library.Tab.Received" xml:space="preserve">
+    <value>Received</value>
+  </data>
+  <data name="CharaDataHub.Library.Tab.Files" xml:space="preserve">
+    <value>Files</value>
+  </data>
+  <data name="CharaDataHub.Library.Back" xml:space="preserve">
+    <value>Library</value>
+  </data>
+  <data name="CharaDataHub.Library.More" xml:space="preserve">
+    <value>More actions</value>
+  </data>
+  <data name="CharaDataHub.Library.Apply" xml:space="preserve">
+    <value>Apply</value>
+  </data>
+  <data name="CharaDataHub.Library.Spawn" xml:space="preserve">
+    <value>Create an actor</value>
+  </data>
+  <data name="CharaDataHub.Library.Edit" xml:space="preserve">
+    <value>Edit</value>
+  </data>
+  <data name="CharaDataHub.Library.CopyCode" xml:space="preserve">
+    <value>Copy code</value>
+  </data>
+  <data name="CharaDataHub.Library.Upload" xml:space="preserve">
+    <value>Upload</value>
+  </data>
+  <data name="CharaDataHub.Library.SaveAsFile" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="CharaDataHub.Library.DeleteOnline" xml:space="preserve">
+    <value>Delete from the server</value>
+  </data>
+  <data name="CharaDataHub.Library.DeleteFile" xml:space="preserve">
+    <value>Delete the file</value>
+  </data>
+  <data name="CharaDataHub.Library.DeleteLiveConfirm" xml:space="preserve">
+    <value>Delete the live data “{0}” from the server? Its appearance and poses will be lost.</value>
+  </data>
+  <data name="CharaDataHub.Library.RemoveFavorite" xml:space="preserve">
+    <value>Remove from favorites</value>
+  </data>
+  <data name="CharaDataHub.Library.Import.Open" xml:space="preserve">
+    <value>Import</value>
+  </data>
+  <data name="CharaDataHub.Library.Save.Open" xml:space="preserve">
+    <value>Save my appearance</value>
+  </data>
+  <data name="CharaDataHub.Library.Save.Title" xml:space="preserve">
+    <value>Save my appearance</value>
+  </data>
+  <data name="CharaDataHub.Library.Save.Online" xml:space="preserve">
+    <value>Online</value>
+  </data>
+  <data name="CharaDataHub.Library.Save.File" xml:space="preserve">
+    <value>File</value>
+  </data>
+  <data name="CharaDataHub.Library.Save.Live" xml:space="preserve">
+    <value>Live data</value>
+  </data>
+  <data name="CharaDataHub.Library.Save.Online.Help" xml:space="preserve">
+    <value>A copy of your current appearance, kept on the server. Only you can access it until you share it.</value>
+  </data>
+  <data name="CharaDataHub.Library.Save.Online.Hint" xml:space="preserve">
+    <value>Wear the appearance you want with all its mods enabled before saving.</value>
+  </data>
+  <data name="CharaDataHub.Library.Save.Online.Confirm" xml:space="preserve">
+    <value>Save online</value>
+  </data>
+  <data name="CharaDataHub.Library.Save.File.Confirm" xml:space="preserve">
+    <value>Choose file</value>
+  </data>
+  <data name="CharaDataHub.Library.Save.Live.Help" xml:space="preserve">
+    <value>An online entry you can edit at any time: appearance, poses and access. The editor opens once it is created.</value>
+  </data>
+  <data name="CharaDataHub.Library.Save.Live.Confirm" xml:space="preserve">
+    <value>Create</value>
+  </data>
+  <data name="CharaDataHub.Library.Origin.Online" xml:space="preserve">
+    <value>Online</value>
+  </data>
+  <data name="CharaDataHub.Library.Origin.File" xml:space="preserve">
+    <value>File</value>
+  </data>
+  <data name="CharaDataHub.Library.Origin.Live" xml:space="preserve">
+    <value>Live data</value>
+  </data>
+  <data name="CharaDataHub.Library.Origin.Received" xml:space="preserve">
+    <value>From {0}</value>
+  </data>
+  <data name="CharaDataHub.Library.Origin.ReceivedLive" xml:space="preserve">
+    <value>Live data from {0}</value>
+  </data>
+  <data name="CharaDataHub.Library.Origin.Lost" xml:space="preserve">
+    <value>This share is no longer available</value>
+  </data>
+  <data name="CharaDataHub.Library.Poses" xml:space="preserve">
+    <value>{0} pose(s)</value>
+  </data>
+  <data name="CharaDataHub.Library.Blocked.NoInfo" xml:space="preserve">
+    <value>No information yet: refresh this entry. If nothing changes, it was deleted or you no longer have access.</value>
+  </data>
+  <data name="CharaDataHub.Library.Blocked.Gpose" xml:space="preserve">
+    <value>Enter GPose to apply an appearance.</value>
+  </data>
+  <data name="CharaDataHub.Library.Pending.Review" xml:space="preserve">
+    <value>Review</value>
+  </data>
+  <data name="CharaDataHub.Library.Pending.Hide" xml:space="preserve">
+    <value>Hide</value>
+  </data>
+  <data name="CharaDataHub.Library.Fact.From" xml:space="preserve">
+    <value>From</value>
+  </data>
+  <data name="CharaDataHub.Library.Fact.Encryption" xml:space="preserve">
+    <value>Encryption</value>
+  </data>
+  <data name="CharaDataHub.Library.Fact.Expires" xml:space="preserve">
+    <value>Expires</value>
+  </data>
+  <data name="CharaDataHub.Library.Fact.Downloads" xml:space="preserve">
+    <value>Downloaded</value>
+  </data>
+  <data name="CharaDataHub.Library.Fact.Folder" xml:space="preserve">
+    <value>Folder</value>
+  </data>
+  <data name="CharaDataHub.Library.Fact.Modified" xml:space="preserve">
+    <value>Modified</value>
+  </data>
+  <data name="CharaDataHub.Library.Fact.LastUse" xml:space="preserve">
+    <value>Last used</value>
+  </data>
+  <data name="CharaDataHub.Library.RootFolder" xml:space="preserve">
+    <value>Root</value>
+  </data>
+  <data name="CharaDataHub.Library.Encryption.EndToEnd" xml:space="preserve">
+    <value>End to end</value>
+  </data>
+  <data name="CharaDataHub.Library.Encryption.Legacy" xml:space="preserve">
+    <value>Old format, readable by the server</value>
+  </data>
+  <data name="CharaDataHub.Library.Access.OnlyYou" xml:space="preserve">
+    <value>Only you</value>
+  </data>
+  <data name="CharaDataHub.Library.Access.More" xml:space="preserve">
+    <value>and {0} more</value>
+  </data>
+  <data name="CharaDataHub.Library.Note" xml:space="preserve">
+    <value>Personal note</value>
+  </data>
+  <data name="CharaDataHub.Library.Empty.Search.Title" xml:space="preserve">
+    <value>No results</value>
+  </data>
+  <data name="CharaDataHub.Library.Empty.Search.Hint" xml:space="preserve">
+    <value>Try another name, or clear the filters.</value>
+  </data>
+  <data name="CharaDataHub.Library.Empty.Favorites.Title" xml:space="preserve">
+    <value>No favorites</value>
+  </data>
+  <data name="CharaDataHub.Library.Empty.Favorites.Hint" xml:space="preserve">
+    <value>Click the star of an appearance to find it here.</value>
+  </data>
+  <data name="CharaDataHub.Library.Empty.Received.Title" xml:space="preserve">
+    <value>Nothing received yet</value>
+  </data>
+  <data name="CharaDataHub.Library.Empty.Received.Hint" xml:space="preserve">
+    <value>Appearances other players share with you appear here.</value>
+  </data>
+  <data name="CharaDataHub.Library.Empty.Files.Title" xml:space="preserve">
+    <value>No MCDF files</value>
+  </data>
+  <data name="CharaDataHub.Library.Empty.Files.Hint" xml:space="preserve">
+    <value>The .mcdf files in your local folder appear here.</value>
+  </data>
+  <data name="CharaDataHub.Library.Empty.Folder.Title" xml:space="preserve">
+    <value>MCDF folder not found</value>
+  </data>
+  <data name="CharaDataHub.Library.Empty.Folder.Hint" xml:space="preserve">
+    <value>Choose a folder in Settings &gt; Storage to find your MCDF files here.</value>
+  </data>
+  <data name="CharaDataHub.Library.Empty.All.Title" xml:space="preserve">
+    <value>Your library is empty</value>
+  </data>
+  <data name="CharaDataHub.Library.Empty.All.Hint" xml:space="preserve">
+    <value>Save your appearance or import an MCDF file to get started.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Share.PickPair" xml:space="preserve">
+    <value>Choose a pair</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Share.PickSyncshell" xml:space="preserve">
+    <value>Choose a syncshell</value>
   </data>
 </root>

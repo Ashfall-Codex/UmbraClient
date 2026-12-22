@@ -72,12 +72,12 @@ public sealed partial class CharaDataHubUi
             DecorSearch();
         }
 
-        if (DrawStagePageHeader(Loc.Get("DecorCatalog.Intro"), Loc.Get("DecorCatalog.Publish.Open"), FontAwesomeIcon.Upload))
+        if (DrawHubPageHeader(Loc.Get("DecorCatalog.Intro"), Loc.Get("DecorCatalog.Publish.Open"), FontAwesomeIcon.Upload))
         {
             _decorPublishOpen = !_decorPublishOpen;
             if (_decorPublishOpen) _decorEditingId = null;
         }
-        DrawStagePageStatus(
+        DrawHubPageStatus(
             manager.IsBusy || stages.IsBusy ? stages.ProgressStatus ?? Loc.Get("DecorCatalog.Processing") : null,
             manager.LastError, manager.LastSuccess,
             manager.IsStagehandAvailable ? null : Loc.Get("DecorCatalog.StagehandMissing"));
@@ -772,7 +772,7 @@ public sealed partial class CharaDataHubUi
         else if (string.IsNullOrWhiteSpace(_decorPublishName)) blockedHint = Loc.Get("DecorCatalog.Publish.Blocked.Name");
         bool canPublish = blockedHint == null && !busy;
 
-        if (DrawStageFormFooter(blockedHint, Loc.Get("DecorCatalog.Edit.Cancel"), Loc.Get("DecorCatalog.Publish"), FontAwesomeIcon.Upload,
+        if (DrawHubFormFooter(blockedHint, Loc.Get("DecorCatalog.Edit.Cancel"), Loc.Get("DecorCatalog.Publish"), FontAwesomeIcon.Upload,
                 canPublish, Loc.Get("DecorCatalog.Publish.Tooltip"), out bool cancelled))
         {
             _ = manager.PublishAsync(localStages[selectedIndex], _decorPublishName, _decorPublishDescription, _decorPublishPreview);

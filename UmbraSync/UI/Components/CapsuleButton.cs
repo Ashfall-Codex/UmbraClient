@@ -1,5 +1,6 @@
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
+using Dalamud.Interface.Colors;
 using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
 using System.Numerics;
@@ -9,6 +10,7 @@ namespace UmbraSync.UI.Components;
 public enum CapsuleButtonRole
 {
     Normal,
+    Warning,
     Destructive,
 }
 
@@ -26,17 +28,28 @@ public static class CapsuleButton
     public static float MeasureWidth(string label, FontAwesomeIcon? icon = null)
     {
         float scale = ImGuiHelpers.GlobalScale;
-        float content = ImGui.CalcTextSize(label).X;
+        float content = ImGui.CalcTextSize(VisibleLabel(label)).X;
         if (icon is { } symbol) content += IconSize(symbol).X + IconSpacing * scale;
         return MathF.Max(MinimumHitSize * scale, content + HorizontalPadding * scale * 2f);
     }
 
     public static bool Draw(string label, FontAwesomeIcon? icon = null, CapsuleButtonRole role = CapsuleButtonRole.Normal)
+        => DrawCore(label, icon, role, HitRegionHeight, CapsuleHeight());
+
+    public static bool DrawInline(string label, FontAwesomeIcon? icon = null, CapsuleButtonRole role = CapsuleButtonRole.Normal)
+        => DrawCore(label, icon, role, ImGui.GetFrameHeight(), ImGui.GetFrameHeight());
+
+    public static void ContinueRow(float nextWidth)
+    {
+        ImGui.SameLine();
+        if (ImGui.GetContentRegionAvail().X < nextWidth) ImGui.NewLine();
+    }
+
+    private static bool DrawCore(string label, FontAwesomeIcon? icon, CapsuleButtonRole role, float hitHeight, float capsuleHeight)
     {
         float scale = ImGuiHelpers.GlobalScale;
         float width = MeasureWidth(label, icon);
-        float hitHeight = HitRegionHeight;
-        float capsuleHeight = CapsuleHeight();
+        string visibleLabel = VisibleLabel(label);
 
         var origin = ImGui.GetCursorScreenPos();
         bool clicked = ImGui.InvisibleButton(label, new Vector2(width, hitHeight));
@@ -49,7 +62,12 @@ public static class CapsuleButton
         else if (hovered) fill = UiSharedService.ThemeCapsuleHovered;
         else fill = UiSharedService.ThemeCapsule;
         var border = hovered ? UiSharedService.ThemeCapsuleBorderHovered : UiSharedService.ThemeCapsuleBorder;
-        var labelColor = role == CapsuleButtonRole.Destructive ? UiSharedService.ThemeDestructive : UiSharedService.ThemeCapsuleLabel;
+        var labelColor = role switch
+        {
+            CapsuleButtonRole.Destructive => UiSharedService.ThemeDestructive,
+            CapsuleButtonRole.Warning => ImGuiColors.DalamudYellow,
+            _ => UiSharedService.ThemeCapsuleLabel,
+        };
         if (pressed) labelColor.W *= PressedLabelOpacity;
 
         var min = new Vector2(origin.X, MathF.Round(origin.Y + (hitHeight - capsuleHeight) / 2f));
@@ -59,7 +77,7 @@ public static class CapsuleButton
         drawList.AddRectFilled(min, max, ImGui.GetColorU32(fill), radius);
         drawList.AddRect(min, max, ImGui.GetColorU32(border), radius, ImDrawFlags.None, scale);
 
-        var textSize = ImGui.CalcTextSize(label);
+        var textSize = ImGui.CalcTextSize(visibleLabel);
         float contentWidth = textSize.X;
         if (icon is { } measured) contentWidth += IconSize(measured).X + IconSpacing * scale;
         float x = MathF.Round(min.X + (width - contentWidth) / 2f);
@@ -73,8 +91,14 @@ public static class CapsuleButton
             x += iconSize.X + IconSpacing * scale;
         }
 
-        drawList.AddText(new Vector2(x, MathF.Round(min.Y + (capsuleHeight - textSize.Y) / 2f)), color, label);
+        drawList.AddText(new Vector2(x, MathF.Round(min.Y + (capsuleHeight - textSize.Y) / 2f)), color, visibleLabel);
         return clicked;
+    }
+
+    private static string VisibleLabel(string label)
+    {
+        int suffix = label.IndexOf("##", StringComparison.Ordinal);
+        return suffix < 0 ? label : label[..suffix];
     }
 
     private static float CapsuleHeight()
