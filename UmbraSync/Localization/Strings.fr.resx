@@ -5277,6 +5277,18 @@ Note : Les armes ne s'afficheront pas correctement sauf si vous utilisez le m&#x
   <data name="Settings.Storage.Housing.Clear.Tooltip" xml:space="preserve">
     <value>Ils seront récupérés de nouveau à votre prochaine visite.</value>
   </data>
+  <data name="Settings.Storage.Clearing.Title" xml:space="preserve">
+    <value>Vidage du stockage en cours</value>
+  </data>
+  <data name="Settings.Storage.Clearing.Listing" xml:space="preserve">
+    <value>Recherche des fichiers à supprimer</value>
+  </data>
+  <data name="Settings.Storage.Clearing.Progress" xml:space="preserve">
+    <value>Fichiers supprimés : {0:N0} sur {1:N0} ({2} libérés)</value>
+  </data>
+  <data name="Settings.Storage.Clearing.Done" xml:space="preserve">
+    <value>Stockage vidé</value>
+  </data>
   <data name="Settings.Storage.ClearIntro" xml:space="preserve">
     <value>Pour vider le stockage local, acceptez l'avertissement suivant</value>
   </data>
@@ -5297,9 +5309,6 @@ Note : Les armes ne s'afficheront pas correctement sauf si vous utilisez le m&#x
   </data>
   <data name="Settings.Storage.ClearedTitle" xml:space="preserve">
     <value>Stockage local</value>
-  </data>
-  <data name="Settings.Storage.ClearedBody" xml:space="preserve">
-    <value>Stockage local vidé : {0} fichier(s) supprimé(s), {1} libéré(s).</value>
   </data>
   <data name="Settings.Storage.ClearFailed" xml:space="preserve">
     <value>Le stockage local n'a pas pu être vidé. Consultez le journal pour le détail.</value>

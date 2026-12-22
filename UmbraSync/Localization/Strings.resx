@@ -5364,6 +5364,18 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
   <data name="Settings.Storage.Housing.Clear.Tooltip" xml:space="preserve">
     <value>They will be fetched again on your next visit.</value>
   </data>
+  <data name="Settings.Storage.Clearing.Title" xml:space="preserve">
+    <value>Clearing storage</value>
+  </data>
+  <data name="Settings.Storage.Clearing.Listing" xml:space="preserve">
+    <value>Looking for files to delete</value>
+  </data>
+  <data name="Settings.Storage.Clearing.Progress" xml:space="preserve">
+    <value>Files deleted: {0:N0} of {1:N0} ({2} freed)</value>
+  </data>
+  <data name="Settings.Storage.Clearing.Done" xml:space="preserve">
+    <value>Storage cleared</value>
+  </data>
   <data name="Settings.Storage.ClearIntro" xml:space="preserve">
     <value>To clear the local storage, accept the following disclaimer</value>
   </data>
@@ -5384,9 +5396,6 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
   </data>
   <data name="Settings.Storage.ClearedTitle" xml:space="preserve">
     <value>Local storage</value>
-  </data>
-  <data name="Settings.Storage.ClearedBody" xml:space="preserve">
-    <value>Local storage cleared: {0} file(s) deleted, {1} freed.</value>
   </data>
   <data name="Settings.Storage.ClearFailed" xml:space="preserve">
     <value>Local storage could not be cleared. See the log for details.</value>

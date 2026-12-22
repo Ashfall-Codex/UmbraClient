@@ -93,7 +93,11 @@ public class SettingsUi : WindowMediatorSubscriberBase
     private bool? _notesSuccessfullyApplied = null;
     private bool _overwriteExistingLabels = false;
     private bool _readClearCache = false;
-    private bool _clearingCache;
+    private volatile StorageClearProgress? _clearProgress;
+    private readonly ActivityBanner _clearBanner = new();
+    private int _clearBannerFrame;
+
+    private sealed record StorageClearProgress(int Deleted, int Processed, int Total, long FreedBytes, bool Completed = false);
     private CancellationTokenSource? _validationCts;
     private Task<List<FileCacheEntity>>? _validationTask;
     private bool _wasOpen = false;
@@ -265,12 +269,13 @@ public class SettingsUi : WindowMediatorSubscriberBase
 
         try
         {
-            foreach (var file in Directory.GetFiles(_configService.Current.CacheFolder))
+            var files = new DirectoryInfo(_configService.Current.CacheFolder).GetFiles();
+            for (int i = 0; i < files.Length; i++)
             {
                 try
                 {
-                    var size = new FileInfo(file).Length;
-                    File.Delete(file);
+                    var size = files[i].Length;
+                    files[i].Delete();
                     deleted++;
                     freedBytes += size;
                 }
@@ -278,6 +283,7 @@ public class SettingsUi : WindowMediatorSubscriberBase
                 {
                     _logger.LogDebug(ex, "Cache file could not be deleted, skipped");
                 }
+                _clearProgress = new StorageClearProgress(deleted, i + 1, files.Length, freedBytes);
             }
 
             try
@@ -289,17 +295,12 @@ public class SettingsUi : WindowMediatorSubscriberBase
                 _logger.LogDebug(ex, "Subst storage could not be cleared, skipped");
             }
 
+            _clearProgress = new StorageClearProgress(deleted, files.Length, files.Length, freedBytes, Completed: true);
             _logger.LogInformation("Local storage cleared: {count} file(s), {size} freed", deleted, UiSharedService.ByteToString(freedBytes));
-
-            Mediator.Publish(new NotificationMessage(
-                Loc.Get("Settings.Storage.ClearedTitle"),
-                string.Format(CultureInfo.CurrentCulture, Loc.Get("Settings.Storage.ClearedBody"),
-                    deleted, UiSharedService.ByteToString(freedBytes)),
-                UmbraSync.MareConfiguration.Models.NotificationType.Success,
-                TimeSpan.FromSeconds(8)));
         }
         catch (Exception ex)
         {
+            _clearProgress = null;
             _logger.LogWarning(ex, "Clearing local storage failed");
 
             Mediator.Publish(new NotificationMessage(
@@ -308,10 +309,41 @@ public class SettingsUi : WindowMediatorSubscriberBase
                 UmbraSync.MareConfiguration.Models.NotificationType.Error,
                 TimeSpan.FromSeconds(8)));
         }
-        finally
+    }
+
+    private void DrawClearProgress()
+    {
+        int frame = ImGui.GetFrameCount();
+        if (frame - _clearBannerFrame > 1) _clearBanner.Hide();
+        bool wasVisible = _clearBanner.Opacity > 0f;
+        _clearBannerFrame = frame;
+
+        var progress = _clearProgress;
+        ActivityBannerContent? content = null;
+        if (progress is { Completed: true })
         {
-            _clearingCache = false;
+            _clearProgress = null;
+            if (wasVisible)
+            {
+                content = new ActivityBannerContent(FontAwesomeIcon.Trash, Loc.Get("Settings.Storage.Clearing.Done"),
+                    Loc.Get("Settings.Storage.Clearing.Progress", progress.Deleted, progress.Total, UiSharedService.ByteToString(progress.FreedBytes)),
+                    1f, Completed: true);
+            }
         }
+        else if (progress != null)
+        {
+            content = new ActivityBannerContent(FontAwesomeIcon.Trash, Loc.Get("Settings.Storage.Clearing.Title"),
+                progress.Total == 0
+                    ? Loc.Get("Settings.Storage.Clearing.Listing")
+                    : Loc.Get("Settings.Storage.Clearing.Progress", progress.Deleted, progress.Total, UiSharedService.ByteToString(progress.FreedBytes)),
+                progress.Total == 0 ? null : (float)progress.Processed / progress.Total);
+        }
+
+        _clearBanner.Update(content, ImGui.GetIO().DeltaTime);
+        if (_clearBanner.Opacity <= 0f) return;
+
+        ImGuiHelpers.ScaledDummy(4f);
+        _clearBanner.DrawInline();
     }
 
     private async Task PushUidRequestsSettingAsync(bool allowed)
@@ -2169,11 +2201,11 @@ public class SettingsUi : WindowMediatorSubscriberBase
         UiSharedService.TextWrapped(Loc.Get("Settings.Storage.ClearDisclaimer"));
         if (!_readClearCache)
             ImGui.BeginDisabled();
-        using (ImRaii.Disabled(_clearingCache))
+        using (ImRaii.Disabled(_clearProgress != null))
         {
             if (_uiShared.IconTextButton(FontAwesomeIcon.Trash, Loc.Get("Settings.Storage.ClearButton")) && _readClearCache)
             {
-                _clearingCache = true;
+                _clearProgress = new StorageClearProgress(0, 0, 0, 0);
                 _ = Task.Run(ClearLocalStorage);
             }
         }
@@ -2181,6 +2213,7 @@ public class SettingsUi : WindowMediatorSubscriberBase
         if (!_readClearCache)
             ImGui.EndDisabled();
         ImGui.Unindent();
+        DrawClearProgress();
 
         ImGuiHelpers.ScaledDummy(4f);
         bool clearOnExit = _configService.Current.ClearCacheOnGameExit;
