@@ -137,6 +137,8 @@ public sealed partial class CharaDataHubUi
     private void DrawLibraryPage()
     {
         EnsureLibraryInitialized();
+        ForgetDeletedShare();
+        if (_uiSharedService.IsInGpose || _isHandlingSelf) _libraryPanel = LibraryPanel.None;
 
         if (IsLibraryEditorOpen)
         {
@@ -492,7 +494,7 @@ public sealed partial class CharaDataHubUi
             }
             if (!knownIds.Add(id)) continue;
             var name = FirstNonEmpty(favorite.CustomDescription, id["mcdf:".Length..]);
-            var lost = Loc.Get("CharaDataHub.Library.Origin.Lost");
+            var lost = Loc.Get(_mcdfShareManager.HasLoadedShares ? "CharaDataHub.Library.Origin.Lost" : "CharaDataHub.Library.Origin.Pending");
             items.Add(new LibraryItem(LibraryKind.LostShare, id, name, lost, DateTime.MinValue, name)
             {
                 Subtitle = lost,
@@ -664,10 +666,11 @@ public sealed partial class CharaDataHubUi
         SetLibraryFieldWidth();
         bool submitted = ImGui.InputTextWithHint("##librarySaveName", Loc.Get("CharaDataHub.Mcdf.NewSnapshot.Placeholder"), ref _librarySaveName, 128,
             ImGuiInputTextFlags.EnterReturnsTrue);
+        DrawLibraryReplaceNotice(_librarySaveName, keepsRecipients: true);
         bool canUpload = DrawMcdfEncryptionWarning();
         ImGuiHelpers.ScaledDummy(4f);
         DrawLibraryEncryptionOption(Loc.Get("CharaDataHub.Library.Save.Online.Confirm"), FontAwesomeIcon.CloudUploadAlt);
-        bool canSave = canUpload && !_mcdfShareManager.IsBusy && _apiController.IsConnected && !string.IsNullOrWhiteSpace(_librarySaveName);
+        bool canSave = canUpload && _mcdfShareManager.HasLoadedShares && !_mcdfShareManager.IsBusy && _apiController.IsConnected && !string.IsNullOrWhiteSpace(_librarySaveName);
         submitted |= DrawLibraryFormFooter(Loc.Get("CharaDataHub.Library.Save.Online.Confirm"), FontAwesomeIcon.CloudUploadAlt, canSave);
         if (!submitted || !canSave) return;
 
@@ -675,6 +678,20 @@ public sealed partial class CharaDataHubUi
         _ = RunLibraryTask(() => _mcdfShareManager.CreateShareAsync(name, [], [], null, CancellationToken.None));
         _librarySaveName = string.Empty;
         _libraryPanel = LibraryPanel.None;
+    }
+
+    private void DrawLibraryReplaceNotice(string name, bool keepsRecipients)
+    {
+        if (string.IsNullOrWhiteSpace(name) || _mcdfShareManager.FindOwnShare(name) is not { } existing) return;
+        UiSharedService.ColorTextWrapped(DescribeReplacement(existing, keepsRecipients), ImGuiColors.DalamudYellow);
+    }
+
+    private static string DescribeReplacement(McdfShareEntryDto existing, bool keepsRecipients)
+    {
+        int recipients = existing.AllowedIndividuals.Count + existing.AllowedSyncshells.Count;
+        return keepsRecipients && recipients > 0
+            ? string.Format(CultureInfo.CurrentCulture, Loc.Get("CharaDataHub.Library.Replace.Recipients"), recipients)
+            : Loc.Get("CharaDataHub.Library.Replace.Notice");
     }
 
     private void DrawLibraryEncryptionOption(string confirmLabel, FontAwesomeIcon confirmIcon)
@@ -1427,7 +1444,7 @@ public sealed partial class CharaDataHubUi
                 {
                     _configService.Current.FavoriteCodes.Remove(item.FavoriteId);
                     _configService.Save();
-                }, Primary: true));
+                }, _mcdfShareManager.HasLoadedShares, Primary: true));
                 break;
         }
 
@@ -1581,12 +1598,28 @@ public sealed partial class CharaDataHubUi
     private void AddFileActions(List<LibraryAction> actions, LibraryItem item, LocalMcdfEntry file, bool idle)
     {
         actions.Add(new LibraryAction(FontAwesomeIcon.CloudUploadAlt, Loc.Get("CharaDataHub.Library.Upload"),
-            () => _ = RunLibraryTask(() => _mcdfShareManager.CreateShareFromFileAsync(file.Description, file.FilePath, CancellationToken.None)),
-            idle, Loc.Get("CharaDataHub.Mcdf.Local.UploadTooltip"), Primary: true));
-        actions.Add(new LibraryAction(FontAwesomeIcon.ShareAlt, Loc.Get("CharaDataHub.Mcdf.Share.Create"), () => OpenLibraryShare(file.FilePath, true, file.Description),
+            () => RequestFileUpload(file),
+            idle && _mcdfShareManager.HasLoadedShares, Loc.Get("CharaDataHub.Mcdf.Local.UploadTooltip"), Primary: true));
+        actions.Add(new LibraryAction(FontAwesomeIcon.ShareAlt, Loc.Get("CharaDataHub.Mcdf.Share.Create"), () => OpenLibraryShare(file.FilePath, true, GetUploadName(file)),
             Tooltip: Loc.Get("CharaDataHub.Mcdf.Share.ActionTooltip"), Primary: true));
         actions.Add(new LibraryAction(FontAwesomeIcon.Trash, Loc.Get("CharaDataHub.Library.DeleteFile"),
             () => RequestMcdfDelete(McdfDeleteKind.LocalFile, file.FilePath, item.FullName), Destructive: true));
+    }
+
+    private void RequestFileUpload(LocalMcdfEntry file)
+    {
+        var name = GetUploadName(file);
+        if (_mcdfShareManager.FindOwnShare(name) == null)
+            _ = RunLibraryTask(() => _mcdfShareManager.CreateShareFromFileAsync(name, file.FilePath, CancellationToken.None));
+        else
+            RequestMcdfDelete(McdfDeleteKind.ReplaceShare, file.FilePath, name);
+    }
+
+    private string GetUploadName(LocalMcdfEntry file)
+    {
+        bool ambiguous = _localMcdfFiles.Any(other => !string.Equals(other.FilePath, file.FilePath, StringComparison.Ordinal)
+            && string.Equals(other.Description, file.Description, StringComparison.OrdinalIgnoreCase));
+        return ambiguous ? Path.GetFileNameWithoutExtension(file.FilePath) : file.Description;
     }
 
     private void AddOwnLiveActions(List<LibraryAction> actions, LibraryItem item, CharaDataFullExtendedDto live)

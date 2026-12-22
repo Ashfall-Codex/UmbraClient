@@ -587,6 +587,7 @@ public sealed partial class CharaDataHubUi : WindowMediatorSubscriberBase
         ImGuiHelpers.ScaledDummy(3);
         SetLibraryFieldWidth();
         ImGui.InputTextWithHint("##mcdfShareDescription", Loc.Get("CharaDataHub.Mcd.Online.Table.Description"), ref _mcdfShareDescription, 128);
+        if (_mcdfShareSourceIsLocal) DrawLibraryReplaceNotice(_mcdfShareDescription, _mcdfShareAllowedIndividuals.Count + _mcdfShareAllowedSyncshells.Count == 0);
         ImGui.SetNextItemWidth(160f * ImGuiHelpers.GlobalScale);
         ImGui.InputInt(Loc.Get("CharaDataHub.Mcdf.Share.Expiration"), ref _mcdfShareExpireDays);
 
@@ -678,7 +679,7 @@ public sealed partial class CharaDataHubUi : WindowMediatorSubscriberBase
         if (_mcdfShareSourceIsLocal)
         {
             DrawMcdfEncryptionToggle();
-            canUpload = DrawMcdfEncryptionWarning();
+            canUpload = DrawMcdfEncryptionWarning() && _mcdfShareManager.HasLoadedShares;
         }
         bool encrypted = _mcdfShareSourceIsLocal ? _mareConfigService.Current.EncryptMcdfShares : current is { Format: McdfShareFormats.EndToEnd };
         DrawMcdfDownloadToggle(encrypted, McdfDownloadPolicy.IsAllowedByDefault(current));

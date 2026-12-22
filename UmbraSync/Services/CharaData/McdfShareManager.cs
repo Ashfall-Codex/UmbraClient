@@ -175,6 +175,11 @@ public sealed partial class McdfShareManager(ILogger<McdfShareManager> logger, A
         });
     }
 
+    public bool HasLoadedShares => _initialRefreshDone;
+
+    public McdfShareEntryDto? FindOwnShare(string name)
+        => string.IsNullOrWhiteSpace(name) ? null : _ownShares.FirstOrDefault(s => string.Equals((s.Description ?? string.Empty).Trim(), name.Trim(), StringComparison.OrdinalIgnoreCase));
+
     public Task CreateShareFromFileAsync(string description, string filePath, CancellationToken token)
         => CreateShareFromFileAsync(description, filePath, [], [], null, null, token);
 
@@ -216,8 +221,13 @@ public sealed partial class McdfShareManager(ILogger<McdfShareManager> logger, A
             return;
         }
 
-        var description = request.Description.Trim();
-        var existing = _ownShares.FirstOrDefault(s => string.Equals((s.Description ?? string.Empty).Trim(), description, StringComparison.OrdinalIgnoreCase));
+        if (!HasLoadedShares)
+        {
+            LastError = Loc.Get("CharaDataHub.Library.Fetch.Failed");
+            return;
+        }
+
+        var existing = FindOwnShare(request.Description);
         var shareId = existing?.Id ?? Guid.NewGuid();
 
         // Remplacement : sans destinataires explicites, on conserve ceux du partage existant (le serveur reconstruit les listes depuis le DTO)
@@ -237,7 +247,7 @@ public sealed partial class McdfShareManager(ILogger<McdfShareManager> logger, A
             return;
         }
 
-        var prepared = _configService.Current.EncryptMcdfShares
+        var prepared = _configService.Current.EncryptMcdfShares || McdfDownloadPolicy.KeepsEncryption(existing, request.AllowDownload)
             ? await PrepareEndToEndAsync(shareId, mcdfBytes, individuals, syncshells, token).ConfigureAwait(false)
             : PrepareLegacy(shareId, mcdfBytes);
         if (prepared == null) return;

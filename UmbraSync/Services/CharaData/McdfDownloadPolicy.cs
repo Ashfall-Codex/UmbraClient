@@ -12,6 +12,9 @@ public static class McdfDownloadPolicy
         return existing is not { Format: McdfShareFormats.EndToEnd } || existing.DownloadBlocked;
     }
 
+    public static bool KeepsEncryption(McdfShareEntryDto? existing, bool? allowDownload)
+        => allowDownload == null && existing is { Format: McdfShareFormats.EndToEnd };
+
     public static bool IsAllowedByDefault(McdfShareEntryDto? existing)
         => existing is { DownloadBlocked: false } && existing.AllowedIndividuals.Count + existing.AllowedSyncshells.Count > 0;
 }

@@ -16,7 +16,7 @@ namespace UmbraSync.UI;
 
 public sealed partial class CharaDataHubUi
 {
-    private enum McdfDeleteKind { None, ServerShare, LocalFile, LocalFolder, LiveData }
+    private enum McdfDeleteKind { None, ServerShare, LocalFile, LocalFolder, LiveData, ReplaceShare }
 
     private readonly record struct McdfRowAction(FontAwesomeIcon Icon, string Tooltip, bool Enabled, Action OnClick);
 
@@ -26,6 +26,7 @@ public sealed partial class CharaDataHubUi
     private string _mcdfDeleteTarget = string.Empty;
     private string _mcdfDeleteLabel = string.Empty;
     private bool _mcdfDeleteModalOpen = true;
+    private (Task Task, Guid ShareId)? _mcdfDeletedShare;
     private bool _mcdfOpenDeleteModal;
     private string? _mcdfShownSuccess;
     private DateTime _mcdfSuccessSince;
@@ -406,6 +407,9 @@ public sealed partial class CharaDataHubUi
             McdfDeleteKind.LocalFile => string.Format(CultureInfo.CurrentCulture, Loc.Get("CharaDataHub.Mcdf.Delete.LocalConfirm"), _mcdfDeleteLabel),
             McdfDeleteKind.LocalFolder => string.Format(CultureInfo.CurrentCulture, Loc.Get("CharaDataHub.Mcdf.Local.DeleteFolderConfirm"), _mcdfDeleteLabel,
                 _localMcdfFiles.Count(f => !string.IsNullOrEmpty(f.FilePath) && string.Equals(f.SubFolder, _mcdfDeleteTarget, StringComparison.Ordinal))),
+            McdfDeleteKind.ReplaceShare => _mcdfShareManager.FindOwnShare(_mcdfDeleteLabel) is { } existing
+                ? $"« {_mcdfDeleteLabel} »\n{DescribeReplacement(existing, keepsRecipients: true)}"
+                : _mcdfDeleteLabel,
             _ => string.Empty,
         };
 
@@ -417,7 +421,9 @@ public sealed partial class CharaDataHubUi
             ImGui.CloseCurrentPopup();
         }
         ImGui.SameLine();
-        if (CapsuleButton.Draw(Loc.Get("CharaDataHub.Mcdf.Local.DeleteFolderYes"), FontAwesomeIcon.Trash, CapsuleButtonRole.Destructive))
+        bool replacing = _mcdfDeleteKind == McdfDeleteKind.ReplaceShare;
+        if (CapsuleButton.Draw(Loc.Get(replacing ? "CharaDataHub.Library.Replace.Confirm" : "CharaDataHub.Mcdf.Local.DeleteFolderYes"),
+            replacing ? FontAwesomeIcon.CloudUploadAlt : FontAwesomeIcon.Trash, CapsuleButtonRole.Destructive))
         {
             ExecuteMcdfDelete();
             ClearMcdfDelete();
@@ -426,17 +432,46 @@ public sealed partial class CharaDataHubUi
         ImGui.EndPopup();
     }
 
+    private void ForgetDeletedShare()
+    {
+        if (_mcdfDeletedShare is not { Task.IsCompleted: true, ShareId: var shareId }) return;
+        _mcdfDeletedShare = null;
+        if (_mcdfShareManager.OwnShares.Any(share => share.Id == shareId)) return;
+
+        var key = $"mcdf:{shareId:D}";
+        bool forgotten = _configService.Current.FavoriteCodes.Remove(key);
+        forgotten |= _configService.Current.LibraryCharacters.Remove(key);
+        forgotten |= _configService.Current.LibraryNames.Remove(key);
+        if (forgotten) _configService.Save();
+        _libraryBuiltAt = DateTime.MinValue;
+    }
+
+    private void ForgetFilesUnder(string folderPath)
+    {
+        const string filePrefix = "file:";
+        var root = Path.GetFullPath(folderPath) + Path.DirectorySeparatorChar;
+        bool forgotten = false;
+        foreach (var names in new[] { _configService.Current.LibraryNames, _configService.Current.LibraryCharacters })
+        {
+            foreach (var key in names.Keys.Where(key => key.StartsWith(filePrefix, StringComparison.Ordinal)
+                && Path.GetFullPath(key[filePrefix.Length..]).StartsWith(root, StringComparison.OrdinalIgnoreCase)).ToList())
+                forgotten |= names.Remove(key);
+        }
+        if (forgotten) _configService.Save();
+    }
+
     private void ExecuteMcdfDelete()
     {
         switch (_mcdfDeleteKind)
         {
             case McdfDeleteKind.ServerShare:
                 if (!Guid.TryParse(_mcdfDeleteTarget, out var shareId)) return;
-                _configService.Current.FavoriteCodes.Remove($"mcdf:{shareId:D}");
-                _configService.Current.LibraryCharacters.Remove($"mcdf:{shareId:D}");
-                _configService.Current.LibraryNames.Remove($"mcdf:{shareId:D}");
-                _configService.Save();
-                _ = RunLibraryTask(() => _mcdfShareManager.DeleteShareAsync(shareId));
+                _mcdfDeletedShare = (RunLibraryTask(() => _mcdfShareManager.DeleteShareAsync(shareId)), shareId);
+                break;
+
+            case McdfDeleteKind.ReplaceShare:
+                var (path, name) = (_mcdfDeleteTarget, _mcdfDeleteLabel);
+                _ = RunLibraryTask(() => _mcdfShareManager.CreateShareFromFileAsync(name, path, CancellationToken.None));
                 break;
 
             case McdfDeleteKind.LiveData:
@@ -467,6 +502,7 @@ public sealed partial class CharaDataHubUi
                     if (Directory.Exists(folderPath))
                     {
                         Directory.Delete(folderPath, true);
+                        ForgetFilesUnder(folderPath);
                         _localMcdfScanTime = DateTime.MinValue;
                     }
                 }

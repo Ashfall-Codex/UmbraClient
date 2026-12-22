@@ -9978,7 +9978,7 @@ C'est UmbraSync qui applique cette limite : un plugin modifié pourrait la conto
     <value>Donnée live</value>
   </data>
   <data name="CharaDataHub.Library.Save.Online.Help" xml:space="preserve">
-    <value>Garde sur le serveur l'apparence que vous portez, mods compris. Vous seul y avez accès jusqu'au partage.</value>
+    <value>Garde sur le serveur l'apparence que vous portez, mods compris. Sous un nouveau nom, vous seul y avez accès jusqu'au partage.</value>
   </data>
   <data name="CharaDataHub.Library.Save.Online.Confirm" xml:space="preserve">
     <value>Enregistrer en ligne</value>
@@ -10009,6 +10009,18 @@ C'est UmbraSync qui applique cette limite : un plugin modifié pourrait la conto
   </data>
   <data name="CharaDataHub.Library.Origin.ReceivedLive" xml:space="preserve">
     <value>Donnée live de {0}</value>
+  </data>
+  <data name="CharaDataHub.Library.Origin.Pending" xml:space="preserve">
+    <value>En attente du serveur</value>
+  </data>
+  <data name="CharaDataHub.Library.Replace.Notice" xml:space="preserve">
+    <value>Une apparence porte déjà ce nom en ligne : elle sera remplacée.</value>
+  </data>
+  <data name="CharaDataHub.Library.Replace.Recipients" xml:space="preserve">
+    <value>Une apparence porte déjà ce nom en ligne : elle sera remplacée, et ses destinataires ({0}) verront la nouvelle version.</value>
+  </data>
+  <data name="CharaDataHub.Library.Replace.Confirm" xml:space="preserve">
+    <value>Remplacer</value>
   </data>
   <data name="CharaDataHub.Library.Origin.Lost" xml:space="preserve">
     <value>Ce partage n'est plus disponible</value>

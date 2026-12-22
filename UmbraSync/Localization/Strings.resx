@@ -10065,7 +10065,7 @@ UmbraSync enforces this limit: a modified plugin could bypass it. Only share wit
     <value>Live data</value>
   </data>
   <data name="CharaDataHub.Library.Save.Online.Help" xml:space="preserve">
-    <value>Keeps the appearance you are wearing on the server, mods included. Only you can access it until you share it.</value>
+    <value>Keeps the appearance you are wearing on the server, mods included. Under a new name, only you can access it until you share it.</value>
   </data>
   <data name="CharaDataHub.Library.Save.Online.Confirm" xml:space="preserve">
     <value>Save online</value>
@@ -10096,6 +10096,18 @@ UmbraSync enforces this limit: a modified plugin could bypass it. Only share wit
   </data>
   <data name="CharaDataHub.Library.Origin.ReceivedLive" xml:space="preserve">
     <value>Live data from {0}</value>
+  </data>
+  <data name="CharaDataHub.Library.Origin.Pending" xml:space="preserve">
+    <value>Waiting for the server</value>
+  </data>
+  <data name="CharaDataHub.Library.Replace.Notice" xml:space="preserve">
+    <value>An online appearance already has this name: it will be replaced.</value>
+  </data>
+  <data name="CharaDataHub.Library.Replace.Recipients" xml:space="preserve">
+    <value>An online appearance already has this name: it will be replaced, and its recipients ({0}) will see the new version.</value>
+  </data>
+  <data name="CharaDataHub.Library.Replace.Confirm" xml:space="preserve">
+    <value>Replace</value>
   </data>
   <data name="CharaDataHub.Library.Origin.Lost" xml:space="preserve">
     <value>This share is no longer available</value>

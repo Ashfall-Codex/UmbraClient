@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.SignalR.Client;
 using System.Runtime.CompilerServices;
 using Microsoft.Extensions.Logging;
 using UmbraSync.API.Dto.McdfShare;
+using UmbraSync.Services.CharaData;
 
 namespace UmbraSync.WebAPI.SignalR;
 
@@ -52,20 +53,7 @@ public sealed partial class ApiController
                 return await _mareHub!.InvokeAsync<bool>(nameof(McdfShareUpload), requestDto, linkedCts.Token).ConfigureAwait(false);
             }
 
-            var header = new McdfShareUploadRequestDto
-            {
-                ShareId = requestDto.ShareId,
-                Description = requestDto.Description,
-                CipherData = [],
-                Nonce = requestDto.Nonce,
-                Salt = requestDto.Salt,
-                Tag = requestDto.Tag,
-                ExpiresAtUtc = requestDto.ExpiresAtUtc,
-                AllowedIndividuals = requestDto.AllowedIndividuals,
-                AllowedSyncshells = requestDto.AllowedSyncshells,
-                Format = requestDto.Format,
-                Envelopes = requestDto.Envelopes
-            };
+            var header = McdfUploadHeader.WithoutContent(requestDto);
             return await _mareHub!.InvokeAsync<bool>("McdfShareUploadStream", header, McdfChunks(requestDto.CipherData, onProgress, linkedCts.Token), linkedCts.Token).ConfigureAwait(false);
         }
         catch (Exception ex)
