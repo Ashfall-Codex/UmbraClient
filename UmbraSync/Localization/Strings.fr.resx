@@ -9875,6 +9875,24 @@ C'est UmbraSync qui applique cette limite : un plugin modifié pourrait la conto
   <data name="CharaDataHub.Library.Transfer.Generate.Done" xml:space="preserve">
     <value>Fichier créé</value>
   </data>
+  <data name="CharaDataHub.Library.Transfer.Apply.Step.Extracting" xml:space="preserve">
+    <value>Lecture des fichiers</value>
+  </data>
+  <data name="CharaDataHub.Library.Transfer.Apply.Step.Reverting" xml:space="preserve">
+    <value>Retrait de l'apparence précédente</value>
+  </data>
+  <data name="CharaDataHub.Library.Transfer.Apply.Step.Mods" xml:space="preserve">
+    <value>Chargement des mods</value>
+  </data>
+  <data name="CharaDataHub.Library.Transfer.Apply.Step.Appearance" xml:space="preserve">
+    <value>Affichage du personnage</value>
+  </data>
+  <data name="CharaDataHub.Library.Transfer.Apply.Step.Body" xml:space="preserve">
+    <value>Réglage du corps</value>
+  </data>
+  <data name="CharaDataHub.Library.Transfer.Apply.Failed" xml:space="preserve">
+    <value>L'apparence n'a pas pu être appliquée. Vérifiez la cible, puis réessayez.</value>
+  </data>
   <data name="CharaDataHub.Library.Transfer.Progress" xml:space="preserve">
     <value>{0} sur {1}</value>
   </data>

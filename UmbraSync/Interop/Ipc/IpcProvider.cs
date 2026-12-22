@@ -317,7 +317,7 @@ public class IpcProvider : IHostedService, IMediatorSubscriber
     {
         _charaDataManager.LoadMcdf(path);
         await (_charaDataManager.LoadedMcdfHeader ?? Task.CompletedTask).ConfigureAwait(false);
-        _charaDataManager.McdfApplyToTarget(target.Name.TextValue);
+        _ = _charaDataManager.McdfApplyToTarget(target.Name.TextValue);
     }
 
     private bool IsExternalUmbraLoaded()

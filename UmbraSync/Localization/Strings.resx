@@ -9962,6 +9962,24 @@ UmbraSync enforces this limit: a modified plugin could bypass it. Only share wit
   <data name="CharaDataHub.Library.Transfer.Generate.Done" xml:space="preserve">
     <value>File created</value>
   </data>
+  <data name="CharaDataHub.Library.Transfer.Apply.Step.Extracting" xml:space="preserve">
+    <value>Reading the files</value>
+  </data>
+  <data name="CharaDataHub.Library.Transfer.Apply.Step.Reverting" xml:space="preserve">
+    <value>Removing the previous appearance</value>
+  </data>
+  <data name="CharaDataHub.Library.Transfer.Apply.Step.Mods" xml:space="preserve">
+    <value>Loading the mods</value>
+  </data>
+  <data name="CharaDataHub.Library.Transfer.Apply.Step.Appearance" xml:space="preserve">
+    <value>Drawing the character</value>
+  </data>
+  <data name="CharaDataHub.Library.Transfer.Apply.Step.Body" xml:space="preserve">
+    <value>Adjusting the body</value>
+  </data>
+  <data name="CharaDataHub.Library.Transfer.Apply.Failed" xml:space="preserve">
+    <value>The appearance could not be applied. Check the target, then try again.</value>
+  </data>
   <data name="CharaDataHub.Library.Transfer.Progress" xml:space="preserve">
     <value>{0} of {1}</value>
   </data>

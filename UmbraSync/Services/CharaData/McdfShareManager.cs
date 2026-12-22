@@ -330,6 +330,30 @@ public sealed partial class McdfShareManager(ILogger<McdfShareManager> logger, A
         LastError = Loc.Get("CharaDataHub.Mcdf.Save.BlockIgnored");
     }
 
+    public Task ApplyFileAsync(string name, string filePath)
+    {
+        return RunTransfer(McdfTransferKind.Apply, name, async () =>
+        {
+            ReportTransfer(McdfTransferStep.Finishing);
+            await Task.Run(() => _charaDataManager.LoadMcdf(filePath)).ConfigureAwait(false);
+            await ApplyLoadedAsync().ConfigureAwait(false);
+        });
+    }
+
+    private async Task ApplyLoadedAsync()
+    {
+        try
+        {
+            if (!await _charaDataManager.McdfApplyToGposeTarget().ConfigureAwait(false))
+                LastError = Loc.Get("CharaDataHub.Library.Transfer.Apply.Failed");
+        }
+        catch (InvalidOperationException ex)
+        {
+            _logger.LogWarning(ex, "MCDF could not be applied");
+            LastError = Loc.Get("CharaDataHub.Library.Transfer.Apply.Failed");
+        }
+    }
+
     public Task ApplyShareAsync(Guid shareId, CancellationToken token)
     {
         return RunTransfer(McdfTransferKind.Apply, DescribeShare(shareId), async () =>
@@ -345,7 +369,7 @@ public sealed partial class McdfShareManager(ILogger<McdfShareManager> logger, A
             var tempPath = await _charaDataManager.LoadMcdfFromBytes(plainBytes, token).ConfigureAwait(false);
             try
             {
-                await _charaDataManager.McdfApplyToGposeTarget().ConfigureAwait(false);
+                await ApplyLoadedAsync().ConfigureAwait(false);
             }
             finally
             {

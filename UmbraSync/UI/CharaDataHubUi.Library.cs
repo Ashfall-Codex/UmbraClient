@@ -175,7 +175,7 @@ public sealed partial class CharaDataHubUi
         DrawLibraryRenamePopup();
         DrawMcdfDownloadPopup();
         DrawMcdfDeleteConfirm();
-        _libraryBanner.DrawOverlay("library-banner");
+        DisableDisabled(() => _libraryBanner.DrawOverlay("library-banner"));
     }
 
     private void DrawLibraryPanel()
@@ -280,6 +280,12 @@ public sealed partial class CharaDataHubUi
             _localMcdfScanTime = DateTime.MinValue;
             _libraryBuiltAt = DateTime.MinValue;
             return visible ? new ActivityBannerContent(icon, Loc.Get(prefix + ".Done"), transfer.Name, 1f, (int)transfer.Step, Completed: true) : null;
+        }
+
+        if (transfer.Kind == McdfTransferKind.Apply && _charaDataManager.ApplyStep is var applyStep and not AppearanceApplyStep.None)
+        {
+            return new ActivityBannerContent(icon, Loc.Get(prefix, transfer.Name), Loc.Get(prefix + ".Step." + applyStep),
+                (int)applyStep / (float)AppearanceApplyStep.Body, (int)McdfTransferStep.Finishing);
         }
 
         string detail = transfer.Step switch
@@ -1373,9 +1379,7 @@ public sealed partial class CharaDataHubUi
         {
             if (item.Share != null) return _mcdfShareManager.ApplyShareAsync(item.Share.Id, CancellationToken.None);
             if (item.Meta != null) return _charaDataManager.ApplyCharaDataToGposeTarget(item.Meta);
-            if (item.File == null) return Task.CompletedTask;
-            _charaDataManager.LoadMcdf(item.File.FilePath);
-            return _charaDataManager.McdfApplyToGposeTarget();
+            return item.File == null ? Task.CompletedTask : _mcdfShareManager.ApplyFileAsync(item.DisplayName, item.File.FilePath);
         });
     }
 
