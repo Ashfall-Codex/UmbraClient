@@ -1,4 +1,3 @@
-using Dalamud.Plugin;
 using Microsoft.Extensions.Logging;
 using Stagehand.Api;
 using System.Collections.Concurrent;
@@ -21,7 +20,6 @@ public sealed class DecorCatalogManager : IDisposable
     public const int MaxDescriptionLength = 1024;
     public const int MaxReasonLength = 500;
     private const int MaxContentBytes = 16 * 1024 * 1024;
-    private const string PreviewFolderName = "decor-previews";
 
     private readonly ILogger<DecorCatalogManager> _logger;
     private readonly ApiController _apiController;
@@ -38,7 +36,7 @@ public sealed class DecorCatalogManager : IDisposable
     private bool _disposed;
 
     public DecorCatalogManager(ILogger<DecorCatalogManager> logger, ApiController apiController, StageShareManager stageShareManager,
-        DalamudUtilService dalamudUtil, IDalamudPluginInterface pluginInterface, UmbraConfigService configService, MareMediator mediator)
+        DalamudUtilService dalamudUtil, CacheFolders cacheFolders, UmbraConfigService configService, MareMediator mediator)
     {
         _logger = logger;
         _apiController = apiController;
@@ -46,7 +44,7 @@ public sealed class DecorCatalogManager : IDisposable
         _dalamudUtil = dalamudUtil;
         _configService = configService;
         _mediator = mediator;
-        _previewStore = new ProfileImageStore(logger, Path.Combine(pluginInterface.ConfigDirectory.FullName, PreviewFolderName));
+        _previewStore = new ProfileImageStore(logger, cacheFolders.Previews);
     }
 
     public IReadOnlyList<DecorCatalogEntryDto> Entries => _entries;

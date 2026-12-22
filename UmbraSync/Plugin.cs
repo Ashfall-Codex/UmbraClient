@@ -217,6 +217,12 @@ public sealed class Plugin : IDalamudPlugin
         collection.AddSingleton<SlotService>();
         collection.AddSingleton<HousingMonitorService>();
         collection.AddSingleton<RgpdDataService>();
+        collection.AddSingleton((s) =>
+        {
+            var folders = new CacheFolders(pluginInterface.ConfigDirectory.FullName);
+            LegacyCacheMigration.Run(pluginInterface.ConfigDirectory.FullName, folders, s.GetRequiredService<ILogger<CacheFolders>>());
+            return folders;
+        });
         collection.AddSingleton<PictomancyService>();
 
         collection.AddSingleton((s) => new RpConfigService(pluginInterface.ConfigDirectory.FullName, s.GetRequiredService<DalamudUtilService>()));

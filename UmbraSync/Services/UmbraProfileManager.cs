@@ -17,7 +17,6 @@ public sealed class UmbraProfileManager : MediatorSubscriberBase, IDisposable
 {
     private const string _noDescription = "-- User has no description set --";
     private const string _nsfw = "Profile not displayed - NSFW";
-    private const string ImageDirectoryPrefix = "profile_cache_images_";
     private const string TempSuffix = ".tmp";
     private const int FailedProfileRetryMinMs = 30_000;
     private const int FailedProfileRetryMaxMs = 45_000;
@@ -36,7 +35,7 @@ public sealed class UmbraProfileManager : MediatorSubscriberBase, IDisposable
     private readonly UmbraProfileData _defaultProfileData = new(IsFlagged: false, IsNSFW: false, string.Empty, _noDescription);
     private readonly UmbraProfileData _loadingProfileData = new(IsFlagged: false, IsNSFW: false, string.Empty, "Loading Data from server...");
     private readonly UmbraProfileData _nsfwProfileData = new(IsFlagged: false, IsNSFW: false, string.Empty, _nsfw);
-    private readonly string _configDir;
+    private readonly CacheFolders _folders;
     private readonly ConcurrentDictionary<string, ((UserData User, string? CharName, uint? WorldId) Key, UmbraProfileData Profile)> _persistedProfiles = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, DateTime> _persistedAtUtc = new(StringComparer.Ordinal);
     private static readonly TimeSpan PersistedProfileLifetime = TimeSpan.FromDays(30);
@@ -67,7 +66,7 @@ public sealed class UmbraProfileManager : MediatorSubscriberBase, IDisposable
     public UmbraProfileManager(ILogger<UmbraProfileManager> logger, UmbraConfigService mareConfigService,
         RpConfigService rpConfigService, MareMediator mediator, ApiController apiController,
         PairManager pairManager, DalamudUtilService dalamudUtil, ServerConfigurationManager serverConfigurationManager,
-        ProfileImageTextureCache profileTextures, IDalamudPluginInterface pluginInterface, IModuleRegistry moduleRegistry) : base(logger, mediator)
+        ProfileImageTextureCache profileTextures, CacheFolders cacheFolders, IModuleRegistry moduleRegistry) : base(logger, mediator)
     {
         _modules = moduleRegistry;
         _profileTextures = profileTextures;
@@ -77,7 +76,7 @@ public sealed class UmbraProfileManager : MediatorSubscriberBase, IDisposable
         _pairManager = pairManager;
         _dalamudUtil = dalamudUtil;
         _serverConfigurationManager = serverConfigurationManager;
-        _configDir = pluginInterface.ConfigDirectory.FullName;
+        _folders = cacheFolders;
 
         Mediator.Subscribe<ClearProfileDataMessage>(this, (msg) =>
         {
@@ -161,7 +160,7 @@ public sealed class UmbraProfileManager : MediatorSubscriberBase, IDisposable
     private readonly ConcurrentDictionary<string, GroupProfileDto?> _diskGroupProfiles = new(StringComparer.OrdinalIgnoreCase);
     private readonly ConcurrentDictionary<string, byte> _diskGroupProfileLoads = new(StringComparer.OrdinalIgnoreCase);
 
-    private string GroupProfileCacheDir => Path.Combine(_configDir, "syncshell_profiles");
+    private string GroupProfileCacheDir => _folders.Syncshells;
 
     private string GroupProfileCachePath(string gid)
     {
@@ -967,7 +966,7 @@ public sealed class UmbraProfileManager : MediatorSubscriberBase, IDisposable
             _lastSeenLive.Clear();
             _lastSeenPending.Clear();
             _cacheUid = uid;
-            var store = new ProfileImageStore(Logger, GetImageDirectory(uid));
+            var store = new ProfileImageStore(Logger, _folders.ProfileImagesOf(uid));
             _imageStore = store;
             DeleteExpiredCachesOfOtherAccounts(uid);
             if (!LoadProfileCache(uid, store, generation)) return;
@@ -1009,29 +1008,26 @@ public sealed class UmbraProfileManager : MediatorSubscriberBase, IDisposable
         }
     }
 
-    private string GetCacheFilePath(string uid) =>
-        Path.Combine(_configDir, $"profile_cache_{uid}.json");
-
-    private string GetImageDirectory(string uid) =>
-        Path.Combine(_configDir, $"{ImageDirectoryPrefix}{uid}");
-
     private void DeleteExpiredCachesOfOtherAccounts(string uid)
     {
         try
         {
             var now = DateTime.UtcNow;
-            var ownFiles = new[] { GetCacheFilePath(uid), GetLastSeenFilePath(uid), GetCacheFilePath(uid) + TempSuffix, GetLastSeenFilePath(uid) + TempSuffix };
-            foreach (var file in Directory.EnumerateFiles(_configDir, "profile_cache_*.json*"))
-            {
-                if (ownFiles.Contains(file, StringComparer.OrdinalIgnoreCase)) continue;
-                if (now - File.GetLastWriteTimeUtc(file) > PersistedProfileLifetime) TryDeleteFile(file);
-            }
+            if (!Directory.Exists(_folders.Profiles)) return;
 
-            foreach (var directory in Directory.EnumerateDirectories(_configDir, $"{ImageDirectoryPrefix}*"))
+            foreach (var account in Directory.GetDirectories(_folders.Profiles))
             {
-                var owner = Path.GetFileName(directory)[ImageDirectoryPrefix.Length..];
-                if (string.Equals(owner, uid, StringComparison.OrdinalIgnoreCase) || File.Exists(GetCacheFilePath(owner))) continue;
-                Directory.Delete(directory, recursive: true);
+                var owner = Path.GetFileName(account);
+                if (string.Equals(owner, uid, StringComparison.OrdinalIgnoreCase)) continue;
+
+                foreach (var file in Directory.GetFiles(account))
+                {
+                    if (now - File.GetLastWriteTimeUtc(file) > PersistedProfileLifetime) TryDeleteFile(file);
+                }
+
+                var images = _folders.ProfileImagesOf(owner);
+                if (!File.Exists(_folders.ProfileIndexOf(owner)) && Directory.Exists(images)) Directory.Delete(images, recursive: true);
+                if (!Directory.EnumerateFileSystemEntries(account).Any()) Directory.Delete(account);
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -1138,7 +1134,7 @@ public sealed class UmbraProfileManager : MediatorSubscriberBase, IDisposable
                     entry.CachedAtUtc = _persistedAtUtc.TryGetValue(kvp.Key, out var cachedAt) ? cachedAt : DateTime.UtcNow;
                     return entry;
                 }).ToList();
-                WriteAtomic(GetCacheFilePath(uid), JsonSerializer.Serialize(entries));
+                WriteAtomic(_folders.ProfileIndexOf(uid), JsonSerializer.Serialize(entries));
                 _imageStore?.RetainOnly(ReferencedHashes(entries));
                 Logger.LogDebug("Saved {count} profiles to cache for UID {uid}", entries.Count, uid);
             }
@@ -1155,6 +1151,7 @@ public sealed class UmbraProfileManager : MediatorSubscriberBase, IDisposable
         var temp = path + TempSuffix;
         try
         {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             File.WriteAllText(temp, content);
             File.Move(temp, path, overwrite: true);
         }
@@ -1180,7 +1177,7 @@ public sealed class UmbraProfileManager : MediatorSubscriberBase, IDisposable
 
     private bool LoadProfileCache(string uid, ProfileImageStore store, int generation)
     {
-        var path = GetCacheFilePath(uid);
+        var path = _folders.ProfileIndexOf(uid);
         try
         {
             if (!File.Exists(path))
@@ -1269,7 +1266,7 @@ public sealed class UmbraProfileManager : MediatorSubscriberBase, IDisposable
             if (generation != Volatile.Read(ref _cacheGeneration)) return;
             try
             {
-                WriteAtomic(GetCacheFilePath(uid), JsonSerializer.Serialize(entries));
+                WriteAtomic(_folders.ProfileIndexOf(uid), JsonSerializer.Serialize(entries));
                 _cacheDirty = false;
             }
             catch (Exception ex)
@@ -1291,9 +1288,6 @@ public sealed class UmbraProfileManager : MediatorSubscriberBase, IDisposable
     }
 
     private static string LastSeenKey(string uid, string charName, uint worldId) => $"{uid}_{charName}_{worldId}";
-
-    private string GetLastSeenFilePath(string uid) =>
-        Path.Combine(_configDir, $"profile_cache_lastseen_{uid}.json");
 
     private void RememberLastSeenLiveData(PairLiveDataSeenMessage msg)
     {
@@ -1350,7 +1344,7 @@ public sealed class UmbraProfileManager : MediatorSubscriberBase, IDisposable
         try
         {
             _lastSeenDirty = false;
-            WriteAtomic(GetLastSeenFilePath(_cacheUid), JsonSerializer.Serialize(_lastSeenLive.Values.ToList()));
+            WriteAtomic(_folders.LastSeenIndexOf(_cacheUid), JsonSerializer.Serialize(_lastSeenLive.Values.ToList()));
         }
         catch (Exception ex)
         {
@@ -1362,7 +1356,7 @@ public sealed class UmbraProfileManager : MediatorSubscriberBase, IDisposable
     private bool LoadLastSeenLiveData()
     {
         if (_cacheUid == null) return false;
-        var path = GetLastSeenFilePath(_cacheUid);
+        var path = _folders.LastSeenIndexOf(_cacheUid);
         try
         {
             if (!File.Exists(path)) return true;
