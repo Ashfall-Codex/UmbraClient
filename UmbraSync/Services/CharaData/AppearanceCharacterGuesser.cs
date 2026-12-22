@@ -10,7 +10,7 @@ public static class AppearanceCharacterGuesser
     {
         "mcdf", "ufc", "new", "old", "the", "my", "test", "copy", "version", "outfit", "final",
         "nouveau", "nouvel", "nouvelle", "ancien", "ancienne", "le", "la", "les", "un", "une", "mon", "ma", "mes", "de", "du", "des",
-        "copie", "tenue", "apparence",
+        "copie", "tenue", "apparence", "chiffré", "chiffrée", "crypté", "cryptée", "encrypted", "sauvegarde", "backup",
     };
 
     public static IReadOnlyDictionary<string, string> Guess(IEnumerable<string> names, IEnumerable<string> knownCharacters)
