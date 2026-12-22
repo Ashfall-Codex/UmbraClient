@@ -9,6 +9,7 @@ using System.Numerics;
 using System.Text;
 using UmbraSync.API.Dto.McdfShare;
 using UmbraSync.Localization;
+using UmbraSync.Services.CharaData.Models;
 using UmbraSync.UI.Components;
 
 namespace UmbraSync.UI;
@@ -278,6 +279,14 @@ public sealed partial class CharaDataHubUi
         UiSharedService.EndSectionCard();
     }
 
+    private static string DescribeMcdfFormat(UfcBlock? ufc)
+    {
+        if (ufc is not { IsValid: true } || ufc.KnownQuality == UfcQuality.Original) return Loc.Get("CharaDataHub.Ufc.Import.FormatMcdf");
+        return ufc.KnownQuality is { } quality
+            ? Loc.Get("CharaDataHub.Ufc.Import.FormatUfc", Loc.Get("CharaDataHub.Ufc.Quality." + quality))
+            : UfcBlock.FormatName;
+    }
+
     private void DrawMcdfImportContent()
     {
         UiSharedService.ColorTextWrapped(Loc.Get("CharaDataHub.Mcdf.Import.Help"), ImGuiColors.DalamudGrey);
@@ -315,6 +324,9 @@ public sealed partial class CharaDataHubUi
             ImGui.TextColored(ImGuiColors.DalamudGrey, Loc.Get("CharaDataHub.Apply.Description"));
             ImGui.SameLine(labelColumn);
             UiSharedService.TextWrapped(loaded.CharaFileData.Description);
+            ImGui.TextColored(ImGuiColors.DalamudGrey, Loc.Get("CharaDataHub.Ufc.Import.Format"));
+            ImGui.SameLine(labelColumn);
+            UiSharedService.TextWrapped(DescribeMcdfFormat(loaded.CharaFileData.Ufc));
             ImGuiHelpers.ScaledDummy(3f);
 
             var mcdfLocalFolder = _configService.Current.McdfLocalFolder;

@@ -505,7 +505,8 @@ public sealed class CharaDataManager : DisposableMediatorSubscriberBase
                     .ConfigureAwait(false);
                 await ApplyDataAsync(applicationId, tempHandler, isSelf, autoRevert: false, extended,
                     extractedFiles, charaFile.CharaFileData.ManipulationData, charaFile.CharaFileData.GlamourerData,
-                    charaFile.CharaFileData.CustomizePlusData, CancellationToken.None).ConfigureAwait(false);
+                    charaFile.CharaFileData.CustomizePlusData, CancellationToken.None,
+                    charaFile.CharaFileData.Ufc is { IsValid: true } ufc ? UfcHeels.ReadOffset(ufc.HeelsData) : null).ConfigureAwait(false);
             }
             catch (Exception ex)
             {
@@ -534,11 +535,6 @@ public sealed class CharaDataManager : DisposableMediatorSubscriberBase
                 await McdfApplicationTask.ConfigureAwait(false);
             }
         }
-    }
-
-    public void SaveMareCharaFile(string description, string filePath)
-    {
-        UiBlockingComputation = Task.Run(async () => await _fileHandler.SaveCharaFileAsync(description, filePath).ConfigureAwait(false));
     }
 
     public void SetAppearanceData(string dtoId)
@@ -819,7 +815,8 @@ public sealed class CharaDataManager : DisposableMediatorSubscriberBase
     }
 
     private async Task ApplyDataAsync(Guid applicationId, GameObjectHandler tempHandler, bool isSelf, bool autoRevert,
-        CharaDataMetaInfoExtendedDto metaInfo, Dictionary<string, string> modPaths, string? manipData, string? glamourerData, string? customizeData, CancellationToken token)
+        CharaDataMetaInfoExtendedDto metaInfo, Dictionary<string, string> modPaths, string? manipData, string? glamourerData, string? customizeData, CancellationToken token,
+        float? heelsOffset = null)
     {
         Guid? cPlusId = null;
         Guid penumbraCollection;
@@ -861,6 +858,13 @@ public sealed class CharaDataManager : DisposableMediatorSubscriberBase
                 cPlusId = await _ipcManager.CustomizePlus.SetBodyScaleAsync(tempHandler.Address, Convert.ToBase64String(Encoding.UTF8.GetBytes("{}"))).ConfigureAwait(false);
             }
 
+            float? originalHeight = null;
+            if (heelsOffset is { } offset)
+            {
+                originalHeight = await _dalamudUtilService.RunOnFrameworkThread(() => _dalamudUtilService.SetGposeActorHeight(tempHandler.Address, offset)).ConfigureAwait(false);
+                Logger.LogInformation("[{appId}] Heels offset {offset}: {result}", applicationId, offset, originalHeight != null ? "applied" : "no GPose actor");
+            }
+
             if (autoRevert)
             {
                 Logger.LogTrace("[{appId}] Starting wait for auto revert", applicationId);
@@ -877,7 +881,7 @@ public sealed class CharaDataManager : DisposableMediatorSubscriberBase
             {
                 Logger.LogTrace("[{appId}] Adding {name} to handled objects", applicationId, tempHandler.Name);
 
-                _characterHandler.AddHandledChara(new HandledCharaDataEntry(tempHandler.Name, isSelf, cPlusId, metaInfo));
+                _characterHandler.AddHandledChara(new HandledCharaDataEntry(tempHandler.Name, isSelf, cPlusId, metaInfo) { OriginalHeight = originalHeight });
             }
         }
         finally

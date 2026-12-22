@@ -1,5 +1,6 @@
 ﻿using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using UmbraSync.API.Data;
 using UmbraSync.API.Data.Enum;
 using UmbraSync.FileCache;
@@ -14,6 +15,9 @@ public record MareCharaFileData
     public string ManipulationData { get; set; } = string.Empty;
     public List<FileData> Files { get; set; } = [];
     public List<FileSwap> FileSwaps { get; set; } = [];
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public UfcBlock? Ufc { get; set; }
 
     public MareCharaFileData() { }
     public MareCharaFileData(FileCacheManager manager, string description, CharacterData dto)

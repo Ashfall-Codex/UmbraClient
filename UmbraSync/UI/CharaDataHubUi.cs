@@ -56,6 +56,7 @@ public sealed partial class CharaDataHubUi : WindowMediatorSubscriberBase
     private bool _disableUI = false;
     private CancellationTokenSource? _disposalCts = new();
     private string _exportDescription = string.Empty;
+    private UfcQuality _exportQuality = UfcQuality.Standard;
     private bool _filterPoseOnly = false;
     private bool _filterWorldOnly = false;
     private string _gposeTarget = string.Empty;

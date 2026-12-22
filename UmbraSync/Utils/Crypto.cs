@@ -59,6 +59,20 @@ public static class Crypto
         return string.Equals(Convert.ToHexString(hash), Blake3SelfTestHash, StringComparison.Ordinal);
     }
 
+    public static FileHashes GetHashes(ReadOnlySpan<byte> data)
+    {
+        Span<byte> blake3Hash = stackalloc byte[32];
+        Hasher.Hash(data, blake3Hash);
+        return new FileHashes(Convert.ToHexString(SHA1.HashData(data)), Convert.ToHexString(blake3Hash));
+    }
+
+    public static string GetBlake3Hash(ReadOnlySpan<byte> data)
+    {
+        Span<byte> blake3Hash = stackalloc byte[32];
+        Hasher.Hash(data, blake3Hash);
+        return Convert.ToHexString(blake3Hash);
+    }
+
     public static string GetHash256(this string stringToHash)
     {
         return GetOrComputeHashSHA256(stringToHash);

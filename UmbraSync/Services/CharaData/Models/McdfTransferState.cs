@@ -5,6 +5,7 @@ public enum McdfTransferKind
     Upload,
     Download,
     Apply,
+    Generate,
 }
 
 public enum McdfTransferStep
@@ -17,5 +18,5 @@ public enum McdfTransferStep
 
 public sealed record McdfTransferState(McdfTransferKind Kind, McdfTransferStep Step, string Name, long Transferred = 0, long Total = 0)
 {
-    public float? Fraction => Step == McdfTransferStep.Transferring && Total > 0 ? Math.Clamp(Transferred / (float)Total, 0f, 1f) : null;
+    public float? Fraction => Step is McdfTransferStep.Preparing or McdfTransferStep.Transferring && Total > 0 ? Math.Clamp(Transferred / (float)Total, 0f, 1f) : null;
 }

@@ -8794,7 +8794,7 @@ Moderators can kick, ban and pin members and clean up the Syncshell.</value>
 WARNING: this cannot be undone.</value>
   </data>
   <data name="CharaDataHub.Mcdf.Export.Help" xml:space="preserve">
-    <value>Packs your character into an MCDF file that you can send to other people yourself. MCDF files are imported during GPose. Unofficial exporters may be able to extract the data it contains.</value>
+    <value>This file is imported in GPose. Unofficial exporters may be able to extract the data it contains.</value>
   </data>
   <data name="CharaDataHub.Mcdf.Export.Consent" xml:space="preserve">
     <value>I understand that by exporting my character data to a file and sending it to other people, I irrevocably give away my character's current appearance. The people I share my data with can share it further without any limitation.</value>
@@ -9915,6 +9915,53 @@ UmbraSync enforces this limit: a modified plugin could bypass it. Only share wit
   <data name="CharaDataHub.Library.Transfer.Apply.Done" xml:space="preserve">
     <value>Appearance applied</value>
   </data>
+  <data name="CharaDataHub.Ufc.Quality.Label" xml:space="preserve">
+    <value>Quality</value>
+  </data>
+  <data name="CharaDataHub.Ufc.Quality.Standard" xml:space="preserve">
+    <value>Standard</value>
+  </data>
+  <data name="CharaDataHub.Ufc.Quality.Light" xml:space="preserve">
+    <value>Light</value>
+  </data>
+  <data name="CharaDataHub.Ufc.Quality.Original" xml:space="preserve">
+    <value>Original</value>
+  </data>
+  <data name="CharaDataHub.Ufc.Quality.Help" xml:space="preserve">
+    <value>• Standard: lighter textures, same resolution.
+• Light: large textures are also halved. Best for sharing.
+• Original: nothing changes, but the file is larger.</value>
+  </data>
+  <data name="CharaDataHub.Ufc.Progress.Textures" xml:space="preserve">
+    <value>Optimizing textures: {0} of {1}</value>
+  </data>
+  <data name="CharaDataHub.Ufc.Failed" xml:space="preserve">
+    <value>The file could not be created. Redraw your character, then try again.</value>
+  </data>
+  <data name="CharaDataHub.Ufc.Import.Format" xml:space="preserve">
+    <value>Type</value>
+  </data>
+  <data name="CharaDataHub.Ufc.Import.Unreadable" xml:space="preserve">
+    <value>Unreadable file</value>
+  </data>
+  <data name="CharaDataHub.Ufc.Import.FormatUfc" xml:space="preserve">
+    <value>UFC ({0})</value>
+  </data>
+  <data name="CharaDataHub.Ufc.Import.FormatMcdf" xml:space="preserve">
+    <value>Classic MCDF</value>
+  </data>
+  <data name="CharaDataHub.Library.Transfer.Generate" xml:space="preserve">
+    <value>Creating {0}</value>
+  </data>
+  <data name="CharaDataHub.Library.Transfer.Generate.Preparing" xml:space="preserve">
+    <value>Reading the appearance</value>
+  </data>
+  <data name="CharaDataHub.Library.Transfer.Generate.Finishing" xml:space="preserve">
+    <value>Writing the file</value>
+  </data>
+  <data name="CharaDataHub.Library.Transfer.Generate.Done" xml:space="preserve">
+    <value>File created</value>
+  </data>
   <data name="CharaDataHub.Library.Transfer.Progress" xml:space="preserve">
     <value>{0} of {1}</value>
   </data>
@@ -10006,7 +10053,7 @@ UmbraSync enforces this limit: a modified plugin could bypass it. Only share wit
     <value>Save online</value>
   </data>
   <data name="CharaDataHub.Library.Save.File.Help" xml:space="preserve">
-    <value>Creates an MCDF file of the appearance you are wearing, for you to send yourself.</value>
+    <value>Creates a UFC file of the appearance you are wearing, for you to send yourself. Brio and Ktisis can read it like an MCDF.</value>
   </data>
   <data name="CharaDataHub.Library.Save.File.Confirm" xml:space="preserve">
     <value>Choose file</value>

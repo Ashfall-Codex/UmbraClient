@@ -319,6 +319,21 @@ public class DalamudUtilService : IHostedService, IMediatorSubscriber
             .FirstOrDefault(i => (!onlyGposeCharacters || i.ObjectIndex >= 200) && string.Equals(i.Name.ToString(), name, StringComparison.Ordinal));
     }
 
+    public unsafe float? SetGposeActorHeight(nint address, float height)
+    {
+        EnsureIsOnFramework();
+        var actor = _objectTable.FirstOrDefault(o => o.ObjectIndex >= 200 && o.Address == address);
+        if (!IsInGpose || actor == null) return null;
+
+        var gameObject = (GameObject*)actor.Address;
+        var previous = gameObject->DrawOffset;
+        gameObject->SetDrawOffset(previous.X, height, previous.Z);
+        var applied = gameObject->DrawOffset;
+        if (MathF.Abs(applied.Y - height) > 0.0001f)
+            gameObject->SetDrawOffset(2f * previous.X - applied.X, 2f * height - applied.Y, 2f * previous.Z - applied.Z);
+        return previous.Y;
+    }
+
     public IEnumerable<ICharacter?> GetGposeCharactersFromObjectTable()
     {
         return _objectTable.Where(o => o.ObjectIndex > 200 && o.ObjectKind == Dalamud.Game.ClientState.Objects.Enums.ObjectKind.Pc).Cast<ICharacter>();

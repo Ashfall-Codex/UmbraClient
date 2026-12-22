@@ -8707,7 +8707,7 @@ Les modérateurs peuvent exclure, bannir, épingler les membres et nettoyer la S
 ATTENTION : cette action est irréversible.</value>
   </data>
   <data name="CharaDataHub.Mcdf.Export.Help" xml:space="preserve">
-    <value>Compresse votre personnage dans un fichier MCDF que vous pouvez envoyer vous-même à d'autres personnes. Les fichiers MCDF s'importent pendant le GPose. Des exporteurs non officiels peuvent extraire les données qu'il contient.</value>
+    <value>Ce fichier s'importe en GPose. Des exporteurs non officiels peuvent extraire les données qu'il contient.</value>
   </data>
   <data name="CharaDataHub.Mcdf.Export.Consent" xml:space="preserve">
     <value>Je comprends qu'en exportant les données de mon personnage dans un fichier et en les envoyant à d'autres personnes, je cède irrévocablement l'apparence actuelle de mon personnage. Les personnes avec qui je partage mes données peuvent les partager à leur tour sans aucune limite.</value>
@@ -9828,6 +9828,53 @@ C'est UmbraSync qui applique cette limite : un plugin modifié pourrait la conto
   <data name="CharaDataHub.Library.Transfer.Apply.Done" xml:space="preserve">
     <value>Apparence appliquée</value>
   </data>
+  <data name="CharaDataHub.Ufc.Quality.Label" xml:space="preserve">
+    <value>Qualité</value>
+  </data>
+  <data name="CharaDataHub.Ufc.Quality.Standard" xml:space="preserve">
+    <value>Standard</value>
+  </data>
+  <data name="CharaDataHub.Ufc.Quality.Light" xml:space="preserve">
+    <value>Léger</value>
+  </data>
+  <data name="CharaDataHub.Ufc.Quality.Original" xml:space="preserve">
+    <value>Original</value>
+  </data>
+  <data name="CharaDataHub.Ufc.Quality.Help" xml:space="preserve">
+    <value>• Standard : textures allégées, même définition.
+• Léger : les grandes textures sont en plus réduites de moitié. Idéal pour partager.
+• Original : aucun changement, mais un fichier plus lourd.</value>
+  </data>
+  <data name="CharaDataHub.Ufc.Progress.Textures" xml:space="preserve">
+    <value>Optimisation des textures : {0} sur {1}</value>
+  </data>
+  <data name="CharaDataHub.Ufc.Failed" xml:space="preserve">
+    <value>Le fichier n'a pas pu être créé. Redessinez votre personnage, puis réessayez.</value>
+  </data>
+  <data name="CharaDataHub.Ufc.Import.Format" xml:space="preserve">
+    <value>Type</value>
+  </data>
+  <data name="CharaDataHub.Ufc.Import.Unreadable" xml:space="preserve">
+    <value>Fichier illisible</value>
+  </data>
+  <data name="CharaDataHub.Ufc.Import.FormatUfc" xml:space="preserve">
+    <value>UFC ({0})</value>
+  </data>
+  <data name="CharaDataHub.Ufc.Import.FormatMcdf" xml:space="preserve">
+    <value>MCDF classique</value>
+  </data>
+  <data name="CharaDataHub.Library.Transfer.Generate" xml:space="preserve">
+    <value>Création de {0}</value>
+  </data>
+  <data name="CharaDataHub.Library.Transfer.Generate.Preparing" xml:space="preserve">
+    <value>Lecture de l'apparence</value>
+  </data>
+  <data name="CharaDataHub.Library.Transfer.Generate.Finishing" xml:space="preserve">
+    <value>Écriture du fichier</value>
+  </data>
+  <data name="CharaDataHub.Library.Transfer.Generate.Done" xml:space="preserve">
+    <value>Fichier créé</value>
+  </data>
   <data name="CharaDataHub.Library.Transfer.Progress" xml:space="preserve">
     <value>{0} sur {1}</value>
   </data>
@@ -9919,7 +9966,7 @@ C'est UmbraSync qui applique cette limite : un plugin modifié pourrait la conto
     <value>Enregistrer en ligne</value>
   </data>
   <data name="CharaDataHub.Library.Save.File.Help" xml:space="preserve">
-    <value>Crée un fichier MCDF de l'apparence que vous portez, à transmettre vous-même.</value>
+    <value>Crée un fichier UFC de l'apparence que vous portez, à transmettre vous-même. Brio et Ktisis peuvent le lire comme un MCDF.</value>
   </data>
   <data name="CharaDataHub.Library.Save.File.Confirm" xml:space="preserve">
     <value>Choisir le fichier</value>

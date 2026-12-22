@@ -558,7 +558,7 @@ public sealed partial class CharaDataHubUi
             try
             {
                 var fi = new FileInfo(file);
-                var description = fi.Name.Replace(".mcdf", string.Empty, StringComparison.OrdinalIgnoreCase);
+                var description = UfcFileName.DisplayName(fi.Name);
                 var relativePath = Path.GetRelativePath(folder, fi.DirectoryName ?? folder);
                 var subFolder = string.Equals(relativePath, ".", StringComparison.Ordinal) ? string.Empty : relativePath;
                 results.Add(new LocalMcdfEntry(file, fi.Name, description, fi.Length, fi.LastWriteTime, subFolder));

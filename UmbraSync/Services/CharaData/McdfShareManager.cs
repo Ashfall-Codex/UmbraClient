@@ -151,7 +151,8 @@ public sealed partial class McdfShareManager(ILogger<McdfShareManager> logger, A
         {
             token.ThrowIfCancellationRequested();
 
-            var mcdfBytes = await _fileHandler.CreateCharaFileBytesAsync(description, token).ConfigureAwait(false);
+            var mcdfBytes = await _fileHandler.CreateCharaFileBytesAsync(description, UfcQuality.Standard,
+                state => ReportTransfer(McdfTransferStep.Preparing, state.Done, state.Total), token).ConfigureAwait(false);
             if (mcdfBytes == null || mcdfBytes.Length == 0)
             {
                 LastError = Loc.Get("CharaDataHub.Mcdf.Upload.PrepareFailed");
@@ -161,6 +162,16 @@ public sealed partial class McdfShareManager(ILogger<McdfShareManager> logger, A
             await UploadShareAsync(mcdfBytes,
                 new ShareRequest(description, allowedIndividuals, allowedSyncshells, expiresAtUtc, null),
                 "capture", token).ConfigureAwait(false);
+        });
+    }
+
+    public Task GenerateFileAsync(string description, string filePath, UfcQuality quality, CancellationToken token)
+    {
+        return RunTransfer(McdfTransferKind.Generate, Path.GetFileName(filePath), async () =>
+        {
+            if (!await _fileHandler.SaveCharaFileAsync(description, filePath, quality,
+                state => ReportTransfer(state.Total > 0 ? McdfTransferStep.Preparing : McdfTransferStep.Finishing, state.Done, state.Total), token).ConfigureAwait(false))
+                LastError = Loc.Get("CharaDataHub.Ufc.Failed");
         });
     }
 

@@ -95,6 +95,9 @@ public sealed partial class CharaDataHubUi
     private string _librarySaveName = string.Empty;
     private bool _libraryPendingOpen;
     private bool _libraryScrollTop;
+    private string _libraryFormatKey = string.Empty;
+    private Task<UfcBlock?>? _libraryFormatTask;
+    private static readonly UfcQuality[] UfcQualities = [UfcQuality.Standard, UfcQuality.Light, UfcQuality.Original];
     private Task<bool>? _libraryFetchTask;
     private bool _libraryFetchFailed;
     private readonly ActivityBanner _libraryBanner = new();
@@ -267,6 +270,7 @@ public sealed partial class CharaDataHubUi
         {
             McdfTransferKind.Upload => (FontAwesomeIcon.CloudUploadAlt, "Upload"),
             McdfTransferKind.Download => (FontAwesomeIcon.CloudDownloadAlt, "Download"),
+            McdfTransferKind.Generate => (FontAwesomeIcon.File, "Generate"),
             _ => (FontAwesomeIcon.User, "Apply"),
         };
         string prefix = "CharaDataHub.Library.Transfer." + name;
@@ -284,6 +288,7 @@ public sealed partial class CharaDataHubUi
                 Loc.Get("CharaDataHub.Library.Transfer.Progress", FormatFileSize(transfer.Transferred), FormatFileSize(transfer.Total)),
             McdfTransferStep.Transferring => FormatFileSize(transfer.Total),
             McdfTransferStep.Finishing => Loc.Get(prefix + ".Finishing"),
+            McdfTransferStep.Preparing when transfer.Total > 0 => Loc.Get("CharaDataHub.Ufc.Progress.Textures", transfer.Transferred, transfer.Total),
             _ => Loc.Get(prefix + ".Preparing"),
         };
         return new ActivityBannerContent(icon, Loc.Get(prefix, transfer.Name), detail, transfer.Fraction, (int)transfer.Step);
@@ -740,11 +745,20 @@ public sealed partial class CharaDataHubUi
             ImGui.InputTextWithHint("##exportDescription", Loc.Get("CharaDataHub.Mcdf.Export.DescriptionHint"), ref _exportDescription, 255);
         }
 
-        if (!DrawLibraryFormFooter(Loc.Get("CharaDataHub.Library.Save.File.Confirm"), FontAwesomeIcon.Save, _readExport))
+        ImGuiHelpers.ScaledDummy(2f);
+        ImGui.AlignTextToFramePadding();
+        ImGui.TextUnformatted(Loc.Get("CharaDataHub.Ufc.Quality.Label"));
+        ImGui.SameLine();
+        ImGui.SetNextItemWidth(160f * ImGuiHelpers.GlobalScale);
+        _uiSharedService.DrawCombo("##ufcQuality", UfcQualities, q => Loc.Get("CharaDataHub.Ufc.Quality." + q), q => _exportQuality = q, _exportQuality);
+        _uiSharedService.DrawHelpText(Loc.Get("CharaDataHub.Ufc.Quality.Help"));
+
+        if (!DrawLibraryFormFooter(Loc.Get("CharaDataHub.Library.Save.File.Confirm"), FontAwesomeIcon.Save, _readExport && !_mcdfShareManager.IsBusy))
             return;
 
         var description = _exportDescription;
-        var defaultFileName = SanitizeFileName(description, "export") + ".mcdf";
+        var quality = _exportQuality;
+        var defaultFileName = UfcFileName.For(SanitizeFileName(description, "export"), quality);
         _uiSharedService.FileDialogManager.SaveFileDialog(Loc.Get("CharaDataHub.Mcdf.Export.DialogTitle"), ".mcdf", defaultFileName, ".mcdf", (success, path) =>
         {
             if (!success) return;
@@ -752,7 +766,7 @@ public sealed partial class CharaDataHubUi
             _configService.Current.LastSavedCharaDataLocation = Path.GetDirectoryName(path) ?? string.Empty;
             _configService.Save();
 
-            _charaDataManager.SaveMareCharaFile(description, path);
+            _ = RunLibraryTask(() => _mcdfShareManager.GenerateFileAsync(description, path, quality, CancellationToken.None));
             _exportDescription = string.Empty;
             _libraryPanel = LibraryPanel.None;
         }, GetMcdfDialogFolder());
@@ -1685,6 +1699,7 @@ public sealed partial class CharaDataHubUi
         }
         else if (item.File is { } file)
         {
+            DrawLibraryFact("CharaDataHub.Ufc.Import.Format", DescribeLibraryFormat(file));
             DrawLibraryFact("CharaDataHub.Library.Fact.Folder", string.IsNullOrEmpty(file.SubFolder) ? Loc.Get("CharaDataHub.Library.RootFolder") : file.SubFolder);
             DrawLibraryFact("CharaDataHub.Library.Fact.Modified", file.LastModified.ToString("g", CultureInfo.CurrentCulture));
         }
@@ -1706,6 +1721,21 @@ public sealed partial class CharaDataHubUi
         {
             DrawLibraryFact("CharaDataHub.Library.Fact.LastUse", favorite.LastDownloaded.ToLocalTime().ToString("g", CultureInfo.CurrentCulture));
         }
+    }
+
+    private string DescribeLibraryFormat(LocalMcdfEntry file)
+    {
+        var key = string.Create(CultureInfo.InvariantCulture, $"{file.FilePath}|{file.LastModified.Ticks}|{file.FileSize}");
+        if (!string.Equals(key, _libraryFormatKey, StringComparison.Ordinal))
+        {
+            _libraryFormatKey = key;
+            _libraryFormatTask = CharaDataFileHandler.ReadUfcBlockAsync(file.FilePath);
+            _ = _libraryFormatTask.ContinueWith(task => _logger.LogDebug(task.Exception, "Lecture du type de fichier impossible"),
+                CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+        }
+
+        if (_libraryFormatTask is not { IsCompleted: true } task) return "–";
+        return task.IsCompletedSuccessfully ? DescribeMcdfFormat(task.Result) : Loc.Get("CharaDataHub.Ufc.Import.Unreadable");
     }
 
     private string FormatLibraryShareAccess(McdfShareEntryDto share)

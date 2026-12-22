@@ -103,6 +103,9 @@ public sealed class IpcCallerPenumbra : DisposableMediatorSubscriberBase, IIpcCa
     
     public Task ConvertTextureFiles(ILogger logger, Dictionary<string, string[]> textures, IProgress<(string, int)> progress, CancellationToken token)
         => _textures.ConvertTextureFiles(logger, textures, progress, token);
+
+    public Task<bool> ConvertTextureToBc7Async(ILogger logger, string inputPath, string outputPath)
+        => _textures.ConvertToBc7Async(logger, inputPath, outputPath);
     
     public Task<bool> ApplyTemporaryStateAsync(ILogger logger, Guid applicationId, Guid collId,
         Dictionary<string, string>? modPaths, string? manipulationData)
