@@ -2612,23 +2612,11 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
   <data name="CharaDataHub.Mcdf.Local.NoFolder" xml:space="preserve">
     <value>Configure a local folder to list your MCDF files.</value>
   </data>
-  <data name="CharaDataHub.Mcdf.Local.ColName" xml:space="preserve">
-    <value>Name</value>
-  </data>
-  <data name="CharaDataHub.Mcdf.Local.ColSize" xml:space="preserve">
-    <value>Size</value>
-  </data>
-  <data name="CharaDataHub.Mcdf.Local.ColDate" xml:space="preserve">
-    <value>Date</value>
-  </data>
   <data name="CharaDataHub.Mcdf.Local.Upload" xml:space="preserve">
     <value>Upload</value>
   </data>
   <data name="CharaDataHub.Mcdf.Local.UploadTooltip" xml:space="preserve">
     <value>Upload this MCDF to the server</value>
-  </data>
-  <data name="CharaDataHub.Mcdf.Local.Uploading" xml:space="preserve">
-    <value>Uploading MCDF to server, please wait...</value>
   </data>
   <data name="CharaDataHub.Mcdf.OwnShares.Title" xml:space="preserve">
     <value>Server MCDF Files</value>
@@ -2677,15 +2665,6 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
   </data>
   <data name="CharaDataHub.Mcdf.Download.Start" xml:space="preserve">
     <value>Download</value>
-  </data>
-  <data name="CharaDataHub.Mcdf.Download.InProgress" xml:space="preserve">
-    <value>Downloading...</value>
-  </data>
-  <data name="CharaDataHub.Mcdf.Download.Done" xml:space="preserve">
-    <value>Download complete!</value>
-  </data>
-  <data name="CharaDataHub.Mcdf.Download.Failed" xml:space="preserve">
-    <value>Download failed.</value>
   </data>
   <data name="CharaDataHub.Mcdf.Download.Close" xml:space="preserve">
     <value>Close</value>
@@ -4105,9 +4084,6 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
   </data>
   <data name="CharaDataHub.Mcdf.Share.ShareSuccess" xml:space="preserve">
     <value>MCDF shared successfully.</value>
-  </data>
-  <data name="CharaDataHub.Mcdf.Share.SaveSuccess" xml:space="preserve">
-    <value>MCDF saved to server.</value>
   </data>
   <data name="CharaDataHub.Mcdf.Delete.Success" xml:space="preserve">
     <value>MCDF deleted.</value>
@@ -9794,13 +9770,127 @@ When disabled, MCDF files are uploaded as before, and the server is technically 
     <value>No actor in the scene.</value>
   </data>
   <data name="CharaDataHub.Library.Intro" xml:space="preserve">
-    <value>Your appearances: online, on your computer or received.</value>
+    <value>Your appearances and those shared with you, online or on your computer.</value>
   </data>
   <data name="CharaDataHub.Library.View.List" xml:space="preserve">
     <value>Show as list</value>
   </data>
   <data name="CharaDataHub.Library.View.Icons" xml:space="preserve">
     <value>Show as icons</value>
+  </data>
+  <data name="CharaDataHub.Library.Undated" xml:space="preserve">
+    <value>No date</value>
+  </data>
+  <data name="CharaDataHub.Library.Options" xml:space="preserve">
+    <value>Sort and filter</value>
+  </data>
+  <data name="CharaDataHub.Library.Sort.Title" xml:space="preserve">
+    <value>Sort by</value>
+  </data>
+  <data name="CharaDataHub.Library.Sort.Newest" xml:space="preserve">
+    <value>Newest first</value>
+  </data>
+  <data name="CharaDataHub.Library.Sort.Oldest" xml:space="preserve">
+    <value>Oldest first</value>
+  </data>
+  <data name="CharaDataHub.Library.Sort.Name" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="CharaDataHub.Library.Sort.Size" xml:space="preserve">
+    <value>Size</value>
+  </data>
+  <data name="CharaDataHub.Library.Sort.Character" xml:space="preserve">
+    <value>Character</value>
+  </data>
+  <data name="CharaDataHub.Library.Character.None" xml:space="preserve">
+    <value>No character</value>
+  </data>
+  <data name="CharaDataHub.Library.Character.Choose" xml:space="preserve">
+    <value>Choose character</value>
+  </data>
+  <data name="CharaDataHub.Library.Character.Title" xml:space="preserve">
+    <value>Character for this appearance</value>
+  </data>
+  <data name="CharaDataHub.Library.Character.Hint" xml:space="preserve">
+    <value>Character name</value>
+  </data>
+  <data name="CharaDataHub.Library.Character.Confirm" xml:space="preserve">
+    <value>Confirm</value>
+  </data>
+  <data name="CharaDataHub.Library.Character.Reset" xml:space="preserve">
+    <value>Detect from the name</value>
+  </data>
+  <data name="CharaDataHub.Library.Fetch.Title" xml:space="preserve">
+    <value>Refreshing the Library</value>
+  </data>
+  <data name="CharaDataHub.Library.Fetch.Detail" xml:space="preserve">
+    <value>Fetching your appearances and those shared with you</value>
+  </data>
+  <data name="CharaDataHub.Library.Fetch.Done" xml:space="preserve">
+    <value>Library up to date</value>
+  </data>
+  <data name="CharaDataHub.Library.Fetch.Count" xml:space="preserve">
+    <value>Yours: {0} · Received: {1}</value>
+  </data>
+  <data name="CharaDataHub.Library.Fetch.Failed" xml:space="preserve">
+    <value>Could not fetch appearances from the server. Try again in a moment.</value>
+  </data>
+  <data name="CharaDataHub.Library.Transfer.Upload" xml:space="preserve">
+    <value>Uploading {0}</value>
+  </data>
+  <data name="CharaDataHub.Library.Transfer.Upload.Preparing" xml:space="preserve">
+    <value>Preparing the MCDF</value>
+  </data>
+  <data name="CharaDataHub.Library.Transfer.Upload.Finishing" xml:space="preserve">
+    <value>Saving on the server</value>
+  </data>
+  <data name="CharaDataHub.Library.Transfer.Upload.Done" xml:space="preserve">
+    <value>Appearance online</value>
+  </data>
+  <data name="CharaDataHub.Library.Transfer.Download" xml:space="preserve">
+    <value>Downloading {0}</value>
+  </data>
+  <data name="CharaDataHub.Library.Transfer.Download.Preparing" xml:space="preserve">
+    <value>Contacting the server</value>
+  </data>
+  <data name="CharaDataHub.Library.Transfer.Download.Finishing" xml:space="preserve">
+    <value>Decrypting and saving the file</value>
+  </data>
+  <data name="CharaDataHub.Library.Transfer.Download.Done" xml:space="preserve">
+    <value>Download complete</value>
+  </data>
+  <data name="CharaDataHub.Library.Transfer.Apply" xml:space="preserve">
+    <value>Applying {0}</value>
+  </data>
+  <data name="CharaDataHub.Library.Transfer.Apply.Preparing" xml:space="preserve">
+    <value>Contacting the server</value>
+  </data>
+  <data name="CharaDataHub.Library.Transfer.Apply.Finishing" xml:space="preserve">
+    <value>Applying to the target</value>
+  </data>
+  <data name="CharaDataHub.Library.Transfer.Apply.Done" xml:space="preserve">
+    <value>Appearance applied</value>
+  </data>
+  <data name="CharaDataHub.Library.Transfer.Progress" xml:space="preserve">
+    <value>{0} of {1}</value>
+  </data>
+  <data name="CharaDataHub.Library.Rename" xml:space="preserve">
+    <value>Rename for you</value>
+  </data>
+  <data name="CharaDataHub.Library.Rename.Title" xml:space="preserve">
+    <value>Name shown to you</value>
+  </data>
+  <data name="CharaDataHub.Library.Rename.Hint" xml:space="preserve">
+    <value>Displayed name</value>
+  </data>
+  <data name="CharaDataHub.Library.Rename.Help" xml:space="preserve">
+    <value>Only visible to you. The file and the share keep their original name.</value>
+  </data>
+  <data name="CharaDataHub.Library.Rename.Reset" xml:space="preserve">
+    <value>Restore the original name</value>
+  </data>
+  <data name="CharaDataHub.Library.Fact.OriginalName" xml:space="preserve">
+    <value>Original name</value>
   </data>
   <data name="CharaDataHub.Library.Search" xml:space="preserve">
     <value>Search for an appearance</value>

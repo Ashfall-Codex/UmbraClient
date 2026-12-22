@@ -186,6 +186,8 @@ public class RgpdDataService : DisposableMediatorSubscriberBase
                 ["chara_data"] = new Dictionary<string, object?>(StringComparer.Ordinal)
                 {
                     ["favorites"] = _charaDataConfigService.Current.FavoriteCodes,
+                    ["library_characters"] = _charaDataConfigService.Current.LibraryCharacters,
+                    ["library_names"] = _charaDataConfigService.Current.LibraryNames,
                     ["last_saved_location"] = _charaDataConfigService.Current.LastSavedCharaDataLocation,
                     ["mcdf_local_folder"] = _charaDataConfigService.Current.McdfLocalFolder,
                 },
@@ -316,6 +318,8 @@ public class RgpdDataService : DisposableMediatorSubscriberBase
             _shareKeysConfigService.Save();
 
             _charaDataConfigService.Current.FavoriteCodes.Clear();
+            _charaDataConfigService.Current.LibraryCharacters.Clear();
+            _charaDataConfigService.Current.LibraryNames.Clear();
             _charaDataConfigService.Current.LastSavedCharaDataLocation = string.Empty;
             _charaDataConfigService.Save();
 

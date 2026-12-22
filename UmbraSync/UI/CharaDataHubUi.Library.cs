@@ -6,12 +6,12 @@ using Dalamud.Interface.Utility.Raii;
 using Microsoft.Extensions.Logging;
 using System.Globalization;
 using System.Numerics;
-using System.Runtime.InteropServices;
 using UmbraSync.API.Data;
 using UmbraSync.API.Dto.CharaData;
 using UmbraSync.API.Dto.McdfShare;
 using UmbraSync.Localization;
 using UmbraSync.MareConfiguration.Models;
+using UmbraSync.Services.CharaData;
 using UmbraSync.Services.CharaData.Models;
 using UmbraSync.UI.Components;
 
@@ -32,12 +32,15 @@ public sealed partial class CharaDataHubUi
     private const float LibraryListMinHeight = 260f;
     private const float LibraryFooterHintMinWidth = 560f;
     private const float LibraryFactLabelWidth = 118f;
-    private const float LibraryStarSlot = 22f;
-    private const float LibraryKindSlot = 26f;
-    private const float LibraryNameMinWidth = 150f;
+    private const float LibraryRowPadding = 8f;
+    private const float LibraryRowIconSize = 32f;
+    private const float LibraryRowGap = 2f;
     private const float LibraryTileMinWidth = 108f;
     private const string LibraryMenuPopupId = "##libraryRowMenu";
-    private const string LibraryFilterPopupId = "##libraryFilters";
+    private const string LibraryCharacterPopupId = "##libraryCharacter";
+    private const string LibraryRenamePopupId = "##libraryRename";
+    private const int LibraryCharacterRows = 8;
+    private const string LibraryOptionsPopupId = "##libraryOptions";
 
     private static readonly TimeSpan LibraryRebuildInterval = TimeSpan.FromMilliseconds(250);
     private static readonly TimeSpan LibraryFileScanInterval = TimeSpan.FromSeconds(2);
@@ -55,6 +58,11 @@ public sealed partial class CharaDataHubUi
         public CharaDataFullExtendedDto? Live { get; init; }
         public CharaDataMetaInfoExtendedDto? Meta { get; init; }
         public string Owner { get; init; } = string.Empty;
+        public string Subtitle { get; init; } = string.Empty;
+        public string Character { get; init; } = string.Empty;
+        public string? CustomName { get; init; }
+        public string DisplayName => CustomName ?? Name;
+        public string FullName => CustomName == null ? Name : $"{CustomName} ({Name})";
         public bool WaitingForKey => Kind == LibraryKind.ReceivedShare && Share is { CanDecrypt: false } && Share.Format != 0;
         public long Size => Share?.DataSize ?? File?.FileSize ?? 0;
         public bool IsLive => Kind is LibraryKind.OwnLive or LibraryKind.RemoteLive;
@@ -65,19 +73,14 @@ public sealed partial class CharaDataHubUi
 
     private readonly record struct LibraryBadge(FontAwesomeIcon Icon, Vector4 Color, string Tooltip, string? Text = null);
 
-    private readonly record struct LibraryViewKey(int Tab, string Search, bool PoseOnly, bool WorldOnly, LibrarySortColumn Sort, bool Ascending);
+    private readonly record struct LibraryViewKey(int Tab, string Search, bool PoseOnly, bool WorldOnly, LibrarySortColumn Sort, bool Ascending, bool IconView);
 
-    [StructLayout(LayoutKind.Auto)]
-    private readonly record struct LibraryColumns(float SizeX, float SizeWidth, float DateX, float DateWidth, float ApplyX, float MenuX)
-    {
-        public bool ShowSize => SizeWidth > 0f;
-        public bool ShowDate => DateWidth > 0f;
-        public float NameEnd => ShowSize ? SizeX : ShowDate ? DateX : ApplyX;
-    }
+    private sealed record LibrarySection(string Title, bool ShowCount, List<LibraryItem> Items);
 
     private List<LibraryItem> _libraryItems = [];
     private List<LibraryItem> _libraryVisible = [];
     private List<(string Folder, List<LibraryItem> Items)> _libraryFolders = [];
+    private List<LibrarySection> _librarySections = [];
     private LibraryViewKey _libraryViewKey;
     private DateTime _libraryBuiltAt = DateTime.MinValue;
     private DateTime _libraryFetchAfter = DateTime.MinValue;
@@ -90,8 +93,16 @@ public sealed partial class CharaDataHubUi
     private string _librarySaveName = string.Empty;
     private bool _libraryPendingOpen;
     private bool _libraryScrollTop;
-    private float _libraryRowsWidth;
-    private Task? _libraryUploadTask;
+    private Task<bool>? _libraryFetchTask;
+    private bool _libraryFetchFailed;
+    private readonly ActivityBanner _libraryBanner = new();
+    private int _libraryBannerFrame;
+    private LibraryItem? _libraryCharacterItem;
+    private bool _libraryOpenCharacterPopup;
+    private string _libraryCharacterInput = string.Empty;
+    private LibraryItem? _libraryRenameItem;
+    private bool _libraryOpenRenamePopup;
+    private string _libraryRenameInput = string.Empty;
 
     private bool IsLibraryEditorOpen => _hubPage == HubPage.Library && !string.IsNullOrEmpty(SelectedDtoId) && !_isHandlingSelf;
 
@@ -104,15 +115,17 @@ public sealed partial class CharaDataHubUi
         SelectedDtoId = string.Empty;
     }
 
-    private async Task RunLibraryTask(Func<Task> action)
+    private async Task<bool> RunLibraryTask(Func<Task> action)
     {
         try
         {
             await action().ConfigureAwait(false);
+            return true;
         }
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Library action failed");
+            return false;
         }
     }
 
@@ -142,6 +155,7 @@ public sealed partial class CharaDataHubUi
 
         if (!_uiSharedService.IsInGpose) DrawLibraryHeader();
         DrawLibraryStatus();
+        DrawLibraryBanner();
         DrawMcdfPendingAccess();
 
         if (!string.IsNullOrEmpty(_mcdfShareSourceId)) DrawMcdfShareForm();
@@ -151,6 +165,8 @@ public sealed partial class CharaDataHubUi
 
         DrawLibraryBrowser();
 
+        DrawLibraryCharacterPopup();
+        DrawLibraryRenamePopup();
         DrawMcdfDownloadPopup();
         DrawMcdfDeleteConfirm();
     }
@@ -165,15 +181,100 @@ public sealed partial class CharaDataHubUi
     private void FetchLibrary()
     {
         var token = EnsureFreshCts(ref _disposalCts).Token;
-        _ = RunLibraryTask(() => _charaDataManager.GetAllData(token));
-        _ = RunLibraryTask(() => _mcdfShareManager.RefreshAsync(CancellationToken.None));
+        _libraryFetchFailed = false;
+        _libraryFetchTask = FetchLibraryAsync(token);
         _localMcdfScanTime = DateTime.MinValue;
+    }
+
+    private async Task<bool> FetchLibraryAsync(CancellationToken token)
+    {
+        var results = await Task.WhenAll(
+            RunLibraryTask(() => FetchLiveDataAsync(token)),
+            RunLibraryTask(() => _mcdfShareManager.RefreshAsync(CancellationToken.None))).ConfigureAwait(false);
+        return Array.TrueForAll(results, success => success) && string.IsNullOrEmpty(_mcdfShareManager.LastError);
+    }
+
+    private async Task FetchLiveDataAsync(CancellationToken token)
+    {
+        await _charaDataManager.GetAllData(token).ConfigureAwait(false);
+        bool sharedCooldown = _charaDataManager.GetSharedWithYouTimeoutTask is { IsCompleted: false };
+        if (!sharedCooldown && _charaDataManager.GetSharedWithYouTask == null)
+            await _charaDataManager.GetAllSharedData(token).ConfigureAwait(false);
+    }
+
+    private bool IsLibraryFetching
+        => _libraryFetchTask is { IsCompleted: false } || (!_mcdfShareInitialized && _apiController.IsConnected);
+
+    private void DrawLibraryBanner()
+    {
+        int frame = ImGui.GetFrameCount();
+        if (frame - _libraryBannerFrame > 1) _libraryBanner.Hide();
+        _libraryBannerFrame = frame;
+
+        bool visible = _libraryBanner.Opacity > 0f;
+        var fetch = DescribeLibraryFetch(visible);
+        var transfer = DescribeLibraryTransfer(visible);
+        _libraryBanner.Update(transfer ?? fetch, ImGui.GetIO().DeltaTime);
+        if (_libraryBanner.Opacity <= 0f) return;
+        _libraryBanner.DrawInline();
+        ImGuiHelpers.ScaledDummy(4f);
+    }
+
+    private ActivityBannerContent? DescribeLibraryFetch(bool visible)
+    {
+        if (IsLibraryFetching)
+        {
+            return new ActivityBannerContent(FontAwesomeIcon.Sync, Loc.Get("CharaDataHub.Library.Fetch.Title"),
+                Loc.Get("CharaDataHub.Library.Fetch.Detail"), null);
+        }
+        if (_libraryFetchTask is not { IsCompleted: true } finished) return null;
+
+        _libraryFetchTask = null;
+        _libraryFetchFailed = !finished.IsCompletedSuccessfully || !finished.Result;
+        _libraryBuiltAt = DateTime.MinValue;
+        RefreshLibraryView();
+        if (_libraryFetchFailed || !visible) return null;
+
+        int own = _libraryItems.Count(item => item.Kind is LibraryKind.OwnShare or LibraryKind.OwnLive);
+        int received = _libraryItems.Count(item => item.Kind is LibraryKind.ReceivedShare or LibraryKind.RemoteLive);
+        return new ActivityBannerContent(FontAwesomeIcon.Sync, Loc.Get("CharaDataHub.Library.Fetch.Done"),
+            Loc.Get("CharaDataHub.Library.Fetch.Count", own, received), 1f, Completed: true);
+    }
+
+    private ActivityBannerContent? DescribeLibraryTransfer(bool visible)
+    {
+        if (_mcdfShareManager.Transfer is not { } transfer) return null;
+
+        var (icon, name) = transfer.Kind switch
+        {
+            McdfTransferKind.Upload => (FontAwesomeIcon.CloudUploadAlt, "Upload"),
+            McdfTransferKind.Download => (FontAwesomeIcon.CloudDownloadAlt, "Download"),
+            _ => (FontAwesomeIcon.User, "Apply"),
+        };
+        string prefix = "CharaDataHub.Library.Transfer." + name;
+        if (transfer.Step == McdfTransferStep.Completed)
+        {
+            _mcdfShareManager.DismissCompletedTransfer();
+            _localMcdfScanTime = DateTime.MinValue;
+            _libraryBuiltAt = DateTime.MinValue;
+            return visible ? new ActivityBannerContent(icon, Loc.Get(prefix + ".Done"), transfer.Name, 1f, (int)transfer.Step, Completed: true) : null;
+        }
+
+        string detail = transfer.Step switch
+        {
+            McdfTransferStep.Transferring when transfer.Transferred > 0 =>
+                Loc.Get("CharaDataHub.Library.Transfer.Progress", FormatFileSize(transfer.Transferred), FormatFileSize(transfer.Total)),
+            McdfTransferStep.Transferring => FormatFileSize(transfer.Total),
+            McdfTransferStep.Finishing => Loc.Get(prefix + ".Finishing"),
+            _ => Loc.Get(prefix + ".Preparing"),
+        };
+        return new ActivityBannerContent(icon, Loc.Get(prefix, transfer.Name), detail, transfer.Fraction, (int)transfer.Step);
     }
 
     private void RefreshLibraryView()
     {
         var key = new LibraryViewKey(_libraryTab, _librarySearch.Trim(), _filterPoseOnly, _filterWorldOnly,
-            _configService.Current.LibrarySort, _configService.Current.LibrarySortAscending);
+            _configService.Current.LibrarySort, _configService.Current.LibrarySortAscending, _configService.Current.LibraryIconView);
         bool stale = DateTime.UtcNow - _libraryBuiltAt >= LibraryRebuildInterval;
         if (!stale && key == _libraryViewKey) return;
 
@@ -193,14 +294,38 @@ public sealed partial class CharaDataHubUi
         _libraryViewKey = key;
         _libraryVisible = SortLibraryItems(_libraryItems.Where(item => MatchesLibraryView(item, key)), key).ToList();
         _libraryFolders = key.Tab == LibraryTabFiles ? BuildLibraryFolders(key) : [];
+        _librarySections = key.Tab == LibraryTabFiles ? [] : BuildLibrarySections(key);
+    }
+
+    private List<LibrarySection> BuildLibrarySections(LibraryViewKey key)
+    {
+        if (key.Sort == LibrarySortColumn.Character)
+        {
+            return _libraryVisible
+                .GroupBy(item => item.Character, StringComparer.OrdinalIgnoreCase)
+                .Select(group => new LibrarySection(group.Key.Length == 0 ? Loc.Get("CharaDataHub.Library.Character.None") : group.Key, true, group.ToList()))
+                .ToList();
+        }
+        if (key is { Sort: LibrarySortColumn.Date, IconView: false })
+        {
+            return _libraryVisible
+                .GroupBy(item => LibraryMonthOf(item.Date))
+                .Select(group => new LibrarySection(FormatLibraryMonth(group.First().Date), false, group.ToList()))
+                .ToList();
+        }
+        return [new LibrarySection(string.Empty, false, _libraryVisible)];
     }
 
     private static IEnumerable<LibraryItem> SortLibraryItems(IEnumerable<LibraryItem> items, LibraryViewKey key) => key.Sort switch
     {
-        LibrarySortColumn.Name when key.Ascending => items.OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase),
-        LibrarySortColumn.Name => items.OrderByDescending(item => item.Name, StringComparer.CurrentCultureIgnoreCase),
+        LibrarySortColumn.Name when key.Ascending => items.OrderBy(item => item.DisplayName, StringComparer.CurrentCultureIgnoreCase),
+        LibrarySortColumn.Name => items.OrderByDescending(item => item.DisplayName, StringComparer.CurrentCultureIgnoreCase),
         LibrarySortColumn.Size when key.Ascending => items.OrderBy(item => item.Size),
         LibrarySortColumn.Size => items.OrderByDescending(item => item.Size),
+        LibrarySortColumn.Character => items
+            .OrderBy(item => item.Character.Length == 0)
+            .ThenBy(item => item.Character, StringComparer.CurrentCultureIgnoreCase)
+            .ThenByDescending(item => item.Date),
         _ when key.Ascending => items.OrderBy(item => item.Date),
         _ => items.OrderByDescending(item => item.Date),
     };
@@ -218,7 +343,9 @@ public sealed partial class CharaDataHubUi
         if (!inTab) return false;
         if (key.PoseOnly && !(item.Meta?.HasPoses ?? false)) return false;
         if (key.WorldOnly && !(item.Meta?.HasWorldData ?? false)) return false;
-        return key.Search.Length == 0 || item.SearchText.Contains(key.Search, StringComparison.OrdinalIgnoreCase);
+        return key.Search.Length == 0 || item.SearchText.Contains(key.Search, StringComparison.OrdinalIgnoreCase)
+            || item.Character.Contains(key.Search, StringComparison.OrdinalIgnoreCase)
+            || item.DisplayName.Contains(key.Search, StringComparison.OrdinalIgnoreCase);
     }
 
     private List<(string Folder, List<LibraryItem> Items)> BuildLibraryFolders(LibraryViewKey key)
@@ -255,15 +382,17 @@ public sealed partial class CharaDataHubUi
             var name = string.IsNullOrEmpty(entry.Description) ? entry.Id.ToString("D", CultureInfo.InvariantCulture) : entry.Description;
             bool received = kind == LibraryKind.ReceivedShare;
             var owner = received ? FormatLibraryOwner(entry.OwnerUid, entry.OwnerAlias) : string.Empty;
-            items.Add(new LibraryItem(kind, favoriteId, name,
-                JoinLibraryDetails(received ? string.Format(CultureInfo.CurrentCulture, Loc.Get("CharaDataHub.Library.Origin.Received"), owner) : Loc.Get("CharaDataHub.Library.Origin.Online"),
-                    entry.DataSize > 0 ? FormatFileSize(entry.DataSize) : null, FormatLibraryDate(entry.CreatedUtc)),
+            var subtitle = JoinLibraryDetails(
+                received ? string.Format(CultureInfo.CurrentCulture, Loc.Get("CharaDataHub.Library.Origin.Received"), owner) : Loc.Get("CharaDataHub.Library.Origin.Online"),
+                entry.DataSize > 0 ? FormatFileSize(entry.DataSize) : null);
+            items.Add(new LibraryItem(kind, favoriteId, name, JoinLibraryDetails(subtitle, FormatLibraryDate(entry.CreatedUtc)),
                 entry.CreatedUtc, string.Join('\n', name, owner, entry.OwnerUid, entry.OwnerAlias, favorite?.CustomDescription))
             {
                 FavoriteId = favoriteId,
                 IsFavorite = isFavorite,
                 Share = entry,
                 Owner = owner,
+                Subtitle = subtitle,
             });
         }
 
@@ -274,15 +403,16 @@ public sealed partial class CharaDataHubUi
             var uid = fullId.Split(':')[0];
             var owner = FormatLibraryOwner(uid, meta?.Uploader.Alias);
             var name = FirstNonEmpty(meta?.Description, favorite?.CustomDescription, fullId);
+            var subtitle = JoinLibraryDetails(string.Format(CultureInfo.CurrentCulture, Loc.Get("CharaDataHub.Library.Origin.ReceivedLive"), owner), FormatLibraryPoses(meta));
             items.Add(new LibraryItem(LibraryKind.RemoteLive, fullId, name,
-                JoinLibraryDetails(string.Format(CultureInfo.CurrentCulture, Loc.Get("CharaDataHub.Library.Origin.ReceivedLive"), owner),
-                    FormatLibraryPoses(meta), meta == null ? null : FormatLibraryDate(meta.UpdatedDate)),
+                JoinLibraryDetails(subtitle, meta == null ? null : FormatLibraryDate(meta.UpdatedDate)),
                 meta?.UpdatedDate ?? DateTime.MinValue, string.Join('\n', name, owner, fullId, meta?.Uploader.Alias, favorite?.CustomDescription))
             {
                 FavoriteId = fullId,
                 IsFavorite = isFavorite,
                 Meta = meta,
                 Owner = owner,
+                Subtitle = subtitle,
             });
         }
 
@@ -295,26 +425,28 @@ public sealed partial class CharaDataHubUi
             _ = _charaDataManager.TryGetMetaInfo(live.FullId, out var meta);
             bool isFavorite = favorites.TryGetValue(live.FullId, out var favorite);
             var name = FirstNonEmpty(live.Description, favorite?.CustomDescription, live.Id);
-            items.Add(new LibraryItem(LibraryKind.OwnLive, live.FullId, name,
-                JoinLibraryDetails(Loc.Get("CharaDataHub.Library.Origin.Live"), FormatLibraryPoses(meta), FormatLibraryDate(live.UpdatedDate)),
+            var subtitle = JoinLibraryDetails(Loc.Get("CharaDataHub.Library.Origin.Live"), FormatLibraryPoses(meta));
+            items.Add(new LibraryItem(LibraryKind.OwnLive, live.FullId, name, JoinLibraryDetails(subtitle, FormatLibraryDate(live.UpdatedDate)),
                 live.UpdatedDate, string.Join('\n', name, live.FullId, favorite?.CustomDescription))
             {
                 FavoriteId = live.FullId,
                 IsFavorite = isFavorite,
                 Live = live,
                 Meta = meta,
+                Subtitle = subtitle,
             });
         }
 
         foreach (var file in _localMcdfFiles)
         {
             if (string.IsNullOrEmpty(file.FilePath)) continue;
+            var subtitle = JoinLibraryDetails(Loc.Get("CharaDataHub.Library.Origin.File"), FormatFileSize(file.FileSize));
             items.Add(new LibraryItem(LibraryKind.LocalFile, "file:" + file.FilePath, file.Description,
-                JoinLibraryDetails(Loc.Get("CharaDataHub.Library.Origin.File"), FormatFileSize(file.FileSize),
-                    string.IsNullOrEmpty(file.SubFolder) ? FormatLibraryDate(file.LastModified) : file.SubFolder),
+                JoinLibraryDetails(subtitle, string.IsNullOrEmpty(file.SubFolder) ? FormatLibraryDate(file.LastModified) : file.SubFolder),
                 file.LastModified.ToUniversalTime(), string.Join('\n', file.Description, file.SubFolder))
             {
                 File = file,
+                Subtitle = subtitle,
             });
         }
 
@@ -331,16 +463,35 @@ public sealed partial class CharaDataHubUi
             }
             if (!knownIds.Add(id)) continue;
             var name = FirstNonEmpty(favorite.CustomDescription, id["mcdf:".Length..]);
-            items.Add(new LibraryItem(LibraryKind.LostShare, id, name, Loc.Get("CharaDataHub.Library.Origin.Lost"), DateTime.MinValue, name)
+            var lost = Loc.Get("CharaDataHub.Library.Origin.Lost");
+            items.Add(new LibraryItem(LibraryKind.LostShare, id, name, lost, DateTime.MinValue, name)
             {
+                Subtitle = lost,
                 FavoriteId = id,
                 IsFavorite = true,
             });
         }
 
         if (favoritesChanged) _configService.Save();
-        return items.OrderByDescending(item => item.Date).ToList();
+        var customNames = _configService.Current.LibraryNames;
+        var named = items.ConvertAll(item => customNames.TryGetValue(item.Key, out var customName) ? item with { CustomName = customName } : item);
+        return AssignLibraryCharacters(named).OrderByDescending(item => item.Date).ToList();
     }
+
+    private IEnumerable<LibraryItem> AssignLibraryCharacters(List<LibraryItem> items)
+    {
+        var chosen = _configService.Current.LibraryCharacters;
+        var guessed = AppearanceCharacterGuesser.Guess(items.Where(HasLibraryName).Select(item => item.DisplayName), chosen.Values.ToList());
+        return items.Select(item => item with
+        {
+            Character = chosen.TryGetValue(item.Key, out var character) ? character
+                : HasLibraryName(item) ? guessed[item.DisplayName] : string.Empty,
+        });
+    }
+
+    private static bool HasLibraryName(LibraryItem item)
+        => item.CustomName != null || (!string.Equals(item.Name, item.Key, StringComparison.Ordinal) && !Guid.TryParse(item.Name, out _)
+            && !string.Equals(item.Name, item.Live?.Id, StringComparison.Ordinal));
 
     private string FormatLibraryOwner(string uid, string? alias)
     {
@@ -354,6 +505,26 @@ public sealed partial class CharaDataHubUi
             : null;
 
     private static string FormatLibraryDate(DateTime date) => date.ToLocalTime().ToString("dd/MM/yyyy", CultureInfo.CurrentCulture);
+
+    private static string FormatLibraryShortDate(DateTime date)
+    {
+        var local = date.ToLocalTime();
+        return local.ToString(local.Year == DateTime.Now.Year ? "d MMM" : "d MMM yyyy", Loc.CurrentCulture);
+    }
+
+    private static string FormatLibraryMonth(DateTime date)
+    {
+        if (date == DateTime.MinValue) return Loc.Get("CharaDataHub.Library.Undated");
+        var month = date.ToLocalTime().ToString("MMMM yyyy", Loc.CurrentCulture);
+        return char.ToUpper(month[0], Loc.CurrentCulture) + month[1..];
+    }
+
+    private static int LibraryMonthOf(DateTime date)
+    {
+        if (date == DateTime.MinValue) return 0;
+        var local = date.ToLocalTime();
+        return local.Year * 12 + local.Month;
+    }
 
     private static string FirstNonEmpty(params string?[] values) => values.FirstOrDefault(v => !string.IsNullOrWhiteSpace(v)) ?? string.Empty;
 
@@ -394,12 +565,13 @@ public sealed partial class CharaDataHubUi
         }
 
         string? progress = null;
-        if (_libraryUploadTask is { IsCompleted: false }) progress = Loc.Get("CharaDataHub.Mcdf.Local.Uploading");
-        else if (_charaDataManager.DataCreationTask is { IsCompleted: false }) progress = Loc.Get("CharaDataHub.Mcd.Online.Creating");
+        if (_charaDataManager.DataCreationTask is { IsCompleted: false }) progress = Loc.Get("CharaDataHub.Mcd.Online.Creating");
 
         string? error = _mcdfShareManager.LastError;
         if (string.IsNullOrEmpty(error) && _charaDataManager.DataCreationTask is { IsCompletedSuccessfully: true } creation && !creation.Result.Success)
             error = creation.Result.Output;
+
+        if (string.IsNullOrEmpty(error) && _libraryFetchFailed) error = Loc.Get("CharaDataHub.Library.Fetch.Failed");
 
         bool showSuccess = (DateTime.UtcNow - _mcdfSuccessSince).TotalSeconds < 6;
         DrawHubPageStatus(progress, error, showSuccess ? success : null);
@@ -469,7 +641,7 @@ public sealed partial class CharaDataHubUi
         if (!submitted || !canSave) return;
 
         var name = _librarySaveName.Trim();
-        _libraryUploadTask = RunLibraryTask(() => _mcdfShareManager.CreateShareAsync(name, [], [], null, CancellationToken.None));
+        _ = RunLibraryTask(() => _mcdfShareManager.CreateShareAsync(name, [], [], null, CancellationToken.None));
         _librarySaveName = string.Empty;
         _libraryPanel = LibraryPanel.None;
     }
@@ -560,7 +732,6 @@ public sealed partial class CharaDataHubUi
             if (list)
             {
                 DrawLibraryToolbar();
-                if (!_configService.Current.LibraryIconView && _libraryVisible.Count > 0) DrawLibraryListHeader();
                 using var rows = ImRaii.Child("library-rows", Vector2.Zero, false);
                 if (rows) DrawLibraryRows(selected);
             }
@@ -588,7 +759,7 @@ public sealed partial class CharaDataHubUi
 
         bool canAddFolder = _libraryTab == LibraryTabFiles && _localMcdfFolderExists;
         float spacing = ImGui.GetStyle().ItemSpacing.X;
-        float buttons = _uiSharedService.GetIconButtonSize(FontAwesomeIcon.Filter).X + _uiSharedService.GetIconButtonSize(FontAwesomeIcon.Sync).X + spacing * 3f
+        float buttons = _uiSharedService.GetIconButtonSize(FontAwesomeIcon.SlidersH).X + _uiSharedService.GetIconButtonSize(FontAwesomeIcon.Sync).X + spacing * 3f
             + _uiSharedService.GetIconButtonSize(FontAwesomeIcon.List).X + _uiSharedService.GetIconButtonSize(FontAwesomeIcon.ThLarge).X + ImGuiHelpers.GlobalScale;
         if (canAddFolder) buttons += _uiSharedService.GetIconButtonSize(FontAwesomeIcon.FolderPlus).X + spacing;
 
@@ -598,19 +769,10 @@ public sealed partial class CharaDataHubUi
         ImGui.SameLine();
         using (ImRaii.PushColor(ImGuiCol.Text, UiSharedService.AccentColor, _filterPoseOnly || _filterWorldOnly))
         {
-            if (_uiSharedService.IconButton(FontAwesomeIcon.Filter)) ImGui.OpenPopup(LibraryFilterPopupId);
+            if (_uiSharedService.IconButton(FontAwesomeIcon.SlidersH)) ImGui.OpenPopup(LibraryOptionsPopupId);
         }
-        UiSharedService.AttachToolTip(Loc.Get("CharaDataHub.Apply.Filters.Title"));
-        if (ImGui.IsPopupOpen(LibraryFilterPopupId))
-        {
-            using var style = PopupMenu.PushStyle();
-            using var popup = ImRaii.Popup(LibraryFilterPopupId);
-            if (popup)
-            {
-                ToggleSwitch.Draw(Loc.Get("CharaDataHub.Apply.Filters.OnlyPose"), ref _filterPoseOnly);
-                ToggleSwitch.Draw(Loc.Get("CharaDataHub.Apply.Filters.OnlyWorld"), ref _filterWorldOnly);
-            }
-        }
+        UiSharedService.AttachToolTip(Loc.Get("CharaDataHub.Library.Options"));
+        DrawLibraryOptions();
 
         ImGui.SameLine();
         bool cooldown = _charaDataManager.DataGetTimeoutTask is { IsCompleted: false };
@@ -640,18 +802,50 @@ public sealed partial class CharaDataHubUi
         ImGuiHelpers.ScaledDummy(2f);
     }
 
+    private void DrawLibraryOptions()
+    {
+        if (!ImGui.IsPopupOpen(LibraryOptionsPopupId)) return;
+        using var style = PopupMenu.PushStyle();
+        using var popup = ImRaii.Popup(LibraryOptionsPopupId);
+        if (!popup) return;
+
+        UiSharedService.ColorText(Loc.Get("CharaDataHub.Library.Sort.Title"), ImGuiColors.DalamudGrey);
+        DrawLibrarySortRow("CharaDataHub.Library.Sort.Newest", LibrarySortColumn.Date, false);
+        DrawLibrarySortRow("CharaDataHub.Library.Sort.Oldest", LibrarySortColumn.Date, true);
+        DrawLibrarySortRow("CharaDataHub.Library.Sort.Character", LibrarySortColumn.Character, true);
+        DrawLibrarySortRow("CharaDataHub.Library.Sort.Name", LibrarySortColumn.Name, true);
+        DrawLibrarySortRow("CharaDataHub.Library.Sort.Size", LibrarySortColumn.Size, false);
+        PopupMenu.Section(Loc.Get("CharaDataHub.Apply.Filters.Title"));
+        ToggleSwitch.Draw(Loc.Get("CharaDataHub.Apply.Filters.OnlyPose"), ref _filterPoseOnly);
+        ToggleSwitch.Draw(Loc.Get("CharaDataHub.Apply.Filters.OnlyWorld"), ref _filterWorldOnly);
+    }
+
+    private void DrawLibrarySortRow(string labelKey, LibrarySortColumn column, bool ascending)
+    {
+        var config = _configService.Current;
+        bool active = config.LibrarySort == column && config.LibrarySortAscending == ascending;
+        if (!PopupMenu.Row(FontAwesomeIcon.Check, Loc.Get(labelKey), labelKey, active ? null : Vector4.Zero) || active) return;
+        config.LibrarySort = column;
+        config.LibrarySortAscending = ascending;
+        _configService.Save();
+    }
+
     private void DrawLibraryRows(LibraryItem? selected)
     {
         if (_libraryVisible.Count == 0 && _libraryFolders.Count == 0)
         {
-            DrawLibraryEmptyState();
+            if (!IsLibraryFetching) DrawLibraryEmptyState();
             return;
         }
 
-        _libraryRowsWidth = ImGui.GetContentRegionAvail().X;
         if (_libraryTab != LibraryTabFiles)
         {
-            DrawLibraryItems(_libraryVisible, 0f, selected);
+            for (int i = 0; i < _librarySections.Count; i++)
+            {
+                var section = _librarySections[i];
+                if (section.Title.Length > 0) DrawLibrarySectionTitle(section, i == 0);
+                DrawLibraryItems(section.Items, 0f, selected);
+            }
             return;
         }
 
@@ -674,8 +868,12 @@ public sealed partial class CharaDataHubUi
             return;
         }
 
-        var columns = MeasureLibraryColumns(ImGui.GetContentRegionAvail().X);
-        for (int i = 0; i < items.Count; i++) DrawLibraryRow(items[i], columns, indent, i % 2 == 1, ReferenceEquals(items[i], selected));
+        for (int i = 0; i < items.Count; i++)
+        {
+            var next = i + 1 < items.Count ? items[i + 1] : null;
+            bool isSelected = ReferenceEquals(items[i], selected);
+            DrawLibraryRow(items[i], indent, next != null && !isSelected && !ReferenceEquals(next, selected), isSelected);
+        }
     }
 
     private void DrawLibraryEmptyState()
@@ -725,185 +923,143 @@ public sealed partial class CharaDataHubUi
         UiSharedService.AttachToolTip(Loc.Get(tooltipKey));
     }
 
-    private static float MeasureLibraryColumn(string labelKey, string sample)
+    private static void DrawLibrarySectionTitle(LibrarySection section, bool first)
     {
-        float header = ImGui.CalcTextSize(Loc.Get(labelKey)).X + 4f * ImGuiHelpers.GlobalScale + UiSharedService.GetIconSize(FontAwesomeIcon.ChevronDown).X;
-        return MathF.Max(header, ImGui.CalcTextSize(sample).X);
-    }
-
-    private LibraryColumns MeasureLibraryColumns(float width)
-    {
-        float scale = ImGuiHelpers.GlobalScale;
-        float gap = 14f * scale;
-        float menuX = width - 6f * scale - _uiSharedService.GetIconButtonSize(FontAwesomeIcon.EllipsisH).X;
-        float applyX = menuX;
-        if (_uiSharedService.IsInGpose) applyX -= CapsuleButton.MeasureWidth(Loc.Get("CharaDataHub.Library.Apply")) + 8f * scale;
-
-        float nameEnd = (8f + LibraryStarSlot + LibraryKindSlot + LibraryNameMinWidth) * scale;
-        float dateWidth = MeasureLibraryColumn("CharaDataHub.Mcdf.Local.ColDate", "00/00/0000");
-        float dateX = applyX - gap - dateWidth;
-        if (dateX < nameEnd) return new LibraryColumns(0f, 0f, 0f, 0f, applyX, menuX);
-
-        float sizeWidth = MeasureLibraryColumn("CharaDataHub.Mcdf.Local.ColSize", "0000.0 Mo");
-        float sizeX = dateX - gap - sizeWidth;
-        return sizeX < nameEnd
-            ? new LibraryColumns(0f, 0f, dateX, dateWidth, applyX, menuX)
-            : new LibraryColumns(sizeX, sizeWidth, dateX, dateWidth, applyX, menuX);
-    }
-
-    private void DrawLibraryListHeader()
-    {
-        float scale = ImGuiHelpers.GlobalScale;
-        float width = _libraryRowsWidth > 0f ? MathF.Min(_libraryRowsWidth, ImGui.GetContentRegionAvail().X) : ImGui.GetContentRegionAvail().X;
-        float height = ImGui.GetFrameHeight();
-        var columns = MeasureLibraryColumns(width);
-        var start = ImGui.GetCursorPos();
-        var screen = ImGui.GetCursorScreenPos();
-
-        using var id = ImRaii.PushId("libraryColumns");
-        float nameX = (8f + LibraryStarSlot + LibraryKindSlot) * scale;
-        DrawLibraryColumnHeader("CharaDataHub.Mcdf.Local.ColName", LibrarySortColumn.Name, start, nameX, columns.NameEnd - nameX - 8f * scale, false);
-        if (columns.ShowSize) DrawLibraryColumnHeader("CharaDataHub.Mcdf.Local.ColSize", LibrarySortColumn.Size, start, columns.SizeX, columns.SizeWidth, true);
-        if (columns.ShowDate) DrawLibraryColumnHeader("CharaDataHub.Mcdf.Local.ColDate", LibrarySortColumn.Date, start, columns.DateX, columns.DateWidth, false);
-
-        ImGui.GetWindowDrawList().AddLine(screen + new Vector2(0f, height), screen + new Vector2(width, height), ImGui.GetColorU32(UiSharedService.ThemeSeparator), scale);
-        ImGui.SetCursorPos(start);
-        ImGui.Dummy(new Vector2(width, height));
-    }
-
-    private void DrawLibraryColumnHeader(string labelKey, LibrarySortColumn column, Vector2 start, float x, float width, bool alignRight)
-    {
-        var config = _configService.Current;
-        bool active = config.LibrarySort == column;
-        string label = Loc.Get(labelKey);
-        float height = ImGui.GetFrameHeight();
-        float iconGap = 4f * ImGuiHelpers.GlobalScale;
-
-        ImGui.SetCursorPos(start + new Vector2(x, 0f));
-        var min = ImGui.GetCursorScreenPos();
-        if (ImGui.InvisibleButton(labelKey, new Vector2(MathF.Max(1f, width), height)))
+        ImGuiHelpers.ScaledDummy(first ? 2f : 10f);
+        ImGui.SetCursorPosX(ImGui.GetCursorPosX() + LibraryRowPadding * ImGuiHelpers.GlobalScale);
+        UiSharedService.ColorText(section.Title, UiSharedService.ThemeNavText);
+        if (section.ShowCount)
         {
-            config.LibrarySortAscending = active ? !config.LibrarySortAscending : column == LibrarySortColumn.Name;
-            config.LibrarySort = column;
-            _configService.Save();
+            ImGui.SameLine();
+            UiSharedService.ColorText(section.Items.Count.ToString(CultureInfo.CurrentCulture), ImGuiColors.DalamudGrey);
         }
-
-        uint color = ImGui.GetColorU32(active || ImGui.IsItemHovered() ? ImGuiColors.DalamudWhite : ImGuiColors.DalamudGrey);
-        var icon = config.LibrarySortAscending ? FontAwesomeIcon.ChevronUp : FontAwesomeIcon.ChevronDown;
-        var labelSize = ImGui.CalcTextSize(label);
-        var iconSize = UiSharedService.GetIconSize(icon);
-        float textX = min.X;
-        if (alignRight) textX += width - labelSize.X - (active ? iconGap + iconSize.X : 0f);
-        var drawList = ImGui.GetWindowDrawList();
-        drawList.AddText(new Vector2(textX, min.Y + (height - labelSize.Y) / 2f), color, label);
-        if (!active) return;
-        using (_uiSharedService.IconFont.Push())
-        {
-            drawList.AddText(new Vector2(textX + labelSize.X + iconGap, min.Y + (height - iconSize.Y) / 2f), color, icon.ToIconString());
-        }
+        ImGuiHelpers.ScaledDummy(1f);
     }
 
-    private void DrawLibraryRow(LibraryItem item, LibraryColumns columns, float indent, bool striped, bool selected)
+    private void DrawLibraryRow(LibraryItem item, float indent, bool divided, bool selected)
     {
         float scale = ImGuiHelpers.GlobalScale;
-        float spacing = 8f * scale;
-        float frameHeight = ImGui.GetFrameHeight();
-        float rowHeight = frameHeight + 4f * scale;
+        float pad = LibraryRowPadding * scale;
+        float lineHeight = ImGui.GetTextLineHeight();
+        float smallSize = ImGui.GetFontSize() * UiSharedService.ContentFontScale;
+        float textBlock = lineHeight + 2f * scale + smallSize;
+        float rowHeight = MathF.Round(MathF.Max(LibraryRowIconSize * scale, textBlock) + pad * 2f);
+        float rowEnd = rowHeight + LibraryRowGap * scale;
         float width = ImGui.GetContentRegionAvail().X;
         var start = ImGui.GetCursorPos();
-        var screenMin = ImGui.GetCursorScreenPos();
-        var screenMax = screenMin + new Vector2(width, rowHeight);
+        var min = ImGui.GetCursorScreenPos() + new Vector2(indent, 0f);
+        var max = new Vector2(min.X - indent + width, min.Y + rowHeight);
 
-        if (!ImGui.IsRectVisible(screenMin, screenMax))
+        if (!ImGui.IsRectVisible(min, max))
         {
             ImGui.Dummy(new Vector2(width, rowHeight));
-            ImGui.SetCursorPosY(start.Y + rowHeight);
+            ImGui.SetCursorPosY(start.Y + rowEnd);
             return;
         }
 
         using var rowId = ImRaii.PushId(item.Key);
-        bool hovered = !_disableUI && ImGui.IsWindowHovered() && ImGui.IsMouseHoveringRect(screenMin, screenMax);
-        Vector4? background = striped ? UiSharedService.ThemeHeaderBg : null;
-        if (selected) background = UiSharedService.ThemeSelectedBg;
-        else if (hovered) background = UiSharedService.ThemeFrameBgHovered with { W = 0.45f };
-        if (background is { } fill) ImGui.GetWindowDrawList().AddRectFilled(screenMin, screenMax, ImGui.GetColorU32(fill), UiSharedService.RadiusControl * scale);
+        var drawList = ImGui.GetWindowDrawList();
+        bool hovered = !_disableUI && ImGui.IsWindowHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem) && ImGui.IsMouseHoveringRect(min, max);
+        bool active = hovered || selected || ImGui.IsPopupOpen(LibraryMenuPopupId);
+        if (selected) drawList.AddRectFilled(min, max, ImGui.GetColorU32(UiSharedService.ThemeSelectedBg), UiSharedService.RadiusCard * scale);
+        else if (hovered) drawList.AddRectFilled(min, max, ImGui.GetColorU32(UiSharedService.ThemeFrameBgHovered with { W = 0.45f }), UiSharedService.RadiusCard * scale);
 
-        float buttonY = start.Y + (rowHeight - frameHeight) / 2f;
-        float textY = start.Y + (rowHeight - ImGui.GetTextLineHeight()) / 2f;
-        float x = spacing + indent;
-        bool hasStar = !string.IsNullOrEmpty(item.FavoriteId);
-        if (hasStar)
+        DrawLibraryRowIcon(item, new Vector2(min.X + pad, min.Y + (rowHeight - LibraryRowIconSize * scale) / 2f), selected);
+        float textX = indent + pad + (LibraryRowIconSize + 10f) * scale;
+        float textEnd = DrawLibraryRowTrailing(item, start, width - pad, textX, rowHeight, active, out bool overControl);
+
+        float textWidth = MathF.Max(20f * scale, textEnd - textX);
+        string name = UiSharedService.TruncateToWidth(item.DisplayName, textWidth);
+        string subtitle = UiSharedService.TruncateToWidth(item.Subtitle, textWidth / UiSharedService.ContentFontScale);
+        var textMin = new Vector2(min.X - indent + textX, MathF.Round(min.Y + (rowHeight - textBlock) / 2f));
+        drawList.AddText(textMin, ImGui.GetColorU32(ImGuiCol.Text), name);
+        drawList.AddText(ImGui.GetFont(), smallSize, textMin + new Vector2(0f, lineHeight + 2f * scale), ImGui.GetColorU32(ImGuiColors.DalamudGrey), subtitle);
+        if (divided && !hovered)
         {
-            ImGui.SetCursorPos(new Vector2(start.X + x, textY));
-            DrawFavorite(item.FavoriteId, item.Name);
+            float lineY = max.Y + LibraryRowGap * scale / 2f;
+            drawList.AddLine(new Vector2(textMin.X, lineY), new Vector2(max.X - pad, lineY), ImGui.GetColorU32(UiSharedService.ThemeSeparator), scale);
         }
-        x += LibraryStarSlot * scale;
-        float selectFromX = hasStar ? x : 0f;
-        ImGui.SetCursorPos(new Vector2(start.X + x, textY));
-        _uiSharedService.IconText(GetLibraryIcon(item), GetLibraryIconColor(item));
-        UiSharedService.AttachToolTip(item.Details);
-        x += LibraryKindSlot * scale;
 
-        ImGui.SetCursorPos(new Vector2(start.X + columns.MenuX, buttonY));
-        if (_uiSharedService.IconButton(FontAwesomeIcon.EllipsisH)) ImGui.OpenPopup(LibraryMenuPopupId);
-        UiSharedService.AttachToolTip(Loc.Get("CharaDataHub.Library.More"));
+        HandleLibraryItemClick(item, hovered && !overControl, hovered);
+        DrawLibraryMenu(item);
 
-        if (_uiSharedService.IsInGpose && item.Kind != LibraryKind.LostShare)
+        ImGui.SetCursorPos(start);
+        ImGui.Dummy(new Vector2(width, rowHeight));
+        bool truncated = name.Length != item.DisplayName.Length || subtitle.Length != item.Subtitle.Length;
+        if (truncated && hovered && ImGui.GetMousePos().X < textMin.X + textWidth) UiSharedService.AttachToolTip(item.FullName + "\n" + item.Details);
+        ImGui.SetCursorPosY(start.Y + rowEnd);
+    }
+
+    private void DrawLibraryRowIcon(LibraryItem item, Vector2 min, bool selected)
+    {
+        float size = LibraryRowIconSize * ImGuiHelpers.GlobalScale;
+        var color = GetLibraryIconColor(item);
+        var icon = GetLibraryIcon(item);
+        var iconSize = UiSharedService.GetIconSize(icon);
+        var drawList = ImGui.GetWindowDrawList();
+        drawList.AddRectFilled(min, min + new Vector2(size, size), ImGui.GetColorU32(color with { W = selected ? 0.85f : 0.18f }), UiSharedService.RadiusCard * ImGuiHelpers.GlobalScale);
+        using (_uiSharedService.IconFont.Push())
         {
-            ImGui.SetCursorPos(new Vector2(start.X + columns.ApplyX, buttonY));
+            var position = min + (new Vector2(size, size) - iconSize) / 2f;
+            drawList.AddText(new Vector2(MathF.Round(position.X), MathF.Round(position.Y)), ImGui.GetColorU32(selected ? ImGuiColors.DalamudWhite : color), icon.ToIconString());
+        }
+    }
+
+    private float DrawLibraryRowTrailing(LibraryItem item, Vector2 start, float right, float textX, float rowHeight, bool active, out bool overControl)
+    {
+        float scale = ImGuiHelpers.GlobalScale;
+        float gap = 10f * scale;
+        float buttonY = start.Y + (rowHeight - ImGui.GetFrameHeight()) / 2f;
+        float textY = start.Y + (rowHeight - ImGui.GetTextLineHeight()) / 2f;
+        float nameMin = textX + 80f * scale;
+        overControl = false;
+
+        string date = item.Date > DateTime.MinValue ? FormatLibraryShortDate(item.Date) : string.Empty;
+        float dateWidth = ImGui.CalcTextSize(date).X;
+        float menuWidth = _uiSharedService.GetIconButtonSize(FontAwesomeIcon.EllipsisH).X;
+        if (active)
+        {
+            ImGui.SetCursorPos(new Vector2(start.X + right - menuWidth, buttonY));
+            if (_uiSharedService.IconButton(FontAwesomeIcon.EllipsisH)) ImGui.OpenPopup(LibraryMenuPopupId);
+            UiSharedService.AttachToolTip(Loc.Get("CharaDataHub.Library.More"));
+        }
+        else if (date.Length > 0)
+        {
+            ImGui.SetCursorPos(new Vector2(start.X + right - dateWidth, textY));
+            UiSharedService.ColorText(date, ImGuiColors.DalamudGrey);
+        }
+        float x = right - MathF.Max(dateWidth, menuWidth) - gap;
+
+        if (active && _uiSharedService.IsInGpose && item.Kind != LibraryKind.LostShare)
+        {
+            float applyWidth = CapsuleButton.MeasureWidth(Loc.Get("CharaDataHub.Library.Apply"));
+            x = right - menuWidth - 8f * scale - applyWidth;
+            ImGui.SetCursorPos(new Vector2(start.X + x, buttonY));
             string? blocked = GetApplyBlockedReason(item);
             using (ImRaii.Disabled(blocked != null))
             {
                 if (CapsuleButton.DrawInline(Loc.Get("CharaDataHub.Library.Apply")) && blocked == null) ApplyLibraryItem(item);
             }
             UiSharedService.AttachToolTip(blocked ?? string.Format(CultureInfo.CurrentCulture, Loc.Get("CharaDataHub.Apply.Meta.ApplyToTarget"), CharaName(_gposeTarget)));
+            x -= gap;
         }
 
-        if (columns.ShowSize && item.Size > 0)
-        {
-            string size = FormatFileSize(item.Size);
-            ImGui.SetCursorPos(new Vector2(start.X + columns.SizeX + columns.SizeWidth - ImGui.CalcTextSize(size).X, textY));
-            UiSharedService.ColorText(size, ImGuiColors.DalamudGrey);
-        }
-        if (columns.ShowDate && item.Date > DateTime.MinValue)
-        {
-            ImGui.SetCursorPos(new Vector2(start.X + columns.DateX, textY));
-            UiSharedService.ColorText(FormatLibraryDate(item.Date), ImGuiColors.DalamudGrey);
-        }
-
-        float nameEnd = columns.NameEnd - spacing;
         foreach (var badge in GetLibraryBadges(item))
         {
             float badgeWidth = MeasureLibraryBadge(badge);
-            if (nameEnd - badgeWidth - spacing < x + 60f * scale) break;
-            nameEnd -= badgeWidth;
-            ImGui.SetCursorPos(new Vector2(start.X + nameEnd, textY));
+            if (x - badgeWidth < nameMin) break;
+            x -= badgeWidth;
+            ImGui.SetCursorPos(new Vector2(start.X + x, textY));
             DrawLibraryBadge(badge);
-            nameEnd -= spacing;
+            x -= gap;
         }
 
-        float nameWidth = MathF.Max(20f * scale, nameEnd - x);
-        string shownName = UiSharedService.TruncateToWidth(item.Name, nameWidth);
+        if (string.IsNullOrEmpty(item.FavoriteId) || (!item.IsFavorite && !active)) return x;
+        x -= UiSharedService.GetIconSize(FontAwesomeIcon.Star).X;
         ImGui.SetCursorPos(new Vector2(start.X + x, textY));
-        ImGui.TextUnformatted(shownName);
-        if (shownName.Length != item.Name.Length) UiSharedService.AttachToolTip(item.Name);
-        else if (item.Owner.Length > 0)
-        {
-            float ownerX = x + ImGui.CalcTextSize(shownName).X + spacing;
-            if (nameEnd - ownerX > 40f * scale)
-            {
-                ImGui.SetCursorPos(new Vector2(start.X + ownerX, textY));
-                UiSharedService.ColorText(UiSharedService.TruncateToWidth(item.Owner, nameEnd - ownerX), ImGuiColors.DalamudGrey);
-                UiSharedService.AttachToolTip(item.Details);
-            }
-        }
-
-        HandleLibraryItemClick(item, hovered && ImGui.GetMousePos().X >= screenMin.X + selectFromX, hovered);
-        DrawLibraryMenu(item);
-
-        ImGui.SetCursorPos(start);
-        ImGui.Dummy(new Vector2(width, rowHeight));
-        ImGui.SetCursorPosY(start.Y + rowHeight);
+        DrawFavorite(item.FavoriteId, item.Name);
+        overControl = ImGui.IsItemHovered();
+        return x - gap;
     }
 
     private void DrawLibraryGrid(List<LibraryItem> items, LibraryItem? selected)
@@ -941,7 +1097,7 @@ public sealed partial class CharaDataHubUi
 
         using var tileId = ImRaii.PushId(item.Key);
         var drawList = ImGui.GetWindowDrawList();
-        bool hovered = !_disableUI && ImGui.IsWindowHovered() && ImGui.IsMouseHoveringRect(min, max);
+        bool hovered = !_disableUI && ImGui.IsWindowHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem) && ImGui.IsMouseHoveringRect(min, max);
         if (selected) drawList.AddRectFilled(min, max, ImGui.GetColorU32(UiSharedService.ThemeSelectedBg), UiSharedService.RadiusCard * scale);
         else if (hovered) drawList.AddRectFilled(min, max, ImGui.GetColorU32(UiSharedService.ThemeFrameBgHovered with { W = 0.45f }), UiSharedService.RadiusCard * scale);
 
@@ -952,7 +1108,7 @@ public sealed partial class CharaDataHubUi
         }
 
         float nameY = min.Y + iconHeight + 18f * scale;
-        var (firstLine, secondLine) = SplitLibraryTileName(item.Name, size.X - pad * 2f);
+        var (firstLine, secondLine) = SplitLibraryTileName(item.DisplayName, size.X - pad * 2f);
         uint textColor = ImGui.GetColorU32(ImGuiCol.Text);
         drawList.AddText(new Vector2(min.X + (size.X - ImGui.CalcTextSize(firstLine).X) / 2f, nameY), textColor, firstLine);
         if (secondLine.Length > 0)
@@ -995,7 +1151,7 @@ public sealed partial class CharaDataHubUi
         if (hovered && !overControl)
         {
             var badges = string.Join('\n', GetLibraryBadges(item).Select(badge => badge.Tooltip));
-            UiSharedService.AttachToolTip(item.Name + "\n" + item.Details + (badges.Length > 0 ? UiSharedService.TooltipSeparator + badges : string.Empty));
+            UiSharedService.AttachToolTip(item.FullName + "\n" + item.Details + (badges.Length > 0 ? UiSharedService.TooltipSeparator + badges : string.Empty));
         }
     }
 
@@ -1062,7 +1218,7 @@ public sealed partial class CharaDataHubUi
         {
             int access = share.AllowedIndividuals.Count + share.AllowedSyncshells.Count;
             if (access > 0)
-                yield return new LibraryBadge(FontAwesomeIcon.Users, UiSharedService.AccentColor, BuildMcdfAccessTooltip(share), access.ToString(CultureInfo.CurrentCulture));
+                yield return new LibraryBadge(FontAwesomeIcon.Users, ImGuiColors.DalamudGrey, BuildMcdfAccessTooltip(share), access.ToString(CultureInfo.CurrentCulture));
         }
 
         if (item.Live != null && (_charaDataManager.GetUpdateDto(item.Live.Id)?.HasChanges ?? false))
@@ -1146,7 +1302,7 @@ public sealed partial class CharaDataHubUi
                     item.WaitingForKey ? Loc.Get("CharaDataHub.Mcdf.Encryption.WaitingForAuthor") : null, Primary: true));
                 break;
             case LibraryKind.LocalFile:
-                AddFileActions(actions, item.File!, idle);
+                AddFileActions(actions, item, item.File!, idle);
                 break;
             case LibraryKind.OwnLive:
                 AddOwnLiveActions(actions, item, item.Live!);
@@ -1164,7 +1320,136 @@ public sealed partial class CharaDataHubUi
                 }, Primary: true));
                 break;
         }
+
+        if (item.Kind != LibraryKind.LostShare)
+        {
+            int destructive = actions.FindIndex(action => action.Destructive);
+            actions.Insert(destructive < 0 ? actions.Count : destructive,
+                new LibraryAction(FontAwesomeIcon.User, Loc.Get("CharaDataHub.Library.Character.Choose"), () =>
+                {
+                    _libraryCharacterItem = item;
+                    _libraryCharacterInput = item.Character;
+                    _libraryOpenCharacterPopup = true;
+                }));
+            if (item.Kind != LibraryKind.OwnLive)
+            {
+                actions.Insert(destructive < 0 ? actions.Count - 1 : destructive,
+                    new LibraryAction(FontAwesomeIcon.Pen, Loc.Get("CharaDataHub.Library.Rename"), () =>
+                    {
+                        _libraryRenameItem = item;
+                        _libraryRenameInput = item.DisplayName;
+                        _libraryOpenRenamePopup = true;
+                    }, Tooltip: Loc.Get("CharaDataHub.Library.Rename.Help")));
+            }
+        }
         return actions;
+    }
+
+    private void DrawLibraryCharacterPopup()
+    {
+        bool opening = _libraryOpenCharacterPopup;
+        if (opening)
+        {
+            _libraryOpenCharacterPopup = false;
+            ImGui.OpenPopup(LibraryCharacterPopupId);
+        }
+        if (_libraryCharacterItem is not { } item || !ImGui.IsPopupOpen(LibraryCharacterPopupId)) return;
+
+        using var style = PopupMenu.PushStyle(280f);
+        using var popup = ImRaii.Popup(LibraryCharacterPopupId);
+        if (!popup) return;
+
+        float scale = ImGuiHelpers.GlobalScale;
+        UiSharedService.ColorText(Loc.Get("CharaDataHub.Library.Character.Title"), ImGuiColors.DalamudGrey);
+        if (DrawLibraryNameInput("CharaDataHub.Library.Character.Hint", opening, ref _libraryCharacterInput, 64))
+        {
+            SetLibraryCharacter(item, _libraryCharacterInput);
+            return;
+        }
+
+        var characters = _libraryItems.Select(entry => entry.Character).Where(name => name.Length > 0)
+            .Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.CurrentCultureIgnoreCase).ToList();
+        if (characters.Count > 0)
+        {
+            PopupMenu.Divider();
+            float rowHeight = 24f * scale + ImGui.GetStyle().ItemSpacing.Y;
+            using var list = ImRaii.Child("libraryCharacters", new Vector2(0f, rowHeight * MathF.Min(characters.Count, LibraryCharacterRows)), false);
+            if (list)
+            {
+                foreach (var name in characters)
+                {
+                    bool current = string.Equals(name, item.Character, StringComparison.OrdinalIgnoreCase);
+                    if (PopupMenu.Row(FontAwesomeIcon.Check, name, name, current ? null : Vector4.Zero)) SetLibraryCharacter(item, name);
+                }
+            }
+        }
+
+        if (!_configService.Current.LibraryCharacters.ContainsKey(item.Key)) return;
+        PopupMenu.Divider();
+        if (PopupMenu.Row(FontAwesomeIcon.Undo, Loc.Get("CharaDataHub.Library.Character.Reset"), "characterReset")) SetLibraryCharacter(item, null);
+    }
+
+    private static bool DrawLibraryNameInput(string hintKey, bool focus, ref string value, int maxLength)
+    {
+        string confirm = Loc.Get("CharaDataHub.Library.Character.Confirm");
+        if (focus) ImGui.SetKeyboardFocusHere();
+        ImGui.SetNextItemWidth(MathF.Max(120f * ImGuiHelpers.GlobalScale,
+            ImGui.GetContentRegionAvail().X - CapsuleButton.MeasureWidth(confirm) - ImGui.GetStyle().ItemSpacing.X));
+        bool submitted = ImGui.InputTextWithHint("##libraryNameInput", Loc.Get(hintKey), ref value, maxLength, ImGuiInputTextFlags.EnterReturnsTrue);
+        bool canConfirm = !string.IsNullOrWhiteSpace(value);
+        ImGui.SameLine();
+        using (ImRaii.Disabled(!canConfirm))
+        {
+            submitted |= CapsuleButton.DrawInline(confirm);
+        }
+        return submitted && canConfirm;
+    }
+
+    private void DrawLibraryRenamePopup()
+    {
+        bool opening = _libraryOpenRenamePopup;
+        if (opening)
+        {
+            _libraryOpenRenamePopup = false;
+            ImGui.OpenPopup(LibraryRenamePopupId);
+        }
+        if (_libraryRenameItem is not { } item || !ImGui.IsPopupOpen(LibraryRenamePopupId)) return;
+
+        using var style = PopupMenu.PushStyle(320f);
+        using var popup = ImRaii.Popup(LibraryRenamePopupId);
+        if (!popup) return;
+
+        UiSharedService.ColorText(Loc.Get("CharaDataHub.Library.Rename.Title"), ImGuiColors.DalamudGrey);
+        if (DrawLibraryNameInput("CharaDataHub.Library.Rename.Hint", opening, ref _libraryRenameInput, 128))
+        {
+            SetLibraryName(item, _libraryRenameInput.Trim());
+            return;
+        }
+        UiSharedService.ColorTextWrapped(Loc.Get("CharaDataHub.Library.Rename.Help"), ImGuiColors.DalamudGrey, ImGui.GetCursorPosX() + 304f * ImGuiHelpers.GlobalScale);
+
+        if (item.CustomName == null) return;
+        PopupMenu.Divider();
+        if (PopupMenu.Row(FontAwesomeIcon.Undo, Loc.Get("CharaDataHub.Library.Rename.Reset"), "renameReset")) SetLibraryName(item, item.Name);
+    }
+
+    private void SetLibraryName(LibraryItem item, string name)
+    {
+        if (string.Equals(name, item.Name, StringComparison.Ordinal)) _configService.Current.LibraryNames.Remove(item.Key);
+        else _configService.Current.LibraryNames[item.Key] = name;
+        _configService.Save();
+        _libraryBuiltAt = DateTime.MinValue;
+        _libraryRenameItem = null;
+        ImGui.CloseCurrentPopup();
+    }
+
+    private void SetLibraryCharacter(LibraryItem item, string? character)
+    {
+        if (character == null) _configService.Current.LibraryCharacters.Remove(item.Key);
+        else _configService.Current.LibraryCharacters[item.Key] = character.Trim();
+        _configService.Save();
+        _libraryBuiltAt = DateTime.MinValue;
+        _libraryCharacterItem = null;
+        ImGui.CloseCurrentPopup();
     }
 
     private void AddOwnShareActions(List<LibraryAction> actions, LibraryItem item, McdfShareEntryDto share, bool idle)
@@ -1177,22 +1462,21 @@ public sealed partial class CharaDataHubUi
             _mcdfDownloadEntry = share;
             _mcdfDownloadFolder = string.Empty;
             _mcdfDownloadNewFolder = string.Empty;
-            _mcdfDownloadTask = null;
             _mcdfOpenDownloadPopup = true;
         }, idle && _localMcdfFolderExists, Loc.Get(_localMcdfFolderExists ? "CharaDataHub.Mcdf.Online.DownloadTooltip" : "CharaDataHub.Mcdf.Local.NoFolder"), Primary: true));
         actions.Add(new LibraryAction(FontAwesomeIcon.Trash, Loc.Get("CharaDataHub.Library.DeleteOnline"),
-            () => RequestMcdfDelete(McdfDeleteKind.ServerShare, id, item.Name), idle, Destructive: true));
+            () => RequestMcdfDelete(McdfDeleteKind.ServerShare, id, item.FullName), idle, Destructive: true));
     }
 
-    private void AddFileActions(List<LibraryAction> actions, LocalMcdfEntry file, bool idle)
+    private void AddFileActions(List<LibraryAction> actions, LibraryItem item, LocalMcdfEntry file, bool idle)
     {
         actions.Add(new LibraryAction(FontAwesomeIcon.CloudUploadAlt, Loc.Get("CharaDataHub.Library.Upload"),
-            () => _libraryUploadTask = RunLibraryTask(() => _mcdfShareManager.CreateShareFromFileAsync(file.Description, file.FilePath, CancellationToken.None)),
+            () => _ = RunLibraryTask(() => _mcdfShareManager.CreateShareFromFileAsync(file.Description, file.FilePath, CancellationToken.None)),
             idle, Loc.Get("CharaDataHub.Mcdf.Local.UploadTooltip"), Primary: true));
         actions.Add(new LibraryAction(FontAwesomeIcon.ShareAlt, Loc.Get("CharaDataHub.Mcdf.Share.Create"), () => OpenLibraryShare(file.FilePath, true, file.Description),
             Tooltip: Loc.Get("CharaDataHub.Mcdf.Share.ActionTooltip"), Primary: true));
         actions.Add(new LibraryAction(FontAwesomeIcon.Trash, Loc.Get("CharaDataHub.Library.DeleteFile"),
-            () => RequestMcdfDelete(McdfDeleteKind.LocalFile, file.FilePath, file.Description), Destructive: true));
+            () => RequestMcdfDelete(McdfDeleteKind.LocalFile, file.FilePath, item.FullName), Destructive: true));
     }
 
     private void AddOwnLiveActions(List<LibraryAction> actions, LibraryItem item, CharaDataFullExtendedDto live)
@@ -1219,7 +1503,7 @@ public sealed partial class CharaDataHubUi
     {
         using var id = ImRaii.PushId("detail" + item.Key);
         float titleWidth = ImGui.GetContentRegionAvail().X - 48f * ImGuiHelpers.GlobalScale;
-        UiSharedService.BeginSectionCard(UiSharedService.TruncateToWidth(item.Name, titleWidth), GetLibraryIcon(item));
+        UiSharedService.BeginSectionCard(UiSharedService.TruncateToWidth(item.DisplayName, titleWidth), GetLibraryIcon(item));
         UiSharedService.ColorTextWrapped(item.Details, ImGuiColors.DalamudGrey);
 
         DrawLibraryDetailActions(item);
@@ -1291,6 +1575,8 @@ public sealed partial class CharaDataHubUi
     private void DrawLibraryFacts(LibraryItem item)
     {
         string never = Loc.Get("CharaDataHub.Apply.Never");
+        if (item.CustomName != null) DrawLibraryFact("CharaDataHub.Library.Fact.OriginalName", item.Name);
+        DrawLibraryFact("CharaDataHub.Library.Sort.Character", item.Character);
         if (item.Kind is LibraryKind.ReceivedShare or LibraryKind.RemoteLive)
             DrawLibraryFact("CharaDataHub.Library.Fact.From", item.Owner);
 

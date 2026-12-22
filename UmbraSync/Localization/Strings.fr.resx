@@ -2504,9 +2504,6 @@ Note : Les armes ne s'afficheront pas correctement sauf si vous utilisez le m&#x
   <data name="CharaDataHub.Mcdf.Upload.NotConnected" xml:space="preserve">
     <value>Non connecté au serveur, le MCDF n'a pas été envoyé.</value>
   </data>
-  <data name="CharaDataHub.Mcdf.Local.Uploading" xml:space="preserve">
-    <value>Envoi du MCDF sur le serveur, veuillez patienter...</value>
-  </data>
   <data name="CharaDataHub.Mcdf.OwnShares.Title" xml:space="preserve">
     <value>Fichiers MCDF sur le serveur</value>
   </data>
@@ -2521,15 +2518,6 @@ Note : Les armes ne s'afficheront pas correctement sauf si vous utilisez le m&#x
   </data>
   <data name="CharaDataHub.Mcdf.Local.NoFolder" xml:space="preserve">
     <value>Configurez un dossier local pour lister vos fichiers MCDF.</value>
-  </data>
-  <data name="CharaDataHub.Mcdf.Local.ColName" xml:space="preserve">
-    <value>Nom</value>
-  </data>
-  <data name="CharaDataHub.Mcdf.Local.ColSize" xml:space="preserve">
-    <value>Taille</value>
-  </data>
-  <data name="CharaDataHub.Mcdf.Local.ColDate" xml:space="preserve">
-    <value>Date</value>
   </data>
   <data name="CharaDataHub.Mcdf.Local.Upload" xml:space="preserve">
     <value>Envoyer</value>
@@ -2581,15 +2569,6 @@ Note : Les armes ne s'afficheront pas correctement sauf si vous utilisez le m&#x
   </data>
   <data name="CharaDataHub.Mcdf.Download.Start" xml:space="preserve">
     <value>T&#xE9;l&#xE9;charger</value>
-  </data>
-  <data name="CharaDataHub.Mcdf.Download.InProgress" xml:space="preserve">
-    <value>T&#xE9;l&#xE9;chargement en cours...</value>
-  </data>
-  <data name="CharaDataHub.Mcdf.Download.Done" xml:space="preserve">
-    <value>T&#xE9;l&#xE9;chargement termin&#xE9; !</value>
-  </data>
-  <data name="CharaDataHub.Mcdf.Download.Failed" xml:space="preserve">
-    <value>&#xC9;chec du t&#xE9;l&#xE9;chargement.</value>
   </data>
   <data name="CharaDataHub.Mcdf.Download.Close" xml:space="preserve">
     <value>Fermer</value>
@@ -4009,9 +3988,6 @@ Note : Les armes ne s'afficheront pas correctement sauf si vous utilisez le m&#x
   </data>
   <data name="CharaDataHub.Mcdf.Share.ShareSuccess" xml:space="preserve">
     <value>MCDF partag&#xE9; avec succ&#xE8;s.</value>
-  </data>
-  <data name="CharaDataHub.Mcdf.Share.SaveSuccess" xml:space="preserve">
-    <value>MCDF sauvegard&#xE9; sur le serveur.</value>
   </data>
   <data name="CharaDataHub.Mcdf.Delete.Success" xml:space="preserve">
     <value>MCDF supprim&#xE9;.</value>
@@ -9707,13 +9683,127 @@ Option désactivée : les MCDF sont envoyés comme avant, et le serveur est tech
     <value>Aucun acteur dans la scène.</value>
   </data>
   <data name="CharaDataHub.Library.Intro" xml:space="preserve">
-    <value>Vos apparences en ligne, sur votre ordinateur ou reçues.</value>
+    <value>Vos apparences et celles partagées avec vous, en ligne ou sur votre ordinateur.</value>
   </data>
   <data name="CharaDataHub.Library.View.List" xml:space="preserve">
     <value>Afficher en liste</value>
   </data>
   <data name="CharaDataHub.Library.View.Icons" xml:space="preserve">
     <value>Afficher en icônes</value>
+  </data>
+  <data name="CharaDataHub.Library.Undated" xml:space="preserve">
+    <value>Sans date</value>
+  </data>
+  <data name="CharaDataHub.Library.Options" xml:space="preserve">
+    <value>Trier et filtrer</value>
+  </data>
+  <data name="CharaDataHub.Library.Sort.Title" xml:space="preserve">
+    <value>Trier par</value>
+  </data>
+  <data name="CharaDataHub.Library.Sort.Newest" xml:space="preserve">
+    <value>Plus récentes</value>
+  </data>
+  <data name="CharaDataHub.Library.Sort.Oldest" xml:space="preserve">
+    <value>Plus anciennes</value>
+  </data>
+  <data name="CharaDataHub.Library.Sort.Name" xml:space="preserve">
+    <value>Nom</value>
+  </data>
+  <data name="CharaDataHub.Library.Sort.Size" xml:space="preserve">
+    <value>Taille</value>
+  </data>
+  <data name="CharaDataHub.Library.Sort.Character" xml:space="preserve">
+    <value>Personnage</value>
+  </data>
+  <data name="CharaDataHub.Library.Character.None" xml:space="preserve">
+    <value>Sans personnage</value>
+  </data>
+  <data name="CharaDataHub.Library.Character.Choose" xml:space="preserve">
+    <value>Choisir le personnage</value>
+  </data>
+  <data name="CharaDataHub.Library.Character.Title" xml:space="preserve">
+    <value>Personnage de cette apparence</value>
+  </data>
+  <data name="CharaDataHub.Library.Character.Hint" xml:space="preserve">
+    <value>Nom du personnage</value>
+  </data>
+  <data name="CharaDataHub.Library.Character.Confirm" xml:space="preserve">
+    <value>Valider</value>
+  </data>
+  <data name="CharaDataHub.Library.Character.Reset" xml:space="preserve">
+    <value>Détecter d'après le nom</value>
+  </data>
+  <data name="CharaDataHub.Library.Fetch.Title" xml:space="preserve">
+    <value>Actualisation de la Bibliothèque</value>
+  </data>
+  <data name="CharaDataHub.Library.Fetch.Detail" xml:space="preserve">
+    <value>Récupération de vos apparences et de celles partagées avec vous</value>
+  </data>
+  <data name="CharaDataHub.Library.Fetch.Done" xml:space="preserve">
+    <value>Bibliothèque à jour</value>
+  </data>
+  <data name="CharaDataHub.Library.Fetch.Count" xml:space="preserve">
+    <value>Les vôtres : {0} · Reçues : {1}</value>
+  </data>
+  <data name="CharaDataHub.Library.Fetch.Failed" xml:space="preserve">
+    <value>Impossible de récupérer les apparences sur le serveur. Réessayez dans un instant.</value>
+  </data>
+  <data name="CharaDataHub.Library.Transfer.Upload" xml:space="preserve">
+    <value>Envoi de {0}</value>
+  </data>
+  <data name="CharaDataHub.Library.Transfer.Upload.Preparing" xml:space="preserve">
+    <value>Préparation du MCDF</value>
+  </data>
+  <data name="CharaDataHub.Library.Transfer.Upload.Finishing" xml:space="preserve">
+    <value>Enregistrement sur le serveur</value>
+  </data>
+  <data name="CharaDataHub.Library.Transfer.Upload.Done" xml:space="preserve">
+    <value>Apparence en ligne</value>
+  </data>
+  <data name="CharaDataHub.Library.Transfer.Download" xml:space="preserve">
+    <value>Téléchargement de {0}</value>
+  </data>
+  <data name="CharaDataHub.Library.Transfer.Download.Preparing" xml:space="preserve">
+    <value>Demande au serveur</value>
+  </data>
+  <data name="CharaDataHub.Library.Transfer.Download.Finishing" xml:space="preserve">
+    <value>Déchiffrement et enregistrement du fichier</value>
+  </data>
+  <data name="CharaDataHub.Library.Transfer.Download.Done" xml:space="preserve">
+    <value>Téléchargement terminé</value>
+  </data>
+  <data name="CharaDataHub.Library.Transfer.Apply" xml:space="preserve">
+    <value>Application de {0}</value>
+  </data>
+  <data name="CharaDataHub.Library.Transfer.Apply.Preparing" xml:space="preserve">
+    <value>Demande au serveur</value>
+  </data>
+  <data name="CharaDataHub.Library.Transfer.Apply.Finishing" xml:space="preserve">
+    <value>Application sur la cible</value>
+  </data>
+  <data name="CharaDataHub.Library.Transfer.Apply.Done" xml:space="preserve">
+    <value>Apparence appliquée</value>
+  </data>
+  <data name="CharaDataHub.Library.Transfer.Progress" xml:space="preserve">
+    <value>{0} sur {1}</value>
+  </data>
+  <data name="CharaDataHub.Library.Rename" xml:space="preserve">
+    <value>Renommer pour vous</value>
+  </data>
+  <data name="CharaDataHub.Library.Rename.Title" xml:space="preserve">
+    <value>Nom affiché chez vous</value>
+  </data>
+  <data name="CharaDataHub.Library.Rename.Hint" xml:space="preserve">
+    <value>Nom affiché</value>
+  </data>
+  <data name="CharaDataHub.Library.Rename.Help" xml:space="preserve">
+    <value>Visible par vous seul. Le fichier et le partage gardent leur nom d'origine.</value>
+  </data>
+  <data name="CharaDataHub.Library.Rename.Reset" xml:space="preserve">
+    <value>Rétablir le nom d'origine</value>
+  </data>
+  <data name="CharaDataHub.Library.Fact.OriginalName" xml:space="preserve">
+    <value>Nom d'origine</value>
   </data>
   <data name="CharaDataHub.Library.Search" xml:space="preserve">
     <value>Rechercher une apparence</value>

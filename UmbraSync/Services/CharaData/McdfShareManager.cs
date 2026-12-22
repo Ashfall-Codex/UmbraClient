@@ -5,6 +5,7 @@ using UmbraSync.MareConfiguration;
 using UmbraSync.API.Dto.McdfShare;
 using UmbraSync.Localization;
 using UmbraSync.MareConfiguration.Models;
+using UmbraSync.Services.CharaData.Models;
 using UmbraSync.Services.Mediator;
 using UmbraSync.Services.Notification;
 
@@ -28,6 +29,7 @@ public sealed partial class McdfShareManager(ILogger<McdfShareManager> logger, A
     private readonly List<McdfShareEntryDto> _ownShares = new();
     private readonly List<McdfShareEntryDto> _sharedWithMe = new();
     private Task? _currentTask;
+    private McdfTransferState? _transfer;
     private bool _initialRefreshDone;
     private CancellationTokenSource? _pollCts;
 
@@ -96,15 +98,56 @@ public sealed partial class McdfShareManager(ILogger<McdfShareManager> logger, A
     public bool IsBusy => _currentTask is { IsCompleted: false };
     public string? LastError { get; private set; }
     public string? LastSuccess { get; private set; }
+    public McdfTransferState? Transfer => Volatile.Read(ref _transfer);
+
+    public void DismissCompletedTransfer()
+    {
+        var transfer = Transfer;
+        if (transfer is { Step: McdfTransferStep.Completed }) Interlocked.CompareExchange(ref _transfer, null, transfer);
+    }
+
+    private Task RunTransfer(McdfTransferKind kind, string name, Func<Task> operation)
+    {
+        var preparing = new McdfTransferState(kind, McdfTransferStep.Preparing, name);
+        Interlocked.CompareExchange(ref _transfer, preparing, null);
+        return RunOperation(async () =>
+        {
+            Volatile.Write(ref _transfer, preparing);
+            bool succeeded = false;
+            try
+            {
+                await operation().ConfigureAwait(false);
+                succeeded = string.IsNullOrEmpty(LastError);
+            }
+            finally
+            {
+                Volatile.Write(ref _transfer, succeeded ? new McdfTransferState(kind, McdfTransferStep.Completed, name) : null);
+            }
+        });
+    }
+
+    private void ReportTransfer(McdfTransferStep step, long transferred = 0, long total = 0)
+    {
+        if (Transfer is { } transfer) Volatile.Write(ref _transfer, transfer with { Step = step, Transferred = transferred, Total = total });
+    }
+
+    private string DescribeShare(Guid shareId)
+    {
+        var description = _ownShares.Concat(_sharedWithMe).FirstOrDefault(share => share.Id == shareId)?.Description;
+        return string.IsNullOrWhiteSpace(description) ? shareId.ToString("D", CultureInfo.InvariantCulture) : description;
+    }
 
     public Task RefreshAsync(CancellationToken token)
     {
-        return RunOperation(() => InternalRefreshAsync(token));
+        return RunOperation(async () =>
+        {
+            if (!await InternalRefreshAsync(token).ConfigureAwait(false)) LastError = Loc.Get("CharaDataHub.Library.Fetch.Failed");
+        });
     }
 
     public Task CreateShareAsync(string description, IReadOnlyList<string> allowedIndividuals, IReadOnlyList<string> allowedSyncshells, DateTime? expiresAtUtc, CancellationToken token)
     {
-        return RunOperation(async () =>
+        return RunTransfer(McdfTransferKind.Upload, description, async () =>
         {
             token.ThrowIfCancellationRequested();
 
@@ -126,7 +169,7 @@ public sealed partial class McdfShareManager(ILogger<McdfShareManager> logger, A
 
     public Task CreateShareFromFileAsync(string description, string filePath, IReadOnlyList<string> allowedIndividuals, IReadOnlyList<string> allowedSyncshells, DateTime? expiresAtUtc, CancellationToken token)
     {
-        return RunOperation(async () =>
+        return RunTransfer(McdfTransferKind.Upload, description, async () =>
         {
             token.ThrowIfCancellationRequested();
 
@@ -195,7 +238,11 @@ public sealed partial class McdfShareManager(ILogger<McdfShareManager> logger, A
         uploadDto.AllowedIndividuals = individuals.ToList();
         uploadDto.AllowedSyncshells = syncshells.ToList();
 
-        if (!await _apiController.McdfShareUpload(uploadDto).ConfigureAwait(false))
+        long total = uploadDto.CipherData.Length;
+        ReportTransfer(McdfTransferStep.Transferring, 0, total);
+        bool accepted = await _apiController.McdfShareUpload(uploadDto,
+            sent => ReportTransfer(sent < total ? McdfTransferStep.Transferring : McdfTransferStep.Finishing, sent, total)).ConfigureAwait(false);
+        if (!accepted)
         {
             LastError = Loc.Get("CharaDataHub.Mcdf.Upload.Rejected");
             return;
@@ -208,12 +255,11 @@ public sealed partial class McdfShareManager(ILogger<McdfShareManager> logger, A
         {
             LastSuccess = prepared.WithoutKey > 0
                 ? string.Format(CultureInfo.CurrentCulture, Loc.Get("CharaDataHub.Mcdf.Encryption.SharedWithPending"), prepared.WithoutKey)
-                : Loc.Get("CharaDataHub.Mcdf.Share.ShareSuccess");
+                : null;
             NotifyShareCreated(shareId, request.Description, uploadDto.AllowedIndividuals.Count, uploadDto.AllowedSyncshells.Count);
         }
         else
         {
-            LastSuccess = Loc.Get("CharaDataHub.Mcdf.Share.SaveSuccess");
             NotifySaved(request.Description);
         }
 
@@ -264,7 +310,7 @@ public sealed partial class McdfShareManager(ILogger<McdfShareManager> logger, A
 
     public Task ApplyShareAsync(Guid shareId, CancellationToken token)
     {
-        return RunOperation(async () =>
+        return RunTransfer(McdfTransferKind.Apply, DescribeShare(shareId), async () =>
         {
             token.ThrowIfCancellationRequested();
             var plainBytes = await DownloadAndDecryptShareAsync(shareId, token).ConfigureAwait(false);
@@ -293,13 +339,12 @@ public sealed partial class McdfShareManager(ILogger<McdfShareManager> logger, A
                     // ignored
                 }
             }
-            LastSuccess = "Partage MCDF appliqué sur la cible GPose.";
         });
     }
 
     public Task ExportShareAsync(Guid shareId, string filePath, CancellationToken token)
     {
-        return RunOperation(async () =>
+        return RunTransfer(McdfTransferKind.Download, DescribeShare(shareId), async () =>
         {
             token.ThrowIfCancellationRequested();
             _logger.LogInformation("Downloading MCDF share {ShareId} to {FilePath}", shareId, filePath);
@@ -319,7 +364,6 @@ public sealed partial class McdfShareManager(ILogger<McdfShareManager> logger, A
 
             await File.WriteAllBytesAsync(filePath, plainBytes, token).ConfigureAwait(false);
             _logger.LogInformation("MCDF share {ShareId} saved to {FilePath} ({Bytes} bytes)", shareId, filePath, plainBytes.Length);
-            LastSuccess = "Partage MCDF exporté.";
         });
     }
 
@@ -341,7 +385,8 @@ public sealed partial class McdfShareManager(ILogger<McdfShareManager> logger, A
         var cipherData = payload.CipherData;
         if (payload.CipherLength > cipherData.Length)
         {
-            cipherData = await _apiController.McdfShareDownloadCipher(payload, token).ConfigureAwait(false);
+            cipherData = await _apiController.McdfShareDownloadCipher(payload, token,
+                received => ReportTransfer(McdfTransferStep.Transferring, received, payload.CipherLength)).ConfigureAwait(false);
             if (cipherData == null)
             {
                 LastError = "Échec du téléchargement du partage MCDF.";
@@ -349,6 +394,7 @@ public sealed partial class McdfShareManager(ILogger<McdfShareManager> logger, A
             }
         }
 
+        ReportTransfer(McdfTransferStep.Finishing);
         byte[]? key = GetPayloadKey(payload);
         if (key == null) return null;
 
@@ -371,12 +417,13 @@ public sealed partial class McdfShareManager(ILogger<McdfShareManager> logger, A
         return plaintext;
     }
 
-    private async Task InternalRefreshAsync(CancellationToken token)
+    private async Task<bool> InternalRefreshAsync(CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         var own = await _apiController.McdfShareGetOwn().ConfigureAwait(false);
         token.ThrowIfCancellationRequested();
         var shared = await _apiController.McdfShareGetShared().ConfigureAwait(false);
+        if (own == null || shared == null) return false;
 
         // Detect new shares received (only after initial refresh to avoid spamming on startup)
         if (_initialRefreshDone)
@@ -395,8 +442,7 @@ public sealed partial class McdfShareManager(ILogger<McdfShareManager> logger, A
         _sharedWithMe.AddRange(shared);
         await SyncShareKeysAsync(token).ConfigureAwait(false);
         _initialRefreshDone = true;
-
-        LastSuccess = "Partages MCDF actualisés.";
+        return true;
     }
 
     private Task RunOperation(Func<Task> operation)

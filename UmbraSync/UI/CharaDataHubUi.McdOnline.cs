@@ -617,62 +617,6 @@ public sealed partial class CharaDataHubUi
         UiSharedService.ColorText(titleText, UiSharedService.AccentColor);
         ImGui.Separator();
 
-        // Si download en cours ou terminé
-        if (_mcdfDownloadTask != null)
-        {
-            var barColor = new Vector4(96 / 255f, 74 / 255f, 128 / 255f, 0.86f);
-            var barBgColor = new Vector4(25 / 255f, 22 / 255f, 28 / 255f, 0.86f);
-
-            if (!_mcdfDownloadTask.IsCompleted)
-            {
-                var text = Loc.Get("CharaDataHub.Mcdf.Download.InProgress");
-                var textSize = ImGui.CalcTextSize(text);
-                ImGui.SetCursorPosX((300 - textSize.X) / 2f + ImGui.GetCursorPosX());
-                ImGui.TextUnformatted(text);
-                using (ImRaii.PushColor(ImGuiCol.PlotHistogram, barColor))
-                using (ImRaii.PushColor(ImGuiCol.FrameBg, barBgColor))
-                {
-                    ImGui.ProgressBar(-1f * (float)DateTime.UtcNow.TimeOfDay.TotalSeconds % 1f, new Vector2(300, 20));
-                }
-            }
-            else if (_mcdfDownloadTask.IsFaulted)
-            {
-                var text = Loc.Get("CharaDataHub.Mcdf.Download.Failed");
-                var textSize = ImGui.CalcTextSize(text);
-                ImGui.SetCursorPosX((300 - textSize.X) / 2f + ImGui.GetCursorPosX());
-                UiSharedService.ColorText(text, ImGuiColors.DalamudRed);
-                ImGuiHelpers.ScaledDummy(3);
-                var btnText = Loc.Get("CharaDataHub.Mcdf.Download.Close");
-                var btnWidth = CapsuleButton.MeasureWidth(btnText);
-                ImGui.SetCursorPosX((300 - btnWidth) / 2f + ImGui.GetCursorPosX());
-                if (CapsuleButton.Draw(btnText))
-                    ImGui.CloseCurrentPopup();
-            }
-            else
-            {
-                var text = Loc.Get("CharaDataHub.Mcdf.Download.Done");
-                var textSize = ImGui.CalcTextSize(text);
-                ImGui.SetCursorPosX((300 - textSize.X) / 2f + ImGui.GetCursorPosX());
-                UiSharedService.ColorText(text, ImGuiColors.HealerGreen);
-                using (ImRaii.PushColor(ImGuiCol.PlotHistogram, barColor))
-                using (ImRaii.PushColor(ImGuiCol.FrameBg, barBgColor))
-                {
-                    ImGui.ProgressBar(1f, new Vector2(300, 20), "100%");
-                }
-                ImGuiHelpers.ScaledDummy(3);
-                var btnText = Loc.Get("CharaDataHub.Mcdf.Download.Close");
-                var btnWidth = CapsuleButton.MeasureWidth(btnText);
-                ImGui.SetCursorPosX((300 - btnWidth) / 2f + ImGui.GetCursorPosX());
-                if (CapsuleButton.Draw(btnText))
-                {
-                    _localMcdfScanTime = DateTime.MinValue;
-                    ImGui.CloseCurrentPopup();
-                }
-            }
-            ImGui.EndPopup();
-            return;
-        }
-
         // Sélection du dossier
         ImGui.TextUnformatted(Loc.Get("CharaDataHub.Mcdf.Download.PickFolder"));
         ImGuiHelpers.ScaledDummy(3);
@@ -735,7 +679,9 @@ public sealed partial class CharaDataHubUi
             var safeName = string.Join("_", description.Split(Path.GetInvalidFileNameChars()));
             var targetDir = string.IsNullOrEmpty(_mcdfDownloadFolder) ? localFolder : Path.Combine(localFolder, _mcdfDownloadFolder);
             var targetPath = Path.Combine(targetDir, safeName + ".mcdf");
-            _mcdfDownloadTask = _mcdfShareManager.DownloadShareToFileAsync(_mcdfDownloadEntry, targetPath, CancellationToken.None);
+            var entry = _mcdfDownloadEntry;
+            _ = RunLibraryTask(() => _mcdfShareManager.DownloadShareToFileAsync(entry, targetPath, CancellationToken.None));
+            ImGui.CloseCurrentPopup();
         }
 
         ImGui.EndPopup();

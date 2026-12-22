@@ -22,4 +22,6 @@ public class CharaDataConfig : IMareConfiguration
     public bool LibraryIconView { get; set; } = false;
     public LibrarySortColumn LibrarySort { get; set; } = LibrarySortColumn.Date;
     public bool LibrarySortAscending { get; set; } = false;
+    public Dictionary<string, string> LibraryCharacters { get; set; } = new(StringComparer.Ordinal);
+    public Dictionary<string, string> LibraryNames { get; set; } = new(StringComparer.Ordinal);
 }

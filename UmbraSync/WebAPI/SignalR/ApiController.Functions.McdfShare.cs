@@ -12,9 +12,9 @@ public sealed partial class ApiController
     private const int McdfInlineUploadLimit = McdfStreamChunkSize;
     private bool _mcdfDownloadInfoUnsupported;
 
-    public async Task<List<McdfShareEntryDto>> McdfShareGetOwn()
+    public async Task<List<McdfShareEntryDto>?> McdfShareGetOwn()
     {
-        if (!IsConnected) return [];
+        if (!IsConnected) return null;
         try
         {
             return await _mareHub!.InvokeAsync<List<McdfShareEntryDto>>(nameof(McdfShareGetOwn)).ConfigureAwait(false);
@@ -22,13 +22,13 @@ public sealed partial class ApiController
         catch (Exception ex)
         {
             Logger.LogWarning(ex, "Error during {method}", nameof(McdfShareGetOwn));
-            return [];
+            return null;
         }
     }
 
-    public async Task<List<McdfShareEntryDto>> McdfShareGetShared()
+    public async Task<List<McdfShareEntryDto>?> McdfShareGetShared()
     {
-        if (!IsConnected) return [];
+        if (!IsConnected) return null;
         try
         {
             return await _mareHub!.InvokeAsync<List<McdfShareEntryDto>>(nameof(McdfShareGetShared)).ConfigureAwait(false);
@@ -36,11 +36,11 @@ public sealed partial class ApiController
         catch (Exception ex)
         {
             Logger.LogWarning(ex, "Error during {method}", nameof(McdfShareGetShared));
-            return [];
+            return null;
         }
     }
 
-    public async Task<bool> McdfShareUpload(McdfShareUploadRequestDto requestDto)
+    public async Task<bool> McdfShareUpload(McdfShareUploadRequestDto requestDto, Action<long>? onProgress = null)
     {
         if (!IsConnected) return false;
         try
@@ -66,7 +66,7 @@ public sealed partial class ApiController
                 Format = requestDto.Format,
                 Envelopes = requestDto.Envelopes
             };
-            return await _mareHub!.InvokeAsync<bool>("McdfShareUploadStream", header, McdfChunks(requestDto.CipherData, linkedCts.Token), linkedCts.Token).ConfigureAwait(false);
+            return await _mareHub!.InvokeAsync<bool>("McdfShareUploadStream", header, McdfChunks(requestDto.CipherData, onProgress, linkedCts.Token), linkedCts.Token).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -103,18 +103,20 @@ public sealed partial class ApiController
         }
     }
 
-    private static async IAsyncEnumerable<byte[]> McdfChunks(byte[] data, [EnumeratorCancellation] CancellationToken token)
+    private static async IAsyncEnumerable<byte[]> McdfChunks(byte[] data, Action<long>? onProgress, [EnumeratorCancellation] CancellationToken token)
     {
         for (int offset = 0; offset < data.Length; offset += McdfStreamChunkSize)
         {
             token.ThrowIfCancellationRequested();
-            yield return data.AsSpan(offset, Math.Min(McdfStreamChunkSize, data.Length - offset)).ToArray();
+            int length = Math.Min(McdfStreamChunkSize, data.Length - offset);
+            yield return data.AsSpan(offset, length).ToArray();
+            onProgress?.Invoke(offset + (long)length);
             await Task.Yield();
         }
     }
 
     /// <summary>Récupère le chiffré d'un partage volumineux (payload.CipherLength &gt; payload.CipherData.Length).</summary>
-    public async Task<byte[]?> McdfShareDownloadCipher(McdfSharePayloadDto payload, CancellationToken token)
+    public async Task<byte[]?> McdfShareDownloadCipher(McdfSharePayloadDto payload, CancellationToken token, Action<long>? onProgress = null)
     {
         if (!IsConnected) return null;
         try
@@ -128,6 +130,7 @@ public sealed partial class ApiController
                 if (received + chunk.Length > cipher.Length) return null;
                 chunk.CopyTo(cipher, received);
                 received += chunk.Length;
+                onProgress?.Invoke(received);
             }
             return received == cipher.Length ? cipher : null;
         }

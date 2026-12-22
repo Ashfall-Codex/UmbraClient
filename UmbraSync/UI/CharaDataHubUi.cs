@@ -121,7 +121,6 @@ public sealed partial class CharaDataHubUi : WindowMediatorSubscriberBase
     private UmbraSync.API.Dto.McdfShare.McdfShareEntryDto? _mcdfDownloadEntry;
     private string _mcdfDownloadFolder = string.Empty;
     private string _mcdfDownloadNewFolder = string.Empty;
-    private Task? _mcdfDownloadTask;
     private bool _mcdfOpenDownloadPopup;
 
     private sealed record LocalMcdfEntry(string FilePath, string FileName, string Description, long FileSize, DateTime LastModified, string SubFolder);
@@ -698,7 +697,7 @@ public sealed partial class CharaDataHubUi : WindowMediatorSubscriberBase
                 var filePath = _mcdfShareSourceId;
                 var individuals = _mcdfShareAllowedIndividuals.ToList();
                 var syncshells = _mcdfShareAllowedSyncshells.ToList();
-                _libraryUploadTask = RunLibraryTask(() => _mcdfShareManager.CreateShareFromFileAsync(description, filePath, individuals, syncshells, expiresAt, CancellationToken.None));
+                _ = RunLibraryTask(() => _mcdfShareManager.CreateShareFromFileAsync(description, filePath, individuals, syncshells, expiresAt, CancellationToken.None));
             }
             else
             {

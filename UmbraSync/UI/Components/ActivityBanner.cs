@@ -134,10 +134,17 @@ public sealed class ActivityBanner
 
         var textStart = new Vector2(MathF.Round(start.X + textOffset), MathF.Round(start.Y + padding + (headHeight - textHeight) / 2f));
         float right = end.X - padding;
+        string title = _shown.Title;
+        string detail = _shown.Detail;
+        if (availableWidth != null)
+        {
+            title = UiSharedService.TruncateToWidth(title, right - textStart.X - 24f * scale - ImGui.CalcTextSize("100 %").X);
+            detail = UiSharedService.TruncateToWidth(detail, right - textStart.X);
+        }
         drawList.PushClipRect(start, end with { X = right }, true);
-        drawList.AddText(textStart, Fade(UiSharedService.ThemeCapsuleLabel), _shown.Title);
+        drawList.AddText(textStart, Fade(UiSharedService.ThemeCapsuleLabel), title);
         drawList.AddText(textStart with { Y = MathF.Round(textStart.Y + lineHeight + LineSpacing * scale) },
-            Fade(UiSharedService.ThemeNavText), _shown.Detail);
+            Fade(UiSharedService.ThemeNavText), detail);
         drawList.PopClipRect();
         if (percent.Length > 0)
         {

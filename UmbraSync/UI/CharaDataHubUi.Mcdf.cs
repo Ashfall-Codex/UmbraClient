@@ -421,6 +421,8 @@ public sealed partial class CharaDataHubUi
             case McdfDeleteKind.ServerShare:
                 if (!Guid.TryParse(_mcdfDeleteTarget, out var shareId)) return;
                 _configService.Current.FavoriteCodes.Remove($"mcdf:{shareId:D}");
+                _configService.Current.LibraryCharacters.Remove($"mcdf:{shareId:D}");
+                _configService.Current.LibraryNames.Remove($"mcdf:{shareId:D}");
                 _configService.Save();
                 _ = RunLibraryTask(() => _mcdfShareManager.DeleteShareAsync(shareId));
                 break;
@@ -435,6 +437,9 @@ public sealed partial class CharaDataHubUi
                 {
                     _logger.LogInformation("Deleting local MCDF file '{Description}' at {FilePath}", _mcdfDeleteLabel, _mcdfDeleteTarget);
                     File.Delete(_mcdfDeleteTarget);
+                    bool forgotten = _configService.Current.LibraryCharacters.Remove("file:" + _mcdfDeleteTarget);
+                    forgotten |= _configService.Current.LibraryNames.Remove("file:" + _mcdfDeleteTarget);
+                    if (forgotten) _configService.Save();
                     _localMcdfScanTime = DateTime.MinValue;
                 }
                 catch (Exception ex)
