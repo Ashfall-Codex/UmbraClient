@@ -10,6 +10,7 @@ using UmbraSync.MareConfiguration;
 using UmbraSync.PlayerData.Handlers;
 using UmbraSync.Services;
 using UmbraSync.Services.Mediator;
+using UmbraSync.UI.Components;
 using UmbraSync.WebAPI.Files;
 using UmbraSync.WebAPI.Files.Models;
 
@@ -17,12 +18,17 @@ namespace UmbraSync.UI;
 
 public class DownloadUi : WindowMediatorSubscriberBase
 {
+    private const int CompactAbove = 10;
+    private const int FullBelow = 6;
     private readonly UmbraConfigService _configService;
     private readonly ConcurrentDictionary<GameObjectHandler, ConcurrentDictionary<string, FileDownloadStatus>> _currentDownloads = new();
+    private readonly Dictionary<GameObjectHandler, TransferCapsule> _capsules = [];
     private readonly DalamudUtilService _dalamudUtilService;
     private readonly FileUploadManager _fileTransferManager;
     private readonly UiSharedService _uiShared;
     private readonly ConcurrentDictionary<GameObjectHandler, bool> _uploadingPlayers = new();
+    private int _capsulesFrame;
+    private bool _compactCapsules;
 
     public DownloadUi(ILogger<DownloadUi> logger, DalamudUtilService dalamudUtilService, UmbraConfigService configService,
         FileUploadManager fileTransferManager,
@@ -143,117 +149,13 @@ public class DownloadUi : WindowMediatorSubscriberBase
 
         if (_configService.Current.ShowTransferBars)
         {
-            const int transparency = 100;
-            const int dlBarBorder = 3;
-
-            foreach (var transfer in _currentDownloads.ToArray())
-            {
-                var screenPos = _dalamudUtilService.WorldToScreen(transfer.Key.GetGameObject());
-                if (screenPos == Vector2.Zero) continue;
-
-                var statusValues = transfer.Value?.Values.ToArray();
-                if (statusValues == null || statusValues.Length == 0) continue;
-                var totalBytes = statusValues.Sum(c => c?.TotalBytes ?? 0);
-                var transferredBytes = statusValues.Sum(c => c?.TransferredBytes ?? 0);
-                var displayTotalBytes = Math.Max(totalBytes, transferredBytes);
-
-                var maxDlText = $"{UiSharedService.ByteToString(displayTotalBytes, addSuffix: false)}/{UiSharedService.ByteToString(displayTotalBytes)}";
-                var textSize = _configService.Current.TransferBarsShowText ? ImGui.CalcTextSize(maxDlText) : new Vector2(10, 10);
-
-                int dlBarHeight = _configService.Current.TransferBarsHeight > ((int)textSize.Y + 5) ? _configService.Current.TransferBarsHeight : (int)textSize.Y + 5;
-                int dlBarWidth = _configService.Current.TransferBarsWidth > ((int)textSize.X + 10) ? _configService.Current.TransferBarsWidth : (int)textSize.X + 10;
-
-                var dlBarStart = new Vector2(screenPos.X - dlBarWidth / 2f, screenPos.Y - dlBarHeight / 2f);
-                var dlBarEnd = new Vector2(screenPos.X + dlBarWidth / 2f, screenPos.Y + dlBarHeight / 2f);
-                var drawList = ImGui.GetBackgroundDrawList();
-
-                // Make the bar pill-shaped by using large rounding (half the height)
-                var barRounding = dlBarHeight / 2f;
-
-                // Outer shadow
-                drawList.AddRectFilled(
-                    dlBarStart with { X = dlBarStart.X - dlBarBorder - 1, Y = dlBarStart.Y - dlBarBorder - 1 },
-                    dlBarEnd with { X = dlBarEnd.X + dlBarBorder + 1, Y = dlBarEnd.Y + dlBarBorder + 1 },
-                    UiSharedService.Color(0, 0, 0, transparency), barRounding + dlBarBorder + 1);
-
-                // Border
-                drawList.AddRectFilled(
-                    dlBarStart with { X = dlBarStart.X - dlBarBorder, Y = dlBarStart.Y - dlBarBorder },
-                    dlBarEnd with { X = dlBarEnd.X + dlBarBorder, Y = dlBarEnd.Y + dlBarBorder },
-                    UiSharedService.Color(40, 30, 50, transparency), barRounding + dlBarBorder);
-
-                // Track background
-                drawList.AddRectFilled(
-                    dlBarStart, dlBarEnd,
-                    UiSharedService.Color(25, 22, 28, transparency), barRounding);
-                var dlProgressPercent = displayTotalBytes == 0
-                    ? 0
-                    : Math.Min(transferredBytes / (double)displayTotalBytes, 1);
-                var progressEndXRaw = dlBarStart.X + (float)(dlProgressPercent * dlBarWidth);
-                static float SnapPx(float x) => MathF.Floor(x) + 0.5f; // align on pixel grid to avoid seams
-                var progressEndX = SnapPx(MathF.Min(progressEndXRaw, dlBarEnd.X));
-                var progressWidth = Math.Max(0.001f, progressEndX - dlBarStart.X);
-
-                var fillColor = UiSharedService.Color(96, 74, 128, transparency); // violet foncé uni
-                if (progressWidth > 0.5f)
-                {
-                    drawList.AddRectFilled(
-                        dlBarStart,
-                        new Vector2(progressEndX, dlBarEnd.Y),
-                        fillColor,
-                        barRounding,
-                        ImDrawFlags.RoundCornersAll);
-                }
-
-                var glossTop = dlBarStart;
-                var glossBottom = dlBarStart with { Y = dlBarStart.Y + dlBarHeight * 0.55f };
-                var glossAlphaTop = 22;   // faint white
-                var glossAlphaMid = 8;
-                var glossAlphaBot = 0;
-                try
-                {
-                    drawList.AddRectFilledMultiColor(
-                        glossTop,
-                        glossBottom,
-                        UiSharedService.Color(255, 255, 255, (byte)glossAlphaTop),
-                        UiSharedService.Color(255, 255, 255, (byte)glossAlphaTop),
-                        UiSharedService.Color(255, 255, 255, (byte)glossAlphaBot),
-                        UiSharedService.Color(255, 255, 255, (byte)glossAlphaBot)
-                    );
-                }
-                catch
-                {
-                    drawList.AddRectFilled(glossTop, glossBottom, UiSharedService.Color(255, 255, 255, (byte)glossAlphaMid), barRounding);
-                }
-
-                var showProgressText = _configService.Current.TransferBarsShowText && dlProgressPercent < 1.0 - double.Epsilon;
-                if (showProgressText)
-                {
-                    var downloadText = $"{UiSharedService.ByteToString(transferredBytes, addSuffix: false)}/{UiSharedService.ByteToString(displayTotalBytes)}";
-                    UiSharedService.DrawOutlinedFont(drawList, downloadText,
-                        screenPos with { X = screenPos.X - textSize.X / 2f - 1, Y = screenPos.Y - textSize.Y / 2f - 1 },
-                        UiSharedService.Color(255, 255, 255, transparency),
-                        UiSharedService.Color(0, 0, 0, transparency), 1);
-                }
-
-                if (dlProgressPercent >= 1.0 - double.Epsilon)
-                {
-                    var time = (float)ImGui.GetTime();
-                    var center = new Vector2((dlBarStart.X + dlBarEnd.X) / 2f, (dlBarStart.Y + dlBarEnd.Y) / 2f);
-                    var pulse = (MathF.Sin(time * 6.0f) * 0.5f + 0.5f); // 0..1
-                    var baseR = Math.Min(4f, dlBarHeight * 0.22f);
-                    var outerR = baseR + 2f + pulse * 2f;
-                    var colInner = UiSharedService.Color(255, 245, 220, 170);
-                    var colOuter = UiSharedService.Color(200, 160, 255, 75);
-                    drawList.AddCircleFilled(center, baseR + pulse, colInner);
-                    drawList.AddCircle(center, outerR, colOuter, 48, 2f);
-                }
-            }
+            DrawTransferCapsules();
 
             if (_configService.Current.ShowUploading)
             {
                 foreach (var player in _uploadingPlayers.Keys.ToArray())
                 {
+                    const int transparency = 100;
                     var screenPos = _dalamudUtilService.WorldToScreen(player.GetGameObject());
                     if (screenPos == Vector2.Zero) continue;
 
@@ -279,11 +181,55 @@ public class DownloadUi : WindowMediatorSubscriberBase
         }
     }
 
+    private void DrawTransferCapsules()
+    {
+        int frame = ImGui.GetFrameCount();
+        if (frame - _capsulesFrame > 1) _capsules.Clear();
+        _capsulesFrame = frame;
+
+        float elapsed = ImGui.GetIO().DeltaTime;
+        var drawList = ImGui.GetBackgroundDrawList();
+        var downloads = _currentDownloads.ToArray();
+        int people = downloads.Count(d => d.Value is { IsEmpty: false });
+        if (people > CompactAbove) _compactCapsules = true;
+        else if (people < FullBelow) _compactCapsules = false;
+
+        foreach (var (handler, download) in downloads)
+        {
+            var statuses = download?.Values.ToArray();
+            if (statuses == null || statuses.Length == 0) continue;
+
+            var screenPos = _dalamudUtilService.WorldToScreen(handler.GetGameObject());
+            if (screenPos == Vector2.Zero)
+            {
+                _capsules.Remove(handler);
+                continue;
+            }
+
+            var transferredBytes = statuses.Sum(c => c?.TransferredBytes ?? 0);
+            var totalBytes = Math.Max(statuses.Sum(c => c?.TotalBytes ?? 0), transferredBytes);
+            float? fraction = totalBytes == 0 ? null : (float)(transferredBytes / (double)totalBytes);
+            var text = _configService.Current.TransferBarsShowText
+                ? $"{UiSharedService.ByteToString(transferredBytes, addSuffix: false)}/{UiSharedService.ByteToString(totalBytes)}"
+                : string.Empty;
+
+            if (!_capsules.TryGetValue(handler, out var capsule)) _capsules[handler] = capsule = new TransferCapsule();
+            capsule.Show(screenPos, fraction, text, _compactCapsules, elapsed);
+        }
+
+        foreach (var (handler, capsule) in _capsules.ToArray())
+        {
+            if (!Array.Exists(downloads, d => ReferenceEquals(d.Key, handler))) capsule.FadeOut(elapsed);
+            if (capsule.Opacity <= 0f) _capsules.Remove(handler);
+            else capsule.Draw(drawList, _configService.Current.TransferBarsWidth, _configService.Current.TransferBarsHeight);
+        }
+    }
+
     public override bool DrawConditions()
     {
         if (_uiShared.EditTrackerPosition) return true;
         if (!_configService.Current.ShowTransferWindow && !_configService.Current.ShowTransferBars) return false;
-        if (_currentDownloads.Count == 0 && _fileTransferManager.CurrentUploads.Count == 0 && _uploadingPlayers.Count == 0) return false;
+        if (_currentDownloads.Count == 0 && _capsules.Count == 0 && _fileTransferManager.CurrentUploads.Count == 0 && _uploadingPlayers.Count == 0) return false;
         if (!IsOpen) return false;
         return true;
     }
