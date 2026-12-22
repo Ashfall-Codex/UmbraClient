@@ -142,6 +142,7 @@ public class UmbraConfig : IMareConfiguration
     public bool AllowUidPairRequests { get; set; } = true;
     public bool UseInteractivePairRequestPopup { get; set; } = true;
     public bool AutoFetchMcdfOnConnect { get; set; } = false;
+    public bool EncryptMcdfShares { get; set; } = false;
     public bool EnableNetworkDiagnosticLog { get; set; } = false;
     public int TimeSpanBetweenScansInSeconds { get; set; } = 30;
     public int TransferBarsHeight { get; set; } = 12;

@@ -71,6 +71,7 @@ public class SettingsUi : WindowMediatorSubscriberBase
     private readonly RgpdDataService _rgpdDataService;
     private readonly EstablishmentConfigService _establishmentConfigService;
     private readonly MareConfiguration.CharaDataConfigService _charaDataConfigService;
+    private readonly Services.CharaData.ShareKeyring _shareKeyring;
     private readonly NetworkDiagnosticService _networkDiagnostic;
     private bool _rgpdDeleteConfirmShown;
     private bool _rgpdServerDeleteConfirmShown;
@@ -163,6 +164,7 @@ public class SettingsUi : WindowMediatorSubscriberBase
         PenumbraPrecacheService precacheService,
         RgpdDataService gdprDataService, EstablishmentConfigService establishmentConfigService,
         MareConfiguration.CharaDataConfigService charaDataConfigService,
+        Services.CharaData.ShareKeyring shareKeyring,
         NetworkDiagnosticService networkDiagnostic,
         ModulesConfigService modulesConfigService, IModuleRegistry moduleRegistry,
         ChatTypingDetectionService? chatTypingDetectionService = null,
@@ -198,6 +200,7 @@ public class SettingsUi : WindowMediatorSubscriberBase
         _rgpdDataService = gdprDataService;
         _establishmentConfigService = establishmentConfigService;
         _charaDataConfigService = charaDataConfigService;
+        _shareKeyring = shareKeyring;
         _networkDiagnostic = networkDiagnostic;
         AllowClickthrough = false;
         AllowPinning = false;
@@ -1674,6 +1677,23 @@ public class SettingsUi : WindowMediatorSubscriberBase
                 _configService.Save();
             }
             _uiShared.DrawHelpText(Loc.Get("Settings.Transfer.AutoFetchMcdfOnConnect.Help"));
+
+            bool encryptMcdfShares = _configService.Current.EncryptMcdfShares;
+            if (ToggleSwitch.Draw(Loc.Get("Settings.Transfer.EncryptMcdfShares"), ref encryptMcdfShares))
+            {
+                _configService.Current.EncryptMcdfShares = encryptMcdfShares;
+                _configService.Save();
+            }
+            _uiShared.DrawHelpText(Loc.Get("Settings.Transfer.EncryptMcdfShares.Help"));
+            UiSharedService.ColorTextWrapped(Loc.Get("Settings.Transfer.EncryptMcdfShares.Summary"), ImGuiColors.DalamudGrey);
+
+            int trustedSyncshells = _shareKeyring.CountTrustedSyncshells();
+            if (trustedSyncshells > 0)
+            {
+                if (_uiShared.IconTextButton(FontAwesomeIcon.UserLock, string.Format(CultureInfo.CurrentCulture, Loc.Get("Settings.Transfer.EncryptMcdfShares.ClearTrusted"), trustedSyncshells)))
+                    _shareKeyring.ClearTrustedSyncshells();
+                UiSharedService.AttachToolTip(Loc.Get("Settings.Transfer.EncryptMcdfShares.ClearTrusted.Help"));
+            }
 
             ImGuiHelpers.ScaledDummy(2f);
 

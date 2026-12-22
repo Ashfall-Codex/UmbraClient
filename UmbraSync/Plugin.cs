@@ -182,6 +182,7 @@ public sealed class Plugin : IDalamudPlugin
         collection.AddSingleton<CharaDataCharacterHandler>();
         collection.AddSingleton<CharaDataNearbyManager>();
         collection.AddSingleton<CharaDataGposeTogetherManager>();
+        collection.AddSingleton<ShareKeyring>();
         collection.AddSingleton<McdfShareManager>();
 
         collection.AddSingleton<VfxSpawnManager>();
@@ -226,6 +227,7 @@ public sealed class Plugin : IDalamudPlugin
         collection.AddSingleton((s) => new SyncshellConfigService(pluginInterface.ConfigDirectory.FullName));
         collection.AddSingleton((s) => new EstablishmentConfigService(pluginInterface.ConfigDirectory.FullName));
         collection.AddSingleton((s) => new RpJournalConfigService(pluginInterface.ConfigDirectory.FullName));
+        collection.AddSingleton((s) => new ShareKeysConfigService(pluginInterface.ConfigDirectory.FullName));
         collection.AddSingleton((s) => new TransientConfigService(pluginInterface.ConfigDirectory.FullName));
         collection.AddSingleton((s) => new XivDataStorageService(pluginInterface.ConfigDirectory.FullName));
         collection.AddSingleton((s) => new PlayerPerformanceConfigService(pluginInterface.ConfigDirectory.FullName));
@@ -240,6 +242,7 @@ public sealed class Plugin : IDalamudPlugin
         collection.AddSingleton<IConfigService<IMareConfiguration>>(s => s.GetRequiredService<SyncshellConfigService>());
         collection.AddSingleton<IConfigService<IMareConfiguration>>(s => s.GetRequiredService<EstablishmentConfigService>());
         collection.AddSingleton<IConfigService<IMareConfiguration>>(s => s.GetRequiredService<RpJournalConfigService>());
+        collection.AddSingleton<IConfigService<IMareConfiguration>>(s => s.GetRequiredService<ShareKeysConfigService>());
         collection.AddSingleton<IConfigService<IMareConfiguration>>(s => s.GetRequiredService<TransientConfigService>());
         collection.AddSingleton<IConfigService<IMareConfiguration>>(s => s.GetRequiredService<XivDataStorageService>());
         collection.AddSingleton<IConfigService<IMareConfiguration>>(s => s.GetRequiredService<PlayerPerformanceConfigService>());

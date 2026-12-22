@@ -318,14 +318,11 @@ public sealed class ChangelogUi : WindowMediatorSubscriberBase
     {
         return new List<ChangelogEntry>
         {
-            new(new Version(3, 2, 7, 1221), "3.2.7.1221", new List<ChangelogLine>
+            new(new Version(3, 3, 0, 1222), "3.3.0.1222", new List<ChangelogLine>
             {
-                new("Correction : Près d'un décor qui contient beaucoup de lumières, l'interface du jeu (minicarte, barres d'action, noms) ne clignote plus. Les ombres des lumières d'un décor reçu ne sont plus calculées au-delà de ce que la lumière éclaire. Aucune lumière ne perd ses ombres."),
-                new("Nouveauté : L'option « Limiter la portée des ombres des lumières », active par défaut, se trouve dans Décors > Sur place, carte « Options ». Si vous la désactivez, cliquez sur « Tout retirer » puis affichez à nouveau le décor pour que le changement s'applique."),
-                new("Amélioration : Les pages des décors ont leur propre groupe « Décors » sous Housing. « Sur place » réunit les décors partagés là où vous êtes et vos publications, « Catalogue » ouvre le catalogue public."),
-                new("Amélioration : Dans le Catalogue, la grille occupe toute la largeur, les fiches ont la même hauteur et le décor affiché porte la mention « Affiché ». Les filtres, la recherche et le tri sont sur une seule rangée."),
-                new("Amélioration : Les formulaires de publication ne sont plus affichés en permanence. Ils s'ouvrent avec « Publier un décor » dans le Catalogue et « Publier un décor ici » dans Sur place."),
-                new("Amélioration : Dans Sur place, le lieu est écrit en clair, avec la zone et le monde. Le dossier des décors se règle dans la carte « Options »."),
+                new("Nouveauté : Vous pouvez chiffrer vos MCDF partagés. Seuls vous et les personnes choisies pouvez alors les ouvrir, pas le serveur. L'option « Chiffrer les MCDF partagés » se trouve dans Paramètres > Avancé et elle est désactivée par défaut."),
+                new("Nouveauté : Dans le hub de données, la page MCDF affiche un cadenas sur les partages chiffrés. La carte « Accès à approuver » apparaît quand une personne attend votre accord, par exemple après avoir rejoint une syncshell."),
+                new("À savoir : Vos destinataires doivent avoir la version 3.3.0 pour ouvrir un MCDF chiffré. Gardez une copie de votre clé secrète : sans elle, vos MCDF chiffrés sont perdus."),
             }),
         };
     }

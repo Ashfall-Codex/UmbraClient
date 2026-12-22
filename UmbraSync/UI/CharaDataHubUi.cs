@@ -238,6 +238,7 @@ public sealed partial class CharaDataHubUi : WindowMediatorSubscriberBase
         Mediator.Subscribe<ConnectedMessage>(this, (_) =>
         {
             _mcdfShareManager.EnsureSubscribed();
+            _mcdfShareManager.StartKeySession();
 
             if (_mareConfigService.Current.AutoFetchMcdfOnConnect)
                 _mcdfShareManager.StartBackgroundPolling();
@@ -1143,6 +1144,7 @@ public sealed partial class CharaDataHubUi : WindowMediatorSubscriberBase
             var owner = string.IsNullOrEmpty(entry.OwnerAlias) ? entry.OwnerUid : entry.OwnerAlias;
             if (!MatchesSearch(search, name) && !MatchesSearch(search, owner)) continue;
             LibraryItemStart(ref count, grouped, "CharaDataHub.Apply.Tabs.SharedWithYou");
+            bool canOpen = entry.Format == 0 || entry.CanDecrypt;
 
             ImGuiHelpers.ScaledDummy(5);
             UiSharedService.DrawCard("sharedShare" + entry.Id, () =>
@@ -1153,7 +1155,7 @@ public sealed partial class CharaDataHubUi : WindowMediatorSubscriberBase
                 ImGui.TextUnformatted(name);
 
                 ImGui.SameLine();
-                using (ImRaii.Disabled(!_hasValidGposeTarget))
+                using (ImRaii.Disabled(!_hasValidGposeTarget || !canOpen))
                 {
                     if (_uiSharedService.IconButton(FontAwesomeIcon.ArrowRight))
                     {
@@ -1162,16 +1164,22 @@ public sealed partial class CharaDataHubUi : WindowMediatorSubscriberBase
                 }
                 UiSharedService.AttachToolTip(Loc.Get("CharaDataHub.Apply.SharedWithYou.ApplyTarget"));
                 ImGui.SameLine();
-                if (_uiSharedService.IconButton(FontAwesomeIcon.Save))
+                using (ImRaii.Disabled(!canOpen))
                 {
-                    var baseName = SanitizeFileName(entry.Description, entry.Id.ToString("D", CultureInfo.InvariantCulture));
-                    _fileDialogManager.SaveFileDialog(Loc.Get("CharaDataHub.Apply.SharedWithYou.SaveDialog"), ".mcdf", baseName + ".mcdf", ".mcdf", (success, path) =>
+                    if (_uiSharedService.IconButton(FontAwesomeIcon.Save))
                     {
-                        if (!success || string.IsNullOrEmpty(path)) return;
-                        _ = _mcdfShareManager.ExportShareAsync(entry.Id, path, CancellationToken.None);
-                    });
+                        var baseName = SanitizeFileName(entry.Description, entry.Id.ToString("D", CultureInfo.InvariantCulture));
+                        _fileDialogManager.SaveFileDialog(Loc.Get("CharaDataHub.Apply.SharedWithYou.SaveDialog"), ".mcdf", baseName + ".mcdf", ".mcdf", (success, path) =>
+                        {
+                            if (!success || string.IsNullOrEmpty(path)) return;
+                            _ = _mcdfShareManager.ExportShareAsync(entry.Id, path, CancellationToken.None);
+                        });
+                    }
                 }
                 UiSharedService.AttachToolTip(Loc.Get("CharaDataHub.Apply.SharedWithYou.Save"));
+
+                if (!canOpen)
+                    UiSharedService.ColorTextWrapped(Loc.Get("CharaDataHub.Mcdf.Encryption.WaitingForAuthor"), ImGuiColors.DalamudYellow);
 
                 var expires = entry.ExpiresAtUtc.HasValue
                     ? entry.ExpiresAtUtc.Value.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)

@@ -5990,7 +5990,7 @@ Le serveur est prêt, en attente de l'intégration avec A Quest Reborn.</value>
     <value>J'accepte le traitement de mes données nécessaire à la synchronisation</value>
   </data>
   <data name="Rgpd.Consent.ThirdParties" xml:space="preserve">
-    <value>Hébergement : serveur chez OVH (Allemagne), fichiers de mods chez Scaleway (Union européenne). Les signalements de profil sont transmis à l'équipe de modération sur Discord, image du profil comprise. Le contenu des partages est stocké sous forme chiffrée, mais le serveur est techniquement en mesure de le déchiffrer.</value>
+    <value>Hébergement : serveur chez OVH (Allemagne), fichiers de mods chez Scaleway (Union européenne). Les signalements de profil sont transmis à l'équipe de modération sur Discord, image du profil comprise. Le contenu des partages est stocké sous forme chiffrée, mais le serveur est techniquement en mesure de le déchiffrer, sauf pour les MCDF envoyés avec l'option « Chiffrer les MCDF partagés ».</value>
   </data>
   <data name="Rgpd.Consent.ConnectNotice" xml:space="preserve">
     <value>Ashfall Connect est un service distinct. Supprimer votre compte UmbraSync n'efface pas ce qui est hébergé sur Connect : la suppression s'y demande séparément, auprès de l'équipe Ashfall Codex.</value>
@@ -9798,5 +9798,81 @@ ATTENTION : cette action est irréversible.</value>
   </data>
   <data name="Journal.Card.InJournal" xml:space="preserve">
     <value>Dans votre journal : votre confiance et votre relation.</value>
+  </data>
+  <data name="Settings.Transfer.EncryptMcdfShares" xml:space="preserve">
+    <value>Chiffrer les MCDF partagés</value>
+  </data>
+  <data name="Settings.Transfer.EncryptMcdfShares.Summary" xml:space="preserve">
+    <value>Seuls vous et vos destinataires pourrez lire vos prochains MCDF, pas le serveur.</value>
+  </data>
+  <data name="Settings.Transfer.EncryptMcdfShares.Help" xml:space="preserve">
+    <value>Votre plugin chiffre le MCDF avant l'envoi et remet la clé uniquement aux personnes que vous avez choisies. Même en cas d'intrusion sur le serveur, le fichier reste illisible.
+
+À savoir :
+• vos destinataires doivent avoir une version du plugin à jour ;
+• une personne qui rejoint une syncshell après le partage doit recevoir votre accord, dans l'onglet MCDF ;
+• si vous perdez votre clé secrète, vos MCDF chiffrés sont perdus : gardez-en une copie.
+
+Option désactivée : les MCDF sont envoyés comme avant, et le serveur est techniquement en mesure de les lire.</value>
+  </data>
+  <data name="Settings.Transfer.EncryptMcdfShares.ClearTrusted" xml:space="preserve">
+    <value>Ne plus autoriser d'office ({0} syncshell(s))</value>
+  </data>
+  <data name="Settings.Transfer.EncryptMcdfShares.ClearTrusted.Help" xml:space="preserve">
+    <value>Les nouveaux membres de ces syncshells devront de nouveau recevoir votre accord pour ouvrir vos MCDF chiffrés. Les accès déjà donnés sont conservés.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Encryption.LockTooltip" xml:space="preserve">
+    <value>Chiffré de bout en bout : le serveur ne peut pas lire ce MCDF.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Encryption.ServerUnsupported" xml:space="preserve">
+    <value>Ce serveur ne prend pas encore en charge le chiffrement des MCDF. Rien n'a été envoyé. Désactivez « Chiffrer les MCDF partagés » dans les paramètres pour envoyer ce MCDF sans chiffrement.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Encryption.NoKey" xml:space="preserve">
+    <value>Le chiffrement n'a pas pu être préparé. Rien n'a été envoyé, réessayez dans un instant.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Encryption.SharedWithPending" xml:space="preserve">
+    <value>MCDF partagé. {0} destinataire(s) n'ont pas encore reçu la clé : version du plugin trop ancienne ou clé modifiée.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Encryption.WaitingForAuthor" xml:space="preserve">
+    <value>En attente de l'auteur : la clé de ce MCDF ne vous a pas encore été remise.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Encryption.KeyLost" xml:space="preserve">
+    <value>Ce MCDF a été chiffré pour une autre clé secrète que la vôtre. Demandez à l'auteur de vous redonner l'accès.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Encryption.Approved" xml:space="preserve">
+    <value>Accès accordé.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Encryption.ApproveFailed" xml:space="preserve">
+    <value>L'accès n'a pas pu être accordé, réessayez dans un instant.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Encryption.Pending.Title" xml:space="preserve">
+    <value>Accès à approuver</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Encryption.Pending.Intro" xml:space="preserve">
+    <value>Ces personnes figurent parmi les destinataires de vos MCDF chiffrés, mais n'en ont pas encore la clé.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Encryption.Pending.ApproveAll" xml:space="preserve">
+    <value>Tout approuver ({0})</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Encryption.Pending.ApproveAll.Tooltip" xml:space="preserve">
+    <value>Les personnes dont la clé a changé ne sont pas comprises : approuvez-les une par une.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Encryption.Pending.Trust" xml:space="preserve">
+    <value>Toujours autoriser {0}</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Encryption.Pending.Trust.Tooltip" xml:space="preserve">
+    <value>Les membres actuels et futurs de cette syncshell recevront la clé sans vous le demander. C'est le serveur qui annonce qui en est membre.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Encryption.Pending.Approve" xml:space="preserve">
+    <value>Donner l'accès</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Encryption.Pending.KeyChanged" xml:space="preserve">
+    <value>La clé de cette personne a changé depuis votre dernier partage. C'est normal si elle a régénéré sa clé secrète ; en cas de doute, demandez-lui avant d'approuver.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Encryption.Pending.ShareCount" xml:space="preserve">
+    <value>{0} MCDF</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Encryption.Pending.More" xml:space="preserve">
+    <value>Et {0} autre(s).</value>
   </data>
 </root>

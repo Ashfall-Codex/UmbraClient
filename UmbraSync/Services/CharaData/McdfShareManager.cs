@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using System.Globalization;
 using System.Security.Cryptography;
+using UmbraSync.MareConfiguration;
 using UmbraSync.API.Dto.McdfShare;
 using UmbraSync.Localization;
 using UmbraSync.MareConfiguration.Models;
@@ -9,15 +10,17 @@ using UmbraSync.Services.Notification;
 
 namespace UmbraSync.Services.CharaData;
 
-public sealed class McdfShareManager(ILogger<McdfShareManager> logger, ApiController apiController,
+public sealed partial class McdfShareManager(ILogger<McdfShareManager> logger, ApiController apiController,
     CharaDataFileHandler fileHandler, CharaDataManager charaDataManager,
-    MareMediator mediator, NotificationTracker notificationTracker) : IMediatorSubscriber
+    MareMediator mediator, NotificationTracker notificationTracker, ShareKeyring keyring, UmbraConfigService configService) : IMediatorSubscriber
 {
     private readonly ILogger<McdfShareManager> _logger = logger;
     private readonly ApiController _apiController = apiController;
     private readonly CharaDataFileHandler _fileHandler = fileHandler;
     private readonly CharaDataManager _charaDataManager = charaDataManager;
     private readonly NotificationTracker _notificationTracker = notificationTracker;
+    private readonly ShareKeyring _keyring = keyring;
+    private readonly UmbraConfigService _configService = configService;
     public MareMediator Mediator { get; } = mediator;
     // Au-delà de 90 MiB l'envoi passe par le streaming du hub ; le serveur refuse au-delà de McdfMaxSizeInMiB (2048 par défaut)
     private const int MaxUploadBytes = 2000 * 1024 * 1024;
@@ -40,13 +43,15 @@ public sealed class McdfShareManager(ILogger<McdfShareManager> logger, ApiContro
     public void StartBackgroundPolling()
     {
         EnsureSubscribed();
-        StopBackgroundPolling();
+        _pollCts?.Cancel();
+        _pollCts?.Dispose();
         _pollCts = new CancellationTokenSource();
         _ = BackgroundPollLoop(_pollCts.Token);
     }
 
     public void StopBackgroundPolling()
     {
+        ResetKeySession();
         _pollCts?.Cancel();
         _pollCts?.Dispose();
         _pollCts = null;
@@ -172,36 +177,23 @@ public sealed class McdfShareManager(ILogger<McdfShareManager> logger, ApiContro
             expiresAtUtc ??= existing.ExpiresAtUtc;
         }
 
-        byte[] salt = RandomNumberGenerator.GetBytes(16);
-        byte[] nonce = RandomNumberGenerator.GetBytes(12);
-        byte[] key = DeriveKey(shareId, salt);
-
-        byte[] cipher = new byte[mcdfBytes.Length];
-        byte[] tag = new byte[16];
-
-        using (var aes = new AesGcm(key, 16))
-        {
-            aes.Encrypt(nonce, mcdfBytes, cipher, tag);
-        }
-
-        var uploadDto = new McdfShareUploadRequestDto
-        {
-            ShareId = shareId,
-            Description = request.Description,
-            CipherData = cipher,
-            Nonce = nonce,
-            Salt = salt,
-            Tag = tag,
-            ExpiresAtUtc = expiresAtUtc,
-            AllowedIndividuals = individuals.ToList(),
-            AllowedSyncshells = syncshells.ToList()
-        };
-
         if (!_apiController.IsConnected)
         {
             LastError = Loc.Get("CharaDataHub.Mcdf.Upload.NotConnected");
             return;
         }
+
+        var prepared = _configService.Current.EncryptMcdfShares
+            ? await PrepareEndToEndAsync(shareId, mcdfBytes, individuals, syncshells, token).ConfigureAwait(false)
+            : PrepareLegacy(shareId, mcdfBytes);
+        if (prepared == null) return;
+
+        var uploadDto = prepared.Request;
+        uploadDto.ShareId = shareId;
+        uploadDto.Description = request.Description;
+        uploadDto.ExpiresAtUtc = expiresAtUtc;
+        uploadDto.AllowedIndividuals = individuals.ToList();
+        uploadDto.AllowedSyncshells = syncshells.ToList();
 
         if (!await _apiController.McdfShareUpload(uploadDto).ConfigureAwait(false))
         {
@@ -214,7 +206,9 @@ public sealed class McdfShareManager(ILogger<McdfShareManager> logger, ApiContro
         bool isShared = uploadDto.AllowedIndividuals.Count > 0 || uploadDto.AllowedSyncshells.Count > 0;
         if (isShared)
         {
-            LastSuccess = Loc.Get("CharaDataHub.Mcdf.Share.ShareSuccess");
+            LastSuccess = prepared.WithoutKey > 0
+                ? string.Format(CultureInfo.CurrentCulture, Loc.Get("CharaDataHub.Mcdf.Encryption.SharedWithPending"), prepared.WithoutKey)
+                : Loc.Get("CharaDataHub.Mcdf.Share.ShareSuccess");
             NotifyShareCreated(shareId, request.Description, uploadDto.AllowedIndividuals.Count, uploadDto.AllowedSyncshells.Count);
         }
         else
@@ -249,6 +243,7 @@ public sealed class McdfShareManager(ILogger<McdfShareManager> logger, ApiContro
     {
         return RunOperation(async () =>
         {
+            updateRequest.Envelopes = await CreateEnvelopesForUpdateAsync(updateRequest, CancellationToken.None).ConfigureAwait(false);
             var updated = await _apiController.McdfShareUpdate(updateRequest).ConfigureAwait(false);
             if (updated == null)
             {
@@ -261,6 +256,7 @@ public sealed class McdfShareManager(ILogger<McdfShareManager> logger, ApiContro
             {
                 _ownShares[idx] = updated;
             }
+            await SyncShareKeysAsync(CancellationToken.None).ConfigureAwait(false);
             LastSuccess = Loc.Get("CharaDataHub.Mcdf.Share.ShareSuccess");
             NotifyShareCreated(updateRequest.ShareId, updateRequest.Description, updateRequest.AllowedIndividuals.Count, updateRequest.AllowedSyncshells.Count);
         });
@@ -353,12 +349,16 @@ public sealed class McdfShareManager(ILogger<McdfShareManager> logger, ApiContro
             }
         }
 
-        byte[] key = DeriveKey(payload.ShareId, payload.Salt);
-        byte[] plaintext = new byte[cipherData.Length];
+        byte[]? key = GetPayloadKey(payload);
+        if (key == null) return null;
+
+        byte[] plaintext;
         try
         {
-            using var aes = new AesGcm(key, 16);
-            aes.Decrypt(payload.Nonce, cipherData, payload.Tag, plaintext);
+            var associatedData = payload.Format == McdfShareFormats.EndToEnd
+                ? McdfShareCrypto.ContentAssociatedData(shareId, payload.OwnerUid)
+                : null;
+            plaintext = McdfShareCrypto.Decrypt(cipherData, payload.Nonce, payload.Tag, key, associatedData);
         }
         catch (CryptographicException ex)
         {
@@ -393,6 +393,7 @@ public sealed class McdfShareManager(ILogger<McdfShareManager> logger, ApiContro
         _ownShares.AddRange(own);
         _sharedWithMe.Clear();
         _sharedWithMe.AddRange(shared);
+        await SyncShareKeysAsync(token).ConfigureAwait(false);
         _initialRefreshDone = true;
 
         LastSuccess = "Partages MCDF actualisés.";
@@ -423,15 +424,6 @@ public sealed class McdfShareManager(ILogger<McdfShareManager> logger, ApiContro
         var task = Wrapper();
         _currentTask = task;
         return task;
-    }
-
-    private static byte[] DeriveKey(Guid shareId, byte[] salt)
-    {
-        byte[] shareBytes = shareId.ToByteArray();
-        byte[] material = new byte[shareBytes.Length + salt.Length];
-        Buffer.BlockCopy(shareBytes, 0, material, 0, shareBytes.Length);
-        Buffer.BlockCopy(salt, 0, material, shareBytes.Length, salt.Length);
-        return SHA256.HashData(material);
     }
 
     private void NotifySaved(string description)

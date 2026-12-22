@@ -17,6 +17,7 @@ public class RgpdDataService : DisposableMediatorSubscriberBase
     private readonly ServerBlockConfigService _serverBlockConfigService;
     private readonly EstablishmentConfigService _establishmentConfigService;
     private readonly SyncshellConfigService _syncshellConfigService;
+    private readonly ShareKeysConfigService _shareKeysConfigService;
     private readonly CharaDataConfigService _charaDataConfigService;
     private readonly TransientConfigService _transientConfigService;
     private readonly PlayerPerformanceConfigService _playerPerformanceConfigService;
@@ -39,6 +40,7 @@ public class RgpdDataService : DisposableMediatorSubscriberBase
         ServerBlockConfigService serverBlockConfigService,
         EstablishmentConfigService establishmentConfigService,
         SyncshellConfigService syncshellConfigService,
+        ShareKeysConfigService shareKeysConfigService,
         CharaDataConfigService charaDataConfigService,
         TransientConfigService transientConfigService,
         PlayerPerformanceConfigService playerPerformanceConfigService,
@@ -53,6 +55,7 @@ public class RgpdDataService : DisposableMediatorSubscriberBase
         _serverBlockConfigService = serverBlockConfigService;
         _establishmentConfigService = establishmentConfigService;
         _syncshellConfigService = syncshellConfigService;
+        _shareKeysConfigService = shareKeysConfigService;
         _charaDataConfigService = charaDataConfigService;
         _transientConfigService = transientConfigService;
         _playerPerformanceConfigService = playerPerformanceConfigService;
@@ -303,6 +306,11 @@ public class RgpdDataService : DisposableMediatorSubscriberBase
             _syncshellConfigService.Current.FavoriteSyncshells.Clear();
             _syncshellConfigService.Save();
 
+            _shareKeysConfigService.Current.Identities.Clear();
+            _shareKeysConfigService.Current.KnownPublicKeys.Clear();
+            _shareKeysConfigService.Current.TrustedSyncshells.Clear();
+            _shareKeysConfigService.Save();
+
             _charaDataConfigService.Current.FavoriteCodes.Clear();
             _charaDataConfigService.Current.LastSavedCharaDataLocation = string.Empty;
             _charaDataConfigService.Save();
@@ -443,6 +451,7 @@ public class RgpdDataService : DisposableMediatorSubscriberBase
             ServerBlockConfigService.ConfigName,
             EstablishmentConfigService.ConfigName,
             SyncshellConfigService.ConfigName,
+            ShareKeysConfigService.ConfigName,
             CharaDataConfigService.ConfigName,
             TransientConfigService.ConfigName,
             PlayerPerformanceConfigService.ConfigName,

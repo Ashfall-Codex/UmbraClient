@@ -6077,7 +6077,7 @@ The server is ready, awaiting integration with A Quest Reborn.</value>
     <value>I accept the processing of my data required for synchronization</value>
   </data>
   <data name="Rgpd.Consent.ThirdParties" xml:space="preserve">
-    <value>Hosting: server at OVH (Germany), mod files at Scaleway (European Union). Profile reports are forwarded to the moderation team on Discord, profile picture included. Share contents are stored encrypted, but the server is technically able to decrypt them.</value>
+    <value>Hosting: server at OVH (Germany), mod files at Scaleway (European Union). Profile reports are forwarded to the moderation team on Discord, profile picture included. Share contents are stored encrypted, but the server is technically able to decrypt them, except for MCDF files uploaded with the "Encrypt shared MCDF files" option.</value>
   </data>
   <data name="Rgpd.Consent.ConnectNotice" xml:space="preserve">
     <value>Ashfall Connect is a separate service. Deleting your UmbraSync account does not erase what is hosted on Connect: deletion there is requested separately, from the Ashfall Codex team.</value>
@@ -9885,5 +9885,81 @@ WARNING: this cannot be undone.</value>
   </data>
   <data name="Journal.Card.InJournal" xml:space="preserve">
     <value>In your journal: your trust and relationship.</value>
+  </data>
+  <data name="Settings.Transfer.EncryptMcdfShares" xml:space="preserve">
+    <value>Encrypt shared MCDF files</value>
+  </data>
+  <data name="Settings.Transfer.EncryptMcdfShares.Summary" xml:space="preserve">
+    <value>Only you and your recipients will be able to read your next MCDF files, not the server.</value>
+  </data>
+  <data name="Settings.Transfer.EncryptMcdfShares.Help" xml:space="preserve">
+    <value>Your plugin encrypts the MCDF before uploading it and gives the key only to the people you picked. Even if the server is breached, the file stays unreadable.
+
+Good to know:
+• your recipients need an up-to-date version of the plugin;
+• someone who joins a Syncshell after you shared needs your approval, in the MCDF tab;
+• if you lose your secret key, your encrypted MCDF files are lost: keep a copy of it.
+
+When disabled, MCDF files are uploaded as before, and the server is technically able to read them.</value>
+  </data>
+  <data name="Settings.Transfer.EncryptMcdfShares.ClearTrusted" xml:space="preserve">
+    <value>Stop automatic approval ({0} Syncshell(s))</value>
+  </data>
+  <data name="Settings.Transfer.EncryptMcdfShares.ClearTrusted.Help" xml:space="preserve">
+    <value>New members of these Syncshells will need your approval again to open your encrypted MCDF files. Access already given is kept.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Encryption.LockTooltip" xml:space="preserve">
+    <value>End-to-end encrypted: the server cannot read this MCDF.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Encryption.ServerUnsupported" xml:space="preserve">
+    <value>This server does not support MCDF encryption yet. Nothing was uploaded. Turn off "Encrypt shared MCDF files" in the settings to upload this MCDF without encryption.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Encryption.NoKey" xml:space="preserve">
+    <value>Encryption could not be set up. Nothing was uploaded, please try again in a moment.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Encryption.SharedWithPending" xml:space="preserve">
+    <value>MCDF shared. {0} recipient(s) have not received the key yet: outdated plugin version or changed key.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Encryption.WaitingForAuthor" xml:space="preserve">
+    <value>Waiting for the author: you have not been given the key to this MCDF yet.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Encryption.KeyLost" xml:space="preserve">
+    <value>This MCDF was encrypted for a different secret key than yours. Ask the author to give you access again.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Encryption.Approved" xml:space="preserve">
+    <value>Access granted.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Encryption.ApproveFailed" xml:space="preserve">
+    <value>Access could not be granted, please try again in a moment.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Encryption.Pending.Title" xml:space="preserve">
+    <value>Access to approve</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Encryption.Pending.Intro" xml:space="preserve">
+    <value>These people are recipients of your encrypted MCDF files but do not have the key yet.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Encryption.Pending.ApproveAll" xml:space="preserve">
+    <value>Approve all ({0})</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Encryption.Pending.ApproveAll.Tooltip" xml:space="preserve">
+    <value>People whose key has changed are not included: approve them one by one.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Encryption.Pending.Trust" xml:space="preserve">
+    <value>Always allow {0}</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Encryption.Pending.Trust.Tooltip" xml:space="preserve">
+    <value>Current and future members of this Syncshell will receive the key without asking you. The server is the one that says who its members are.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Encryption.Pending.Approve" xml:space="preserve">
+    <value>Give access</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Encryption.Pending.KeyChanged" xml:space="preserve">
+    <value>This person's key has changed since you last shared with them. That is expected if they regenerated their secret key; if in doubt, ask them before approving.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Encryption.Pending.ShareCount" xml:space="preserve">
+    <value>{0} MCDF</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Encryption.Pending.More" xml:space="preserve">
+    <value>And {0} more.</value>
   </data>
 </root>

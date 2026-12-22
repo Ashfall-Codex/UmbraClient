@@ -35,6 +35,7 @@ public sealed partial class CharaDataHubUi
 
         DrawMcdfFileActions();
         DrawMcdfServerCard();
+        DrawMcdfPendingAccess();
         DrawMcdfShareForm();
         DrawMcdfLocalCard();
         UiSharedService.EndSectionCard();
@@ -189,6 +190,12 @@ public sealed partial class CharaDataHubUi
             DrawFavorite(favId, name);
             ImGui.SameLine();
             ImGui.TextUnformatted(name);
+            if (entry.Format == McdfShareFormats.EndToEnd)
+            {
+                ImGui.SameLine();
+                _uiSharedService.IconText(FontAwesomeIcon.Lock, ImGuiColors.HealerGreen);
+                UiSharedService.AttachToolTip(Loc.Get("CharaDataHub.Mcdf.Encryption.LockTooltip"));
+            }
             if (accessCount > 0)
             {
                 ImGui.SameLine();
@@ -214,6 +221,69 @@ public sealed partial class CharaDataHubUi
             new(FontAwesomeIcon.Trash, Loc.Get("CharaDataHub.Mcdf.Online.DeleteTooltip"), !_mcdfShareManager.IsBusy,
                 () => RequestMcdfDelete(McdfDeleteKind.ServerShare, idText, name)),
         ]);
+    }
+
+    private const int MaxPendingAccessRows = 15;
+
+    private void DrawMcdfPendingAccess()
+    {
+        var pending = _mcdfShareManager.PendingAccess;
+        if (pending.Count == 0) return;
+
+        UiSharedService.BeginSectionCard(Loc.Get("CharaDataHub.Mcdf.Encryption.Pending.Title"), FontAwesomeIcon.UserLock,
+            pending.Count.ToString(CultureInfo.CurrentCulture));
+        UiSharedService.ColorTextWrapped(Loc.Get("CharaDataHub.Mcdf.Encryption.Pending.Intro"), ImGuiColors.DalamudGrey);
+        ImGuiHelpers.ScaledDummy(2f);
+
+        bool enabled = !_mcdfShareManager.IsBusy;
+        var unchanged = pending.Where(p => !p.KeyChanged).ToList();
+        using (ImRaii.Disabled(!enabled))
+        {
+            if (unchanged.Count > 1)
+            {
+                if (_uiSharedService.IconTextButton(FontAwesomeIcon.Check, string.Format(CultureInfo.CurrentCulture, Loc.Get("CharaDataHub.Mcdf.Encryption.Pending.ApproveAll"), unchanged.Count)))
+                    _ = _mcdfShareManager.ApproveAccessAsync(unchanged);
+                UiSharedService.AttachToolTip(Loc.Get("CharaDataHub.Mcdf.Encryption.Pending.ApproveAll.Tooltip"));
+            }
+
+            foreach (var gid in unchanged.SelectMany(p => p.Syncshells).Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                using var id = ImRaii.PushId("trust" + gid);
+                if (_uiSharedService.IconTextButton(FontAwesomeIcon.Users, string.Format(CultureInfo.CurrentCulture, Loc.Get("CharaDataHub.Mcdf.Encryption.Pending.Trust"), FormatSyncshellLabel(gid))))
+                    _ = _mcdfShareManager.TrustSyncshellAsync(gid);
+                UiSharedService.AttachToolTip(Loc.Get("CharaDataHub.Mcdf.Encryption.Pending.Trust.Tooltip"));
+            }
+        }
+        ImGuiHelpers.ScaledDummy(2f);
+
+        foreach (var access in pending.Take(MaxPendingAccessRows))
+        {
+            var label = FormatUidWithName(access.Uid);
+            if (string.Equals(label, access.Uid, StringComparison.OrdinalIgnoreCase) && !string.IsNullOrEmpty(access.Alias)) label = access.Alias;
+            var origin = access.Syncshells.Count == 0 ? string.Empty : string.Join(", ", access.Syncshells.Select(FormatSyncshellLabel)) + " · ";
+
+            DrawMcdfRow("pending" + access.Uid, 0f, () =>
+            {
+                ImGui.TextUnformatted(label);
+                UiSharedService.AttachToolTip(access.Uid);
+                if (access.KeyChanged)
+                {
+                    ImGui.SameLine();
+                    _uiSharedService.IconText(FontAwesomeIcon.ExclamationTriangle, ImGuiColors.DalamudYellow);
+                    UiSharedService.AttachToolTip(Loc.Get("CharaDataHub.Mcdf.Encryption.Pending.KeyChanged"));
+                }
+            }, origin + string.Format(CultureInfo.CurrentCulture, Loc.Get("CharaDataHub.Mcdf.Encryption.Pending.ShareCount"), access.ShareIds.Count),
+            [
+                new(FontAwesomeIcon.Check, Loc.Get("CharaDataHub.Mcdf.Encryption.Pending.Approve"), enabled,
+                    () => _ = _mcdfShareManager.ApproveAccessAsync([access])),
+            ]);
+        }
+
+        if (pending.Count > MaxPendingAccessRows)
+        {
+            UiSharedService.ColorTextWrapped(string.Format(CultureInfo.CurrentCulture, Loc.Get("CharaDataHub.Mcdf.Encryption.Pending.More"),
+                pending.Count - MaxPendingAccessRows), ImGuiColors.DalamudGrey);
+        }
     }
 
     private string BuildMcdfAccessTooltip(McdfShareEntryDto entry)

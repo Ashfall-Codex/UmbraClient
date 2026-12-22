@@ -62,7 +62,9 @@ public sealed partial class ApiController
                 Tag = requestDto.Tag,
                 ExpiresAtUtc = requestDto.ExpiresAtUtc,
                 AllowedIndividuals = requestDto.AllowedIndividuals,
-                AllowedSyncshells = requestDto.AllowedSyncshells
+                AllowedSyncshells = requestDto.AllowedSyncshells,
+                Format = requestDto.Format,
+                Envelopes = requestDto.Envelopes
             };
             return await _mareHub!.InvokeAsync<bool>("McdfShareUploadStream", header, McdfChunks(requestDto.CipherData, linkedCts.Token), linkedCts.Token).ConfigureAwait(false);
         }
@@ -86,8 +88,7 @@ public sealed partial class ApiController
                 {
                     return await _mareHub!.InvokeAsync<McdfSharePayloadDto?>("McdfShareDownloadInfo", shareId, linkedCts.Token).ConfigureAwait(false);
                 }
-                catch (HubException ex) when (ex.Message.Contains("does not exist", StringComparison.OrdinalIgnoreCase)
-                    || ex.Message.Contains("Unknown hub method", StringComparison.OrdinalIgnoreCase))
+                catch (HubException ex) when (IsUnknownHubMethod(ex))
                 {
                     _mcdfDownloadInfoUnsupported = true;
                     Logger.LogDebug("McdfShareDownloadInfo absent du serveur, repli sur {method}", nameof(McdfShareDownload));
@@ -164,4 +165,69 @@ public sealed partial class ApiController
             throw new InvalidOperationException($"Error during {nameof(McdfShareUpdate)}", ex);
         }
     }
+
+    public async Task<bool?> McdfShareKeyPublish(byte[] publicKey, CancellationToken token)
+    {
+        if (!IsConnected) return false;
+        try
+        {
+            return await _mareHub!.InvokeAsync<bool>(nameof(McdfShareKeyPublish), publicKey, token).ConfigureAwait(false);
+        }
+        catch (HubException ex) when (IsUnknownHubMethod(ex))
+        {
+            Logger.LogDebug("{method} absent du serveur", nameof(McdfShareKeyPublish));
+            return null;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Logger.LogWarning(ex, "Error during {method}", nameof(McdfShareKeyPublish));
+            return false;
+        }
+    }
+
+    public async Task<List<McdfRecipientKeyDto>?> McdfShareGetRecipientKeys(McdfRecipientKeysRequestDto requestDto, CancellationToken token)
+    {
+        if (!IsConnected) return null;
+        try
+        {
+            return await _mareHub!.InvokeAsync<List<McdfRecipientKeyDto>?>(nameof(McdfShareGetRecipientKeys), requestDto, token).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Logger.LogWarning(ex, "Error during {method}", nameof(McdfShareGetRecipientKeys));
+            return null;
+        }
+    }
+
+    public async Task<McdfShareKeyStateDto?> McdfShareGetKeyState(bool includeLegacy, CancellationToken token)
+    {
+        if (!IsConnected) return null;
+        try
+        {
+            return await _mareHub!.InvokeAsync<McdfShareKeyStateDto?>(nameof(McdfShareGetKeyState), includeLegacy, token).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Logger.LogWarning(ex, "Error during {method}", nameof(McdfShareGetKeyState));
+            return null;
+        }
+    }
+
+    public async Task<bool> McdfShareAddEnvelopes(List<McdfShareEnvelopesRequestDto> requests, CancellationToken token)
+    {
+        if (!IsConnected) return false;
+        try
+        {
+            return await _mareHub!.InvokeAsync<bool>(nameof(McdfShareAddEnvelopes), requests, token).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Logger.LogWarning(ex, "Error during {method}", nameof(McdfShareAddEnvelopes));
+            return false;
+        }
+    }
+
+    private static bool IsUnknownHubMethod(HubException ex)
+        => ex.Message.Contains("does not exist", StringComparison.OrdinalIgnoreCase)
+            || ex.Message.Contains("Unknown hub method", StringComparison.OrdinalIgnoreCase);
 }
