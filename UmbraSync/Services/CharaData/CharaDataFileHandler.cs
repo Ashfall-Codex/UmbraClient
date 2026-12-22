@@ -294,8 +294,6 @@ public sealed class CharaDataFileHandler(
                 CreatedAt = DateTimeOffset.UtcNow,
                 Quality = quality.ToString(),
                 HeelsData = UfcHeels.KeepOffsetOnly(data.HeelsData),
-                HonorificData = data.HonorificData ?? string.Empty,
-                MoodlesData = data.MoodlesData ?? string.Empty,
                 Files = entries.ToDictionary(e => e.Hash, UfcFileInfo? (e) => new UfcFileInfo { Blake3 = e.Blake3, Source = e.Source }, StringComparer.OrdinalIgnoreCase),
             };
 

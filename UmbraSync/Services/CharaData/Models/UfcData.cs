@@ -24,8 +24,6 @@ public sealed record UfcBlock
     public DateTimeOffset CreatedAt { get; set; }
     public string Quality { get; set; } = nameof(UfcQuality.Original);
     public string? HeelsData { get; set; } = string.Empty;
-    public string? HonorificData { get; set; } = string.Empty;
-    public string? MoodlesData { get; set; } = string.Empty;
     public Dictionary<string, UfcFileInfo?>? Files { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
     [JsonIgnore]
