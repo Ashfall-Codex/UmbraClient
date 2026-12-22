@@ -549,7 +549,7 @@ public sealed partial class CharaDataHubUi
     private void OpenLibraryShare(string sourceId, bool isLocal, string name, McdfShareEntryDto? entry = null)
     {
         _libraryPanel = LibraryPanel.None;
-        BeginMcdfShare(sourceId, isLocal, name, entry?.AllowedIndividuals, entry?.AllowedSyncshells, entry?.ExpiresAtUtc);
+        BeginMcdfShare(sourceId, isLocal, name, entry);
         _libraryScrollTop = true;
     }
 
@@ -633,7 +633,10 @@ public sealed partial class CharaDataHubUi
         SetLibraryFieldWidth();
         bool submitted = ImGui.InputTextWithHint("##librarySaveName", Loc.Get("CharaDataHub.Mcdf.NewSnapshot.Placeholder"), ref _librarySaveName, 128,
             ImGuiInputTextFlags.EnterReturnsTrue);
-        bool canSave = !_mcdfShareManager.IsBusy && _apiController.IsConnected && !string.IsNullOrWhiteSpace(_librarySaveName);
+        ImGuiHelpers.ScaledDummy(2f);
+        bool canUpload = DrawMcdfEncryptionToggle();
+        ImGuiHelpers.ScaledDummy(2f);
+        bool canSave = canUpload && !_mcdfShareManager.IsBusy && _apiController.IsConnected && !string.IsNullOrWhiteSpace(_librarySaveName);
         submitted |= DrawLibraryFormFooter(Loc.Get("CharaDataHub.Library.Save.Online.Confirm"), FontAwesomeIcon.CloudUploadAlt, canSave,
             Loc.Get("CharaDataHub.Library.Save.Online.Hint"));
         if (!submitted || !canSave) return;
@@ -642,6 +645,46 @@ public sealed partial class CharaDataHubUi
         _ = RunLibraryTask(() => _mcdfShareManager.CreateShareAsync(name, [], [], null, CancellationToken.None));
         _librarySaveName = string.Empty;
         _libraryPanel = LibraryPanel.None;
+    }
+
+    private bool DrawMcdfEncryptionToggle()
+    {
+        bool encrypt = _mareConfigService.Current.EncryptMcdfShares;
+        bool unsupported = _mcdfShareManager.EncryptionUnsupported;
+        using (ImRaii.Disabled(unsupported && !encrypt))
+        {
+            if (ToggleSwitch.Draw(Loc.Get("CharaDataHub.Mcdf.Encryption.Toggle") + "##mcdfEncrypt", ref encrypt))
+            {
+                _mareConfigService.Current.EncryptMcdfShares = encrypt;
+                _mareConfigService.Save();
+            }
+        }
+        _uiSharedService.DrawHelpText(Loc.Get("Settings.Transfer.EncryptMcdfShares.Help") + "\n\n" + Loc.Get("Settings.Transfer.EncryptMcdfShares.KeepKey"));
+
+        bool blocked = encrypt && unsupported;
+        string status = (encrypt, unsupported) switch
+        {
+            (true, true) => "CharaDataHub.Mcdf.Encryption.Toggle.Blocked",
+            (true, false) => "CharaDataHub.Mcdf.Encryption.Toggle.On",
+            (false, true) => "CharaDataHub.Mcdf.Encryption.Toggle.Unsupported",
+            _ => "CharaDataHub.Mcdf.Encryption.Toggle.Off",
+        };
+        UiSharedService.ColorTextWrapped(Loc.Get(status), blocked ? ImGuiColors.DalamudYellow : ImGuiColors.DalamudGrey);
+        return !blocked;
+    }
+
+    private void DrawMcdfDownloadToggle(bool encrypted, bool wasAllowed)
+    {
+        bool allow = !encrypted || _mcdfShareAllowDownload;
+        using (ImRaii.Disabled(!encrypted))
+        {
+            if (ToggleSwitch.Draw(Loc.Get("CharaDataHub.Mcdf.Save.Toggle") + "##mcdfAllowDownload", ref allow)) _mcdfShareAllowDownload = allow;
+        }
+        _uiSharedService.DrawHelpText(Loc.Get("CharaDataHub.Mcdf.Save.Toggle.Help"));
+
+        if (!encrypted) UiSharedService.ColorTextWrapped(Loc.Get("CharaDataHub.Mcdf.Save.Toggle.NotEncrypted"), ImGuiColors.DalamudGrey);
+        else if (allow) UiSharedService.ColorTextWrapped(Loc.Get("CharaDataHub.Mcdf.Save.Toggle.On"), ImGuiColors.DalamudYellow);
+        else UiSharedService.ColorTextWrapped(Loc.Get(wasAllowed ? "CharaDataHub.Mcdf.Save.Toggle.OffLate" : "CharaDataHub.Mcdf.Save.Toggle.Off"), ImGuiColors.DalamudGrey);
     }
 
     private void DrawLibrarySaveFile()
@@ -1216,8 +1259,6 @@ public sealed partial class CharaDataHubUi
     {
         if (item.WaitingForKey)
             yield return new LibraryBadge(FontAwesomeIcon.HourglassHalf, ImGuiColors.DalamudYellow, Loc.Get("CharaDataHub.Mcdf.Encryption.WaitingForAuthor"));
-        else if (item.Share is { Format: McdfShareFormats.EndToEnd })
-            yield return new LibraryBadge(FontAwesomeIcon.Lock, ImGuiColors.HealerGreen, Loc.Get("CharaDataHub.Mcdf.Encryption.LockTooltip"));
 
         if (item is { Kind: LibraryKind.OwnShare, Share: { } share })
         {
@@ -1267,6 +1308,12 @@ public sealed partial class CharaDataHubUi
         return _hasValidGposeTarget ? null : Loc.Get("CharaDataHub.Target.None.Tooltip");
     }
 
+    private static string? GetSaveBlockedReason(LibraryItem item)
+    {
+        if (item.WaitingForKey) return Loc.Get("CharaDataHub.Mcdf.Encryption.WaitingForAuthor");
+        return item.Share is { DownloadBlocked: true } ? Loc.Get("CharaDataHub.Mcdf.Save.Blocked") : null;
+    }
+
     private void ApplyLibraryItem(LibraryItem item)
     {
         _ = RunLibraryTask(() =>
@@ -1303,8 +1350,9 @@ public sealed partial class CharaDataHubUi
                 AddOwnShareActions(actions, item, item.Share!, idle);
                 break;
             case LibraryKind.ReceivedShare:
-                actions.Add(new LibraryAction(FontAwesomeIcon.Save, Loc.Get("CharaDataHub.Library.SaveAsFile"), () => SaveReceivedShare(item.Share!), !item.WaitingForKey,
-                    item.WaitingForKey ? Loc.Get("CharaDataHub.Mcdf.Encryption.WaitingForAuthor") : null, Primary: true));
+                string? saveBlocked = GetSaveBlockedReason(item);
+                actions.Add(new LibraryAction(FontAwesomeIcon.Save, Loc.Get("CharaDataHub.Library.SaveAsFile"), () => SaveReceivedShare(item.Share!), saveBlocked == null,
+                    saveBlocked, Primary: true));
                 break;
             case LibraryKind.LocalFile:
                 AddFileActions(actions, item, item.File!, idle);
@@ -1590,6 +1638,8 @@ public sealed partial class CharaDataHubUi
             if (item.Kind == LibraryKind.OwnShare) DrawLibraryFact("CharaDataHub.Mcdf.Share.Access", FormatLibraryShareAccess(share));
             DrawLibraryFact("CharaDataHub.Library.Fact.Encryption",
                 Loc.Get(share.Format == McdfShareFormats.EndToEnd ? "CharaDataHub.Library.Encryption.EndToEnd" : "CharaDataHub.Library.Encryption.Legacy"));
+            DrawLibraryFact("CharaDataHub.Library.Fact.Saving",
+                Loc.Get(share.DownloadBlocked ? "CharaDataHub.Library.Saving.Blocked" : "CharaDataHub.Library.Saving.Allowed"));
             DrawLibraryFact("CharaDataHub.Library.Fact.Expires", share.ExpiresAtUtc is { } expires ? FormatLibraryDate(expires) : never);
             if (item.Kind == LibraryKind.OwnShare)
                 DrawLibraryFact("CharaDataHub.Library.Fact.Downloads", share.DownloadCount.ToString(CultureInfo.CurrentCulture));

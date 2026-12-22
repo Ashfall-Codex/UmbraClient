@@ -159,15 +159,15 @@ public sealed partial class McdfShareManager(ILogger<McdfShareManager> logger, A
             }
 
             await UploadShareAsync(mcdfBytes,
-                new ShareRequest(description, allowedIndividuals, allowedSyncshells, expiresAtUtc),
+                new ShareRequest(description, allowedIndividuals, allowedSyncshells, expiresAtUtc, null),
                 "capture", token).ConfigureAwait(false);
         });
     }
 
     public Task CreateShareFromFileAsync(string description, string filePath, CancellationToken token)
-        => CreateShareFromFileAsync(description, filePath, [], [], null, token);
+        => CreateShareFromFileAsync(description, filePath, [], [], null, null, token);
 
-    public Task CreateShareFromFileAsync(string description, string filePath, IReadOnlyList<string> allowedIndividuals, IReadOnlyList<string> allowedSyncshells, DateTime? expiresAtUtc, CancellationToken token)
+    public Task CreateShareFromFileAsync(string description, string filePath, IReadOnlyList<string> allowedIndividuals, IReadOnlyList<string> allowedSyncshells, DateTime? expiresAtUtc, bool? allowDownload, CancellationToken token)
     {
         return RunTransfer(McdfTransferKind.Upload, description, async () =>
         {
@@ -187,13 +187,13 @@ public sealed partial class McdfShareManager(ILogger<McdfShareManager> logger, A
             }
 
             await UploadShareAsync(mcdfBytes,
-                new ShareRequest(description, allowedIndividuals, allowedSyncshells, expiresAtUtc),
+                new ShareRequest(description, allowedIndividuals, allowedSyncshells, expiresAtUtc, allowDownload),
                 "fichier", token).ConfigureAwait(false);
         });
     }
 
     private sealed record ShareRequest(string Description, IReadOnlyList<string> AllowedIndividuals,
-        IReadOnlyList<string> AllowedSyncshells, DateTime? ExpiresAtUtc);
+        IReadOnlyList<string> AllowedSyncshells, DateTime? ExpiresAtUtc, bool? AllowDownload);
     
     private async Task UploadShareAsync(byte[] mcdfBytes, ShareRequest request, string origin, CancellationToken token)
     {
@@ -237,6 +237,8 @@ public sealed partial class McdfShareManager(ILogger<McdfShareManager> logger, A
         uploadDto.ExpiresAtUtc = expiresAtUtc;
         uploadDto.AllowedIndividuals = individuals.ToList();
         uploadDto.AllowedSyncshells = syncshells.ToList();
+        uploadDto.DownloadBlocked = uploadDto.Format == McdfShareFormats.EndToEnd
+            && McdfDownloadPolicy.IsBlockedAfterUpload(existing, request.AllowDownload);
 
         long total = uploadDto.CipherData.Length;
         ReportTransfer(McdfTransferStep.Transferring, 0, total);
@@ -256,6 +258,7 @@ public sealed partial class McdfShareManager(ILogger<McdfShareManager> logger, A
             LastSuccess = prepared.WithoutKey > 0
                 ? string.Format(CultureInfo.CurrentCulture, Loc.Get("CharaDataHub.Mcdf.Encryption.SharedWithPending"), prepared.WithoutKey)
                 : null;
+            WarnIfDownloadBlockIgnored(uploadDto.DownloadBlocked, _ownShares.Find(s => s.Id == shareId));
             NotifyShareCreated(shareId, request.Description, uploadDto.AllowedIndividuals.Count, uploadDto.AllowedSyncshells.Count);
         }
         else
@@ -304,8 +307,16 @@ public sealed partial class McdfShareManager(ILogger<McdfShareManager> logger, A
             }
             await SyncShareKeysAsync(CancellationToken.None).ConfigureAwait(false);
             LastSuccess = Loc.Get("CharaDataHub.Mcdf.Share.ShareSuccess");
+            WarnIfDownloadBlockIgnored(updateRequest.DownloadBlocked == true, updated);
             NotifyShareCreated(updateRequest.ShareId, updateRequest.Description, updateRequest.AllowedIndividuals.Count, updateRequest.AllowedSyncshells.Count);
         });
+    }
+
+    private void WarnIfDownloadBlockIgnored(bool requested, McdfShareEntryDto? stored)
+    {
+        if (!requested || stored is not { DownloadBlocked: false }) return;
+        LastSuccess = null;
+        LastError = Loc.Get("CharaDataHub.Mcdf.Save.BlockIgnored");
     }
 
     public Task ApplyShareAsync(Guid shareId, CancellationToken token)
@@ -313,7 +324,7 @@ public sealed partial class McdfShareManager(ILogger<McdfShareManager> logger, A
         return RunTransfer(McdfTransferKind.Apply, DescribeShare(shareId), async () =>
         {
             token.ThrowIfCancellationRequested();
-            var plainBytes = await DownloadAndDecryptShareAsync(shareId, token).ConfigureAwait(false);
+            var plainBytes = await DownloadAndDecryptShareAsync(shareId, saving: false, token).ConfigureAwait(false);
             if (plainBytes == null)
             {
                 LastError ??= "Échec du téléchargement du partage MCDF.";
@@ -348,7 +359,7 @@ public sealed partial class McdfShareManager(ILogger<McdfShareManager> logger, A
         {
             token.ThrowIfCancellationRequested();
             _logger.LogInformation("Downloading MCDF share {ShareId} to {FilePath}", shareId, filePath);
-            var plainBytes = await DownloadAndDecryptShareAsync(shareId, token).ConfigureAwait(false);
+            var plainBytes = await DownloadAndDecryptShareAsync(shareId, saving: true, token).ConfigureAwait(false);
             if (plainBytes == null)
             {
                 LastError ??= "Échec du téléchargement du partage MCDF.";
@@ -373,12 +384,18 @@ public sealed partial class McdfShareManager(ILogger<McdfShareManager> logger, A
         return ExportShareAsync(entry.Id, filePath, token);
     }
 
-    private async Task<byte[]?> DownloadAndDecryptShareAsync(Guid shareId, CancellationToken token)
+    private async Task<byte[]?> DownloadAndDecryptShareAsync(Guid shareId, bool saving, CancellationToken token)
     {
         var payload = await _apiController.McdfShareDownload(shareId, token).ConfigureAwait(false);
         if (payload == null)
         {
             LastError = "Partage indisponible.";
+            return null;
+        }
+
+        if (saving && !McdfDownloadPolicy.CanSave(payload.DownloadBlocked, IsSelf(payload.OwnerUid)))
+        {
+            LastError = Loc.Get("CharaDataHub.Mcdf.Save.Blocked");
             return null;
         }
 

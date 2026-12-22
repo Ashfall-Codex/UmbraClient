@@ -9657,6 +9657,9 @@ WARNING: this cannot be undone.</value>
   <data name="Settings.Transfer.EncryptMcdfShares" xml:space="preserve">
     <value>Encrypt shared MCDF files</value>
   </data>
+  <data name="Settings.Transfer.EncryptMcdfShares.KeepKey" xml:space="preserve">
+    <value>Keep a copy of your secret key. If you lose or regenerate it, only a PC where your plugin has already used it can still open your own encrypted MCDF files.</value>
+  </data>
   <data name="Settings.Transfer.EncryptMcdfShares.Summary" xml:space="preserve">
     <value>Only you and your recipients will be able to read your next MCDF files, not the server.</value>
   </data>
@@ -9676,8 +9679,56 @@ When disabled, MCDF files are uploaded as before, and the server is technically 
   <data name="Settings.Transfer.EncryptMcdfShares.ClearTrusted.Help" xml:space="preserve">
     <value>New members of these Syncshells will need your approval again to open your encrypted MCDF files. Access already given is kept.</value>
   </data>
-  <data name="CharaDataHub.Mcdf.Encryption.LockTooltip" xml:space="preserve">
-    <value>End-to-end encrypted: the server cannot read this MCDF.</value>
+  <data name="CharaDataHub.Mcdf.Encryption.Toggle" xml:space="preserve">
+    <value>End-to-end encryption</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Encryption.Toggle.On" xml:space="preserve">
+    <value>Only you and your recipients will be able to read this MCDF. This choice is kept for your next uploads.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Encryption.Toggle.Off" xml:space="preserve">
+    <value>The server will be able to read this MCDF. This choice is kept for your next uploads.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Encryption.Toggle.Unsupported" xml:space="preserve">
+    <value>This server does not support encryption yet: it will be able to read this MCDF.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Encryption.Toggle.Blocked" xml:space="preserve">
+    <value>This server does not support encryption yet. Turn it off to upload this MCDF unprotected.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Save.Toggle" xml:space="preserve">
+    <value>Allow saving</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Save.Toggle.Help" xml:space="preserve">
+    <value>Choose whether your recipients can keep this MCDF as a file.
+Without this permission they can only apply it in GPose, and access ends as soon as you remove it.
+
+UmbraSync enforces this limit: a modified plugin could bypass it. Only share with people you trust.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Save.Toggle.On" xml:space="preserve">
+    <value>Warning: your recipients will be able to keep a copy of this MCDF. It will still work even if you remove their access.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Save.Toggle.Off" xml:space="preserve">
+    <value>Your recipients will be able to apply it in GPose without keeping a copy. If you remove their access, they can no longer use it.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Save.Toggle.OffLate" xml:space="preserve">
+    <value>Your recipients will no longer be able to save it. Copies they have already saved will still work.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Save.Toggle.NotEncrypted" xml:space="preserve">
+    <value>Without end-to-end encryption, your recipients can always save this MCDF.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Save.Blocked" xml:space="preserve">
+    <value>The author does not allow this MCDF to be saved. You can apply it in GPose.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Save.BlockIgnored" xml:space="preserve">
+    <value>The MCDF is shared, but this server cannot prevent saving yet: your recipients can keep a copy.</value>
+  </data>
+  <data name="CharaDataHub.Library.Fact.Saving" xml:space="preserve">
+    <value>Saving</value>
+  </data>
+  <data name="CharaDataHub.Library.Saving.Allowed" xml:space="preserve">
+    <value>Allowed</value>
+  </data>
+  <data name="CharaDataHub.Library.Saving.Blocked" xml:space="preserve">
+    <value>Not allowed</value>
   </data>
   <data name="CharaDataHub.Mcdf.Encryption.ServerUnsupported" xml:space="preserve">
     <value>This server does not support MCDF encryption yet. Nothing was uploaded. Turn off "Encrypt shared MCDF files" in the settings to upload this MCDF without encryption.</value>
@@ -9690,6 +9741,9 @@ When disabled, MCDF files are uploaded as before, and the server is technically 
   </data>
   <data name="CharaDataHub.Mcdf.Encryption.WaitingForAuthor" xml:space="preserve">
     <value>Waiting for the author: you have not been given the key to this MCDF yet.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Encryption.OwnKeyLost" xml:space="preserve">
+    <value>You encrypted this MCDF with an earlier secret key that is not on this PC. Open the Library on a PC that has already used it, with your current key, to regain access.</value>
   </data>
   <data name="CharaDataHub.Mcdf.Encryption.KeyLost" xml:space="preserve">
     <value>This MCDF was encrypted for a different secret key than yours. Ask the author to give you access again.</value>

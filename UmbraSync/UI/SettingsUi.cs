@@ -1721,6 +1721,7 @@ public class SettingsUi : WindowMediatorSubscriberBase
             }
             _uiShared.DrawHelpText(Loc.Get("Settings.Transfer.EncryptMcdfShares.Help"));
             UiSharedService.ColorTextWrapped(Loc.Get("Settings.Transfer.EncryptMcdfShares.Summary"), ImGuiColors.DalamudGrey);
+            if (encryptMcdfShares) UiSharedService.ColorTextWrapped(Loc.Get("Settings.Transfer.EncryptMcdfShares.KeepKey"), ImGuiColors.DalamudYellow);
 
             int trustedSyncshells = _shareKeyring.CountTrustedSyncshells();
             if (trustedSyncshells > 0)

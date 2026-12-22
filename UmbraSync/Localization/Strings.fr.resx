@@ -9570,6 +9570,9 @@ ATTENTION : cette action est irréversible.</value>
   <data name="Settings.Transfer.EncryptMcdfShares" xml:space="preserve">
     <value>Chiffrer les MCDF partagés</value>
   </data>
+  <data name="Settings.Transfer.EncryptMcdfShares.KeepKey" xml:space="preserve">
+    <value>Gardez une copie de votre clé secrète. Si vous la perdez ou la régénérez, seul un PC où votre plugin l'a déjà utilisée pourra encore ouvrir vos propres MCDF chiffrés.</value>
+  </data>
   <data name="Settings.Transfer.EncryptMcdfShares.Summary" xml:space="preserve">
     <value>Seuls vous et vos destinataires pourrez lire vos prochains MCDF, pas le serveur.</value>
   </data>
@@ -9589,8 +9592,56 @@ Option désactivée : les MCDF sont envoyés comme avant, et le serveur est tech
   <data name="Settings.Transfer.EncryptMcdfShares.ClearTrusted.Help" xml:space="preserve">
     <value>Les nouveaux membres de ces syncshells devront de nouveau recevoir votre accord pour ouvrir vos MCDF chiffrés. Les accès déjà donnés sont conservés.</value>
   </data>
-  <data name="CharaDataHub.Mcdf.Encryption.LockTooltip" xml:space="preserve">
-    <value>Chiffré de bout en bout : le serveur ne peut pas lire ce MCDF.</value>
+  <data name="CharaDataHub.Mcdf.Encryption.Toggle" xml:space="preserve">
+    <value>Chiffrer de bout en bout</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Encryption.Toggle.On" xml:space="preserve">
+    <value>Seuls vous et vos destinataires pourrez lire ce MCDF. Ce choix est gardé pour vos prochains envois.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Encryption.Toggle.Off" xml:space="preserve">
+    <value>Le serveur pourra lire ce MCDF. Ce choix est gardé pour vos prochains envois.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Encryption.Toggle.Unsupported" xml:space="preserve">
+    <value>Ce serveur ne prend pas encore en charge le chiffrement : il pourra lire ce MCDF.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Encryption.Toggle.Blocked" xml:space="preserve">
+    <value>Ce serveur ne prend pas encore en charge le chiffrement. Désactivez-le pour envoyer ce MCDF sans protection.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Save.Toggle" xml:space="preserve">
+    <value>Autoriser l'enregistrement</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Save.Toggle.Help" xml:space="preserve">
+    <value>Choisissez si vos destinataires peuvent garder ce MCDF sous forme de fichier.
+Sans cette autorisation, ils peuvent seulement l'appliquer en GPose, et l'accès s'arrête dès que vous le retirez.
+
+C'est UmbraSync qui applique cette limite : un plugin modifié pourrait la contourner. Ne partagez qu'avec des personnes de confiance.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Save.Toggle.On" xml:space="preserve">
+    <value>Attention : vos destinataires pourront garder une copie de ce MCDF. Elle restera utilisable même si vous leur retirez l'accès.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Save.Toggle.Off" xml:space="preserve">
+    <value>Vos destinataires pourront l'appliquer en GPose, sans garder de copie. Si vous leur retirez l'accès, ils ne pourront plus l'utiliser.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Save.Toggle.OffLate" xml:space="preserve">
+    <value>Vos destinataires ne pourront plus l'enregistrer. Les copies déjà enregistrées restent utilisables.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Save.Toggle.NotEncrypted" xml:space="preserve">
+    <value>Sans chiffrement de bout en bout, vos destinataires peuvent toujours enregistrer ce MCDF.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Save.Blocked" xml:space="preserve">
+    <value>L'auteur n'autorise pas l'enregistrement de ce MCDF. Vous pouvez l'appliquer en GPose.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Save.BlockIgnored" xml:space="preserve">
+    <value>Le MCDF est partagé, mais ce serveur ne sait pas encore interdire l'enregistrement : vos destinataires peuvent en garder une copie.</value>
+  </data>
+  <data name="CharaDataHub.Library.Fact.Saving" xml:space="preserve">
+    <value>Enregistrement</value>
+  </data>
+  <data name="CharaDataHub.Library.Saving.Allowed" xml:space="preserve">
+    <value>Autorisé</value>
+  </data>
+  <data name="CharaDataHub.Library.Saving.Blocked" xml:space="preserve">
+    <value>Non autorisé</value>
   </data>
   <data name="CharaDataHub.Mcdf.Encryption.ServerUnsupported" xml:space="preserve">
     <value>Ce serveur ne prend pas encore en charge le chiffrement des MCDF. Rien n'a été envoyé. Désactivez « Chiffrer les MCDF partagés » dans les paramètres pour envoyer ce MCDF sans chiffrement.</value>
@@ -9603,6 +9654,9 @@ Option désactivée : les MCDF sont envoyés comme avant, et le serveur est tech
   </data>
   <data name="CharaDataHub.Mcdf.Encryption.WaitingForAuthor" xml:space="preserve">
     <value>En attente de l'auteur : la clé de ce MCDF ne vous a pas encore été remise.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Encryption.OwnKeyLost" xml:space="preserve">
+    <value>Vous avez chiffré ce MCDF avec une ancienne clé secrète, absente de ce PC. Ouvrez la Bibliothèque sur un PC qui l'a déjà utilisée, avec votre clé actuelle, pour retrouver l'accès.</value>
   </data>
   <data name="CharaDataHub.Mcdf.Encryption.KeyLost" xml:space="preserve">
     <value>Ce MCDF a été chiffré pour une autre clé secrète que la vôtre. Demandez à l'auteur de vous redonner l'accès.</value>

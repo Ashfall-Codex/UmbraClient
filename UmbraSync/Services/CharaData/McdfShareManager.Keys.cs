@@ -20,6 +20,8 @@ public sealed partial class McdfShareManager
     private bool _keyPublished;
     private bool? _serverSupportsEncryption;
 
+    public bool EncryptionUnsupported => _serverSupportsEncryption == false;
+
     public IReadOnlyList<PendingShareAccess> PendingAccess => _pendingAccess;
 
     public void StartKeySession()
@@ -170,7 +172,8 @@ public sealed partial class McdfShareManager
         if (payload.Format != McdfShareFormats.EndToEnd && payload.Salt is { Length: > 0 })
             return McdfShareCrypto.DeriveLegacyKey(payload.ShareId, payload.Salt);
 
-        LastError = Loc.Get(payload.Envelope == null ? "CharaDataHub.Mcdf.Encryption.WaitingForAuthor" : "CharaDataHub.Mcdf.Encryption.KeyLost");
+        if (_ownShares.Any(share => share.Id == payload.ShareId)) LastError = Loc.Get("CharaDataHub.Mcdf.Encryption.OwnKeyLost");
+        else LastError = Loc.Get(payload.Envelope == null ? "CharaDataHub.Mcdf.Encryption.WaitingForAuthor" : "CharaDataHub.Mcdf.Encryption.KeyLost");
         return null;
     }
 

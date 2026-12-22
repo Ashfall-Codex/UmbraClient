@@ -9,6 +9,7 @@ using Microsoft.Extensions.Logging;
 using System.Globalization;
 using System.Numerics;
 using UmbraSync.API.Dto.CharaData;
+using UmbraSync.API.Dto.McdfShare;
 using UmbraSync.Localization;
 using UmbraSync.MareConfiguration;
 using UmbraSync.MareConfiguration.Models;
@@ -134,6 +135,7 @@ public sealed partial class CharaDataHubUi : WindowMediatorSubscriberBase
     private int _mcdfShareExpireDays;
     private string _mcdfShareSourceId = string.Empty;
     private bool _mcdfShareSourceIsLocal;
+    private bool _mcdfShareAllowDownload;
     private readonly UmbraProfileManager _umbraProfileManager;
     private readonly ApiController _apiController;
     private readonly PairFactory _pairFactory;
@@ -533,17 +535,19 @@ public sealed partial class CharaDataHubUi : WindowMediatorSubscriberBase
     }
 
     private void BeginMcdfShare(string sourceId, bool isLocal, string name,
-        IEnumerable<string>? individuals = null, IEnumerable<string>? syncshells = null, DateTime? expiresAtUtc = null)
+        McdfShareEntryDto? entry = null)
     {
         ResetMcdfShare();
         _mcdfShareSourceId = sourceId;
         _mcdfShareSourceIsLocal = isLocal;
         _mcdfShareTargetName = name;
         _mcdfShareDescription = name;
-        if (individuals != null) _mcdfShareAllowedIndividuals.AddRange(individuals);
-        if (syncshells != null) _mcdfShareAllowedSyncshells.AddRange(syncshells);
-        _mcdfShareExpireDays = expiresAtUtc.HasValue
-            ? Math.Max(1, (int)Math.Ceiling((expiresAtUtc.Value - DateTime.UtcNow).TotalDays))
+        if (entry == null) return;
+        _mcdfShareAllowedIndividuals.AddRange(entry.AllowedIndividuals);
+        _mcdfShareAllowedSyncshells.AddRange(entry.AllowedSyncshells);
+        _mcdfShareAllowDownload = McdfDownloadPolicy.IsAllowedByDefault(entry);
+        _mcdfShareExpireDays = entry.ExpiresAtUtc is { } expiresAtUtc
+            ? Math.Max(1, (int)Math.Ceiling((expiresAtUtc - DateTime.UtcNow).TotalDays))
             : 0;
     }
 
@@ -560,6 +564,7 @@ public sealed partial class CharaDataHubUi : WindowMediatorSubscriberBase
         _mcdfShareExpireDays = 0;
         _mcdfShareSourceId = string.Empty;
         _mcdfShareSourceIsLocal = false;
+        _mcdfShareAllowDownload = false;
     }
 
     // Ouvert depuis la ligne d'une entrée : la source est déjà connue, il ne reste qu'à dire à qui.
@@ -663,9 +668,15 @@ public sealed partial class CharaDataHubUi : WindowMediatorSubscriberBase
         ImGuiHelpers.ScaledDummy(4f);
         string cancelLabel = Loc.Get("CharaDataHub.Mcdf.Share.Cancel");
         string shareLabel = Loc.Get("CharaDataHub.Mcdf.Share.Create");
-        if (!_mcdfShareSourceIsLocal && Guid.TryParse(_mcdfShareSourceId, out var revokeId)
-            && _mcdfShareManager.OwnShares.FirstOrDefault(e => e.Id == revokeId) is { } current
-            && (current.AllowedIndividuals.Count > 0 || current.AllowedSyncshells.Count > 0))
+        var current = !_mcdfShareSourceIsLocal && Guid.TryParse(_mcdfShareSourceId, out var currentId)
+            ? _mcdfShareManager.OwnShares.FirstOrDefault(e => e.Id == currentId)
+            : null;
+        bool canUpload = !_mcdfShareSourceIsLocal || DrawMcdfEncryptionToggle();
+        if (_mcdfShareSourceIsLocal) ImGuiHelpers.ScaledDummy(2f);
+        bool encrypted = _mcdfShareSourceIsLocal ? _mareConfigService.Current.EncryptMcdfShares : current is { Format: McdfShareFormats.EndToEnd };
+        DrawMcdfDownloadToggle(encrypted, McdfDownloadPolicy.IsAllowedByDefault(current));
+        ImGuiHelpers.ScaledDummy(4f);
+        if (current != null && (current.AllowedIndividuals.Count > 0 || current.AllowedSyncshells.Count > 0))
         {
             using (ImRaii.Disabled(_mcdfShareManager.IsBusy))
             {
@@ -687,7 +698,7 @@ public sealed partial class CharaDataHubUi : WindowMediatorSubscriberBase
             CapsuleButton.ContinueRow(CapsuleButton.MeasureWidth(cancelLabel) + CapsuleButton.MeasureWidth(shareLabel, FontAwesomeIcon.ShareAlt) + ImGui.GetStyle().ItemSpacing.X);
         }
 
-        bool canShare = !_mcdfShareManager.IsBusy && (_mcdfShareAllowedIndividuals.Count > 0 || _mcdfShareAllowedSyncshells.Count > 0);
+        bool canShare = canUpload && !_mcdfShareManager.IsBusy && (_mcdfShareAllowedIndividuals.Count > 0 || _mcdfShareAllowedSyncshells.Count > 0);
         if (DrawHubFormFooter(null, cancelLabel, shareLabel, FontAwesomeIcon.ShareAlt, canShare, null, out bool cancelled))
         {
             DateTime? expiresAt = _mcdfShareExpireDays <= 0 ? null : DateTime.UtcNow.AddDays(_mcdfShareExpireDays);
@@ -697,7 +708,8 @@ public sealed partial class CharaDataHubUi : WindowMediatorSubscriberBase
                 var filePath = _mcdfShareSourceId;
                 var individuals = _mcdfShareAllowedIndividuals.ToList();
                 var syncshells = _mcdfShareAllowedSyncshells.ToList();
-                _ = RunLibraryTask(() => _mcdfShareManager.CreateShareFromFileAsync(description, filePath, individuals, syncshells, expiresAt, CancellationToken.None));
+                bool allowDownload = _mcdfShareAllowDownload;
+                _ = RunLibraryTask(() => _mcdfShareManager.CreateShareFromFileAsync(description, filePath, individuals, syncshells, expiresAt, allowDownload, CancellationToken.None));
             }
             else
             {
@@ -710,6 +722,7 @@ public sealed partial class CharaDataHubUi : WindowMediatorSubscriberBase
                     AllowedIndividuals = _mcdfShareAllowedIndividuals.ToList(),
                     AllowedSyncshells = _mcdfShareAllowedSyncshells.ToList(),
                     ExpiresAtUtc = expiresAt,
+                    DownloadBlocked = encrypted ? !_mcdfShareAllowDownload : null,
                 });
             }
             ResetMcdfShare();
