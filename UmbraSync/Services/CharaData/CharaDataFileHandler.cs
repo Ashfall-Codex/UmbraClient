@@ -31,6 +31,7 @@ public sealed class CharaDataFileHandler(
     private readonly ILogger<CharaDataFileHandler> _logger = logger;
     private readonly MareCharaFileDataFactory _mareCharaFileDataFactory = new(fileCacheManager);
     private readonly PlayerDataFactory _playerDataFactory = playerDataFactory;
+    private readonly string _extractionPrefix = "mare_" + Guid.NewGuid().ToString("N")[..12] + "_";
     private int _globalFileCounter = 0;
 
     public void ComputeMissingFiles(CharaDataDownloadDto charaDataDownloadDto, out Dictionary<string, string> modPaths, out List<FileReplacementData> missingFiles)
@@ -193,7 +194,7 @@ public sealed class CharaDataFileHandler(
         Dictionary<string, string> gamePathToFilePath = new(StringComparer.Ordinal);
         foreach (var fileData in charaFileHeader.CharaFileData.Files)
         {
-            var fileName = Path.Combine(_fileCacheManager.CacheFolder, "mare_" + _globalFileCounter++ + ".tmp");
+            var fileName = Path.Combine(_fileCacheManager.CacheFolder, _extractionPrefix + _globalFileCounter++ + ".tmp");
             extractedFiles.Add(fileName);
             var length = fileData.Length;
             var bufferSize = length;
