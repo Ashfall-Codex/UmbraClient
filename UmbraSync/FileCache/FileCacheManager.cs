@@ -637,11 +637,11 @@ public sealed class FileCacheManager : DisposableMediatorSubscriberBase, IHosted
         }
         else if (fileCache.PrefixedFilePath.StartsWith(SubstPrefix, StringComparison.OrdinalIgnoreCase))
         {
-            fileCache.SetResolvedFilePath(fileCache.PrefixedFilePath.Replace(SubstPrefix, SubstFolder, StringComparison.Ordinal));
+            fileCache.SetStorageFilePath(_configService.Current.CacheFolder + "\\" + SubstPath, fileCache.PrefixedFilePath[SubstPrefix.Length..]);
         }
         else if (fileCache.PrefixedFilePath.StartsWith(CachePrefix, StringComparison.OrdinalIgnoreCase))
         {
-            fileCache.SetResolvedFilePath(fileCache.PrefixedFilePath.Replace(CachePrefix, _configService.Current.CacheFolder, StringComparison.Ordinal));
+            fileCache.SetStorageFilePath(_configService.Current.CacheFolder, fileCache.PrefixedFilePath[CachePrefix.Length..]);
         }
 
         return fileCache;

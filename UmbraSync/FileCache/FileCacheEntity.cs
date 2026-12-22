@@ -29,4 +29,9 @@ public class FileCacheEntity : ICachedFile
     {
         ResolvedFilepath = filePath.ToLowerInvariant().Replace("\\\\", "\\", StringComparison.Ordinal);
     }
+
+    public void SetStorageFilePath(string folder, string relativePath)
+    {
+        ResolvedFilepath = StorageFilePath.Build(folder, relativePath);
+    }
 }
