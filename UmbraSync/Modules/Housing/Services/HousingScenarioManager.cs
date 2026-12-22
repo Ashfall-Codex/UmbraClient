@@ -617,7 +617,7 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
             foreach (var (hash, path) in downloaded) files[hash] = path;
         }
 
-        cached.SetFiles(files, DateTime.UtcNow);
+        if (files.Count == wanted.Count) cached.SetFiles(files, DateTime.UtcNow);
         return new LoadedScene(scene, files);
     }
 

@@ -139,6 +139,7 @@ public class SlotService : MediatorSubscriberBase, IDisposable
     private Vector3 _lastQueryPosition = Vector3.Zero;
     private LocationInfo? _currentPlot;
     private (string Gid, uint ServerId, uint WardId)? _nearbySlot;
+    private LocationInfo? _nearbySlotKeptIn;
     private float? _slotReferenceY;
     private int _consecutiveSlotMisses;
     private const int SlotMissThreshold = 3;
@@ -242,6 +243,7 @@ public class SlotService : MediatorSubscriberBase, IDisposable
             {
                 Logger.LogDebug("SlotGetNearby result: {name} (ID: {id})", slotInfo.SlotName, slotInfo.SlotId);
                 _nearbySlot = slotInfo.AssociatedSyncshell is { } nearby ? (nearby.Gid, serverId, wardId) : null;
+                _nearbySlotKeptIn = null;
                 _restoredSlotUnconfirmed = false;
             }
 
@@ -401,7 +403,8 @@ public class SlotService : MediatorSubscriberBase, IDisposable
         _detectedSlotByDistance = null;
         _lastNotifiedSlot = null;
         _lastQueryPosition = Vector3.Zero;
-        _nearbySlot = null;
+        if (_currentPlot == null) _nearbySlot = null;
+        _nearbySlotKeptIn = _nearbySlot == null ? null : _nearbySlotKeptIn ?? _currentPlot;
         _slotReferenceY = null;
         _consecutiveSlotMisses = 0;
         _currentSlotSyncshell = null;
@@ -471,7 +474,12 @@ public class SlotService : MediatorSubscriberBase, IDisposable
 
     private bool WasNearJoinedSlot(LocationInfo location)
         => _nearbySlot is { } nearby && nearby.ServerId == location.ServerId && nearby.WardId == location.WardId
-            && string.Equals(nearby.Gid, _currentSlotSyncshell?.Gid, StringComparison.Ordinal);
+            && string.Equals(nearby.Gid, _currentSlotSyncshell?.Gid, StringComparison.Ordinal)
+            && (_nearbySlotKeptIn is not { } plot || IsSamePlot(plot, location));
+
+    private static bool IsSamePlot(LocationInfo a, LocationInfo b)
+        => a.ServerId == b.ServerId && a.WardId == b.WardId && a.DivisionId == b.DivisionId && a.HouseId == b.HouseId
+            && HousingDistricts.OutdoorTerritoryOf(a.TerritoryId) == HousingDistricts.OutdoorTerritoryOf(b.TerritoryId);
 
     private async Task OnHousingPlotEnteredAsync(LocationInfo location)
     {

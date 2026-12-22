@@ -21,6 +21,10 @@ public static class LegacyCacheMigration
         if (moved > 0) logger.LogInformation("Caches regroupés dans le dossier cache : {Count} élément(s) déplacé(s)", moved);
     }
 
+    public static bool HasPendingIndex(string configDirectory, string uid)
+        => File.Exists(Path.Combine(configDirectory, $"{ProfilePrefix}{uid}{IndexExtension}"))
+            || File.Exists(Path.Combine(configDirectory, $"{LastSeenPrefix}{uid}{IndexExtension}"));
+
     private static IEnumerable<(string Source, string Target)> FindDirectories(string configDirectory, CacheFolders folders, ILogger logger)
     {
         yield return (Path.Combine(configDirectory, "syncshell_profiles"), folders.Syncshells);

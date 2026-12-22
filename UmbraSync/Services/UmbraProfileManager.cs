@@ -968,6 +968,11 @@ public sealed class UmbraProfileManager : MediatorSubscriberBase, IDisposable
             _cacheUid = uid;
             var store = new ProfileImageStore(Logger, _folders.ProfileImagesOf(uid));
             _imageStore = store;
+            if (!TryFinishCacheMigration(uid))
+            {
+                DelayNextCacheLoad();
+                return;
+            }
             DeleteExpiredCachesOfOtherAccounts(uid);
             if (!LoadProfileCache(uid, store, generation)) return;
 
@@ -984,6 +989,15 @@ public sealed class UmbraProfileManager : MediatorSubscriberBase, IDisposable
         }
 
         ReplayLastSeenBeforeLoad();
+    }
+
+    private bool TryFinishCacheMigration(string uid)
+    {
+        var configDirectory = Path.GetDirectoryName(_folders.Root)!;
+        if (!LegacyCacheMigration.HasPendingIndex(configDirectory, uid)) return true;
+
+        LegacyCacheMigration.Run(configDirectory, _folders, Logger);
+        return !LegacyCacheMigration.HasPendingIndex(configDirectory, uid);
     }
 
     private void ApplyRemovalsBeforeLoad()
@@ -1019,6 +1033,7 @@ public sealed class UmbraProfileManager : MediatorSubscriberBase, IDisposable
             {
                 var owner = Path.GetFileName(account);
                 if (string.Equals(owner, uid, StringComparison.OrdinalIgnoreCase)) continue;
+                if (LegacyCacheMigration.HasPendingIndex(Path.GetDirectoryName(_folders.Root)!, owner)) continue;
 
                 foreach (var file in Directory.GetFiles(account))
                 {
