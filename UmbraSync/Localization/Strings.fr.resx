@@ -9571,20 +9571,16 @@ ATTENTION : cette action est irréversible.</value>
     <value>Chiffrer les MCDF partagés</value>
   </data>
   <data name="Settings.Transfer.EncryptMcdfShares.KeepKey" xml:space="preserve">
-    <value>Gardez une copie de votre clé secrète. Si vous la perdez ou la régénérez, seul un PC où votre plugin l'a déjà utilisée pourra encore ouvrir vos propres MCDF chiffrés.</value>
+    <value>Gardez une copie de votre clé secrète. Si vous la perdez ou la régénérez, seul un PC où UmbraSync l'a déjà utilisée pourra encore ouvrir vos propres MCDF chiffrés.</value>
   </data>
   <data name="Settings.Transfer.EncryptMcdfShares.Summary" xml:space="preserve">
     <value>Seuls vous et vos destinataires pourrez lire vos prochains MCDF, pas le serveur.</value>
   </data>
   <data name="Settings.Transfer.EncryptMcdfShares.Help" xml:space="preserve">
-    <value>Votre plugin chiffre le MCDF avant l'envoi et remet la clé uniquement aux personnes que vous avez choisies. Même en cas d'intrusion sur le serveur, le fichier reste illisible.
+    <value>• Chiffré : seuls vous et vos destinataires pouvez lire le MCDF. Le serveur le garde sans pouvoir l'ouvrir.
+• Non chiffré : le serveur peut aussi le lire, et vos destinataires peuvent toujours l'enregistrer.
 
-À savoir :
-• vos destinataires doivent avoir une version du plugin à jour ;
-• une personne qui rejoint une syncshell après le partage doit recevoir votre accord, dans la page Bibliothèque ;
-• si vous perdez votre clé secrète, vos MCDF chiffrés sont perdus : gardez-en une copie.
-
-Option désactivée : les MCDF sont envoyés comme avant, et le serveur est techniquement en mesure de les lire.</value>
+Gardez une copie de votre clé secrète : sans elle, vous risquez de ne plus pouvoir ouvrir vos MCDF chiffrés.</value>
   </data>
   <data name="Settings.Transfer.EncryptMcdfShares.ClearTrusted" xml:space="preserve">
     <value>Ne plus autoriser d'office ({0} syncshell(s))</value>
@@ -9594,12 +9590,6 @@ Option désactivée : les MCDF sont envoyés comme avant, et le serveur est tech
   </data>
   <data name="CharaDataHub.Mcdf.Encryption.Toggle" xml:space="preserve">
     <value>Chiffrer de bout en bout</value>
-  </data>
-  <data name="CharaDataHub.Mcdf.Encryption.Toggle.On" xml:space="preserve">
-    <value>Seuls vous et vos destinataires pourrez lire ce MCDF. Ce choix est gardé pour vos prochains envois.</value>
-  </data>
-  <data name="CharaDataHub.Mcdf.Encryption.Toggle.Off" xml:space="preserve">
-    <value>Le serveur pourra lire ce MCDF. Ce choix est gardé pour vos prochains envois.</value>
   </data>
   <data name="CharaDataHub.Mcdf.Encryption.Toggle.Unsupported" xml:space="preserve">
     <value>Ce serveur ne prend pas encore en charge le chiffrement : il pourra lire ce MCDF.</value>
@@ -9650,7 +9640,7 @@ C'est UmbraSync qui applique cette limite : un plugin modifié pourrait la conto
     <value>Le chiffrement n'a pas pu être préparé. Rien n'a été envoyé, réessayez dans un instant.</value>
   </data>
   <data name="CharaDataHub.Mcdf.Encryption.SharedWithPending" xml:space="preserve">
-    <value>MCDF partagé. {0} destinataire(s) n'ont pas encore reçu la clé : version du plugin trop ancienne ou clé modifiée.</value>
+    <value>MCDF partagé. {0} destinataire(s) n'ont pas encore reçu la clé : version d'UmbraSync trop ancienne ou clé modifiée.</value>
   </data>
   <data name="CharaDataHub.Mcdf.Encryption.WaitingForAuthor" xml:space="preserve">
     <value>En attente de l'auteur : la clé de ce MCDF ne vous a pas encore été remise.</value>
@@ -9917,19 +9907,19 @@ C'est UmbraSync qui applique cette limite : un plugin modifié pourrait la conto
     <value>En ligne</value>
   </data>
   <data name="CharaDataHub.Library.Save.File" xml:space="preserve">
-    <value>Fichier</value>
+    <value>Générer</value>
   </data>
   <data name="CharaDataHub.Library.Save.Live" xml:space="preserve">
     <value>Donnée live</value>
   </data>
   <data name="CharaDataHub.Library.Save.Online.Help" xml:space="preserve">
-    <value>Une copie de votre apparence actuelle, gardée sur le serveur. Vous seul y avez accès tant que vous ne la partagez pas.</value>
-  </data>
-  <data name="CharaDataHub.Library.Save.Online.Hint" xml:space="preserve">
-    <value>Portez l'apparence voulue avec tous ses mods actifs avant d'enregistrer.</value>
+    <value>Garde sur le serveur l'apparence que vous portez, mods compris. Vous seul y avez accès jusqu'au partage.</value>
   </data>
   <data name="CharaDataHub.Library.Save.Online.Confirm" xml:space="preserve">
     <value>Enregistrer en ligne</value>
+  </data>
+  <data name="CharaDataHub.Library.Save.File.Help" xml:space="preserve">
+    <value>Crée un fichier MCDF de l'apparence que vous portez, à transmettre vous-même.</value>
   </data>
   <data name="CharaDataHub.Library.Save.File.Confirm" xml:space="preserve">
     <value>Choisir le fichier</value>

@@ -133,6 +133,7 @@ public sealed partial class CharaDataHubUi : WindowMediatorSubscriberBase
     private string _mcdfShareSyncshellDropdownSelection = string.Empty;
     private string _mcdfShareSyncshellInput = string.Empty;
     private int _mcdfShareExpireDays;
+    private bool _mcdfShareOpen;
     private string _mcdfShareSourceId = string.Empty;
     private bool _mcdfShareSourceIsLocal;
     private bool _mcdfShareAllowDownload;
@@ -538,6 +539,7 @@ public sealed partial class CharaDataHubUi : WindowMediatorSubscriberBase
         McdfShareEntryDto? entry = null)
     {
         ResetMcdfShare();
+        _mcdfShareOpen = true;
         _mcdfShareSourceId = sourceId;
         _mcdfShareSourceIsLocal = isLocal;
         _mcdfShareTargetName = name;
@@ -671,8 +673,12 @@ public sealed partial class CharaDataHubUi : WindowMediatorSubscriberBase
         var current = !_mcdfShareSourceIsLocal && Guid.TryParse(_mcdfShareSourceId, out var currentId)
             ? _mcdfShareManager.OwnShares.FirstOrDefault(e => e.Id == currentId)
             : null;
-        bool canUpload = !_mcdfShareSourceIsLocal || DrawMcdfEncryptionToggle();
-        if (_mcdfShareSourceIsLocal) ImGuiHelpers.ScaledDummy(2f);
+        bool canUpload = true;
+        if (_mcdfShareSourceIsLocal)
+        {
+            DrawMcdfEncryptionToggle();
+            canUpload = DrawMcdfEncryptionWarning();
+        }
         bool encrypted = _mcdfShareSourceIsLocal ? _mareConfigService.Current.EncryptMcdfShares : current is { Format: McdfShareFormats.EndToEnd };
         DrawMcdfDownloadToggle(encrypted, McdfDownloadPolicy.IsAllowedByDefault(current));
         ImGuiHelpers.ScaledDummy(4f);
@@ -690,7 +696,7 @@ public sealed partial class CharaDataHubUi : WindowMediatorSubscriberBase
                         AllowedSyncshells = [],
                         ExpiresAtUtc = current.ExpiresAtUtc,
                     });
-                    ResetMcdfShare();
+                    _mcdfShareOpen = false;
                     return;
                 }
             }
@@ -725,11 +731,11 @@ public sealed partial class CharaDataHubUi : WindowMediatorSubscriberBase
                     DownloadBlocked = encrypted ? !_mcdfShareAllowDownload : null,
                 });
             }
-            ResetMcdfShare();
+            _mcdfShareOpen = false;
         }
         else if (cancelled)
         {
-            ResetMcdfShare();
+            _mcdfShareOpen = false;
         }
     }
 

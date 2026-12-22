@@ -47,7 +47,7 @@ public sealed partial class CharaDataHubUi
 
     private enum LibraryKind { OwnShare, ReceivedShare, LostShare, LocalFile, OwnLive, RemoteLive }
 
-    private enum LibraryPanel { None, Save, Import }
+    private enum LibraryPanel { None, Save, Import, Share }
 
     private sealed record LibraryItem(LibraryKind Kind, string Key, string Name, string Details, DateTime Date, string SearchText)
     {
@@ -89,6 +89,8 @@ public sealed partial class CharaDataHubUi
     private string _librarySearch = string.Empty;
     private string _librarySelectedKey = string.Empty;
     private LibraryPanel _libraryPanel = LibraryPanel.None;
+    private LibraryPanel _libraryDrawnPanel = LibraryPanel.None;
+    private readonly SlideDrawer _libraryDrawer = new();
     private int _librarySaveTarget = LibrarySaveOnline;
     private string _librarySaveName = string.Empty;
     private bool _libraryPendingOpen;
@@ -158,10 +160,11 @@ public sealed partial class CharaDataHubUi
         UpdateLibraryBanner();
         DrawMcdfPendingAccess();
 
-        if (!string.IsNullOrEmpty(_mcdfShareSourceId)) DrawMcdfShareForm();
-        else if (_libraryPanel == LibraryPanel.Save) DrawLibrarySaveForm();
-        else if (_libraryPanel == LibraryPanel.Import) DrawLibraryImportForm();
         UiSharedService.EndSectionCard();
+
+        var panel = _mcdfShareOpen ? LibraryPanel.Share : _libraryPanel;
+        if (panel != LibraryPanel.None) _libraryDrawnPanel = panel;
+        _libraryDrawer.Draw("library-panel", panel != LibraryPanel.None, DrawLibraryPanel);
 
         DrawLibraryBrowser();
 
@@ -170,6 +173,23 @@ public sealed partial class CharaDataHubUi
         DrawMcdfDownloadPopup();
         DrawMcdfDeleteConfirm();
         _libraryBanner.DrawOverlay("library-banner");
+    }
+
+    private void DrawLibraryPanel()
+    {
+        switch (_libraryDrawnPanel)
+        {
+            case LibraryPanel.Save:
+                DrawLibrarySaveForm();
+                break;
+            case LibraryPanel.Import:
+                DrawLibraryImportForm();
+                break;
+            case LibraryPanel.Share:
+                DrawMcdfShareForm();
+                break;
+        }
+        UiSharedService.EndSectionCard();
     }
 
     private void EnsureLibraryInitialized()
@@ -541,8 +561,8 @@ public sealed partial class CharaDataHubUi
 
     private void ToggleLibraryPanel(LibraryPanel panel)
     {
-        bool shareFormOpen = !string.IsNullOrEmpty(_mcdfShareSourceId);
-        ResetMcdfShare();
+        bool shareFormOpen = _mcdfShareOpen;
+        _mcdfShareOpen = false;
         _libraryPanel = !shareFormOpen && _libraryPanel == panel ? LibraryPanel.None : panel;
     }
 
@@ -633,12 +653,11 @@ public sealed partial class CharaDataHubUi
         SetLibraryFieldWidth();
         bool submitted = ImGui.InputTextWithHint("##librarySaveName", Loc.Get("CharaDataHub.Mcdf.NewSnapshot.Placeholder"), ref _librarySaveName, 128,
             ImGuiInputTextFlags.EnterReturnsTrue);
-        ImGuiHelpers.ScaledDummy(2f);
-        bool canUpload = DrawMcdfEncryptionToggle();
-        ImGuiHelpers.ScaledDummy(2f);
+        bool canUpload = DrawMcdfEncryptionWarning();
+        ImGuiHelpers.ScaledDummy(4f);
+        DrawLibraryEncryptionOption(Loc.Get("CharaDataHub.Library.Save.Online.Confirm"), FontAwesomeIcon.CloudUploadAlt);
         bool canSave = canUpload && !_mcdfShareManager.IsBusy && _apiController.IsConnected && !string.IsNullOrWhiteSpace(_librarySaveName);
-        submitted |= DrawLibraryFormFooter(Loc.Get("CharaDataHub.Library.Save.Online.Confirm"), FontAwesomeIcon.CloudUploadAlt, canSave,
-            Loc.Get("CharaDataHub.Library.Save.Online.Hint"));
+        submitted |= DrawLibraryFormFooter(Loc.Get("CharaDataHub.Library.Save.Online.Confirm"), FontAwesomeIcon.CloudUploadAlt, canSave);
         if (!submitted || !canSave) return;
 
         var name = _librarySaveName.Trim();
@@ -647,11 +666,29 @@ public sealed partial class CharaDataHubUi
         _libraryPanel = LibraryPanel.None;
     }
 
-    private bool DrawMcdfEncryptionToggle()
+    private void DrawLibraryEncryptionOption(string confirmLabel, FontAwesomeIcon confirmIcon)
+    {
+        float spacing = ImGui.GetStyle().ItemSpacing.X;
+        float buttons = CapsuleButton.MeasureWidth(Loc.Get("Common.Cancel")) + spacing + CapsuleButton.MeasureWidth(confirmLabel, confirmIcon);
+        float option = ToggleSwitch.MeasureWidth(Loc.Get("CharaDataHub.Mcdf.Encryption.Toggle")) + spacing + ImGui.GetFrameHeight();
+        if (option + spacing * 2f + buttons > ImGui.GetContentRegionAvail().X)
+        {
+            DrawMcdfEncryptionToggle();
+            ImGuiHelpers.ScaledDummy(2f);
+            return;
+        }
+
+        float rowY = ImGui.GetCursorPosY();
+        ImGui.SetCursorPosY(rowY + MathF.Max(0f, (CapsuleButton.HitRegionHeight - ImGui.GetFrameHeight()) / 2f));
+        DrawMcdfEncryptionToggle();
+        ImGui.SetCursorPosY(rowY);
+    }
+
+    private void DrawMcdfEncryptionToggle()
     {
         bool encrypt = _mareConfigService.Current.EncryptMcdfShares;
-        bool unsupported = _mcdfShareManager.EncryptionUnsupported;
-        using (ImRaii.Disabled(unsupported && !encrypt))
+        ImGui.AlignTextToFramePadding();
+        using (ImRaii.Disabled(_mcdfShareManager.EncryptionUnsupported && !encrypt))
         {
             if (ToggleSwitch.Draw(Loc.Get("CharaDataHub.Mcdf.Encryption.Toggle") + "##mcdfEncrypt", ref encrypt))
             {
@@ -659,23 +696,23 @@ public sealed partial class CharaDataHubUi
                 _mareConfigService.Save();
             }
         }
-        _uiSharedService.DrawHelpText(Loc.Get("Settings.Transfer.EncryptMcdfShares.Help") + "\n\n" + Loc.Get("Settings.Transfer.EncryptMcdfShares.KeepKey"));
+        _uiSharedService.DrawHelpText(Loc.Get("Settings.Transfer.EncryptMcdfShares.Help"));
+    }
 
-        bool blocked = encrypt && unsupported;
-        string status = (encrypt, unsupported) switch
-        {
-            (true, true) => "CharaDataHub.Mcdf.Encryption.Toggle.Blocked",
-            (true, false) => "CharaDataHub.Mcdf.Encryption.Toggle.On",
-            (false, true) => "CharaDataHub.Mcdf.Encryption.Toggle.Unsupported",
-            _ => "CharaDataHub.Mcdf.Encryption.Toggle.Off",
-        };
-        UiSharedService.ColorTextWrapped(Loc.Get(status), blocked ? ImGuiColors.DalamudYellow : ImGuiColors.DalamudGrey);
-        return !blocked;
+    private bool DrawMcdfEncryptionWarning()
+    {
+        if (!_mcdfShareManager.EncryptionUnsupported) return true;
+
+        bool encrypt = _mareConfigService.Current.EncryptMcdfShares;
+        UiSharedService.ColorTextWrapped(Loc.Get(encrypt ? "CharaDataHub.Mcdf.Encryption.Toggle.Blocked" : "CharaDataHub.Mcdf.Encryption.Toggle.Unsupported"),
+            encrypt ? ImGuiColors.DalamudYellow : ImGuiColors.DalamudGrey);
+        return !encrypt;
     }
 
     private void DrawMcdfDownloadToggle(bool encrypted, bool wasAllowed)
     {
         bool allow = !encrypted || _mcdfShareAllowDownload;
+        ImGui.AlignTextToFramePadding();
         using (ImRaii.Disabled(!encrypted))
         {
             if (ToggleSwitch.Draw(Loc.Get("CharaDataHub.Mcdf.Save.Toggle") + "##mcdfAllowDownload", ref allow)) _mcdfShareAllowDownload = allow;
@@ -689,7 +726,9 @@ public sealed partial class CharaDataHubUi
 
     private void DrawLibrarySaveFile()
     {
-        UiSharedService.ColorTextWrapped(Loc.Get("CharaDataHub.Mcdf.Export.Help"), ImGuiColors.DalamudGrey);
+        UiSharedService.ColorTextWrapped(Loc.Get("CharaDataHub.Library.Save.File.Help"), ImGuiColors.DalamudGrey,
+            ImGui.GetCursorPosX() + ImGui.GetContentRegionAvail().X - ImGui.GetFrameHeight() - ImGui.GetStyle().ItemSpacing.X);
+        _uiSharedService.DrawHelpText(Loc.Get("CharaDataHub.Mcdf.Export.Help") + "\n\n" + Loc.Get("CharaDataHub.Mcdf.Export.Note"));
         ImGuiHelpers.ScaledDummy(2f);
         ThemedCheckbox.Draw("##readExport", ref _readExport);
         ImGui.SameLine();
@@ -701,7 +740,7 @@ public sealed partial class CharaDataHubUi
             ImGui.InputTextWithHint("##exportDescription", Loc.Get("CharaDataHub.Mcdf.Export.DescriptionHint"), ref _exportDescription, 255);
         }
 
-        if (!DrawLibraryFormFooter(Loc.Get("CharaDataHub.Library.Save.File.Confirm"), FontAwesomeIcon.Save, _readExport, Loc.Get("CharaDataHub.Mcdf.Export.Note")))
+        if (!DrawLibraryFormFooter(Loc.Get("CharaDataHub.Library.Save.File.Confirm"), FontAwesomeIcon.Save, _readExport))
             return;
 
         var description = _exportDescription;

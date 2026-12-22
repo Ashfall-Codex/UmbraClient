@@ -9658,20 +9658,16 @@ WARNING: this cannot be undone.</value>
     <value>Encrypt shared MCDF files</value>
   </data>
   <data name="Settings.Transfer.EncryptMcdfShares.KeepKey" xml:space="preserve">
-    <value>Keep a copy of your secret key. If you lose or regenerate it, only a PC where your plugin has already used it can still open your own encrypted MCDF files.</value>
+    <value>Keep a copy of your secret key. If you lose or regenerate it, only a PC where UmbraSync has already used it can still open your own encrypted MCDF files.</value>
   </data>
   <data name="Settings.Transfer.EncryptMcdfShares.Summary" xml:space="preserve">
     <value>Only you and your recipients will be able to read your next MCDF files, not the server.</value>
   </data>
   <data name="Settings.Transfer.EncryptMcdfShares.Help" xml:space="preserve">
-    <value>Your plugin encrypts the MCDF before uploading it and gives the key only to the people you picked. Even if the server is breached, the file stays unreadable.
+    <value>• Encrypted: only you and your recipients can read the MCDF. The server stores it without being able to open it.
+• Not encrypted: the server can read it too, and your recipients can always save it.
 
-Good to know:
-• your recipients need an up-to-date version of the plugin;
-• someone who joins a Syncshell after you shared needs your approval, on the Library page;
-• if you lose your secret key, your encrypted MCDF files are lost: keep a copy of it.
-
-When disabled, MCDF files are uploaded as before, and the server is technically able to read them.</value>
+Keep a copy of your secret key: without it, you may no longer be able to open your encrypted MCDF files.</value>
   </data>
   <data name="Settings.Transfer.EncryptMcdfShares.ClearTrusted" xml:space="preserve">
     <value>Stop automatic approval ({0} Syncshell(s))</value>
@@ -9681,12 +9677,6 @@ When disabled, MCDF files are uploaded as before, and the server is technically 
   </data>
   <data name="CharaDataHub.Mcdf.Encryption.Toggle" xml:space="preserve">
     <value>End-to-end encryption</value>
-  </data>
-  <data name="CharaDataHub.Mcdf.Encryption.Toggle.On" xml:space="preserve">
-    <value>Only you and your recipients will be able to read this MCDF. This choice is kept for your next uploads.</value>
-  </data>
-  <data name="CharaDataHub.Mcdf.Encryption.Toggle.Off" xml:space="preserve">
-    <value>The server will be able to read this MCDF. This choice is kept for your next uploads.</value>
   </data>
   <data name="CharaDataHub.Mcdf.Encryption.Toggle.Unsupported" xml:space="preserve">
     <value>This server does not support encryption yet: it will be able to read this MCDF.</value>
@@ -9737,7 +9727,7 @@ UmbraSync enforces this limit: a modified plugin could bypass it. Only share wit
     <value>Encryption could not be set up. Nothing was uploaded, please try again in a moment.</value>
   </data>
   <data name="CharaDataHub.Mcdf.Encryption.SharedWithPending" xml:space="preserve">
-    <value>MCDF shared. {0} recipient(s) have not received the key yet: outdated plugin version or changed key.</value>
+    <value>MCDF shared. {0} recipient(s) have not received the key yet: outdated UmbraSync version or changed key.</value>
   </data>
   <data name="CharaDataHub.Mcdf.Encryption.WaitingForAuthor" xml:space="preserve">
     <value>Waiting for the author: you have not been given the key to this MCDF yet.</value>
@@ -10004,19 +9994,19 @@ UmbraSync enforces this limit: a modified plugin could bypass it. Only share wit
     <value>Online</value>
   </data>
   <data name="CharaDataHub.Library.Save.File" xml:space="preserve">
-    <value>File</value>
+    <value>Generate</value>
   </data>
   <data name="CharaDataHub.Library.Save.Live" xml:space="preserve">
     <value>Live data</value>
   </data>
   <data name="CharaDataHub.Library.Save.Online.Help" xml:space="preserve">
-    <value>A copy of your current appearance, kept on the server. Only you can access it until you share it.</value>
-  </data>
-  <data name="CharaDataHub.Library.Save.Online.Hint" xml:space="preserve">
-    <value>Wear the appearance you want with all its mods enabled before saving.</value>
+    <value>Keeps the appearance you are wearing on the server, mods included. Only you can access it until you share it.</value>
   </data>
   <data name="CharaDataHub.Library.Save.Online.Confirm" xml:space="preserve">
     <value>Save online</value>
+  </data>
+  <data name="CharaDataHub.Library.Save.File.Help" xml:space="preserve">
+    <value>Creates an MCDF file of the appearance you are wearing, for you to send yourself.</value>
   </data>
   <data name="CharaDataHub.Library.Save.File.Confirm" xml:space="preserve">
     <value>Choose file</value>
