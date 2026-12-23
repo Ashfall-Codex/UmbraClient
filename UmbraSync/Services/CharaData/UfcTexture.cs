@@ -5,6 +5,7 @@ namespace UmbraSync.Services.CharaData;
 public static class UfcTexture
 {
     public const int HeaderSize = 80;
+    public const int LightMaxDimension = 2048;
 
     private const uint TextureType2D = 0x800000;
     private const uint FormatA8R8G8B8 = 0x1450;
@@ -46,13 +47,25 @@ public static class UfcTexture
     public static bool IsBc7(ReadOnlySpan<byte> tex) => tex.Length >= HeaderSize && Format(tex) == FormatBc7;
 
     public static bool CanConvertToBc7(ReadOnlySpan<byte> tex)
+        => CouldConvertToBc7(tex) && tex.Length >= HeaderSize + (long)Width(tex) * Height(tex) * 4;
+
+    public static bool CouldConvertToBc7(ReadOnlySpan<byte> header)
     {
-        if (!IsPlain2D(tex)) return false;
-        var format = Format(tex);
+        if (!IsPlain2D(header)) return false;
+        var format = Format(header);
         if (format != FormatA8R8G8B8 && format != FormatX8R8G8B8) return false;
-        int width = Width(tex), height = Height(tex);
-        return width >= 4 && height >= 4 && width % 4 == 0 && height % 4 == 0
-               && tex.Length >= HeaderSize + (long)width * height * 4;
+        int width = Width(header), height = Height(header);
+        return width >= 4 && height >= 4 && width % 4 == 0 && height % 4 == 0;
+    }
+
+    public static bool ExceedsLightSize(ReadOnlySpan<byte> tex) => Math.Max(Width(tex), Height(tex)) >= LightMaxDimension;
+
+    public static bool CouldLighten(ReadOnlySpan<byte> header, bool normalMap)
+    {
+        if (!IsPlain2D(header)) return false;
+        uint format = Format(header);
+        if (ExceedsLightSize(header) && MipCount(header) >= 2 && BitsPerPixel(format) != 0) return true;
+        return !normalMap && format is FormatA8R8G8B8 or FormatX8R8G8B8;
     }
 
     public static byte[]? DropTopMip(byte[] tex)

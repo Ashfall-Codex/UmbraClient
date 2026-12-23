@@ -178,6 +178,7 @@ public sealed class Plugin : IDalamudPlugin
         collection.AddSingleton<PlayerPerformanceService>();
 
         collection.AddSingleton<CharaDataManager>();
+        collection.AddSingleton<UfcTextureOptimizer>();
         collection.AddSingleton<CharaDataFileHandler>();
         collection.AddSingleton<CharaDataCharacterHandler>();
         collection.AddSingleton<CharaDataNearbyManager>();

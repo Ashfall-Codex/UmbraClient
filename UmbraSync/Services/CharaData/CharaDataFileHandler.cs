@@ -1,7 +1,6 @@
 ﻿using Dalamud.Game.ClientState.Objects.SubKinds;
 using K4os.Compression.LZ4.Legacy;
 using Microsoft.Extensions.Logging;
-using UmbraSync.Interop.Ipc;
 using UmbraSync.API.Data;
 using UmbraSync.API.Data.Enum;
 using UmbraSync.API.Dto.CharaData;
@@ -22,20 +21,18 @@ public sealed class CharaDataFileHandler(
     DalamudUtilService dalamudUtilService,
     GameObjectHandlerFactory gameObjectHandlerFactory,
     PlayerDataFactory playerDataFactory,
-    IpcManager ipcManager)
+    UfcTextureOptimizer textureOptimizer)
     : IDisposable
 {
-    private const int UfcLightMaxDimension = 2048;
-
     private readonly DalamudUtilService _dalamudUtilService = dalamudUtilService;
     private readonly FileCacheManager _fileCacheManager = fileCacheManager;
     private readonly FileDownloadManager _fileDownloadManager = fileDownloadManagerFactory.Create();
     private readonly FileUploadManager _fileUploadManager = fileUploadManager;
     private readonly GameObjectHandlerFactory _gameObjectHandlerFactory = gameObjectHandlerFactory;
-    private readonly IpcManager _ipcManager = ipcManager;
     private readonly ILogger<CharaDataFileHandler> _logger = logger;
     private readonly MareCharaFileDataFactory _mareCharaFileDataFactory = new(fileCacheManager);
     private readonly PlayerDataFactory _playerDataFactory = playerDataFactory;
+    private readonly UfcTextureOptimizer _textureOptimizer = textureOptimizer;
     private readonly string _extractionPrefix = "mare_" + Guid.NewGuid().ToString("N")[..12] + "_";
     private int _globalFileCounter = 0;
 
@@ -360,7 +357,7 @@ public sealed class CharaDataFileHandler(
             if (quality != UfcQuality.Original && UfcTexture.IsTexturePath(gamePaths))
             {
                 progress(new UfcProgress(++textureIndex, textureCount));
-                content = await OptimizeTextureAsync(original, gamePaths, quality, workDir, token).ConfigureAwait(false);
+                content = (await _textureOptimizer.OptimizeAsync(original, gamePaths, quality, workDir, token).ConfigureAwait(false)).Content;
             }
 
             string hash = file.Hash;
@@ -388,38 +385,6 @@ public sealed class CharaDataFileHandler(
         }
 
         return entries;
-    }
-
-    private async Task<byte[]> OptimizeTextureAsync(byte[] tex, string[] gamePaths, UfcQuality quality, string workDir, CancellationToken token)
-    {
-        if (!UfcTexture.IsPlain2D(tex) || UfcTexture.IsIndexMap(gamePaths)) return tex;
-
-        var result = tex;
-        if (quality == UfcQuality.Light && Math.Max(UfcTexture.Width(result), UfcTexture.Height(result)) >= UfcLightMaxDimension)
-        {
-            result = UfcTexture.DropTopMip(result) ?? result;
-        }
-
-        if (UfcTexture.IsNormalMap(gamePaths) || !UfcTexture.CanConvertToBc7(result) || !_ipcManager.Penumbra.APIAvailable)
-            return result;
-
-        var id = Guid.NewGuid().ToString("N");
-        var inputPath = Path.Combine(workDir, id + ".in.tex");
-        var outputPath = Path.Combine(workDir, id + ".out.tex");
-        try
-        {
-            await File.WriteAllBytesAsync(inputPath, result, token).ConfigureAwait(false);
-            if (!await _ipcManager.Penumbra.ConvertTextureToBc7Async(_logger, inputPath, outputPath).ConfigureAwait(false))
-                return result;
-
-            var converted = await File.ReadAllBytesAsync(outputPath, token).ConfigureAwait(false);
-            return UfcTexture.IsBc7(converted) && converted.Length < result.Length ? converted : result;
-        }
-        finally
-        {
-            TryDeleteFile(inputPath);
-            TryDeleteFile(outputPath);
-        }
     }
 
     private void TryDeleteFile(string path)
