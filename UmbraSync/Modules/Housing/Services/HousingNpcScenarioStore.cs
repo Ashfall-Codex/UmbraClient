@@ -1,93 +1,9 @@
 using Dalamud.Plugin;
 using Microsoft.Extensions.Logging;
 using System.Text.Json;
-using UmbraSync.API.Data;
 using UmbraSync.API.Dto.CharaData;
 
 namespace UmbraSync.Modules.Housing.Services;
-
-public sealed class HousingNpcEntry
-{
-    public string Id { get; set; } = Guid.NewGuid().ToString("N");
-    public string DisplayName { get; set; } = string.Empty;
-    public NpcAppearance Appearance { get; set; } = new();
-    public CharacterData? LiveData { get; set; }
-    public float X { get; set; }
-    public float Y { get; set; }
-    public float Z { get; set; }
-    public float Rotation { get; set; }
-    public bool FacePlayer { get; set; }
-
-    /// <summary>
-    /// Clé ActionTimeline de la variante de posture tenue au repos (voir <see cref="NpcPoseCatalog"/>).
-    /// Vide = la pose par défaut du jeu. On stocke la clé plutôt que la ligne : elle survit aux
-    /// renumérotations de la feuille d'un patch à l'autre.
-    /// </summary>
-    public string PoseKey { get; set; } = string.Empty;
-
-    public List<NpcAction> Actions { get; set; } = new();
-    public bool Looping { get; set; } = true;
-    public float LoopDelay { get; set; }
-    public ushort Emote { get; set; }
-    public bool EmoteLoop { get; set; }
-    public List<NpcWaypoint> Waypoints { get; set; } = new();
-    public bool Run { get; set; }
-    public void MigrateLegacyToActions()
-    {
-        if (Actions.Count > 0) return;
-        if (Emote == 0 && Waypoints.Count == 0) return;
-
-        if (Emote != 0)
-            Actions.Add(new NpcEmoteAction { Emote = Emote, Loop = EmoteLoop, StayInPose = true });
-
-        var speed = Run ? NpcMoveSpeed.Run : NpcMoveSpeed.Walk;
-        foreach (var wp in Waypoints)
-        {
-            Actions.Add(new NpcMovementAction { X = wp.X, Y = wp.Y, Z = wp.Z, Speed = speed });
-            if (wp.Emote != 0)
-                Actions.Add(new NpcEmoteAction { Emote = wp.Emote });
-            if (wp.PauseSeconds > 0f)
-                Actions.Add(new NpcWaitAction { Duration = wp.PauseSeconds });
-        }
-    }
-}
-
-public sealed class NpcWaypoint
-{
-    public float X { get; set; }
-    public float Y { get; set; }
-    public float Z { get; set; }
-    public ushort Emote { get; set; }
-    public float PauseSeconds { get; set; }
-}
-
-public sealed class HousingNpcScenario
-{
-    public string Id { get; set; } = Guid.NewGuid().ToString("N");
-    public string Title { get; set; } = "Scène";
-    public bool Enabled { get; set; } = true;
-
-    public uint ServerId { get; set; }
-    public uint TerritoryId { get; set; }
-    public uint WardId { get; set; }
-    public uint HouseId { get; set; }
-    public uint DivisionId { get; set; }
-    public uint RoomId { get; set; }
-
-    /// <summary>
-    /// Territory de l'intérieur où la scène a été créée : il encode le plan (S/M/L, appartement, chambre)
-    /// alors que <see cref="TerritoryId"/> ne porte que le quartier. Sert à valider une réattribution
-    /// vers un autre logement. 0 = inconnu (scènes antérieures à ce champ).
-    /// </summary>
-    public uint InteriorTerritoryId { get; set; }
-    
-    public string LinkedShareId { get; set; } = string.Empty;
-    public int? LinkedShareRevision { get; set; }
-    public bool LinkedShareIsDelegated { get; set; }
-
-    public List<HousingNpcEntry> Entries { get; set; } = new();
-}
-
 
 public sealed class HousingNpcScenarioStore
 {
@@ -139,13 +55,14 @@ public sealed class HousingNpcScenarioStore
             var scene = _scenes.FirstOrDefault(s => string.Equals(s.Id, sceneId, StringComparison.Ordinal));
             if (scene == null) return false;
 
+            if (!Matches(scene, loc)) scene.LeavePlace();
             scene.ServerId = loc.ServerId;
             scene.TerritoryId = loc.TerritoryId;
             scene.WardId = loc.WardId;
             scene.HouseId = loc.HouseId;
             scene.DivisionId = loc.DivisionId;
             scene.RoomId = loc.RoomId;
-            if (interiorTerritoryId != 0) scene.InteriorTerritoryId = interiorTerritoryId;
+            if (interiorTerritoryId != 0 || loc.HouseId == 0) scene.InteriorTerritoryId = interiorTerritoryId;
             Save();
             return true;
         }
@@ -181,7 +98,7 @@ public sealed class HousingNpcScenarioStore
         {
             var scene = new HousingNpcScenario
             {
-                Title = string.IsNullOrWhiteSpace(title) ? "Scène" : title,
+                Title = string.IsNullOrWhiteSpace(title) ? HousingNpcScenario.DefaultTitle : title,
                 ServerId = loc.ServerId,
                 TerritoryId = loc.TerritoryId,
                 WardId = loc.WardId,
@@ -213,6 +130,7 @@ public sealed class HousingNpcScenarioStore
             scene.LinkedShareId = linked;
             scene.LinkedShareRevision = sourceRevision;
             scene.LinkedShareIsDelegated = true;
+            scene.LeavePlace();
             scene.Title = string.IsNullOrWhiteSpace(title) ? scene.Title : title;
             scene.ServerId = loc.ServerId;
             scene.TerritoryId = loc.TerritoryId;
@@ -243,7 +161,7 @@ public sealed class HousingNpcScenarioStore
         {
             var scene = _scenes.FirstOrDefault(s => string.Equals(s.Id, sceneId, StringComparison.Ordinal));
             if (scene == null) return;
-            scene.Entries.Add(entry);
+            scene.Entries = [.. scene.Entries, entry];
             Save();
         }
     }
@@ -254,7 +172,10 @@ public sealed class HousingNpcScenarioStore
         {
             var scene = _scenes.FirstOrDefault(s => string.Equals(s.Id, sceneId, StringComparison.Ordinal));
             if (scene == null) return;
-            if (scene.Entries.RemoveAll(e => string.Equals(e.Id, entryId, StringComparison.Ordinal)) > 0) Save();
+            var kept = scene.Entries.Where(e => !string.Equals(e.Id, entryId, StringComparison.Ordinal)).ToList();
+            if (kept.Count == scene.Entries.Count) return;
+            scene.Entries = kept;
+            Save();
         }
     }
 
