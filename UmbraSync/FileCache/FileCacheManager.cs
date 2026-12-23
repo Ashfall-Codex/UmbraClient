@@ -106,6 +106,7 @@ public sealed class FileCacheManager : DisposableMediatorSubscriberBase, IHosted
 
     public FileCacheEntity? CreateFileEntry(string path)
     {
+        if (string.IsNullOrEmpty(_ipcManager.Penumbra.ModDirectory)) return null;
         FileInfo fi = new(path);
         if (!fi.Exists) return null;
         if (_logger.IsEnabled(LogLevel.Trace))
@@ -281,8 +282,10 @@ public sealed class FileCacheManager : DisposableMediatorSubscriberBase, IHosted
 
     private FileCacheEntity? GetFileCacheByPath(string path)
     {
-        var cleanedPath = path.Replace("/", "\\", StringComparison.OrdinalIgnoreCase).ToLowerInvariant()
-            .Replace(_ipcManager.Penumbra.ModDirectory!.ToLowerInvariant(), "", StringComparison.OrdinalIgnoreCase);
+        var cleanedPath = path.Replace("/", "\\", StringComparison.OrdinalIgnoreCase).ToLowerInvariant();
+        string? modDirectory = _ipcManager.Penumbra.ModDirectory;
+        if (!string.IsNullOrEmpty(modDirectory))
+            cleanedPath = cleanedPath.Replace(modDirectory.ToLowerInvariant(), "", StringComparison.OrdinalIgnoreCase);
         var entry = GetAllFileCaches().FirstOrDefault(f => f.ResolvedFilepath.EndsWith(cleanedPath, StringComparison.OrdinalIgnoreCase));
 
         if (entry == null)
