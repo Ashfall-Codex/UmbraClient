@@ -9,6 +9,7 @@ using Microsoft.Extensions.Logging;
 using System.Globalization;
 using System.Numerics;
 using UmbraSync.API.Dto.CharaData;
+using UmbraSync.API.Dto.Place;
 using UmbraSync.API.Dto.McdfShare;
 using UmbraSync.Localization;
 using UmbraSync.MareConfiguration;
@@ -49,6 +50,7 @@ public sealed partial class CharaDataHubUi : WindowMediatorSubscriberBase
     private readonly HousingOwnershipService? _housingOwnershipService;
     private readonly StageShareManager? _stageShareManager;
     private readonly DecorCatalogManager? _decorCatalogManager;
+    private readonly DecorNpcService? _decorNpcService;
     private readonly RpJournalService? _rpJournal;
     private readonly DecorReportPopupHandler? _decorReportPopup;
     private readonly HousingScenarioManager? _housingScenarioManager;
@@ -105,9 +107,8 @@ public sealed partial class CharaDataHubUi : WindowMediatorSubscriberBase
         GposeActors,
         NearbyPoses,
         Library,
-        HousingFurniture,
-        HousingNpc,
-        Stages,
+        Indoor,
+        Outdoor,
         DecorCatalog,
     }
 
@@ -168,7 +169,12 @@ public sealed partial class CharaDataHubUi : WindowMediatorSubscriberBase
                          StageShareManager? stageShareManager = null,
                          DecorCatalogManager? decorCatalogManager = null,
                          DecorReportPopupHandler? decorReportPopup = null,
-                         RpJournalService? rpJournalService = null)
+                         RpJournalService? rpJournalService = null,
+                         DecorNpcService? decorNpcService = null,
+                         PlaceManager? placeManager = null,
+                         HousingLoads? housingLoads = null,
+                         VisitShareSource? visitShares = null,
+                         ArrivalOfferService? arrivalOffers = null)
         : base(logger, mediator, $"{Loc.Get("CharaDataHub.WindowTitle")}###UmbraCharaDataUI", performanceCollectorService)
     {
         SetWindowSizeConstraints();
@@ -207,6 +213,11 @@ public sealed partial class CharaDataHubUi : WindowMediatorSubscriberBase
         _stageShareManager = stageShareManager;
         _decorCatalogManager = decorCatalogManager;
         _decorReportPopup = decorReportPopup;
+        _decorNpcService = decorNpcService;
+        _placeManager = placeManager;
+        _housingLoads = housingLoads;
+        _visitShares = visitShares;
+        _arrivalOffers = arrivalOffers;
         _rpJournal = rpJournalService;
         _umbraProfileManager = umbraProfileManager;
         _apiController = apiController;
@@ -229,16 +240,15 @@ public sealed partial class CharaDataHubUi : WindowMediatorSubscriberBase
         Mediator.Subscribe<DisconnectedMessage>(this, (_) =>
         {
             _mcdfShareInitialized = false;
+            _placesInitialized = false;
             _mcdfShareManager.StopBackgroundPolling();
         });
-        if (_stageShareManager != null)
-        {
-            Mediator.Subscribe<OpenStagesHubMessage>(this, (_) =>
+        if (_placeManager != null)
+            Mediator.Subscribe<OpenStagesHubMessage>(this, (msg) =>
             {
-                _hubPage = HubPage.Stages;
-                IsOpen = true;
+                _ = OpenPlacesHubAsync();
             });
-        }
+        if (_arrivalOffers != null) Mediator.Subscribe<OpenArrivalHubMessage>(this, OpenArrivalHub);
         InitQuestSyncSubscriptions();
     }
 
@@ -279,7 +289,8 @@ public sealed partial class CharaDataHubUi : WindowMediatorSubscriberBase
     public override void OnOpen()
     {
         EnsureFreshCts(ref _closalCts);
-        _stagesInitialized = false;
+        _placesInitialized = false;
+        ResetDecorNpcConsent();
     }
 
     protected override void Dispose(bool disposing)
@@ -381,7 +392,7 @@ public sealed partial class CharaDataHubUi : WindowMediatorSubscriberBase
         => page is HubPage.GposeTogether or HubPage.GposeActors or HubPage.NearbyPoses or HubPage.Library;
 
     private static bool IsCreationPage(HubPage page)
-        => page is HubPage.HousingFurniture or HubPage.HousingNpc or HubPage.Stages or HubPage.DecorCatalog;
+        => page is HubPage.Indoor or HubPage.Outdoor or HubPage.DecorCatalog;
 
     private List<SideRailEntry> BuildHubRail(bool inGpose)
     {
@@ -393,13 +404,11 @@ public sealed partial class CharaDataHubUi : WindowMediatorSubscriberBase
         if (inGpose) entries.Add(Page(HubPage.GposeActors, "CharaDataHub.Nav.Actors", FontAwesomeIcon.UserFriends));
         entries.Add(Page(HubPage.NearbyPoses, "CharaDataHub.Tab.PosesNearby", FontAwesomeIcon.MapMarkerAlt));
 
-        if (!inGpose && _housingShareManager_housing != null)
+        if (!inGpose && _placeManager != null)
         {
             entries.Add(SideRailEntry.Group(Loc.Get("CharaDataHub.Nav.Group.Places")));
-            if (_stageShareManager != null)
-                entries.Add(Page(HubPage.Stages, "CharaDataHub.Nav.Stages", FontAwesomeIcon.Cubes, creation: true));
-            entries.Add(Page(HubPage.HousingFurniture, "CharaDataHub.Nav.Furniture", FontAwesomeIcon.Couch, creation: true));
-            entries.Add(Page(HubPage.HousingNpc, "CharaDataHub.Nav.Npc", FontAwesomeIcon.Users, creation: true));
+            entries.Add(Page(HubPage.Indoor, "CharaDataHub.Nav.Indoor", PlaceIcon(PlaceKind.Indoor), creation: true));
+            entries.Add(Page(HubPage.Outdoor, "CharaDataHub.Nav.Outdoor", PlaceIcon(PlaceKind.Outdoor), creation: true));
             if (_decorCatalogManager != null)
                 entries.Add(Page(HubPage.DecorCatalog, "CharaDataHub.Nav.DecorCatalog", FontAwesomeIcon.Store, creation: true));
         }
@@ -438,14 +447,13 @@ public sealed partial class CharaDataHubUi : WindowMediatorSubscriberBase
                 using (ImRaii.PushId("library"))
                     DrawLibraryPage();
                 break;
-            case HubPage.HousingFurniture:
-            case HubPage.HousingNpc:
-                using (ImRaii.PushId("housingShare"))
-                    DrawHousingShare(page);
+            case HubPage.Indoor:
+                using (ImRaii.PushId("indoor"))
+                    DrawPlacesPage(PlaceKind.Indoor);
                 break;
-            case HubPage.Stages:
-                using (ImRaii.PushId("stages"))
-                    DrawStagesPage();
+            case HubPage.Outdoor:
+                using (ImRaii.PushId("outdoor"))
+                    DrawPlacesPage(PlaceKind.Outdoor);
                 break;
             case HubPage.DecorCatalog:
                 using (ImRaii.PushId("decorCatalog"))

@@ -10,7 +10,6 @@ using UmbraSync.UI;
 using UmbraSync.Localization;
 
 using UmbraSync.Modules;
-using UmbraSync.Modules.Housing.UI;
 
 namespace UmbraSync.Services;
 
@@ -144,7 +143,7 @@ public sealed class CommandManagerService : IDisposable
         }
         else if (string.Equals(splitArgs[0], "npcedit", StringComparison.OrdinalIgnoreCase) && RequireModule(ModuleId.Housing))
         {
-            _mediator.Publish(new UiToggleMessage(typeof(HousingNpcSceneEditorUi)));
+            _mediator.Publish(new OpenHousingNpcEditorMessage());
         }
         else if (string.Equals(splitArgs[0], "npcsharetest", StringComparison.OrdinalIgnoreCase) && RequireModule(ModuleId.Housing))
         {

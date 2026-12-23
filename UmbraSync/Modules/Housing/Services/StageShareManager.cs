@@ -18,7 +18,9 @@ using UmbraSync.MareConfiguration;
 using UmbraSync.MareConfiguration.Configurations;
 using UmbraSync.MareConfiguration.Models;
 using UmbraSync.PlayerData.Factories;
+using UmbraSync.Services;
 using UmbraSync.Services.Mediator;
+using UmbraSync.UI;
 using UmbraSync.Utils;
 using UmbraSync.WebAPI.Files;
 using UmbraSync.WebAPI.SignalR;
@@ -33,6 +35,8 @@ public sealed partial class StageShareManager : IDisposable
     private const int MaxFileCount = 2048;
     private const int MaxCipherBytes = 16 * 1024 * 1024;
     private const string DefaultStagesFolderName = "Stages";
+    private const string UnavailableError = "Stages.Error.Unavailable";
+    private const string UnreadableError = "DecorCatalog.Error.ContentUnreadable";
 
     public enum AppliedStageSource
     {
@@ -40,9 +44,17 @@ public sealed partial class StageShareManager : IDisposable
         Catalog,
     }
 
-    public sealed record AppliedStage(Guid ShareId, string OwnerUid, string StageName, bool Visible, AppliedStageSource Source = AppliedStageSource.Location);
+    public sealed record AppliedStage(Guid ShareId, string OwnerUid, string StageName, bool Visible, AppliedStageSource Source = AppliedStageSource.Location,
+        long Epoch = 0, ShownStageNpcs? Npcs = null, string ContentHash = "", DateTime ModifiedUtc = default, int Territory = 0)
+    {
+        public IReadOnlyList<Vector3> Spots { get; init; } = [];
+        public int MissingFiles { get; init; }
+    }
 
-    internal sealed record BuildResult(StageSharePlaintextV1? Plaintext, string? Path, int Skipped, string? ErrorKey, string? ErrorDetail = null);
+    internal sealed record BuildResult(StageSharePlaintextV1? Plaintext, string? Path, int Skipped, string? ErrorKey, string? ErrorDetail = null,
+        int NpcCount = 0, int NpcFileCount = 0, long NpcModBytes = 0);
+
+    private sealed record NpcBuild(byte[]? Block, IReadOnlyList<string> Hashes, int Count, long ModBytes, string? Error = null);
 
     private readonly ILogger<StageShareManager> _logger;
     private readonly ApiController _apiController;
@@ -52,20 +64,33 @@ public sealed partial class StageShareManager : IDisposable
     private readonly FileUploadManager _fileUploadManager;
     private readonly FileDownloadManagerFactory _fileDownloadManagerFactory;
     private readonly UmbraConfigService _configService;
+    private readonly DalamudUtilService _dalamudUtil;
     private readonly MareMediator _mediator;
+    private readonly DecorNpcStore _decorNpcStore;
+    private readonly NpcTextureLightener _textureLightener;
+    private readonly ArrivalConsent _consent;
+    private readonly NpcSceneFileResolver _fileSizes;
+    private readonly HousingContentCache _contents = new();
+    private readonly HousingVisitScope _downloads = new();
     private readonly SemaphoreSlim _operationSemaphore = new(1, 1);
-    private readonly List<StageShareEntryDto> _ownShares = [];
-    private readonly ConcurrentDictionary<Guid, string> _pendingRepublish = new();
+    private volatile IReadOnlyList<StageShareEntryDto> _ownShares = [];
+    private readonly RepublishTracker _republish = new();
+    private readonly ConcurrentDictionary<Guid, byte> _pendingNpcLoss = new();
+    private readonly Lock _stateLock = new();
     private IReadOnlyList<AppliedStage> _appliedStages = [];
     private IReadOnlyList<StageShareEntryDto> _availableStages = [];
     private FileDownloadManager? _fileDownloadManager;
     private Task? _currentTask;
     private string? _stagesFolderHint;
+    private volatile ShownStageNpcs? _shownNpcs;
+    private long _locationEpoch;
+    private long _leftEpoch;
     private bool _disposed;
 
     public StageShareManager(ILogger<StageShareManager> logger, ApiController apiController, IpcCallerStagehand stagehand,
         IpcCallerPenumbra penumbra, FileCacheManager fileCacheManager, FileUploadManager fileUploadManager,
-        FileDownloadManagerFactory fileDownloadManagerFactory, UmbraConfigService configService, MareMediator mediator)
+        FileDownloadManagerFactory fileDownloadManagerFactory, UmbraConfigService configService, DalamudUtilService dalamudUtil, MareMediator mediator,
+        DecorNpcStore decorNpcStore, NpcTextureLightener textureLightener, ArrivalConsent consent, NpcSceneFileResolver fileSizes)
     {
         _logger = logger;
         _apiController = apiController;
@@ -75,22 +100,68 @@ public sealed partial class StageShareManager : IDisposable
         _fileUploadManager = fileUploadManager;
         _fileDownloadManagerFactory = fileDownloadManagerFactory;
         _configService = configService;
+        _dalamudUtil = dalamudUtil;
         _mediator = mediator;
+        _decorNpcStore = decorNpcStore;
+        _textureLightener = textureLightener;
+        _consent = consent;
+        _fileSizes = fileSizes;
     }
 
     public IReadOnlyList<StageShareEntryDto> OwnShares => _ownShares;
     public IReadOnlyList<AppliedStage> AppliedStages => _appliedStages;
+    public ShownStageNpcs? ShownNpcs => _shownNpcs;
+    public long LocationEpoch => Interlocked.Read(ref _locationEpoch);
     public IReadOnlyList<StageShareEntryDto> AvailableStages => _availableStages;
-    public IReadOnlyDictionary<Guid, string> PendingRepublish => _pendingRepublish;
+    public static long EditTimestamp => System.Diagnostics.Stopwatch.GetTimestamp();
     public StageLocationDto? AppliedLocation { get; private set; }
     public bool IsBusy => _currentTask is { IsCompleted: false };
     public string? LastError { get; private set; }
-    public string? LastSuccess { get; private set; }
+    public HubSuccess? LastSuccess { get; private set; }
     public string? ProgressStatus { get; private set; }
     public float ProgressPercent { get; private set; }
     public bool IsStagehandAvailable => _stagehand.APIAvailable;
     public string StagehandUnavailableReason => _stagehand.DescribeUnavailability();
     public static int SupportedFormatVersion => StageDefinition.CurrentFormatVersion;
+
+    public void NotifyLocationLeft()
+    {
+        lock (_stateLock)
+        {
+            _leftEpoch = Interlocked.Increment(ref _locationEpoch);
+            _shownNpcs = null;
+        }
+        _downloads.Renew();
+        _mediator.Publish(new StageNpcsChangedMessage());
+    }
+
+    public void NotifyZoneSwitching() => AbandonDisplays();
+
+    private void AbandonDisplays()
+    {
+        lock (_stateLock)
+        {
+            Interlocked.Increment(ref _locationEpoch);
+        }
+        _downloads.Renew();
+    }
+
+    private bool IsCurrentEpoch(long epoch) => LocationEpoch == epoch;
+
+    private bool TryCommitStages(Func<IReadOnlyList<AppliedStage>, IReadOnlyList<AppliedStage>> update, long? epoch = null)
+    {
+        bool changed;
+        lock (_stateLock)
+        {
+            if (epoch != null && epoch.Value != _locationEpoch) return false;
+            _appliedStages = update(_appliedStages);
+            var shown = _appliedStages.LastOrDefault(a => a.Visible && a.Npcs != null && a.Epoch >= _leftEpoch)?.Npcs;
+            changed = shown != _shownNpcs;
+            _shownNpcs = shown;
+        }
+        if (changed) _mediator.Publish(new StageNpcsChangedMessage());
+        return true;
+    }
 
     public Task<StageLocationDto?> GetLocationAsync() => _stagehand.GetLocationAsync();
 
@@ -132,23 +203,42 @@ public sealed partial class StageShareManager : IDisposable
             return;
         }
 
-        foreach (var (shareIdText, sourcePath) in _configService.Current.StageShareSourceFiles)
-        {
-            if (!string.Equals(sourcePath, fullPath, StringComparison.OrdinalIgnoreCase)) continue;
-            if (Guid.TryParse(shareIdText, out Guid shareId))
-                _pendingRepublish[shareId] = fullPath;
-        }
+        MarkSourceEdited(fullPath, EditTimestamp);
     }
+
+    public void MarkSourceEdited(string fullPath, long changedAt)
+    {
+        _republish.Mark(_configService.Current.StageShareSourceFiles, fullPath, changedAt);
+        _republish.Mark(_configService.Current.DecorCatalogSourceFiles, fullPath, changedAt);
+    }
+
+    public bool IsRepublishPending(Guid id) => _republish.IsPending(id);
+
+    public void MarkPublished(Guid id, string path, long startedAt) => _republish.MarkPublished(id, path, startedAt);
+
+    public void ForgetEdits(Guid id) => _republish.Forget(id);
 
     public string? GetSourceFile(Guid shareId)
         => _configService.Current.StageShareSourceFiles.TryGetValue(shareId.ToString(), out string? path) ? path : null;
 
     public Task PublishAsync(LocalStageDefinition stage, StageLocationDto location, string description,
-        List<string> allowedIndividuals, List<string> allowedSyncshells, Guid? existingShareId = null, CancellationToken ct = default)
+        List<string> allowedIndividuals, List<string> allowedSyncshells, Guid? existingShareId = null, bool allowNpcLoss = false,
+        Guid? placeId = null, CancellationToken ct = default)
     {
         return RunOperation(async () =>
         {
-            var build = await BuildPlaintextAsync(stage, ct).ConfigureAwait(false);
+            if (existingShareId is { } published)
+            {
+                _pendingNpcLoss.TryRemove(published, out _);
+                if (!allowNpcLoss && await WouldDropNpcsAsync(published, stage).ConfigureAwait(false))
+                {
+                    _pendingNpcLoss[published] = 0;
+                    return;
+                }
+            }
+
+            long startedAt = EditTimestamp;
+            var build = await BuildPlaintextAsync(stage, location, ct).ConfigureAwait(false);
             if (build.Plaintext == null || build.Path == null)
             {
                 LastError = build.ErrorDetail ?? Loc.Get(build.ErrorKey ?? "Stages.Error.ParseFailed");
@@ -189,21 +279,69 @@ public sealed partial class StageShareManager : IDisposable
                 AllowedSyncshells = allowedSyncshells,
                 StageName = build.Plaintext.StageName,
                 StageFormatVersion = build.Plaintext.StageFormatVersion,
+                PlaceId = placeId ?? _ownShares.FirstOrDefault(s => s.Id == shareId)?.PlaceId,
             }).ConfigureAwait(false);
 
             _configService.Current.StageShareSourceFiles[shareId.ToString()] = build.Path;
             _configService.Save();
-            _pendingRepublish.TryRemove(shareId, out _);
+            MarkPublished(shareId, build.Path, startedAt);
 
             await InternalRefreshAsync().ConfigureAwait(false);
-            LastSuccess = build.Skipped > 0
+            string message = build.Skipped > 0
                 ? string.Format(CultureInfo.CurrentCulture, Loc.Get("Stages.Success.PublishedSkipped"), build.Plaintext.Files.Count, build.Skipped)
                 : string.Format(CultureInfo.CurrentCulture, Loc.Get("Stages.Success.Published"), build.Plaintext.Files.Count);
-            _mediator.Publish(new NotificationMessage(Loc.Get("Stages.Notification.Title"), LastSuccess, NotificationType.Info));
+            string npcs = DescribePublishedNpcs(build);
+            LastSuccess = HubSuccess.For(message, build.Plaintext.StageName, npcs);
+            _mediator.Publish(new NotificationMessage(Loc.Get("Stages.Notification.Title"), message + npcs, PublishedNotificationType(build)));
         });
     }
 
-    internal async Task<BuildResult> BuildPlaintextAsync(LocalStageDefinition stage, CancellationToken ct)
+    public bool IsNpcLossPending(Guid shareId) => _pendingNpcLoss.ContainsKey(shareId);
+
+    public void DismissNpcLoss(Guid shareId) => _pendingNpcLoss.TryRemove(shareId, out _);
+
+    public bool HasLocalNpcs(LocalStageDefinition stage)
+        => ResolveLocalStagePath(stage) is { } path && _decorNpcStore.FindBySource(path) is { Scene.Entries.Count: > 0 };
+
+    private async Task<bool> WouldDropNpcsAsync(Guid shareId, LocalStageDefinition stage)
+    {
+        if (HasLocalNpcs(stage)) return false;
+
+        var payload = await _apiController.StageShareDownload(shareId).ConfigureAwait(false);
+        if (payload == null || payload.CipherData == null || payload.Nonce == null || payload.Salt == null || payload.Tag == null)
+        {
+            _logger.LogDebug("Stage {ShareId} : contenu publié indisponible, présence de PNJ inconnue", shareId);
+            return false;
+        }
+
+        try
+        {
+            return StageSharePayloadCodec.TryDecode(Decrypt(payload))?.NpcBlock is { Length: > 0 };
+        }
+        catch (CryptographicException ex)
+        {
+            _logger.LogDebug(ex, "Stage {ShareId} : contenu publié indéchiffrable, présence de PNJ inconnue", shareId);
+            return false;
+        }
+    }
+
+    internal void ReportProgress(string? status, float percent)
+    {
+        ProgressStatus = status;
+        ProgressPercent = percent;
+    }
+
+    internal static string DescribePublishedNpcs(BuildResult build)
+    {
+        if (build.NpcCount == 0) return string.Empty;
+        string text = " " + Loc.Get("DecorNpc.Publish.Included", build.NpcCount, UiSharedService.ByteToString(build.NpcModBytes));
+        return build.NpcModBytes > StageNpcLimits.WarnModBytes ? text + " " + Loc.Get("DecorNpc.Publish.Heavy") : text;
+    }
+
+    internal static NotificationType PublishedNotificationType(BuildResult build)
+        => build.NpcModBytes > StageNpcLimits.WarnModBytes ? NotificationType.Warning : NotificationType.Info;
+
+    internal async Task<BuildResult> BuildPlaintextAsync(LocalStageDefinition stage, StageLocationDto? location, CancellationToken ct)
     {
         if (!_stagehand.APIAvailable)
             return new BuildResult(null, null, 0, "Stages.Error.StagehandMissing");
@@ -232,6 +370,10 @@ public sealed partial class StageShareManager : IDisposable
 
         if (root == null)
             return new BuildResult(null, path, 0, "Stages.Error.ParseFailed");
+
+        var npcs = await BuildNpcsAsync(path, stage, location, ct).ConfigureAwait(false);
+        if (npcs.Error != null)
+            return new BuildResult(null, path, 0, null, npcs.Error);
 
         int formatVersion = StageDefinitionRewriter.ReadFormatVersion(root);
         string stageName = StageDefinitionRewriter.ReadStageName(root);
@@ -292,12 +434,99 @@ public sealed partial class StageShareManager : IDisposable
             Rotation = [stage.Rotation.X, stage.Rotation.Y, stage.Rotation.Z, stage.Rotation.W],
             UniformScale = stage.UniformScale,
             Files = files,
+            NpcBlock = npcs.Block,
         };
         if (Encoding.UTF8.GetByteCount(plaintext.DefinitionJson) > MaxDefinitionJsonBytes)
             return new BuildResult(null, path, skipped, "Stages.Error.TooLarge");
 
-        return new BuildResult(plaintext, path, skipped, null);
+        string? npcUploadError = await UploadNpcFilesAsync(npcs.Hashes.Where(h => !hashes.Contains(h)).ToList(), ct).ConfigureAwait(false);
+        if (npcUploadError != null)
+            return new BuildResult(null, path, skipped, null, npcUploadError);
+
+        return new BuildResult(plaintext, path, skipped, null, NpcCount: npcs.Count, NpcFileCount: npcs.Hashes.Count, NpcModBytes: npcs.ModBytes);
     }
+
+    private async Task<NpcBuild> BuildNpcsAsync(string path, LocalStageDefinition stage, StageLocationDto? location, CancellationToken ct)
+    {
+        var scene = _decorNpcStore.FindBySource(path)?.Scene;
+        HousingNpcEntry[] entries = scene == null ? [] : [.. scene.Entries];
+        if (scene == null || entries.Length == 0) return new NpcBuild(null, [], 0, 0);
+        if (location is not { } place) return RefuseNpcs(Loc.Get("Stages.Publish.Blocked.Location"));
+        if (!DecorNpcPolicy.CanPublishAt(scene, place.TerritoryId, IsIndoor(place))) return RefuseNpcs(Loc.Get("DecorNpc.Error.OtherPlace"));
+
+        ProgressStatus = Loc.Get("DecorNpc.Progress.Preparing");
+        float scale = stage.UniformScale <= 0f ? 1f : stage.UniformScale;
+        var precheck = await Task.Run(() => StageNpcCodec.Encode(entries, stage.Translation, stage.Rotation, scale, place.TerritoryId, 0), ct).ConfigureAwait(false);
+        if (precheck.Block == null) return RefuseInvalidNpcs(precheck.Error);
+
+        var npcs = await _textureLightener.LightenAsync(entries, scene.LightTextures, playerOnly: true,
+            p => ReportProgress(Loc.Get("DecorNpc.Progress.Textures", p.Done, p.Total), (float)p.Done / p.Total), ct).ConfigureAwait(false);
+        entries = [.. npcs.Entries];
+
+        return await Task.Run(() =>
+        {
+            var hashes = NpcSceneFileResolver.CollectFiles(entries).Keys.ToList();
+            long modBytes = 0;
+            int missing = 0;
+            foreach (string hash in hashes)
+            {
+                ct.ThrowIfCancellationRequested();
+                var cached = _fileCacheManager.GetFileCacheByHash(hash);
+                if (cached != null && File.Exists(cached.ResolvedFilepath))
+                    modBytes += new FileInfo(cached.ResolvedFilepath).Length;
+                else
+                    missing++;
+            }
+
+            if (missing > 0)
+            {
+                _logger.LogWarning("Publication refusée : {Count} fichiers de mods de PNJ introuvables localement", missing);
+                return RefuseNpcs(Loc.Get("DecorNpc.Error.MissingFiles", missing));
+            }
+
+            var encoded = StageNpcCodec.Encode(entries, stage.Translation, stage.Rotation, scale, place.TerritoryId, modBytes);
+            return encoded.Block == null
+                ? RefuseInvalidNpcs(encoded.Error)
+                : new NpcBuild(encoded.Block, hashes, encoded.Count, modBytes);
+        }, ct).ConfigureAwait(false);
+    }
+
+    private NpcBuild RefuseInvalidNpcs(StageNpcBuildError error)
+    {
+        _logger.LogWarning("Publication refusée : PNJ non conformes ({Error})", error);
+        return RefuseNpcs(DescribeNpcError(error));
+    }
+
+    private async Task<string?> UploadNpcFilesAsync(List<string> hashes, CancellationToken ct)
+    {
+        if (hashes.Count == 0) return null;
+
+        ProgressStatus = Loc.Get("DecorNpc.Progress.Uploading");
+        ProgressPercent = 0.60f;
+        var uploadProgress = new Progress<string>(status => ProgressStatus = status);
+        var failed = await _fileUploadManager.UploadFiles(hashes, uploadProgress, ct).ConfigureAwait(false);
+        if (failed.Count == 0) return null;
+
+        int oversized = failed.Count(_fileUploadManager.IsOversizedUpload);
+        _logger.LogWarning("Publication refusée : {Count} fichiers de mods de PNJ non envoyés, dont {Oversized} trop volumineux", failed.Count, oversized);
+        return oversized > 0
+            ? Loc.Get("HousingScenario.Error.OversizedFiles", oversized)
+            : Loc.Get("DecorNpc.Error.UploadFailed", failed.Count);
+    }
+
+    private static NpcBuild RefuseNpcs(string error) => new(null, [], 0, 0, error);
+
+    private static string DescribeNpcError(StageNpcBuildError error)
+        => error switch
+        {
+            StageNpcBuildError.TooMany => Loc.Get("DecorNpc.Error.TooMany", StageNpcLimits.MaxPublished),
+            StageNpcBuildError.TooManyActions => Loc.Get("DecorNpc.Error.TooManyActions", StageNpcLimits.MaxActions, StageNpcLimits.MaxPathPoints),
+            StageNpcBuildError.TooManyFiles => Loc.Get("DecorNpc.Error.TooManyFiles", StageNpcLimits.MaxFiles),
+            StageNpcBuildError.ModsTooLarge => Loc.Get("DecorNpc.Error.ModsTooLarge", StageNpcLimits.MaxModBytes >> 20),
+            StageNpcBuildError.TooLarge => Loc.Get("DecorNpc.Error.TooLarge"),
+            StageNpcBuildError.TooSpread => Loc.Get("DecorNpc.Error.TooSpread", StageNpcLimits.MaxDistance),
+            _ => Loc.Get("DecorNpc.Error.InvalidPosition"),
+        };
 
     private (string Hash, long Size)? ImportResource(StageDefinitionRewriter.ModResource resource)
     {
@@ -418,7 +647,7 @@ public sealed partial class StageShareManager : IDisposable
             }
 
             await InternalRefreshAsync().ConfigureAwait(false);
-            LastSuccess = Loc.Get("Stages.Success.Updated");
+            LastSuccess = HubSuccess.For(Loc.Get("Stages.Success.Updated"), updated.StageName);
         });
     }
 
@@ -426,6 +655,7 @@ public sealed partial class StageShareManager : IDisposable
     {
         return RunOperation(async () =>
         {
+            string? name = _ownShares.FirstOrDefault(s => s.Id == shareId)?.StageName;
             bool deleted = await _apiController.StageShareDelete(shareId).ConfigureAwait(false);
             if (!deleted)
             {
@@ -435,142 +665,327 @@ public sealed partial class StageShareManager : IDisposable
 
             _configService.Current.StageShareSourceFiles.Remove(shareId.ToString());
             _configService.Save();
-            _pendingRepublish.TryRemove(shareId, out _);
+            ForgetEdits(shareId);
             await InternalRefreshAsync().ConfigureAwait(false);
-            LastSuccess = Loc.Get("Stages.Success.Deleted");
+            LastSuccess = HubSuccess.For(Loc.Get("Stages.Success.Deleted"), name);
         });
     }
 
-    public Task RefreshAsync() => RunOperation(InternalRefreshAsync);
+    public void ClearError() => LastError = null;
 
-    private async Task InternalRefreshAsync()
+    public async Task<bool> RefreshSilentlyAsync()
     {
-        var own = await _apiController.StageShareGetOwn().ConfigureAwait(false);
-        _ownShares.Clear();
-        _ownShares.AddRange(own);
-        LastSuccess = Loc.Get("Stages.Success.Refreshed");
-    }
-
-    public Task RefreshAvailableAsync(StageLocationDto location, CancellationToken ct = default)
-    {
-        return RunOperation(async () =>
+        await _operationSemaphore.WaitAsync().ConfigureAwait(false);
+        try
         {
-            AppliedLocation = location;
-            if (!_stagehand.APIAvailable)
-            {
-                _availableStages = [];
-                ForgetApplied();
-                return;
-            }
-
-            ProgressStatus = Loc.Get("Stages.Progress.Searching");
-            ProgressPercent = 0.02f;
-
-            var shares = await _apiController.StageShareGetForLocation(location).ConfigureAwait(false);
-            ct.ThrowIfCancellationRequested();
-            var config = _configService.Current;
-            shares.RemoveAll(s => s == null
-                                  || s.Location != location
-                                  || s.IsOwner
-                                  || s.StageFormatVersion > SupportedFormatVersion
-                                  || IsDisabledForOwner(config, s.OwnerUid));
-            _availableStages = shares;
-
-            var wanted = new HashSet<Guid>(shares.Select(s => s.Id));
-            foreach (var applied in _appliedStages.Where(a => a.Source == AppliedStageSource.Location && !wanted.Contains(a.ShareId)).ToList())
-            {
-                await RemoveAppliedInternalAsync(applied).ConfigureAwait(false);
-            }
-
-            if (IsIndoor(location) && shares.Count > 0 && !_appliedStages.Any(a => a.Visible))
-                await ShowInternalAsync(shares[0].Id, ct).ConfigureAwait(false);
-        });
+            return !_disposed && await InternalRefreshAsync().ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Lecture silencieuse des décors partagés en échec");
+            return false;
+        }
+        finally
+        {
+            _operationSemaphore.Release();
+        }
     }
+
+    public void ForgetShares(IReadOnlyCollection<Guid> shareIds)
+    {
+        if (shareIds.Count == 0) return;
+        bool changed = false;
+        foreach (Guid id in shareIds)
+        {
+            changed |= _configService.Current.StageShareSourceFiles.Remove(id.ToString());
+            ForgetEdits(id);
+        }
+        if (changed) _configService.Save();
+    }
+
+    private async Task<bool> InternalRefreshAsync()
+    {
+        var own = await _apiController.StageShareReadOwn().ConfigureAwait(false);
+        if (own == null) return false;
+        _ownShares = [.. own];
+        return true;
+    }
+
+    public async Task<bool> RefreshAvailableAsync(StageLocationDto location, CancellationToken ct = default)
+    {
+        long epoch = LocationEpoch;
+        bool isSettled = false;
+        await RunOperation(async () =>
+        {
+            try
+            {
+                isSettled = await RefreshAvailableInternalAsync(location, epoch, ct).ConfigureAwait(false);
+            }
+            finally
+            {
+                _mediator.Publish(new LocalSharesListedMessage(PlaceElement.Decor));
+            }
+        }).ConfigureAwait(false);
+        return isSettled;
+    }
+
+    private async Task<bool> RefreshAvailableInternalAsync(StageLocationDto location, long epoch, CancellationToken ct)
+    {
+        AppliedLocation = location;
+        if (!_stagehand.APIAvailable)
+        {
+            _availableStages = [];
+            ForgetApplied();
+            return true;
+        }
+
+        ProgressStatus = Loc.Get("Stages.Progress.Searching");
+        ProgressPercent = 0.02f;
+
+        var shares = await _apiController.StageShareReadForLocation(location).ConfigureAwait(false);
+        ct.ThrowIfCancellationRequested();
+        var config = _configService.Current;
+        if (shares == null)
+        {
+            _logger.LogDebug("Décors partagés du lieu illisibles, nouvelle lecture à venir");
+            _availableStages = [.. _availableStages.Where(s => s.Location == location && !IsDisabledForOwner(config, s.OwnerUid))];
+            foreach (var applied in _appliedStages.Where(a => a.Source == AppliedStageSource.Location && IsDisabledForOwner(config, a.OwnerUid)).ToList())
+                await RemoveAppliedInternalAsync(applied).ConfigureAwait(false);
+            return false;
+        }
+
+        shares.RemoveAll(s => s == null
+                              || s.Location != location
+                              || s.IsOwner
+                              || s.StageFormatVersion > SupportedFormatVersion
+                              || IsDisabledForOwner(config, s.OwnerUid));
+        _availableStages = shares;
+        if (RememberedDecorAt(location) is { } preferred)
+        {
+            foreach (var share in shares.Where(s => s.Id != preferred)) _consent.Release(share.Id);
+        }
+
+        var wanted = new HashSet<Guid>(shares.Select(s => s.Id));
+        foreach (var applied in _appliedStages.Where(a => a.Source == AppliedStageSource.Location && !wanted.Contains(a.ShareId)).ToList())
+        {
+            await RemoveAppliedInternalAsync(applied).ConfigureAwait(false);
+        }
+
+        bool hasApproach = !IsIndoor(location) && OutdoorAreas.HasApproach(location.TerritoryId) && !_dalamudUtil.IsInDuty;
+        if (shares.Where(s => _consent.IsAccepted(s.Id, ModifiedUtcOf(s)) && (!hasApproach || _consent.IsReached(s.Id))).MaxBy(s => s.CreatedUtc) is not { } accepted) return true;
+        return _appliedStages.Any(a => a.Visible && (a.ShareId != accepted.Id || (a.MissingFiles == 0 && a.ModifiedUtc == ModifiedUtcOf(accepted))))
+            || await ShowInternalAsync(accepted.Id, epoch, ct).ConfigureAwait(false);
+    }
+
+    private static DateTime ModifiedUtcOf(StageShareEntryDto share) => share.UpdatedUtc ?? share.CreatedUtc;
+
+    public Task<IReadOnlyDictionary<string, long>?> MeasureAsync(Guid shareId, CancellationToken ct)
+    {
+        long epoch = LocationEpoch;
+        return ReadSilentlyAsync(async () =>
+        {
+            if (!IsCurrentEpoch(epoch) || _availableStages.FirstOrDefault(s => s.Id == shareId) is not { } share) return null;
+            var (plaintext, _) = await FetchAsync(share).ConfigureAwait(false);
+            ct.ThrowIfCancellationRequested();
+            if (plaintext == null) return null;
+
+            var wanted = (plaintext.Files ?? []).Where(f => f != null && GamePathPolicy.IsFileHash(f.Hash) && IsSafeGamePath(f.GamePath))
+                .Select(f => new FileReplacementData { Hash = f.Hash, GamePaths = [f.GamePath] })
+                .Concat(NpcFilesOf(plaintext))
+                .DistinctBy(f => f.Hash, StringComparer.Ordinal).ToList();
+            return await _fileSizes.MeasureMissingAsync($"StageSize_{shareId:N}", wanted, ct).ConfigureAwait(false);
+        }, ct);
+    }
+
+    public Task<IReadOnlyList<Vector3>?> LocateAsync(Guid shareId, CancellationToken ct)
+    {
+        long epoch = LocationEpoch;
+        return ReadSilentlyAsync<IReadOnlyList<Vector3>>(async () =>
+        {
+            if (!IsCurrentEpoch(epoch) || _availableStages.FirstOrDefault(s => s.Id == shareId) is not { } share) return null;
+            var (plaintext, error) = await FetchAsync(share).ConfigureAwait(false);
+            if (plaintext != null) return StageSpots.Of(plaintext);
+            return string.Equals(error, UnavailableError, StringComparison.Ordinal) ? null : [];
+        }, ct);
+    }
+
+    private static IEnumerable<FileReplacementData> NpcFilesOf(StageSharePlaintextV1 plaintext)
+        => plaintext.NpcBlock is { Length: > 0 } block && StageNpcCodec.Decode(block, Vector3.Zero, Quaternion.Identity, 1f) is { } npcs
+            ? NpcSceneFileResolver.CollectFiles(npcs.Entries).Values
+            : [];
 
     public async Task RefreshAvailableHereAsync()
     {
-        var location = await GetLocationAsync().ConfigureAwait(false);
-        if (location == null) return;
-        await RefreshAvailableAsync(location.Value).ConfigureAwait(false);
+        if (!_apiController.IsConnected || !IsStagehandAvailable) return;
+        try
+        {
+            var location = await GetLocationAsync().ConfigureAwait(false);
+            if (location != null) await RefreshAvailableAsync(location.Value).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Recherche des décors partagés ici en échec");
+        }
     }
 
-    public static bool IsIndoor(StageLocationDto location) => location.HouseId >= 0 && location.RoomId >= 0;
+    public static bool IsIndoor(StageLocationDto location) => PlaceKey.IsIndoor(location);
 
     public Task ShowStageAsync(Guid shareId, CancellationToken ct = default)
-        => RunOperation(() => ShowInternalAsync(shareId, ct));
+    {
+        long epoch = LocationEpoch;
+        AgreeTo(shareId);
+        return RunDisplayAsync(() => ShowInternalAsync(shareId, epoch, ct), epoch, ct);
+    }
 
-    private async Task ShowInternalAsync(Guid shareId, CancellationToken ct)
+    private async Task RunDisplayAsync(Func<Task<bool>> display, long epoch, CancellationToken ct)
+    {
+        bool isSettled = false;
+        await RunOperation(async () => isSettled = await display().ConfigureAwait(false)).ConfigureAwait(false);
+        if (!isSettled && IsCurrentEpoch(epoch) && !ct.IsCancellationRequested) _mediator.Publish(new ShareUnsettledMessage(PlaceElement.Decor));
+    }
+
+    private void AgreeTo(Guid shareId)
+    {
+        _consent.Reach(shareId);
+        List<Guid> others = [.. _availableStages.Select(s => s.Id), .. _appliedStages.Select(a => a.ShareId)];
+        if (_availableStages.FirstOrDefault(s => s.Id == shareId) is { } share)
+        {
+            if (PlaceKey.From(share.Location) is { } place) _consent.AcceptStage(place.Area, shareId, ModifiedUtcOf(share));
+            else _consent.Accept(shareId, ModifiedUtcOf(share));
+            if (RememberedDecorAt(share.Location) is { } remembered) others.Add(remembered);
+        }
+        else _consent.EndSilence(shareId);
+        foreach (var other in others.Where(id => id != shareId)) _consent.Release(other);
+    }
+
+    private Guid? RememberedDecorAt(StageLocationDto location) => IsIndoor(location) ? null : _consent.AcceptedDecorAt(location.TerritoryId);
+
+    private async Task<bool> ShowInternalAsync(Guid shareId, long epoch, CancellationToken ct)
     {
         var entry = _availableStages.FirstOrDefault(s => s.Id == shareId);
-        if (entry == null || !_stagehand.APIAvailable) return;
+        if (entry == null || !_stagehand.APIAvailable || !IsCurrentEpoch(epoch)) return true;
 
+        _consent.Reach(shareId);
         await HideOthersAsync(shareId).ConfigureAwait(false);
 
         var applied = _appliedStages.FirstOrDefault(a => a.ShareId == shareId);
-        if (applied != null)
+        if (applied != null && applied.ModifiedUtc == ModifiedUtcOf(entry))
         {
-            await SetAppliedVisibleAsync(applied, true).ConfigureAwait(false);
-            return;
+            await ShowAgainAsync(applied, epoch).ConfigureAwait(false);
+            if (applied.MissingFiles == 0) return true;
         }
 
-        await ApplyShareAsync(entry, ct).ConfigureAwait(false);
+        await ApplyShareAsync(entry, epoch, ct).ConfigureAwait(false);
+        return !_appliedStages.Any(a => a.Visible && a.ShareId == shareId && a.MissingFiles > 0);
     }
 
-    public Task ShowExternalAsync(Guid id, StageSharePlaintextV1 plaintext, Vector3 translation, string ownerUid, string name, CancellationToken ct = default)
+    public async Task<(bool Shown, bool IsSettled)> ShowExternalAsync(AppliedStage target, StageSharePlaintextV1 plaintext, Vector3 translation, long epoch, CancellationToken ct = default)
     {
-        return RunOperation(async () =>
+        var id = target.ShareId;
+        bool shown = false, wasReached = true;
+        await RunOperation(async () =>
         {
             if (!_stagehand.APIAvailable)
             {
                 LastError = Loc.Get("Stages.Error.StagehandMissing");
                 return;
             }
+            if (!IsCurrentEpoch(epoch)) return;
+            ct.ThrowIfCancellationRequested();
+            if (target.Territory > 0 && !_consent.IsDecorAccepted(target.Territory, id, target.ModifiedUtc)) return;
 
+            AgreeTo(id);
             await HideOthersAsync(id).ConfigureAwait(false);
 
+            string contentHash = StageSharePayloadCodec.Fingerprint(plaintext);
             var applied = _appliedStages.FirstOrDefault(a => a.ShareId == id);
-            if (applied != null)
+            if (applied != null && string.Equals(applied.ContentHash, contentHash, StringComparison.Ordinal))
             {
-                await SetAppliedVisibleAsync(applied, true).ConfigureAwait(false);
-                return;
+                shown = await ShowAgainAsync(applied, epoch).ConfigureAwait(false);
+                if (applied.MissingFiles == 0) return;
             }
 
-            await ApplyPlaintextAsync(new AppliedStage(id, ownerUid, name, true, AppliedStageSource.Catalog), plaintext, translation, ct).ConfigureAwait(false);
-        });
+            try
+            {
+                shown |= await ApplyPlaintextAsync(target with { ContentHash = contentHash }, plaintext, translation, epoch, ct).ConfigureAwait(false);
+            }
+            catch (FilesUnreachedException)
+            {
+                wasReached = false;
+                throw;
+            }
+        }).ConfigureAwait(false);
+        return (shown, shown || (wasReached && _stagehand.APIAvailable));
     }
 
     public Task ShowAppliedAsync(Guid id)
     {
-        return RunOperation(async () =>
+        long epoch = LocationEpoch;
+        AgreeTo(id);
+        if (_appliedStages.FirstOrDefault(a => a.ShareId == id) is { Territory: > 0 } kept) _consent.AcceptDecor(kept.Territory, id, kept.ModifiedUtc);
+        return RunDisplayAsync(async () =>
         {
             var applied = _appliedStages.FirstOrDefault(a => a.ShareId == id);
-            if (applied == null || !_stagehand.APIAvailable) return;
+            if (applied == null || !_stagehand.APIAvailable || !IsCurrentEpoch(epoch)) return true;
+            if (applied.Source == AppliedStageSource.Location && _availableStages.Any(s => s.Id == id))
+                return await ShowInternalAsync(id, epoch, CancellationToken.None).ConfigureAwait(false);
+
             await HideOthersAsync(id).ConfigureAwait(false);
-            await SetAppliedVisibleAsync(applied, true).ConfigureAwait(false);
-        });
+            await ShowAgainAsync(applied, epoch).ConfigureAwait(false);
+            return true;
+        }, epoch, CancellationToken.None);
     }
 
     private async Task HideOthersAsync(Guid keep)
     {
         foreach (var other in _appliedStages.Where(a => a.Visible && a.ShareId != keep).ToList())
         {
-            await SetAppliedVisibleAsync(other, false).ConfigureAwait(false);
+            await HideAppliedAsync(other).ConfigureAwait(false);
         }
     }
 
-    private async Task SetAppliedVisibleAsync(AppliedStage applied, bool visible)
+    private async Task HideAppliedAsync(AppliedStage applied)
     {
-        if (await _stagehand.SetTemporaryStageVisibleAsync(StageIdFor(applied), visible).ConfigureAwait(false))
-            _appliedStages = [.. _appliedStages.Select(a => a.ShareId == applied.ShareId ? a with { Visible = visible } : a)];
+        if (await _stagehand.SetTemporaryStageVisibleAsync(StageIdFor(applied), false).ConfigureAwait(false))
+            TryCommitStages(stages => [.. stages.Select(a => a.ShareId == applied.ShareId ? a with { Visible = false } : a)]);
+    }
+
+    private async Task<bool> ShowAgainAsync(AppliedStage applied, long epoch)
+    {
+        if (!IsCurrentEpoch(epoch)) return false;
+
+        string stageId = StageIdFor(applied);
+        if (!await _stagehand.SetTemporaryStageVisibleAsync(stageId, true).ConfigureAwait(false))
+        {
+            LastError = Loc.Get("Stages.Error.ApplyFailed");
+            return false;
+        }
+
+        if (TryCommitStages(stages => [.. stages.Select(a => a.ShareId == applied.ShareId ? a with { Visible = true, Epoch = epoch } : a)], epoch))
+            return true;
+
+        _logger.LogDebug("Stage {ShareId} masqué : le lieu a changé pendant l'affichage", applied.ShareId);
+        await _stagehand.SetTemporaryStageVisibleAsync(stageId, false).ConfigureAwait(false);
+        return false;
+    }
+
+    public Task HideAllAsync()
+    {
+        List<Guid> unwanted = [.. _appliedStages.Select(a => a.ShareId), .. _availableStages.Where(s => _consent.IsAccepted(s.Id, ModifiedUtcOf(s))).Select(s => s.Id)];
+        if (AppliedLocation is { } here && RememberedDecorAt(here) is { } remembered) unwanted.Add(remembered);
+        foreach (var id in unwanted) _consent.Decline(id);
+        AbandonDisplays();
+        return RemoveAllAppliedAsync("demande manuelle");
     }
 
     public Task HideStageAsync(Guid shareId)
     {
+        _consent.Decline(shareId);
         return RunOperation(async () =>
         {
             var applied = _appliedStages.FirstOrDefault(a => a.ShareId == shareId);
             if (applied == null || !applied.Visible) return;
-            await SetAppliedVisibleAsync(applied, false).ConfigureAwait(false);
+            await HideAppliedAsync(applied).ConfigureAwait(false);
         });
     }
 
@@ -580,46 +995,73 @@ public sealed partial class StageShareManager : IDisposable
         return pairOverride?.DisableStages ?? config.DefaultDisableStages;
     }
 
-    private async Task ApplyShareAsync(StageShareEntryDto share, CancellationToken ct)
+    private async Task ApplyShareAsync(StageShareEntryDto share, long epoch, CancellationToken ct)
     {
         ProgressStatus = Loc.Get("Stages.Progress.Downloading");
         ProgressPercent = 0.10f;
 
-        var payload = await _apiController.StageShareDownload(share.Id).ConfigureAwait(false);
-        if (payload == null || payload.CipherData == null || payload.Nonce == null || payload.Salt == null || payload.Tag == null)
-        {
-            _logger.LogWarning("Stage {ShareId} indisponible au téléchargement", share.Id);
-            return;
-        }
-
-        byte[] key = ShareCryptoHelper.DeriveKey(payload.ShareId, payload.Salt);
-        byte[] plaintextBytes = new byte[payload.CipherData.Length];
-        try
-        {
-            using var aes = new AesGcm(key, 16);
-            aes.Decrypt(payload.Nonce, payload.CipherData, payload.Tag, plaintextBytes);
-        }
-        catch (CryptographicException ex)
-        {
-            _logger.LogWarning(ex, "Déchiffrement du Stage {ShareId} impossible", share.Id);
-            LastError = Loc.Get("Stages.Error.DecryptFailed");
-            return;
-        }
-
-        var plaintext = StageSharePayloadCodec.TryDecode(plaintextBytes);
+        var (plaintext, error) = await FetchAsync(share).ConfigureAwait(false);
         if (plaintext == null)
         {
-            _logger.LogWarning("Contenu de Stage illisible pour {ShareId}", share.Id);
+            if (_apiController.IsConnected && string.Equals(error, UnavailableError, StringComparison.Ordinal)) _availableStages = [.. _availableStages.Where(s => s.Id != share.Id)];
+            LastError = Loc.Get(error ?? UnreadableError);
             return;
         }
 
         float[] t = plaintext.Translation is { Length: 3 } ? plaintext.Translation : [0f, 0f, 0f];
         string stageName = string.IsNullOrWhiteSpace(plaintext.StageName) ? share.StageName : plaintext.StageName;
-        await ApplyPlaintextAsync(new AppliedStage(share.Id, share.OwnerUid, stageName, true), plaintext, new Vector3(t[0], t[1], t[2]), ct).ConfigureAwait(false);
+        await ApplyPlaintextAsync(new AppliedStage(share.Id, share.OwnerUid, stageName, true, ModifiedUtc: ModifiedUtcOf(share)), plaintext, new Vector3(t[0], t[1], t[2]), epoch, ct).ConfigureAwait(false);
     }
 
-    private async Task<bool> ApplyPlaintextAsync(AppliedStage target, StageSharePlaintextV1 plaintext, Vector3 translation, CancellationToken ct)
+    private async Task<(StageSharePlaintextV1? Plaintext, string? Error)> FetchAsync(StageShareEntryDto share)
     {
+        var modifiedUtc = ModifiedUtcOf(share);
+        var cached = _contents.Find(share.Id, 0, modifiedUtc);
+        if (cached == null)
+        {
+            var payload = await _apiController.StageShareDownload(share.Id).ConfigureAwait(false);
+            if (payload == null || payload.CipherData == null || payload.Nonce == null || payload.Salt == null || payload.Tag == null)
+            {
+                _logger.LogWarning("Stage {ShareId} indisponible au téléchargement", share.Id);
+                return (null, UnavailableError);
+            }
+
+            try
+            {
+                cached = _contents.Store(share.Id, 0, modifiedUtc, Decrypt(payload));
+            }
+            catch (Exception ex) when (ex is CryptographicException or ArgumentException)
+            {
+                _logger.LogWarning(ex, "Déchiffrement du Stage {ShareId} impossible", share.Id);
+                return (null, "Stages.Error.DecryptFailed");
+            }
+        }
+
+        var plaintext = StageSharePayloadCodec.TryDecode(cached.Content);
+        if (plaintext != null) return (plaintext, null);
+
+        _logger.LogWarning("Contenu de Stage illisible pour {ShareId}", share.Id);
+        return (null, UnreadableError);
+    }
+
+    private static byte[] Decrypt(StageSharePayloadDto payload)
+    {
+        byte[] key = ShareCryptoHelper.DeriveKey(payload.ShareId, payload.Salt);
+        byte[] plaintext = new byte[payload.CipherData.Length];
+        using var aes = new AesGcm(key, 16);
+        aes.Decrypt(payload.Nonce, payload.CipherData, payload.Tag, plaintext);
+        return plaintext;
+    }
+
+    private async Task<bool> ApplyPlaintextAsync(AppliedStage target, StageSharePlaintextV1 plaintext, Vector3 translation, long epoch, CancellationToken ct)
+    {
+        var stay = _downloads.Token;
+        if (!IsCurrentEpoch(epoch))
+        {
+            _logger.LogDebug("Stage {ShareId} abandonné : le lieu a changé pendant le téléchargement", target.ShareId);
+            return false;
+        }
+
         JsonNode? root;
         try
         {
@@ -628,9 +1070,14 @@ public sealed partial class StageShareManager : IDisposable
         catch (System.Text.Json.JsonException ex)
         {
             _logger.LogWarning(ex, "Définition de Stage illisible pour {ShareId}", target.ShareId);
+            LastError = Loc.Get(UnreadableError);
             return false;
         }
-        if (root == null) return false;
+        if (root == null)
+        {
+            LastError = Loc.Get(UnreadableError);
+            return false;
+        }
         if (!StageDefinitionRewriter.IsReceivedDefinitionSafe(root, GamePathPolicy.IsUnrootedPath, GamePathPolicy.IsFileHash))
         {
             _logger.LogWarning("Définition de Stage refusée pour {ShareId} : chemin non conforme", target.ShareId);
@@ -638,11 +1085,13 @@ public sealed partial class StageShareManager : IDisposable
             return false;
         }
 
-        var resolved = await ResolveFilesAsync(target.ShareId, plaintext.Files ?? [], ct).ConfigureAwait(false);
+        var resolved = await ResolveFilesAsync(target.ShareId, plaintext.Files ?? [], stay, ct).ConfigureAwait(false);
         int count = StageDefinitionRewriter.ResolveMarkers(root, hash => resolved.TryGetValue(hash, out string? p) ? p : null, out var unresolved);
         if (unresolved.Count > 0)
             _logger.LogWarning("Stage {ShareId} : {Count} ressources non résolues retirées", target.ShareId, unresolved.Count);
         _logger.LogDebug("Stage {ShareId} : {Count} ressources résolues", target.ShareId, count);
+        if (_appliedStages.FirstOrDefault(a => IsSameContent(a, target)) is { } incomplete && unresolved.Count >= incomplete.MissingFiles)
+            return await ShowAgainAsync(incomplete, epoch).ConfigureAwait(false);
 
         if (_configService.Current.StageClampShadowRanges)
         {
@@ -655,24 +1104,53 @@ public sealed partial class StageShareManager : IDisposable
         ProgressPercent = 0.90f;
 
         float[] r = plaintext.Rotation is { Length: 4 } ? plaintext.Rotation : [0f, 0f, 0f, 1f];
+        Quaternion rotation = new(r[0], r[1], r[2], r[3]);
+        float scale = plaintext.UniformScale <= 0f ? 1f : plaintext.UniformScale;
         string stageId = StageIdFor(target);
+        if (!IsCurrentEpoch(epoch))
+        {
+            _logger.LogDebug("Stage {ShareId} abandonné : le lieu a changé pendant le chargement", target.ShareId);
+            return false;
+        }
+
         bool created = await _stagehand.CreateOrUpdateTemporaryStageAsync(stageId, root.ToJsonString(),
-            translation, new Quaternion(r[0], r[1], r[2], r[3]), plaintext.UniformScale <= 0f ? 1f : plaintext.UniformScale,
-            "UmbraSync " + target.StageName).ConfigureAwait(false);
+            translation, rotation, scale, "UmbraSync " + target.StageName).ConfigureAwait(false);
         if (!created)
         {
             LastError = Loc.Get("Stages.Error.ApplyFailed");
             return false;
         }
 
-        await _stagehand.SetTemporaryStageVisibleAsync(stageId, true).ConfigureAwait(false);
-        _appliedStages = [.. _appliedStages.Where(a => a.ShareId != target.ShareId), target with { Visible = true }];
+        if (IsCurrentEpoch(epoch))
+            await _stagehand.SetTemporaryStageVisibleAsync(stageId, true).ConfigureAwait(false);
+
+        var npcs = plaintext.NpcBlock is { Length: > 0 } block
+            ? new ShownStageNpcs(target.ShareId, target.OwnerUid, target.StageName, target.Source, block, translation, rotation, scale)
+            : null;
+        var shown = target with
+        {
+            Visible = true,
+            Epoch = epoch,
+            Npcs = npcs,
+            Spots = StageSpots.Of(root, plaintext.NpcBlock, translation, rotation, scale),
+            MissingFiles = unresolved.Count,
+        };
+        if (!TryCommitStages(stages => [.. stages.Where(a => a.ShareId != target.ShareId), shown], epoch))
+        {
+            _logger.LogDebug("Stage {ShareId} retiré : le lieu a changé pendant l'affichage", target.ShareId);
+            await _stagehand.DestroyTemporaryStageAsync(stageId).ConfigureAwait(false);
+            return false;
+        }
+
         _logger.LogInformation("Stage {ShareId} appliqué", target.ShareId);
         _mediator.Publish(new StageAppliedMessage(target.ShareId, target.OwnerUid, target.StageName));
         return true;
     }
 
-    private async Task<Dictionary<string, string>> ResolveFilesAsync(Guid shareId, List<StageShareFileRef> files, CancellationToken ct)
+    private static bool IsSameContent(AppliedStage applied, AppliedStage target)
+        => applied.ShareId == target.ShareId && applied.ModifiedUtc == target.ModifiedUtc && string.Equals(applied.ContentHash, target.ContentHash, StringComparison.Ordinal);
+
+    private async Task<Dictionary<string, string>> ResolveFilesAsync(Guid shareId, List<StageShareFileRef> files, CancellationToken stay, CancellationToken ct)
     {
         var resolved = new Dictionary<string, string>(StringComparer.Ordinal);
         var missing = new List<FileReplacementData>();
@@ -696,10 +1174,19 @@ public sealed partial class StageShareManager : IDisposable
         ProgressPercent = 0.30f;
         _fileDownloadManager ??= _fileDownloadManagerFactory.Create();
         using var timeoutCts = new CancellationTokenSource(TimeSpan.FromMinutes(10));
-        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(timeoutCts.Token, ct);
+        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(timeoutCts.Token, stay, ct);
         string downloadId = $"Stage_{shareId:N}";
-        await _fileDownloadManager.InitiateDownloadList(downloadId, missing, linkedCts.Token).ConfigureAwait(false);
-        await _fileDownloadManager.DownloadFiles(downloadId, missing, linkedCts.Token).ConfigureAwait(false);
+        try
+        {
+            await _fileDownloadManager.InitiateDownloadList(downloadId, missing, linkedCts.Token).ConfigureAwait(false);
+            await _fileDownloadManager.DownloadFiles(downloadId, missing, linkedCts.Token).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (!stay.IsCancellationRequested && !ct.IsCancellationRequested)
+        {
+            throw new FilesUnreachedException(ex);
+        }
+        stay.ThrowIfCancellationRequested();
+        ct.ThrowIfCancellationRequested();
 
         foreach (var file in missing)
         {
@@ -712,13 +1199,19 @@ public sealed partial class StageShareManager : IDisposable
         return resolved;
     }
 
-    public Task RemoveAllAppliedAsync(string reason)
+    public Task RemoveAllAppliedAsync(string reason, bool leftBehindOnly = false)
     {
-        if (_appliedStages.Count == 0) return Task.CompletedTask;
         return RunOperation(async () =>
         {
+            List<AppliedStage> stages;
+            lock (_stateLock)
+            {
+                stages = [.. _appliedStages.Where(a => !leftBehindOnly || a.Epoch < _leftEpoch)];
+            }
+            if (stages.Count == 0) return;
+
             _logger.LogDebug("Retrait des Stages appliqués : {Reason}", reason);
-            foreach (var applied in _appliedStages.ToList())
+            foreach (var applied in stages)
             {
                 await RemoveAppliedInternalAsync(applied).ConfigureAwait(false);
             }
@@ -728,14 +1221,18 @@ public sealed partial class StageShareManager : IDisposable
     private async Task RemoveAppliedInternalAsync(AppliedStage applied)
     {
         await _stagehand.DestroyTemporaryStageAsync(StageIdFor(applied)).ConfigureAwait(false);
-        _appliedStages = [.. _appliedStages.Where(a => a.ShareId != applied.ShareId)];
+        TryCommitStages(stages => [.. stages.Where(a => a.ShareId != applied.ShareId)]);
         _mediator.Publish(new StageRemovedMessage(applied.ShareId));
     }
 
     public void ForgetApplied()
     {
-        var previous = _appliedStages;
-        _appliedStages = [];
+        IReadOnlyList<AppliedStage> previous = [];
+        TryCommitStages(stages =>
+        {
+            previous = stages;
+            return [];
+        });
         foreach (var applied in previous)
             _mediator.Publish(new StageRemovedMessage(applied.ShareId));
     }
@@ -744,6 +1241,24 @@ public sealed partial class StageShareManager : IDisposable
         => applied.Source == AppliedStageSource.Catalog
             ? $"{IpcCallerStagehand.TemporaryStageIdPrefix}Catalog_{applied.ShareId:N}"
             : $"{IpcCallerStagehand.TemporaryStageIdPrefix}{applied.ShareId:N}";
+
+    private async Task<T?> ReadSilentlyAsync<T>(Func<Task<T?>> read, CancellationToken ct) where T : class
+    {
+        await _operationSemaphore.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            return _disposed ? null : await read().ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            _logger.LogWarning(ex, "Lecture silencieuse d'un décor partagé en échec");
+            return null;
+        }
+        finally
+        {
+            _operationSemaphore.Release();
+        }
+    }
 
     private Task RunOperation(Func<Task> operation)
     {
@@ -763,10 +1278,15 @@ public sealed partial class StageShareManager : IDisposable
             {
                 _logger.LogDebug("Opération de partage de Stage annulée");
             }
+            catch (FilesUnreachedException ex)
+            {
+                _logger.LogWarning(ex, "Fichiers du Stage non reçus");
+                LastError = Loc.Get("HousingShare.ServerRequired");
+            }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Erreur pendant une opération de partage de Stage");
-                LastError = ex.Message;
+                LastError = Loc.Get("HousingScenario.Error.Unexpected");
             }
             finally
             {
@@ -787,6 +1307,7 @@ public sealed partial class StageShareManager : IDisposable
         _disposed = true;
         try
         {
+            _downloads.Stop();
             _fileDownloadManager?.Dispose();
         }
         catch (Exception ex)

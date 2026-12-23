@@ -946,13 +946,13 @@ Please keep a copy of your secret key in case you need to reset your plugins, or
     <value>Hide their NPC scenarios</value>
   </data>
   <data name="DrawUserPair.Menu.HousingScenariosTooltip" xml:space="preserve">
-    <value>Shows or hides the NPCs {0} placed in their house.&amp;#x0A;This setting stays on your client: {0} is not notified.</value>
+    <value>Shows or hides the NPCs {0} placed indoors, outdoors or in their decors.&amp;#x0A;This setting stays on your client: {0} is not notified.</value>
   </data>
   <data name="DrawUserPair.Menu.PermStages" xml:space="preserve">
     <value>Shared Stages</value>
   </data>
   <data name="DrawUserPair.Menu.StagesTooltip" xml:space="preserve">
-    <value>Shows or hides the Stages published by {0}. This setting stays on your client: {0} is not informed.</value>
+    <value>Shows or hides the Stages published by {0}, including their NPCs. This setting stays on your client: {0} is not informed.</value>
   </data>
   <data name="DrawUserPair.Menu.Unpair" xml:space="preserve">
     <value>Unpair Permanently</value>
@@ -1148,7 +1148,7 @@ Click to change.</value>
     <value>NPCs</value>
   </data>
   <data name="CompactUi.SyncDefaults.ScenarioSubject" xml:space="preserve">
-    <value>NPC scenario</value>
+    <value>NPCs (places and decors)</value>
   </data>
   <data name="CompactUi.SyncDefaults.StagesLabel" xml:space="preserve">
     <value>Stages</value>
@@ -5323,7 +5323,7 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
     <value>NPC scenarios and shared furniture</value>
   </data>
   <data name="Settings.Storage.Housing.Intro" xml:space="preserve">
-    <value>Scenarios and furniture from the houses you visit are kept on your computer. If the author has changed their share since, the new version replaces the kept one on your next visit.</value>
+    <value>Scenarios and furniture from the places you visit are kept on your computer. If the author has changed their share since, the new version replaces the kept one on your next visit.</value>
   </data>
   <data name="Settings.Storage.Housing.Keep" xml:space="preserve">
     <value>Keep visited scenarios and furniture</value>
@@ -5418,32 +5418,14 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
   <data name="Settings.Advanced.Debug.ActiveBlocks" xml:space="preserve">
     <value>Active Character Blocks</value>
   </data>
-  <data name="HousingShare.Title" xml:space="preserve">
-    <value>Housing Furniture Mod Sync</value>
-  </data>
-  <data name="HousingShare.NotInHousing" xml:space="preserve">
-    <value>You are not currently in a housing you own. Please enter Housing mode.</value>
-  </data>
   <data name="HousingShare.InOwnHouse" xml:space="preserve">
     <value>You are in your house. You can scan and publish your furniture mods.</value>
   </data>
   <data name="HousingShare.Visiting" xml:space="preserve">
     <value>You are visiting a house.</value>
   </data>
-  <data name="HousingShare.ScanButton" xml:space="preserve">
-    <value>Scan modded furniture</value>
-  </data>
   <data name="HousingShare.Scanning" xml:space="preserve">
     <value>Scanning...</value>
-  </data>
-  <data name="HousingShare.ScanResult" xml:space="preserve">
-    <value>{0} modded furniture items detected.</value>
-  </data>
-  <data name="HousingShare.PublishButton" xml:space="preserve">
-    <value>Publish</value>
-  </data>
-  <data name="HousingShare.Description" xml:space="preserve">
-    <value>Description</value>
   </data>
   <data name="HousingShare.ModsApplied" xml:space="preserve">
     <value>Housing mods applied ({0} furniture items).</value>
@@ -5451,47 +5433,11 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
   <data name="HousingShare.NoModsAvailable" xml:space="preserve">
     <value>No housing mods available for this location.</value>
   </data>
-  <data name="HousingShare.OwnShares" xml:space="preserve">
-    <value>My housing shares</value>
-  </data>
-  <data name="HousingShare.NoOwnShares" xml:space="preserve">
-    <value>No housing shares published.</value>
-  </data>
-  <data name="HousingShare.Location" xml:space="preserve">
-    <value>Location</value>
-  </data>
-  <data name="HousingShare.CreatedAt" xml:space="preserve">
-    <value>Created</value>
-  </data>
-  <data name="HousingShare.Delete" xml:space="preserve">
-    <value>Delete</value>
-  </data>
-  <data name="HousingShare.Refresh" xml:space="preserve">
-    <value>Refresh shares</value>
-  </data>
   <data name="HousingShare.StopScan" xml:space="preserve">
     <value>Stop scan</value>
   </data>
-  <data name="HousingShare.RemoveMods" xml:space="preserve">
-    <value>Remove applied mods</value>
-  </data>
-  <data name="HousingShare.ModsCurrentlyApplied" xml:space="preserve">
-    <value>Housing mods currently applied.</value>
-  </data>
-  <data name="HousingShare.ServerInfo" xml:space="preserve">
-    <value>Server: {0} | District: {1} | Ward: {2} | House: {3}</value>
-  </data>
-  <data name="HousingShare.Scanner" xml:space="preserve">
-    <value>Scanner</value>
-  </data>
   <data name="HousingShare.ServerRequired" xml:space="preserve">
     <value>Server connection required.</value>
-  </data>
-  <data name="HousingShare.Processing" xml:space="preserve">
-    <value>Processing</value>
-  </data>
-  <data name="HousingShare.Actions" xml:space="preserve">
-    <value>Actions</value>
   </data>
   <data name="HousingShare.Error.NoModsDetected" xml:space="preserve">
     <value>No modded furniture detected. Run a scan first.</value>
@@ -5500,7 +5446,7 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
     <value>Share unavailable.</value>
   </data>
   <data name="HousingShare.Error.DecryptFailed" xml:space="preserve">
-    <value>Failed to decrypt the housing mod share.</value>
+    <value>This modded furniture share could not be decrypted.</value>
   </data>
   <data name="HousingShare.Error.EmptyShare" xml:space="preserve">
     <value>The share contains no mods.</value>
@@ -5509,19 +5455,19 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
     <value>The server refused to delete the share.</value>
   </data>
   <data name="HousingShare.Success.Published" xml:space="preserve">
-    <value>Housing mods published ({0} furniture items).</value>
+    <value>Modded furniture published ({0}).</value>
   </data>
   <data name="HousingShare.Success.Applied" xml:space="preserve">
-    <value>Housing mods applied ({0} furniture items).</value>
+    <value>Modded furniture shown ({0}).</value>
   </data>
   <data name="HousingShare.Success.Removed" xml:space="preserve">
-    <value>Housing mods removed.</value>
+    <value>Modded furniture removed.</value>
   </data>
   <data name="HousingShare.Success.Deleted" xml:space="preserve">
-    <value>Housing mod share deleted.</value>
+    <value>Modded furniture share deleted.</value>
   </data>
   <data name="HousingShare.Success.Refreshed" xml:space="preserve">
-    <value>Housing mod shares refreshed.</value>
+    <value>Modded furniture shares refreshed.</value>
   </data>
   <data name="HousingShare.Success.Updated" xml:space="preserve">
     <value>Share visibility updated.</value>
@@ -5530,16 +5476,22 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
     <value>Failed to update share.</value>
   </data>
   <data name="HousingShare.Notification.ShareTitle" xml:space="preserve">
-    <value>Housing Share</value>
+    <value>Modded furniture</value>
   </data>
   <data name="HousingShare.Notification.SyncTitle" xml:space="preserve">
-    <value>Housing Sync</value>
+    <value>Modded furniture</value>
   </data>
   <data name="HousingShare.Notification.Applied" xml:space="preserve">
-    <value>Housing mods applied ({0})</value>
+    <value>Modded furniture shown ({0})</value>
   </data>
   <data name="HousingShare.Notification.ReloadForDecor" xml:space="preserve">
     <value>This house shares wall, floor or ceiling coverings. Step outside and come back in to see them.</value>
+  </data>
+  <data name="HousingShare.Notification.NeedDistrict" xml:space="preserve">
+    <value>Modded furniture can be shared in a house or a residential district.</value>
+  </data>
+  <data name="HousingShare.Notification.ReturnToDistrict" xml:space="preserve">
+    <value>Mods registered. Leave the district and come back to see them.</value>
   </data>
   <data name="HousingShare.Notification.ReenterForEffect" xml:space="preserve">
     <value>Mods registered. Re-enter the house for them to take effect.</value>
@@ -5549,9 +5501,6 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
   </data>
   <data name="HousingShare.Overlay.Title" xml:space="preserve">
     <value>Modded furniture</value>
-  </data>
-  <data name="HousingShare.MustBeInHousingEditMode" xml:space="preserve">
-    <value>You must be in Housing Edit Mode to scan and publish furniture mods. This proves ownership of the housing.</value>
   </data>
   <data name="HousingShare.Error.NotInHousingMode" xml:space="preserve">
     <value>You must be in Housing Edit Mode to publish.</value>
@@ -5843,7 +5792,7 @@ The server is ready, awaiting integration with A Quest Reborn.</value>
     <value>Data collected:</value>
   </data>
   <data name="Rgpd.Consent.DataCollected.Details" xml:space="preserve">
-    <value>• Account: unique identifier (UID), custom ID, last login date, and your Discord account if you linked one&#x0A;• Character identification: a technical fingerprint derived from its name and world, sent on every connection and visible to your pairs&#x0A;• Appearance data: Penumbra mods, Glamourer states, Customize+, Heels, Honorific, Moodles, pet names, and mod files uploaded for synchronization&#x0A;• Visible players: each time your appearance is sent, the list of your pairs present around you&#x0A;• Profiles: description and picture, and for each character its RP sheet (name, world, first name, last name, title, description, picture, custom fields)&#x0A;• Viewed sheets: the name and world of the character whose profile you open&#x0A;• Pairing list, permissions, notes you write and syncshell memberships&#x0A;• Shares you publish: MCDF, housing layouts and NPC scenarios, with the housing address and the list of allowed people&#x0A;• RP establishments you create: name, logo, banner, location, events, and if you choose so the name of their manager&#x0A;• "Wild RP" announcements: character name, world, zone and residential ward, visible in the directory for two hours&#x0A;• GPose sessions and shared quests, when you join one: pose, position and progress, relayed to participants&#x0A;• Server technical logs: IP address, UID and connection time, kept 30 days for security purposes&#x0A;• Ashfall Connect, only if you link your account: name and world of your characters, and the Discord or XIVAuth identity you associate with it</value>
+    <value>• Account: unique identifier (UID), custom ID, last login date, and your Discord account if you linked one&#x0A;• Character identification: a technical fingerprint derived from its name and world, sent on every connection and visible to your pairs&#x0A;• Appearance data: Penumbra mods, Glamourer states, Customize+, Heels, Honorific, Moodles, pet names, and mod files uploaded for synchronization&#x0A;• Visible players: each time your appearance is sent, the list of your pairs present around you&#x0A;• Profiles: description and picture, and for each character its RP sheet (name, world, first name, last name, title, description, picture, custom fields)&#x0A;• Viewed sheets: the name and world of the character whose profile you open&#x0A;• Pairing list, permissions, notes you write and syncshell memberships&#x0A;• Shares you publish: MCDF, housing layouts and NPC scenarios, with the housing address, the name you give the place (visible to your visitors) and the list of allowed people&#x0A;• RP establishments you create: name, logo, banner, location, events, and if you choose so the name of their manager&#x0A;• "Wild RP" announcements: character name, world, zone and residential ward, visible in the directory for two hours&#x0A;• GPose sessions and shared quests, when you join one: pose, position and progress, relayed to participants&#x0A;• Server technical logs: IP address, UID and connection time, kept 30 days for security purposes&#x0A;• Ashfall Connect, only if you link your account: name and world of your characters, and the Discord or XIVAuth identity you associate with it</value>
   </data>
   <data name="Rgpd.Consent.Outdated" xml:space="preserve">
     <value>The scope of the data being processed has changed since you last gave consent. Please read this page again and confirm your agreement.</value>
@@ -6579,92 +6528,23 @@ The server is ready, awaiting integration with A Quest Reborn.</value>
   <data name="WildRp.Ward" xml:space="preserve">
     <value>Ward {0}</value>
   </data>
-  <data name="HousingScenario.Title" xml:space="preserve">
-    <value>NPC scenario synchronization</value>
-  </data>
   <data name="HousingScenario.ArrNotDetected" xml:space="preserve">
     <value>A Realm Repopulated plugin not detected. Install it and restart the plugin to enable this section.</value>
   </data>
   <data name="HousingScenario.ArrDetected" xml:space="preserve">
     <value>A Realm Repopulated detected</value>
   </data>
-  <data name="HousingScenario.OperationInProgress" xml:space="preserve">
-    <value>Scenario operation in progress...</value>
-  </data>
-  <data name="HousingScenario.NotInHousing" xml:space="preserve">
-    <value>You are not in a housing area. Enter yours to publish a scenario.</value>
-  </data>
-  <data name="HousingScenario.CurrentLocation" xml:space="preserve">
-    <value>Current location: S{0} W{1} H{2}</value>
-  </data>
-  <data name="HousingScenario.AppliedNotice" xml:space="preserve">
-    <value>A shared scenario is currently applied.</value>
-  </data>
-  <data name="HousingScenario.RemoveManually" xml:space="preserve">
-    <value>Remove manually</value>
-  </data>
-  <data name="HousingScenario.OwnSharesTitle" xml:space="preserve">
-    <value>My shared scenarios</value>
-  </data>
-  <data name="HousingScenario.Refresh" xml:space="preserve">
-    <value>Refresh</value>
-  </data>
-  <data name="HousingScenario.NoneMatching" xml:space="preserve">
-    <value>No scene for this house. Create one with "Create / edit NPC scenes".</value>
-  </data>
-  <data name="HousingScenario.DescriptionHint" xml:space="preserve">
-    <value>Description (visible to pairs)</value>
-  </data>
-  <data name="HousingScenario.ShareToAll" xml:space="preserve">
-    <value>Share with all my pairs and syncshells</value>
-  </data>
-  <data name="HousingScenario.UidHint" xml:space="preserve">
-    <value>UID or vanity</value>
-  </data>
-  <data name="HousingScenario.UidToAdd" xml:space="preserve">
-    <value>Synced UID to add</value>
-  </data>
   <data name="HousingScenario.SyncshellHint" xml:space="preserve">
     <value>GID or alias</value>
   </data>
-  <data name="HousingScenario.SyncshellToAdd" xml:space="preserve">
-    <value>Syncshell to add</value>
-  </data>
-  <data name="HousingScenario.Publish" xml:space="preserve">
-    <value>Publish scenario</value>
-  </data>
-  <data name="HousingScenario.NoOwnShares" xml:space="preserve">
-    <value>No shared scenario published.</value>
-  </data>
-  <data name="HousingScenario.ColDescription" xml:space="preserve">
-    <value>Description</value>
-  </data>
-  <data name="HousingScenario.ColLocation" xml:space="preserve">
-    <value>Location</value>
-  </data>
-  <data name="HousingScenario.ColOwner" xml:space="preserve">
-    <value>Owner</value>
-  </data>
-  <data name="HousingScenario.ColUpdated" xml:space="preserve">
-    <value>Updated</value>
-  </data>
-  <data name="HousingScenario.DelegatedTitle" xml:space="preserve">
-    <value>Shared with me</value>
-  </data>
-  <data name="HousingScenario.DelegatedHelp" xml:space="preserve">
-    <value>Scenes owned by other players who have granted you edit rights. To edit one, travel to the listed plot and open "Create / edit NPC scenes": NPCs are placed in a specific room, so they cannot be edited remotely.</value>
-  </data>
-  <data name="HousingScenario.NoDelegated" xml:space="preserve">
-    <value>Nobody has granted you edit rights on a scene yet.</value>
-  </data>
   <data name="HousingScenario.DelegatedGoThereTip" xml:space="preserve">
-    <value>Travel to this plot to fetch and edit the scene.</value>
+    <value>Go there to fetch and edit the scene.</value>
   </data>
   <data name="HousingScenario.Delegated.NotifTitle" xml:space="preserve">
     <value>NPC scenario entrusted to you</value>
   </data>
   <data name="HousingScenario.Delegated.NotifBody" xml:space="preserve">
-    <value>{0} lets you edit their scene "{1}". Find it under Data Hub &gt; Places &gt; NPC, in the "Shared with me" section.</value>
+    <value>{0} lets you edit their scene "{1}". Find it in Data hub ▸ Places, "Scenes entrusted to you".</value>
   </data>
   <data name="HousingScenario.Delegated.RevokedTitle" xml:space="preserve">
     <value>Access revoked</value>
@@ -6674,42 +6554,6 @@ The server is ready, awaiting integration with A Quest Reborn.</value>
   </data>
   <data name="HousingScenario.Delegated.Untitled" xml:space="preserve">
     <value>untitled</value>
-  </data>
-  <data name="HousingScenario.DelegateHere" xml:space="preserve">
-    <value>The owner has entrusted you with editing their scene here. Open the editor to fetch it.</value>
-  </data>
-  <data name="HousingScenario.ColCreated" xml:space="preserve">
-    <value>Created</value>
-  </data>
-  <data name="HousingScenario.ColAccess" xml:space="preserve">
-    <value>Access</value>
-  </data>
-  <data name="HousingScenario.ColActions" xml:space="preserve">
-    <value>Actions</value>
-  </data>
-  <data name="HousingScenario.AccessSummary" xml:space="preserve">
-    <value>UIDs: {0}, Syncshells: {1}</value>
-  </data>
-  <data name="HousingScenario.AllowedUids" xml:space="preserve">
-    <value>Allowed UIDs:</value>
-  </data>
-  <data name="HousingScenario.NoAllowedUid" xml:space="preserve">
-    <value>No allowed UID</value>
-  </data>
-  <data name="HousingScenario.AllowedSyncshells" xml:space="preserve">
-    <value>Allowed syncshells:</value>
-  </data>
-  <data name="HousingScenario.NoAllowedSyncshell" xml:space="preserve">
-    <value>No allowed syncshell</value>
-  </data>
-  <data name="HousingScenario.Edit" xml:space="preserve">
-    <value>Edit</value>
-  </data>
-  <data name="HousingScenario.Delete" xml:space="preserve">
-    <value>Delete</value>
-  </data>
-  <data name="HousingScenario.Save" xml:space="preserve">
-    <value>Save</value>
   </data>
   <data name="HousingScenario.SelectPair" xml:space="preserve">
     <value>Select a synced pair...</value>
@@ -6721,16 +6565,16 @@ The server is ready, awaiting integration with A Quest Reborn.</value>
     <value>NPC scenario</value>
   </data>
   <data name="HousingScenario.Notification.OwnerReminder" xml:space="preserve">
-    <value>Reminder: your shared NPC scenario is active in this housing.</value>
+    <value>Your shared scenario is active here.</value>
   </data>
   <data name="HousingScenario.Notification.OwnerReminderWithDescription" xml:space="preserve">
-    <value>Reminder: your shared NPC scenario "{0}" is active in this housing.</value>
+    <value>Your shared scenario "{0}" is active here.</value>
   </data>
   <data name="HousingNpc.Editor.Title" xml:space="preserve">
-    <value>Housing NPC Editor</value>
+    <value>NPC editor</value>
   </data>
   <data name="HousingNpc.Editor.EnterHousing" xml:space="preserve">
-    <value>Enter a house to edit its NPC scenes.</value>
+    <value>Editor unavailable during a duty or a zone change.</value>
   </data>
   <data name="HousingNpc.Editor.RoomInfo" xml:space="preserve">
     <value>Room - Server {0}, Ward {1}, Plot {2}, Division {3}, Room {4}</value>
@@ -6775,13 +6619,13 @@ The server is ready, awaiting integration with A Quest Reborn.</value>
     <value>How long the NPC stays on this emote before moving on.&#x0A;0: wait for it to end by itself — fine for short emotes.&#x0A;Needed for emotes that never end (wait for orders, explain plan, sitting down):&#x0A;without a duration, the sequence still moves on after 20 seconds.</value>
   </data>
   <data name="HousingNpc.Editor.NoScenes" xml:space="preserve">
-    <value>No scene in this room. Create one to start.</value>
+    <value>No scene here. Create one to start.</value>
   </data>
   <data name="HousingNpc.Editor.SceneToggleTip" xml:space="preserve">
     <value>Enable/disable this scene (spawn or not).</value>
   </data>
   <data name="HousingNpc.Editor.NoneSpawned" xml:space="preserve">
-    <value>UmbraSync is not showing any NPC in this room.</value>
+    <value>UmbraSync is not showing any NPC here.</value>
   </data>
   <data name="HousingNpc.Editor.NoneSpawnedTip" xml:space="preserve">
     <value>If you still see NPCs here, another plugin placed them&amp;#x0A;(A Realm Repopulated, Brio...): they can only be removed from that plugin.</value>
@@ -6793,19 +6637,19 @@ The server is ready, awaiting integration with A Quest Reborn.</value>
     <value>{0} NPC(s) shown here by UmbraSync, {1} of them from a shared scene.</value>
   </data>
   <data name="HousingNpc.Editor.SpawnedSummaryTip" xml:space="preserve">
-    <value>Your enabled scenes place their NPCs again every time you enter the house,&amp;#x0A;whether the scenario is shared or not. Turning sharing off does not remove them from your own place.</value>
+    <value>Your enabled scenes place their NPCs again every time you come here,&amp;#x0A;whether the scenario is shared or not. Turning sharing off does not remove them from your own place.</value>
   </data>
   <data name="HousingNpc.Editor.DespawnVisible" xml:space="preserve">
     <value>Remove displayed NPCs</value>
   </data>
   <data name="HousingNpc.Editor.DespawnVisibleTip" xml:space="preserve">
-    <value>Makes the NPCs disappear now, without deleting anything.&amp;#x0A;They will come back next time you enter the house if their scene stays enabled.</value>
+    <value>Makes the NPCs disappear now, without deleting anything.&amp;#x0A;They will come back next time you come here if their scene stays enabled.</value>
   </data>
   <data name="HousingNpc.Editor.DisableAllScenes" xml:space="preserve">
     <value>Disable every scene</value>
   </data>
   <data name="HousingNpc.Editor.DisableAllScenesTip" xml:space="preserve">
-    <value>Disables the {0} scene(s) in this room: their NPCs disappear and will not come back.&amp;#x0A;Nothing is deleted, just re-enable them to get everything back.</value>
+    <value>Disables the {0} scene(s) here: their NPCs disappear and will not come back.&amp;#x0A;Nothing is deleted, just re-enable them to get everything back.</value>
   </data>
   <data name="HousingNpc.Editor.DeleteSceneTip" xml:space="preserve">
     <value>Ctrl+click to delete the scene.</value>
@@ -6954,8 +6798,8 @@ The server is ready, awaiting integration with A Quest Reborn.</value>
   <data name="HousingLoading.DownloadingBytes" xml:space="preserve">
     <value>Files downloaded: {0} of {1} ({2} of {3})</value>
   </data>
-  <data name="HousingNpc.ApplyOverlay.Title" xml:space="preserve">
-    <value>NPC scenario</value>
+  <data name="DecorNpc.ApplyOverlay.Title" xml:space="preserve">
+    <value>Animated decor</value>
   </data>
   <data name="HousingNpc.ApplyOverlay.Progress" xml:space="preserve">
     <value>Characters in place: {0} of {1}</value>
@@ -6978,11 +6822,23 @@ The server is ready, awaiting integration with A Quest Reborn.</value>
   <data name="HousingNpc.Notif.DesignFailed" xml:space="preserve">
     <value>Glamourer design not found or unreadable.</value>
   </data>
+  <data name="HousingNpc.Notif.NoPlace" xml:space="preserve">
+    <value>Place not recognised. Wait a moment, then try again.</value>
+  </data>
+  <data name="HousingNpc.Notif.InDuty" xml:space="preserve">
+    <value>NPCs are not available during a duty.</value>
+  </data>
+  <data name="HousingNpc.Notif.Elsewhere" xml:space="preserve">
+    <value>Go to the place of this scene to add NPCs to it.</value>
+  </data>
+  <data name="HousingNpc.Notif.AreaCleared" xml:space="preserve">
+    <value>Area cleared ({0} scene(s) removed).</value>
+  </data>
   <data name="HousingNpc.Notif.RoomCleared" xml:space="preserve">
     <value>Room cleared ({0} scene(s) removed).</value>
   </data>
   <data name="HousingNpc.Notif.NothingToClear" xml:space="preserve">
-    <value>Not in housing: nothing to clear.</value>
+    <value>Nothing to clear here.</value>
   </data>
   <data name="HousingNpc.Editor.ImportChara" xml:space="preserve">
     <value>Import a .chara</value>
@@ -7087,7 +6943,7 @@ The server is ready, awaiting integration with A Quest Reborn.</value>
     <value>Import ARR scenario</value>
   </data>
   <data name="HousingNpc.Editor.ImportArrTip" xml:space="preserve">
-    <value>Imports an ARealmRepopulated scenario (.json) as a new scene, scoped to the current room.</value>
+    <value>Imports an A Realm Repopulated scenario (.json) into a new scene, attached to where you are.</value>
   </data>
   <data name="HousingNpc.Editor.ImportArrPickFile" xml:space="preserve">
     <value>Pick an ARR scenario (.json)</value>
@@ -7114,7 +6970,31 @@ The server is ready, awaiting integration with A Quest Reborn.</value>
     <value>This scene is not linked to a share: nothing to send back.</value>
   </data>
   <data name="HousingScenario.Success.ImportedForEditing" xml:space="preserve">
-    <value>Scene pulled for editing. You will find it in the scene editor.</value>
+    <value>Scene pulled for editing.</value>
+  </data>
+  <data name="HousingShare.Success.Refreshed.Count" xml:space="preserve">
+    <value>Your shares: {0}</value>
+  </data>
+  <data name="HousingScenario.Success.ImportedForEditing.Detail" xml:space="preserve">
+    <value>It now appears in the scene editor.</value>
+  </data>
+  <data name="HousingScenario.Success.Updated" xml:space="preserve">
+    <value>Scenario updated.</value>
+  </data>
+  <data name="HousingScenario.Success.Deleted" xml:space="preserve">
+    <value>Scenario deleted.</value>
+  </data>
+  <data name="HousingScenario.Success.Refreshed" xml:space="preserve">
+    <value>List refreshed.</value>
+  </data>
+  <data name="HousingScenario.Error.UpdateRefused" xml:space="preserve">
+    <value>The server refused the scenario update.</value>
+  </data>
+  <data name="HousingScenario.Error.DeleteRefused" xml:space="preserve">
+    <value>The server refused to delete the scenario.</value>
+  </data>
+  <data name="HousingScenario.Error.Unexpected" xml:space="preserve">
+    <value>An unexpected error occurred during the operation.</value>
   </data>
   <data name="HousingNpc.Editor.DelegatedSceneTitle" xml:space="preserve">
     <value>Delegated scene</value>
@@ -7140,20 +7020,8 @@ The server is ready, awaiting integration with A Quest Reborn.</value>
   <data name="HousingNpc.Editor.DelegatedBadgeTip" xml:space="preserve">
     <value>Working copy of a scene shared by someone else.&#x0A;It does not spawn NPCs at your place: the NPCs you see come from the share itself.</value>
   </data>
-  <data name="HousingScenario.Editors.Header" xml:space="preserve">
-    <value>Delegated editing</value>
-  </data>
   <data name="HousingScenario.Editors.Help" xml:space="preserve">
     <value>These players can change the scene's content and republish it. They cannot delete it, move it, or change who sees it.</value>
-  </data>
-  <data name="HousingScenario.Editors.Hint" xml:space="preserve">
-    <value>Player UID</value>
-  </data>
-  <data name="HousingScenario.Editors.Add" xml:space="preserve">
-    <value>Allow to edit</value>
-  </data>
-  <data name="HousingScenario.Editors.Remove" xml:space="preserve">
-    <value>Revoke</value>
   </data>
   <data name="HousingScenario.Editors.None" xml:space="preserve">
     <value>Nobody else can edit this scene.</value>
@@ -7209,11 +7077,8 @@ The server is ready, awaiting integration with A Quest Reborn.</value>
   <data name="HousingScenario.RepublishHere" xml:space="preserve">
     <value>Republish here</value>
   </data>
-  <data name="HousingScenario.RepublishHereTip" xml:space="preserve">
-    <value>Moves this share to the house you are currently in: the content is republished at the new address, then the old share is deleted. Hold CTRL to confirm.</value>
-  </data>
   <data name="HousingScenario.OrphanShareTip" xml:space="preserve">
-    <value>This share points to a house that is not among the ones you own. If you moved out, republish it from your new house: otherwise it will keep applying for whoever buys that plot next.</value>
+    <value>This share points to a house that is not among the ones you own. If you moved out, republish it from your new house: otherwise it will still be offered to authorized players who enter that house.</value>
   </data>
   <data name="HousingNpc.Notif.SceneReassigned" xml:space="preserve">
     <value>Scene reassigned to this house.</value>
@@ -7292,15 +7157,6 @@ The server is ready, awaiting integration with A Quest Reborn.</value>
   </data>
   <data name="HousingNpc.Editor.GizmoRotateTip" xml:space="preserve">
     <value>Switches the in-world manipulator between move and rotate. Expand a card to choose which NPC it targets.</value>
-  </data>
-  <data name="HousingScenario.OpenEditor" xml:space="preserve">
-    <value>Create / edit NPC scenes</value>
-  </data>
-  <data name="HousingScenario.NotOwner" xml:space="preserve">
-    <value>You must own this house to create and publish NPC scenarios. No need to be in Housing Layout mode.</value>
-  </data>
-  <data name="HousingScenario.RefreshList" xml:space="preserve">
-    <value>Refresh list</value>
   </data>
   <data name="HousingNpc.Editor.SelectTip" xml:space="preserve">
     <value>Select the NPC to edit its position</value>
@@ -7912,15 +7768,6 @@ Experimental: these hooks are low level; if anything goes wrong, turn this off (
   <data name="CharaDataHub.Nav.Library" xml:space="preserve">
     <value>Library</value>
   </data>
-  <data name="CharaDataHub.Nav.Furniture" xml:space="preserve">
-    <value>Furniture</value>
-  </data>
-  <data name="CharaDataHub.Nav.Npc" xml:space="preserve">
-    <value>NPCs</value>
-  </data>
-  <data name="CharaDataHub.Nav.Stages" xml:space="preserve">
-    <value>On site</value>
-  </data>
   <data name="CharaDataHub.Nav.DecorCatalog" xml:space="preserve">
     <value>Catalogue</value>
   </data>
@@ -8098,6 +7945,9 @@ Experimental: these hooks are low level; if anything goes wrong, turn this off (
   <data name="DecorCatalog.UpdateContent.Tooltip" xml:space="preserve">
     <value>Sends the decor again from your local file, without changing the card.</value>
   </data>
+  <data name="DecorCatalog.EditedLocally" xml:space="preserve">
+    <value>The decor or its NPCs changed since publication: update the content to share the new version.</value>
+  </data>
   <data name="DecorCatalog.Publish.Title" xml:space="preserve">
     <value>Publish to the catalogue</value>
   </data>
@@ -8108,7 +7958,7 @@ Experimental: these hooks are low level; if anything goes wrong, turn this off (
     <value>Publish a decor</value>
   </data>
   <data name="DecorCatalog.Publish.Tooltip" xml:space="preserve">
-    <value>The decor will be visible to every user, anchored at your current position.</value>
+    <value>The decor will be visible to every user, in the exact spot where you built it.</value>
   </data>
   <data name="DecorCatalog.Name" xml:space="preserve">
     <value>Name</value>
@@ -8212,12 +8062,6 @@ Experimental: these hooks are low level; if anything goes wrong, turn this off (
   <data name="DecorCatalog.Notification.Title" xml:space="preserve">
     <value>Decor catalogue</value>
   </data>
-  <data name="Stages.Title" xml:space="preserve">
-    <value>Shared Stages</value>
-  </data>
-  <data name="Stages.Intro" xml:space="preserve">
-    <value>Display the Stages your pairs have shared where you are, or publish your own.</value>
-  </data>
   <data name="Stages.StagehandMissing" xml:space="preserve">
     <value>The Stagehand plugin is required to share and display Stages.</value>
   </data>
@@ -8229,33 +8073,6 @@ Experimental: these hooks are low level; if anything goes wrong, turn this off (
   </data>
   <data name="Stages.StagehandRepo.Copied" xml:space="preserve">
     <value>Link copied to clipboard</value>
-  </data>
-  <data name="Stages.Processing" xml:space="preserve">
-    <value>Processing...</value>
-  </data>
-  <data name="Stages.CurrentLocation" xml:space="preserve">
-    <value>Current location:</value>
-  </data>
-  <data name="Stages.LocationUnknown" xml:space="preserve">
-    <value>unknown</value>
-  </data>
-  <data name="Stages.LocationFormat" xml:space="preserve">
-    <value>World {0}, territory {1}, ward {2}, plot {3}, room {4}</value>
-  </data>
-  <data name="Stages.Location.Ward" xml:space="preserve">
-    <value>ward {0}</value>
-  </data>
-  <data name="Stages.Location.Plot" xml:space="preserve">
-    <value>plot {0}</value>
-  </data>
-  <data name="Stages.Location.Room" xml:space="preserve">
-    <value>room {0}</value>
-  </data>
-  <data name="Stages.Publish.Title" xml:space="preserve">
-    <value>Publish at this place</value>
-  </data>
-  <data name="Stages.Publish.Open" xml:space="preserve">
-    <value>Publish a Stage here</value>
   </data>
   <data name="Stages.NoLocalStage" xml:space="preserve">
     <value>No Stage in your Stagehand library.</value>
@@ -8275,62 +8092,20 @@ Experimental: these hooks are low level; if anything goes wrong, turn this off (
   <data name="Stages.Folder.Help" xml:space="preserve">
     <value>Fill this in only if UmbraSync cannot find your Stage files. By default, Stagehand stores them in Documents\Stages.</value>
   </data>
-  <data name="Stages.Folder.Pointer" xml:space="preserve">
-    <value>If your Stage files are stored elsewhere, set their folder in the "Options" card at the bottom of the page.</value>
-  </data>
   <data name="Stages.Description" xml:space="preserve">
     <value>Description</value>
   </data>
   <data name="Stages.Description.Hint" xml:space="preserve">
     <value>Optional description, visible to allowed players</value>
   </data>
-  <data name="Stages.Publish" xml:space="preserve">
-    <value>Publish here</value>
-  </data>
-  <data name="Stages.Publish.Tooltip" xml:space="preserve">
-    <value>Uploads the Stage's mod files and publishes it at your current location.</value>
-  </data>
   <data name="Stages.Publish.Blocked.Location" xml:space="preserve">
     <value>Your current location is unknown.</value>
-  </data>
-  <data name="Stages.Republish" xml:space="preserve">
-    <value>Republish</value>
   </data>
   <data name="Stages.Republish.Tooltip" xml:space="preserve">
     <value>Sends the current content of the local file while keeping the share identifier.</value>
   </data>
   <data name="Stages.EditedLocally" xml:space="preserve">
-    <value>The local file changed since publication: republish to update the share.</value>
-  </data>
-  <data name="Stages.OwnShares" xml:space="preserve">
-    <value>My published Stages</value>
-  </data>
-  <data name="Stages.NoOwnShares" xml:space="preserve">
-    <value>You have not published any Stage yet. The "Publish a Stage here" button shares the one you pick with your pairs, where you are.</value>
-  </data>
-  <data name="Stages.Column.Name" xml:space="preserve">
-    <value>Stage</value>
-  </data>
-  <data name="Stages.Column.Location" xml:space="preserve">
-    <value>Location</value>
-  </data>
-  <data name="Stages.Column.Created" xml:space="preserve">
-    <value>Published on</value>
-  </data>
-  <data name="Stages.Column.Access" xml:space="preserve">
-    <value>Access</value>
-  </data>
-  <data name="Stages.Column.Actions" xml:space="preserve">
-    <value>Actions</value>
-  </data>
-  <data name="Stages.Delete.Tooltip" xml:space="preserve">
-    <value>Hold Ctrl to delete this share.</value>
-  </data>
-  <data name="Stages.Edit.Title" xml:space="preserve">
-    <value>Edit share “{0}”</value>
-  </data>
-  <data name="Stages.Edit.Save" xml:space="preserve">
-    <value>Save</value>
+    <value>The decor or its NPCs changed since publication: republish to update the share.</value>
   </data>
   <data name="Stages.Edit.Cancel" xml:space="preserve">
     <value>Cancel</value>
@@ -8338,29 +8113,11 @@ Experimental: these hooks are low level; if anything goes wrong, turn this off (
   <data name="Stages.AppliedHere" xml:space="preserve">
     <value>Stages at this place</value>
   </data>
-  <data name="Stages.Here.Help.Outdoor" xml:space="preserve">
-    <value>Outdoors, nothing is displayed on its own: pick the Stage to display. Only one Stage is displayed at a time.</value>
-  </data>
-  <data name="Stages.Here.Help.Indoor" xml:space="preserve">
-    <value>In housing, the most recent Stage is displayed when you arrive. Only one Stage is displayed at a time.</value>
-  </data>
   <data name="Stages.Origin.Share" xml:space="preserve">
     <value>Share</value>
   </data>
   <data name="Stages.Row.Displayed" xml:space="preserve">
     <value>Displayed</value>
-  </data>
-  <data name="Stages.BrowseCatalog" xml:space="preserve">
-    <value>Browse the catalogue</value>
-  </data>
-  <data name="Stages.RefreshHere" xml:space="preserve">
-    <value>Refresh</value>
-  </data>
-  <data name="Stages.RefreshHere.Tooltip" xml:space="preserve">
-    <value>Reloads the Stages shared at this place and the list of your published Stages.</value>
-  </data>
-  <data name="Stages.NoneApplied" xml:space="preserve">
-    <value>None of your pairs has shared a Stage at this place.</value>
   </data>
   <data name="Stages.Show" xml:space="preserve">
     <value>Display this Stage (the one currently displayed will be hidden)</value>
@@ -8383,18 +8140,6 @@ Experimental: these hooks are low level; if anything goes wrong, turn this off (
   <data name="Stages.Options" xml:space="preserve">
     <value>Options</value>
   </data>
-  <data name="Stages.Access.All" xml:space="preserve">
-    <value>All my current pairs and syncshells</value>
-  </data>
-  <data name="Stages.Access.Restricted" xml:space="preserve">
-    <value>Only chosen pairs and syncshells</value>
-  </data>
-  <data name="Stages.Access.Label" xml:space="preserve">
-    <value>Visible to</value>
-  </data>
-  <data name="Stages.Access.Summary" xml:space="preserve">
-    <value>Pairs: {0} · Syncshells: {1}</value>
-  </data>
   <data name="Stages.Access.Pairs" xml:space="preserve">
     <value>Allowed pairs</value>
   </data>
@@ -8403,9 +8148,6 @@ Experimental: these hooks are low level; if anything goes wrong, turn this off (
   </data>
   <data name="Stages.Access.PickSyncshell" xml:space="preserve">
     <value>Add a syncshell</value>
-  </data>
-  <data name="Stages.Access.Public" xml:space="preserve">
-    <value>Visible to everyone</value>
   </data>
   <data name="Stages.Progress.Reading" xml:space="preserve">
     <value>Reading the Stage...</value>
@@ -8452,6 +8194,9 @@ Experimental: these hooks are low level; if anything goes wrong, turn this off (
   <data name="Stages.Error.DeleteFailed" xml:space="preserve">
     <value>Deleting the share failed.</value>
   </data>
+  <data name="Stages.Error.Unavailable" xml:space="preserve">
+    <value>This Stage is no longer available: its author may have removed it.</value>
+  </data>
   <data name="Stages.Error.DecryptFailed" xml:space="preserve">
     <value>The shared Stage could not be decrypted.</value>
   </data>
@@ -8469,9 +8214,6 @@ Experimental: these hooks are low level; if anything goes wrong, turn this off (
   </data>
   <data name="Stages.Success.Deleted" xml:space="preserve">
     <value>Share deleted.</value>
-  </data>
-  <data name="Stages.Success.Refreshed" xml:space="preserve">
-    <value>List refreshed.</value>
   </data>
   <data name="Stages.Notification.Title" xml:space="preserve">
     <value>Shared Stages</value>
@@ -8672,7 +8414,7 @@ Experimental: these hooks are low level; if anything goes wrong, turn this off (
     <value>Sync with this person</value>
   </data>
   <data name="DrawUserPair.Menu.PermScenarios" xml:space="preserve">
-    <value>NPC scenarios</value>
+    <value>NPCs</value>
   </data>
   <data name="Syncshell.Cards.BorderColor" xml:space="preserve">
     <value>Border color</value>
@@ -10207,5 +9949,788 @@ UmbraSync enforces this limit: a modified plugin could bypass it. Only share wit
   </data>
   <data name="CharaDataHub.Mcdf.Share.PickSyncshell" xml:space="preserve">
     <value>Choose a syncshell</value>
+  </data>
+  <data name="DecorNpc.Notif.Elsewhere" xml:space="preserve">
+    <value>Go to this decor's location to place its NPCs.</value>
+  </data>
+  <data name="DecorNpc.Notif.InDuty" xml:space="preserve">
+    <value>Decor NPCs are not available during a duty.</value>
+  </data>
+  <data name="DecorNpc.Notif.LimitReached" xml:space="preserve">
+    <value>Too many NPCs are already shown here (limit: {0}). Hide some to see this decor's NPCs.</value>
+  </data>
+  <data name="DecorNpc.Editor.Title" xml:space="preserve">
+    <value>Decor NPCs</value>
+  </data>
+  <data name="DecorNpc.Editor.Count" xml:space="preserve">
+    <value>{0} of {1} NPCs</value>
+  </data>
+  <data name="DecorNpc.Editor.LimitReached" xml:space="preserve">
+    <value>A decor can hold up to {0} NPCs.</value>
+  </data>
+  <data name="DecorNpc.Editor.Elsewhere" xml:space="preserve">
+    <value>You are not where this decor is set. Go there to add or move its NPCs.</value>
+  </data>
+  <data name="DecorNpc.Editor.Empty" xml:space="preserve">
+    <value>No NPCs in this decor yet. Stand where you want one, then import an appearance.</value>
+  </data>
+  <data name="DecorNpc.Editor.Opening" xml:space="preserve">
+    <value>Opening the decor</value>
+  </data>
+  <data name="DecorNpc.Editor.Unavailable" xml:space="preserve">
+    <value>These NPCs could not be opened. Open them again from the hub.</value>
+  </data>
+  <data name="DecorNpc.Editor.Adding" xml:space="preserve">
+    <value>An NPC is already being added.</value>
+  </data>
+  <data name="DecorNpc.Editor.StagehandHint" xml:space="preserve">
+    <value>NPCs do not follow objects moved in Stagehand.</value>
+  </data>
+  <data name="DecorNpc.Editor.MoveAll" xml:space="preserve">
+    <value>Move all NPCs</value>
+  </data>
+  <data name="DecorNpc.Editor.MoveAll.Done" xml:space="preserve">
+    <value>Finish moving</value>
+  </data>
+  <data name="DecorNpc.Editor.MoveAll.Tooltip" xml:space="preserve">
+    <value>Shows a handle at the center of the group to move or turn all the NPCs together.</value>
+  </data>
+  <data name="DecorNpc.Editor.MoveAll.Empty" xml:space="preserve">
+    <value>Add an NPC first.</value>
+  </data>
+  <data name="DecorNpc.Editor.BackToHousing" xml:space="preserve">
+    <value>Back to the scenes here</value>
+  </data>
+  <data name="DecorNpc.Editor.BackToHousing.Tooltip" xml:space="preserve">
+    <value>Leaves this decor and shows your NPC scenes at this spot. Your changes are saved. If this decor is already published, republish it to share them.</value>
+  </data>
+  <data name="DecorNpc.None" xml:space="preserve">
+    <value>NPCs: none</value>
+  </data>
+  <data name="DecorNpc.Count.One" xml:space="preserve">
+    <value>{0} NPC</value>
+  </data>
+  <data name="DecorNpc.Count.Many" xml:space="preserve">
+    <value>{0} NPCs</value>
+  </data>
+  <data name="DecorNpc.Add" xml:space="preserve">
+    <value>Add NPCs</value>
+  </data>
+  <data name="DecorNpc.Edit" xml:space="preserve">
+    <value>Edit NPCs</value>
+  </data>
+  <data name="DecorNpc.Field.Tooltip" xml:space="preserve">
+    <value>NPCs are published with the decor. They do not follow objects you move in Stagehand.</value>
+  </data>
+  <data name="DecorNpc.Show" xml:space="preserve">
+    <value>Show NPCs</value>
+  </data>
+  <data name="DecorNpc.Hide" xml:space="preserve">
+    <value>Hide NPCs</value>
+  </data>
+  <data name="DecorNpc.State.Loading" xml:space="preserve">
+    <value>Loading NPCs</value>
+  </data>
+  <data name="DecorNpc.State.Shown" xml:space="preserve">
+    <value>NPCs shown: {0}</value>
+  </data>
+  <data name="DecorNpc.State.PartialCount" xml:space="preserve">
+    <value>NPCs shown: {0} of {1}</value>
+  </data>
+  <data name="DecorNpc.State.PartialLook" xml:space="preserve">
+    <value>NPCs shown: {0}, incomplete appearances</value>
+  </data>
+  <data name="DecorNpc.State.MissingFiles" xml:space="preserve">
+    <value>Missing mod files: {0}. Some appearances may be incomplete.</value>
+  </data>
+  <data name="DecorNpc.State.Hidden" xml:space="preserve">
+    <value>NPCs hidden</value>
+  </data>
+  <data name="DecorNpc.State.Disabled" xml:space="preserve">
+    <value>NPCs turned off in your settings</value>
+  </data>
+  <data name="DecorNpc.State.Disabled.Tooltip" xml:space="preserve">
+    <value>You turned off NPCs or decors, either for everyone or for this author. Turn them back on in your sync settings to see these NPCs.</value>
+  </data>
+  <data name="DecorNpc.State.InDuty" xml:space="preserve">
+    <value>NPCs are not shown during a duty</value>
+  </data>
+  <data name="DecorNpc.State.OutOfReach" xml:space="preserve">
+    <value>NPCs will appear as you get closer</value>
+  </data>
+  <data name="DecorNpc.State.LimitReached" xml:space="preserve">
+    <value>Too many NPCs already shown</value>
+  </data>
+  <data name="DecorNpc.State.LimitReached.Tooltip" xml:space="preserve">
+    <value>The decor stays visible. Its NPCs will appear once other NPCs are removed.</value>
+  </data>
+  <data name="DecorNpc.State.Failed" xml:space="preserve">
+    <value>The NPCs could not be shown</value>
+  </data>
+  <data name="DecorNpc.State.Failed.Tooltip" xml:space="preserve">
+    <value>The decor stays visible. To try again, hide the NPCs and show them again.</value>
+  </data>
+  <data name="DecorNpc.State.TooLarge" xml:space="preserve">
+    <value>NPC mods are too large</value>
+  </data>
+  <data name="DecorNpc.State.TooLarge.Tooltip" xml:space="preserve">
+    <value>The mods of these NPCs exceed the {0} MiB limit, so nothing was downloaded. The decor stays visible.</value>
+  </data>
+  <data name="DecorNpc.Consent" xml:space="preserve">
+    <value>The appearances and mods of these NPCs will be public</value>
+  </data>
+  <data name="DecorNpc.Consent.Tooltip" xml:space="preserve">
+    <value>Any UmbraSync user will be able to show these NPCs and download their mods.</value>
+  </data>
+  <data name="DecorNpc.Consent.Required" xml:space="preserve">
+    <value>Confirm that the NPCs will be public.</value>
+  </data>
+  <data name="DecorNpc.Republish.Loss" xml:space="preserve">
+    <value>The published version of "{0}" contains NPCs, but your local decor has none. Publishing again will remove them.</value>
+  </data>
+  <data name="DecorNpc.Republish.WithoutNpcs" xml:space="preserve">
+    <value>Publish without NPCs</value>
+  </data>
+  <data name="DecorNpc.Publish.Included" xml:space="preserve">
+    <value>NPCs included: {0}, mods: {1}.</value>
+  </data>
+  <data name="DecorNpc.Publish.Heavy" xml:space="preserve">
+    <value>These mods are large: the NPCs will take a while to appear for visitors.</value>
+  </data>
+  <data name="DecorNpc.Progress.Preparing" xml:space="preserve">
+    <value>Preparing NPCs</value>
+  </data>
+  <data name="DecorNpc.Progress.Uploading" xml:space="preserve">
+    <value>Uploading NPC mods</value>
+  </data>
+  <data name="DecorNpc.Progress.Textures" xml:space="preserve">
+    <value>Lightening textures: {0} of {1}</value>
+  </data>
+  <data name="DecorNpc.Error.OtherPlace" xml:space="preserve">
+    <value>The NPCs of this decor were placed somewhere else. Go there to publish it.</value>
+  </data>
+  <data name="DecorNpc.Error.MissingFiles" xml:space="preserve">
+    <value>Nothing was published: {0} mod file(s) used by your NPCs cannot be found on your computer. Reinstall those mods or update the NPCs' appearance.</value>
+  </data>
+  <data name="DecorNpc.Error.UploadFailed" xml:space="preserve">
+    <value>Nothing was published: {0} mod file(s) used by your NPCs could not be uploaded.</value>
+  </data>
+  <data name="DecorNpc.Error.TooMany" xml:space="preserve">
+    <value>A decor can have at most {0} NPCs.</value>
+  </data>
+  <data name="DecorNpc.Error.TooManyActions" xml:space="preserve">
+    <value>One NPC has too many actions: at most {0} actions, and {1} points per patrol.</value>
+  </data>
+  <data name="DecorNpc.Error.TooManyFiles" xml:space="preserve">
+    <value>Your NPCs use too many different mod files ({0} at most).</value>
+  </data>
+  <data name="DecorNpc.Error.ModsTooLarge" xml:space="preserve">
+    <value>The mods of your NPCs are larger than {0} MiB. Use lighter appearances.</value>
+  </data>
+  <data name="DecorNpc.Error.TooLarge" xml:space="preserve">
+    <value>Your NPCs hold too much data to be published. Remove some NPCs or actions.</value>
+  </data>
+  <data name="DecorNpc.Error.TooSpread" xml:space="preserve">
+    <value>Your NPCs are too far apart. Keep them, and their patrols, within {0} yalms of the center of the group.</value>
+  </data>
+  <data name="DecorNpc.Error.InvalidPosition" xml:space="preserve">
+    <value>One of your NPCs has an invalid position. Place it again, then publish.</value>
+  </data>
+  <data name="Places.Error.NeedIndoor" xml:space="preserve">
+    <value>Enter your home to create an interior.</value>
+  </data>
+  <data name="Places.Error.NeedOutdoor" xml:space="preserve">
+    <value>Go outside to create an outdoor place.</value>
+  </data>
+  <data name="Places.Error.SaveFailed" xml:space="preserve">
+    <value>Saving failed. Try again.</value>
+  </data>
+  <data name="Places.Error.DeleteFailed" xml:space="preserve">
+    <value>Deleting failed. Try again.</value>
+  </data>
+  <data name="Places.Success.Created" xml:space="preserve">
+    <value>Place created</value>
+  </data>
+  <data name="Places.Success.Updated" xml:space="preserve">
+    <value>Access updated</value>
+  </data>
+  <data name="Places.Success.Deleted" xml:space="preserve">
+    <value>Place deleted</value>
+  </data>
+  <data name="Places.DefaultName.Outdoor" xml:space="preserve">
+    <value>Outdoors</value>
+  </data>
+  <data name="Places.DefaultName.Ward" xml:space="preserve">
+    <value>Ward {0}</value>
+  </data>
+  <data name="Places.DefaultName.House" xml:space="preserve">
+    <value>Ward {0}, plot {1}</value>
+  </data>
+  <data name="Places.DefaultName.Room" xml:space="preserve">
+    <value>Ward {0}, plot {1}, room {2}</value>
+  </data>
+  <data name="Places.DefaultName.Apartment" xml:space="preserve">
+    <value>Ward {0}, apartment {1}</value>
+  </data>
+  <data name="CharaDataHub.Nav.Indoor" xml:space="preserve">
+    <value>Indoor</value>
+  </data>
+  <data name="CharaDataHub.Nav.Outdoor" xml:space="preserve">
+    <value>Outdoor</value>
+  </data>
+  <data name="Places.Ui.Unsupported" xml:space="preserve">
+    <value>The server does not offer indoor places yet.</value>
+  </data>
+  <data name="Places.Ui.Unsupported.Outdoor" xml:space="preserve">
+    <value>The server does not offer outdoor places yet.</value>
+  </data>
+  <data name="Places.Ui.Unsupported.Hint" xml:space="preserve">
+    <value>Your existing shares stay online.</value>
+  </data>
+  <data name="Places.Ui.Busy" xml:space="preserve">
+    <value>Updating</value>
+  </data>
+  <data name="Places.Ui.Loading" xml:space="preserve">
+    <value>Loading</value>
+  </data>
+  <data name="Places.Ui.Untitled" xml:space="preserve">
+    <value>Untitled</value>
+  </data>
+  <data name="Places.Ui.UnknownAddress" xml:space="preserve">
+    <value>Unknown place</value>
+  </data>
+  <data name="Places.Ui.Indoor.Intro" xml:space="preserve">
+    <value>Furnish, populate and decorate your homes for your visitors.</value>
+  </data>
+  <data name="Places.Ui.Outdoor.Intro" xml:space="preserve">
+    <value>Populate and decorate open-air places for your visitors.</value>
+  </data>
+  <data name="Places.Ui.Indoor.New" xml:space="preserve">
+    <value>New indoor place</value>
+  </data>
+  <data name="Places.Ui.Outdoor.New" xml:space="preserve">
+    <value>New outdoor place</value>
+  </data>
+  <data name="Places.Ui.Indoor.New.Blocked" xml:space="preserve">
+    <value>Enter a house first.</value>
+  </data>
+  <data name="Places.Ui.Outdoor.New.Blocked" xml:space="preserve">
+    <value>Go outdoors first.</value>
+  </data>
+  <data name="Places.Ui.Outdoor.InDuty" xml:space="preserve">
+    <value>Unavailable during a duty.</value>
+  </data>
+  <data name="Places.Ui.Refresh" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="Places.Ui.Indoor.Empty" xml:space="preserve">
+    <value>No indoor place</value>
+  </data>
+  <data name="Places.Ui.Outdoor.Empty" xml:space="preserve">
+    <value>No outdoor place</value>
+  </data>
+  <data name="Places.Ui.Indoor.Empty.Hint" xml:space="preserve">
+    <value>Create an indoor place to bring together your modded furniture, NPCs and decors.</value>
+  </data>
+  <data name="Places.Ui.Outdoor.Empty.Hint" xml:space="preserve">
+    <value>Create an outdoor place to bring together your NPCs, decors and, in a residential district, your modded furniture.</value>
+  </data>
+  <data name="Places.Ui.YouAreHere" xml:space="preserve">
+    <value>You are here</value>
+  </data>
+  <data name="Places.Ui.Shown" xml:space="preserve">
+    <value>Shown</value>
+  </data>
+  <data name="Places.Ui.Show" xml:space="preserve">
+    <value>Show</value>
+  </data>
+  <data name="Places.Ui.Hide" xml:space="preserve">
+    <value>Hide</value>
+  </data>
+  <data name="Places.Ui.Show.Tooltip" xml:space="preserve">
+    <value>Only one indoor place is shown at a time in a given home.</value>
+  </data>
+  <data name="Places.Ui.NotShown" xml:space="preserve">
+    <value>Not shown</value>
+  </data>
+  <data name="Places.Ui.AllOff" xml:space="preserve">
+    <value>Everything is off</value>
+  </data>
+  <data name="Places.Ui.Nothing" xml:space="preserve">
+    <value>Nothing yet</value>
+  </data>
+  <data name="Places.Ui.Furniture" xml:space="preserve">
+    <value>Modded furniture</value>
+  </data>
+  <data name="Places.Ui.Furniture.Short" xml:space="preserve">
+    <value>Furniture</value>
+  </data>
+  <data name="Places.Ui.Npc" xml:space="preserve">
+    <value>NPCs</value>
+  </data>
+  <data name="Places.Ui.Npc.Short" xml:space="preserve">
+    <value>NPCs</value>
+  </data>
+  <data name="Places.Ui.Decor" xml:space="preserve">
+    <value>Stagehand decors</value>
+  </data>
+  <data name="Places.Ui.Decor.Short" xml:space="preserve">
+    <value>Decors</value>
+  </data>
+  <data name="Places.Ui.Name" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="Places.Ui.Name.Required" xml:space="preserve">
+    <value>Enter a name.</value>
+  </data>
+  <data name="Places.Ui.Name.Visible" xml:space="preserve">
+    <value>Your visitors will see this name.</value>
+  </data>
+  <data name="Places.Ui.Name.Hint" xml:space="preserve">
+    <value>Enter a name</value>
+  </data>
+  <data name="Places.Ui.CurrentPlace" xml:space="preserve">
+    <value>Current place: {0}</value>
+  </data>
+  <data name="Places.Ui.Create" xml:space="preserve">
+    <value>Create</value>
+  </data>
+  <data name="Places.Ui.Rename" xml:space="preserve">
+    <value>Rename</value>
+  </data>
+  <data name="Places.Ui.More" xml:space="preserve">
+    <value>More actions</value>
+  </data>
+  <data name="Places.Ui.Edit" xml:space="preserve">
+    <value>Edit</value>
+  </data>
+  <data name="Places.Ui.Delete" xml:space="preserve">
+    <value>Delete</value>
+  </data>
+  <data name="Places.Ui.Publish" xml:space="preserve">
+    <value>Publish</value>
+  </data>
+  <data name="Places.Ui.Update" xml:space="preserve">
+    <value>Update</value>
+  </data>
+  <data name="Places.Ui.Unpublish" xml:space="preserve">
+    <value>Unpublish</value>
+  </data>
+  <data name="Places.Ui.NotPublished" xml:space="preserve">
+    <value>not published</value>
+  </data>
+  <data name="Places.Ui.PublishedOn" xml:space="preserve">
+    <value>Last published: {0}</value>
+  </data>
+  <data name="Places.Ui.UpdatedOn" xml:space="preserve">
+    <value>Last edited: {0}</value>
+  </data>
+  <data name="Places.Ui.RemoveFromMyScreen" xml:space="preserve">
+    <value>Remove from my screen</value>
+  </data>
+  <data name="Places.Ui.Indoor.Active" xml:space="preserve">
+    <value>Show this indoor place</value>
+  </data>
+  <data name="Places.Ui.Outdoor.Active" xml:space="preserve">
+    <value>Show this outdoor place</value>
+  </data>
+  <data name="Places.Ui.Active.Subtitle" xml:space="preserve">
+    <value>Nothing is deleted when it is hidden</value>
+  </data>
+  <data name="Places.Ui.Strays.One" xml:space="preserve">
+    <value>{0} item to add</value>
+  </data>
+  <data name="Places.Ui.Strays.Many" xml:space="preserve">
+    <value>{0} items to add</value>
+  </data>
+  <data name="Places.Ui.Strays.Subtitle" xml:space="preserve">
+    <value>Already created at this address</value>
+  </data>
+  <data name="Places.Ui.Strays.Add" xml:space="preserve">
+    <value>Add</value>
+  </data>
+  <data name="Places.Ui.Indoor.Delete" xml:space="preserve">
+    <value>Delete indoor place</value>
+  </data>
+  <data name="Places.Ui.Outdoor.Delete" xml:space="preserve">
+    <value>Delete outdoor place</value>
+  </data>
+  <data name="Places.Ui.Indoor.Delete.Confirm" xml:space="preserve">
+    <value>Delete "{0}"? Its online shares and NPC scenes will be permanently erased. Your mods and Stagehand decors stay on your computer.</value>
+  </data>
+  <data name="Places.Ui.Outdoor.Delete.Confirm" xml:space="preserve">
+    <value>Delete "{0}"? Its online shares and NPC scenes will be permanently erased. Your mods and Stagehand decors stay on your computer.</value>
+  </data>
+  <data name="Places.Ui.Furniture.Intro" xml:space="preserve">
+    <value>Scan the modded furniture in this home, then publish it.</value>
+  </data>
+  <data name="Places.Ui.Furniture.Intro.Outdoor" xml:space="preserve">
+    <value>Scan your modded garden furniture, then publish it.</value>
+  </data>
+  <data name="Places.Ui.Furniture.Published" xml:space="preserve">
+    <value>Published furniture</value>
+  </data>
+  <data name="Places.Ui.Furniture.Publish" xml:space="preserve">
+    <value>Publish your furniture</value>
+  </data>
+  <data name="Places.Ui.Furniture.Update" xml:space="preserve">
+    <value>Update your furniture</value>
+  </data>
+  <data name="Places.Ui.Furniture.Unpublish.Confirm" xml:space="preserve">
+    <value>Your visitors will no longer see this furniture. Your mods stay on your computer.</value>
+  </data>
+  <data name="Places.Ui.Furniture.NotHere" xml:space="preserve">
+    <value>Go there to scan the furniture.</value>
+  </data>
+  <data name="Places.Ui.Furniture.NeedHousingMode" xml:space="preserve">
+    <value>Switch to furnishing mode to scan and publish your furniture.</value>
+  </data>
+  <data name="Places.Ui.Furniture.DefaultCollection" xml:space="preserve">
+    <value>Your furniture mods must be active in Penumbra's default collection.</value>
+  </data>
+  <data name="Places.Ui.Furniture.Scan" xml:space="preserve">
+    <value>Scan furniture</value>
+  </data>
+  <data name="Places.Ui.Furniture.ScanAgain" xml:space="preserve">
+    <value>Scan again</value>
+  </data>
+  <data name="Places.Ui.Furniture.Scanning" xml:space="preserve">
+    <value>Scanning</value>
+  </data>
+  <data name="Places.Ui.Furniture.Scanned.One" xml:space="preserve">
+    <value>{0} item scanned</value>
+  </data>
+  <data name="Places.Ui.Furniture.Scanned.Many" xml:space="preserve">
+    <value>{0} items scanned</value>
+  </data>
+  <data name="Places.Ui.Npc.Intro" xml:space="preserve">
+    <value>Place your NPCs in a scene, then publish it.</value>
+  </data>
+  <data name="Places.Ui.Npc.Create" xml:space="preserve">
+    <value>New scene</value>
+  </data>
+  <data name="Places.Ui.Npc.NotHere" xml:space="preserve">
+    <value>Go there to edit and publish these scenes.</value>
+  </data>
+  <data name="Places.Ui.Npc.NotOwner" xml:space="preserve">
+    <value>Only the owner of the home can place NPCs in it.</value>
+  </data>
+  <data name="Places.Ui.Npc.OnlyLatest" xml:space="preserve">
+    <value>Your visitors see a single scene: the one marked "Visible".</value>
+  </data>
+  <data name="Places.Ui.Npc.OnlyLatest.Outdoor" xml:space="preserve">
+    <value>Within the same area, your visitors see only one of your scenes: the most recent.</value>
+  </data>
+  <data name="Places.Ui.Npc.PublishedElsewhere" xml:space="preserve">
+    <value>Published, no copy on this computer</value>
+  </data>
+  <data name="Places.Ui.Npc.PublishedElsewhere.Tooltip" xml:space="preserve">
+    <value>This scene was created on another computer, or its local copy was deleted.</value>
+  </data>
+  <data name="Places.Ui.Npc.UntitledShare" xml:space="preserve">
+    <value>Untitled scene</value>
+  </data>
+  <data name="Places.Ui.Npc.Editors" xml:space="preserve">
+    <value>Who can edit</value>
+  </data>
+  <data name="Places.Ui.Npc.Delete" xml:space="preserve">
+    <value>Delete scene</value>
+  </data>
+  <data name="Places.Ui.Npc.Delete.Confirm" xml:space="preserve">
+    <value>Delete "{0}"? Its NPCs will be permanently erased.</value>
+  </data>
+  <data name="Places.Ui.Npc.Delete.ConfirmPublished" xml:space="preserve">
+    <value>Delete "{0}"? The scene and its online version will be permanently erased.</value>
+  </data>
+  <data name="Places.Ui.Npc.Unpublish.Confirm" xml:space="preserve">
+    <value>Your visitors will no longer see this scene.</value>
+  </data>
+  <data name="Places.Ui.Npc.Force.Confirm" xml:space="preserve">
+    <value>Your version will replace the one published by another editor.</value>
+  </data>
+  <data name="Places.Ui.Npc.Elsewhere" xml:space="preserve">
+    <value>Recover scenes</value>
+  </data>
+  <data name="Places.Ui.Npc.Elsewhere.Count.One" xml:space="preserve">
+    <value>{0} scene in another home</value>
+  </data>
+  <data name="Places.Ui.Npc.Elsewhere.Count.Many" xml:space="preserve">
+    <value>{0} scenes in other homes</value>
+  </data>
+  <data name="Places.Ui.Npc.Elsewhere.Intro" xml:space="preserve">
+    <value>After moving, bring your previous scenes here.</value>
+  </data>
+  <data name="Places.Ui.Npc.Elsewhere.Scenes" xml:space="preserve">
+    <value>On your computer</value>
+  </data>
+  <data name="Places.Ui.Npc.Elsewhere.Shares" xml:space="preserve">
+    <value>Published at another address</value>
+  </data>
+  <data name="Places.Ui.Npc.Move.OtherLayout" xml:space="preserve">
+    <value>Different interior layout: your NPCs will need to be placed again.</value>
+  </data>
+  <data name="Places.Ui.Npc.Move.UnknownLayout" xml:space="preserve">
+    <value>Unknown original layout: your NPCs may need to be placed again.</value>
+  </data>
+  <data name="Places.Ui.Npc.RepublishHere.Confirm" xml:space="preserve">
+    <value>The scene will be published here, then removed from the previous address.</value>
+  </data>
+  <data name="Places.Ui.Npc.HiddenInEditor" xml:space="preserve">
+    <value>These NPCs are hidden. Turn them on in the hub, on the Indoor page.</value>
+  </data>
+  <data name="Places.Ui.Npc.HiddenInEditor.Outdoor" xml:space="preserve">
+    <value>These NPCs are hidden. Turn them on in the hub, on the Outdoor page.</value>
+  </data>
+  <data name="Places.Ui.Shared" xml:space="preserve">
+    <value>Scenes entrusted to you</value>
+  </data>
+  <data name="Places.Ui.Shared.Count" xml:space="preserve">
+    <value>That others let you edit: {0}</value>
+  </data>
+  <data name="Places.Ui.Shared.Intro" xml:space="preserve">
+    <value>Go to the address shown to edit the scene.</value>
+  </data>
+  <data name="Places.Ui.Loose" xml:space="preserve">
+    <value>Published without an indoor place</value>
+  </data>
+  <data name="Places.Ui.Loose.Tooltip" xml:space="preserve">
+    <value>Create an indoor place at this address to add the scene to it.</value>
+  </data>
+  <data name="Places.Ui.Loose.Outdoor" xml:space="preserve">
+    <value>Published without an outdoor place</value>
+  </data>
+  <data name="Places.Ui.Loose.Outdoor.Tooltip" xml:space="preserve">
+    <value>Create an outdoor place at this address to add the scene to it.</value>
+  </data>
+  <data name="Places.Ui.Audience" xml:space="preserve">
+    <value>Visible to</value>
+  </data>
+  <data name="Places.Ui.Audience.Intro.Indoor" xml:space="preserve">
+    <value>This choice applies to the whole indoor place.</value>
+  </data>
+  <data name="Places.Ui.Audience.Intro.Outdoor" xml:space="preserve">
+    <value>This choice applies to the whole outdoor place. People outside your pairs and syncshells will have to click to show your NPCs and furniture.</value>
+  </data>
+  <data name="Places.Ui.Audience.AsPublished" xml:space="preserve">
+    <value>As published</value>
+  </data>
+  <data name="Places.Ui.Audience.AsPublished.Subtitle" xml:space="preserve">
+    <value>Each share keeps its own access</value>
+  </data>
+  <data name="Places.Ui.Audience.Pairs" xml:space="preserve">
+    <value>Your pairs and syncshells</value>
+  </data>
+  <data name="Places.Ui.Audience.Pairs.Subtitle" xml:space="preserve">
+    <value>Updated when your pairs change</value>
+  </data>
+  <data name="Places.Ui.Audience.Chosen" xml:space="preserve">
+    <value>A selection</value>
+  </data>
+  <data name="Places.Ui.Audience.Chosen.Subtitle" xml:space="preserve">
+    <value>The pairs and syncshells you choose</value>
+  </data>
+  <data name="Places.Ui.Audience.Chosen.Summary" xml:space="preserve">
+    <value>Pairs: {0}, syncshells: {1}</value>
+  </data>
+  <data name="Places.Ui.Audience.Chosen.Empty" xml:space="preserve">
+    <value>Choose at least one pair or syncshell.</value>
+  </data>
+  <data name="Places.Ui.Audience.Everyone" xml:space="preserve">
+    <value>Everyone</value>
+  </data>
+  <data name="Places.Ui.Audience.Everyone.Subtitle" xml:space="preserve">
+    <value>Every UmbraSync user who comes here</value>
+  </data>
+  <data name="Places.Ui.Audience.AddTyped" xml:space="preserve">
+    <value>Add "{0}"</value>
+  </data>
+  <data name="Places.Ui.Decor.Intro" xml:space="preserve">
+    <value>Turning this off hides your decors from your visitors. Stagehand keeps showing your own local decor.</value>
+  </data>
+  <data name="Places.Ui.Decor.Untitled" xml:space="preserve">
+    <value>Untitled decor</value>
+  </data>
+  <data name="Places.Ui.Decor.Pending" xml:space="preserve">
+    <value>Edited since publication</value>
+  </data>
+  <data name="Places.Ui.Decor.NoSource" xml:space="preserve">
+    <value>The original file cannot be found in your Stagehand library.</value>
+  </data>
+  <data name="Places.Ui.Decor.EditDescription" xml:space="preserve">
+    <value>Edit description</value>
+  </data>
+  <data name="Places.Ui.Decor.Unpublish.Confirm" xml:space="preserve">
+    <value>Your visitors will no longer see this decor. Your Stagehand file is kept.</value>
+  </data>
+  <data name="Places.Ui.Decor.Add" xml:space="preserve">
+    <value>Add a decor</value>
+  </data>
+  <data name="Places.Ui.Decor.NotHere" xml:space="preserve">
+    <value>Go there to add a decor.</value>
+  </data>
+  <data name="Places.Ui.Decor.NotInStreet" xml:space="preserve">
+    <value>Return to the street to add a decor: a garden has its own address.</value>
+  </data>
+  <data name="Places.Ui.Decor.NotInGarden" xml:space="preserve">
+    <value>Enter the garden shown to add a decor.</value>
+  </data>
+  <data name="Places.Ui.Decor.FolderPointer" xml:space="preserve">
+    <value>Are your decors stored elsewhere? Set their folder in the Stagehand options.</value>
+  </data>
+  <data name="Places.Ui.Decor.Count.One" xml:space="preserve">
+    <value>{0} decor</value>
+  </data>
+  <data name="Places.Ui.Decor.Count.Many" xml:space="preserve">
+    <value>{0} decors</value>
+  </data>
+  <data name="Places.Ui.StagehandMissing" xml:space="preserve">
+    <value>Stagehand required</value>
+  </data>
+  <data name="Places.Ui.StagehandOptions" xml:space="preserve">
+    <value>Stagehand options</value>
+  </data>
+  <data name="Places.Ui.StagehandOptions.Subtitle" xml:space="preserve">
+    <value>Shadows and decor folder</value>
+  </data>
+  <data name="Places.Ui.Visit" xml:space="preserve">
+    <value>Here, at {0}'s place</value>
+  </data>
+  <data name="Places.Ui.Visit.Off" xml:space="preserve">
+    <value>Hidden on your screen</value>
+  </data>
+  <data name="Places.Ui.Visit.Applied" xml:space="preserve">
+    <value>Shown on your screen</value>
+  </data>
+  <data name="Places.Ui.Visit.NotApplied" xml:space="preserve">
+    <value>Nothing shown</value>
+  </data>
+  <data name="Places.Ui.Visit.Offer" xml:space="preserve">
+    <value>Outside your pairs and syncshells</value>
+  </data>
+  <data name="Places.Ui.Visit.Offer.Tooltip" xml:space="preserve">
+    <value>This person is in neither your pairs nor your syncshells: nothing is shown without your consent.</value>
+  </data>
+  <data name="Places.Ui.Visit.Show.Tooltip" xml:space="preserve">
+    <value>Only one share is shown at a time: this one will replace the previous one.</value>
+  </data>
+  <data name="Places.Ui.Visit.Switch.Tooltip" xml:space="preserve">
+    <value>Only changes your own display, everywhere this person shares.</value>
+  </data>
+  <data name="Places.Ui.Visit.Delegated" xml:space="preserve">
+    <value>Edit the NPCs here</value>
+  </data>
+  <data name="Places.Ui.Visit.Delegated.Subtitle" xml:space="preserve">
+    <value>A scene here was entrusted to you</value>
+  </data>
+  <data name="Common.Save" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="HousingScenario.Error.NoLongerPublished" xml:space="preserve">
+    <value>This scene is no longer published. Publish it from your places in the hub.</value>
+  </data>
+  <data name="Places.Error.LoadFailed" xml:space="preserve">
+    <value>Your places cannot be read right now. Try again.</value>
+  </data>
+  <data name="Places.Error.Publishing" xml:space="preserve">
+    <value>An operation is in progress. Try again in a moment.</value>
+  </data>
+  <data name="Places.DefaultName.Plot" xml:space="preserve">
+    <value>Ward {0}, plot {1}</value>
+  </data>
+  <data name="Places.DefaultName.Subdivision" xml:space="preserve">
+    <value>{0} (subdivision)</value>
+  </data>
+  <data name="Places.Ui.Switch.Furniture" xml:space="preserve">
+    <value>Hides or shows it for your visitors. Mods active in your Penumbra stay visible to you.</value>
+  </data>
+  <data name="Places.Ui.Switch.Npc" xml:space="preserve">
+    <value>Hides or shows them for everyone, including you. Nothing is deleted.</value>
+  </data>
+  <data name="Places.Ui.Switch.Decor" xml:space="preserve">
+    <value>Hides or shows them for your visitors. Stagehand keeps showing your own local decor.</value>
+  </data>
+  <data name="Places.Ui.Access" xml:space="preserve">
+    <value>Visible to: {0}</value>
+  </data>
+  <data name="Places.Ui.Furniture.Superseded" xml:space="preserve">
+    <value>Replaced by a more recent publication</value>
+  </data>
+  <data name="Places.Ui.Npc.Seen" xml:space="preserve">
+    <value>Visible</value>
+  </data>
+  <data name="Places.Ui.Npc.Move.From" xml:space="preserve">
+    <value>The scene will leave "{0}".</value>
+  </data>
+  <data name="Places.Ui.Npc.Move.Published" xml:space="preserve">
+    <value>Its published version stays online at the previous address.</value>
+  </data>
+  <data name="Stages.Here.Help" xml:space="preserve">
+    <value>Only one decor is shown at a time.</value>
+  </data>
+  <data name="Arrival.Place" xml:space="preserve">
+    <value>{0}, by {1}</value>
+  </data>
+  <data name="Arrival.Places" xml:space="preserve">
+    <value>{0} places shared here</value>
+  </data>
+  <data name="Arrival.Decor" xml:space="preserve">
+    <value>Catalog decor, by {0}</value>
+  </data>
+  <data name="Arrival.Decors" xml:space="preserve">
+    <value>Several catalog decors here</value>
+  </data>
+  <data name="Arrival.See" xml:space="preserve">
+    <value>View</value>
+  </data>
+  <data name="Arrival.Later" xml:space="preserve">
+    <value>Not now</value>
+  </data>
+  <data name="Arrival.Failed.Title" xml:space="preserve">
+    <value>Could not be shown</value>
+  </data>
+  <data name="Arrival.Options" xml:space="preserve">
+    <value>On arrival</value>
+  </data>
+  <data name="Arrival.Options.Subtitle" xml:space="preserve">
+    <value>Pairs and syncshells: {0}</value>
+  </data>
+  <data name="Arrival.Options.Help" xml:space="preserve">
+    <value>What UmbraSync does when you come close to a shared place.</value>
+  </data>
+  <data name="Arrival.Trusted" xml:space="preserve">
+    <value>Your pairs and syncshells</value>
+  </data>
+  <data name="Arrival.Mode.Ask" xml:space="preserve">
+    <value>Ask</value>
+  </data>
+  <data name="Arrival.Mode.Automatic" xml:space="preserve">
+    <value>Show automatically</value>
+  </data>
+  <data name="Arrival.Mode.Never" xml:space="preserve">
+    <value>Do not offer</value>
+  </data>
+  <data name="Arrival.Mode.Automatic.Help" xml:space="preserve">
+    <value>Above {0} MiB to download, UmbraSync asks first.</value>
+  </data>
+  <data name="Arrival.Others" xml:space="preserve">
+    <value>Other players</value>
+  </data>
+  <data name="Arrival.Others.Places" xml:space="preserve">
+    <value>Offer their places</value>
+  </data>
+  <data name="Arrival.Others.Catalog" xml:space="preserve">
+    <value>Offer decors from the catalog</value>
+  </data>
+  <data name="Arrival.Others.Help" xml:space="preserve">
+    <value>Nothing is shown without your consent.</value>
+  </data>
+  <data name="DecorCatalog.Tab.Here" xml:space="preserve">
+    <value>Here</value>
+  </data>
+  <data name="EmptyState.DecorCatalog.Here.Title" xml:space="preserve">
+    <value>No decor here</value>
+  </data>
+  <data name="EmptyState.DecorCatalog.Here.Hint" xml:space="preserve">
+    <value>Nobody has published a decor for this area yet.</value>
   </data>
 </root>

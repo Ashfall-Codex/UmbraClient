@@ -116,6 +116,7 @@ public class UmbraConfig : IMareConfiguration
     public string LastTestBuildWarningVersionSeen { get; set; } = string.Empty;
     public Dictionary<string, string> LastSeenExternalPluginVersions { get; set; } = new(StringComparer.Ordinal);
     public HashSet<string> KnownDelegatedScenarios { get; set; } = new(StringComparer.Ordinal);
+    public Dictionary<string, List<string>> HousingShareDisabledMods { get; set; } = new(StringComparer.Ordinal);
     public bool DefaultDisableSounds { get; set; }
     public bool DefaultDisableAnimations { get; set; }
     public bool DefaultDisableVfx { get; set; }
@@ -124,6 +125,9 @@ public class UmbraConfig : IMareConfiguration
     public string? ArrScenariosPathOverride { get; set; }
     public bool DefaultDisableStages { get; set; }
     public bool StageClampShadowRanges { get; set; } = true;
+    public ArrivalOfferMode ArrivalOfferMode { get; set; } = ArrivalOfferMode.Ask;
+    public bool ArrivalOffersFromOthers { get; set; } = true;
+    public bool ArrivalOffersFromCatalog { get; set; } = true;
     public string? StagehandStagesPathOverride { get; set; }
     public Dictionary<string, string> StageShareSourceFiles { get; set; } = new(StringComparer.Ordinal);
     public Dictionary<string, string> DecorCatalogSourceFiles { get; set; } = new(StringComparer.Ordinal);

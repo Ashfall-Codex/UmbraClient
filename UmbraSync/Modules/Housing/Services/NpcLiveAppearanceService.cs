@@ -111,19 +111,17 @@ public sealed class NpcLiveAppearanceService : DisposableMediatorSubscriberBase
         public static Preparation Unsafe { get; } = new(null, SafeToDraw: false);
     }
 
-    public async Task<Preparation> PrepareCollectionAsync(nint address, CharacterData data,
+    public async Task<Preparation> PrepareCollectionAsync(nint address, int idx, string name, CharacterData data,
         IReadOnlyDictionary<string, string>? files, CancellationToken token)
     {
-        if (!_ipc.Initialized || address == nint.Zero) return Preparation.VanillaIsSafe;
-
-        int idx = await _dalamudUtil.RunOnFrameworkThread(() => _spawner.GetObjectTableIndex(address)).ConfigureAwait(false);
-        if (idx < 0) return Preparation.VanillaIsSafe;
+        if (!_ipc.Initialized) return Preparation.VanillaIsSafe;
+        if (await _dalamudUtil.RunOnFrameworkThread(() => _spawner.ResolveIfAlive(idx, address, name)).ConfigureAwait(false) == nint.Zero) return Preparation.VanillaIsSafe;
         if (idx == GPosePlayerIndex)
         {
             Logger.LogWarning("Live PNJ : acteur sur le slot {Index} (joueur GPose), l'apparence risque de ne pas s'appliquer", GPosePlayerIndex);
         }
         var handler = await _gameObjectHandlerFactory.Create(
-            ObjectKind.Player, () => _spawner.ResolveIfAlive(idx, address), isWatched: false).ConfigureAwait(false);
+            ObjectKind.Player, () => _spawner.ResolveIfAlive(idx, address, name), isWatched: false).ConfigureAwait(false);
         var appId = Guid.NewGuid();
         var binding = new PenumbraCollectionBinding();
         try
@@ -251,8 +249,6 @@ public sealed class NpcLiveAppearanceService : DisposableMediatorSubscriberBase
 
             if (!string.IsNullOrEmpty(customizePlus))
                 handle.CustomizeProfile = await _ipc.CustomizePlus.SetBodyScaleAsync(handle.Handler.Address, customizePlus).ConfigureAwait(false);
-            if (!string.IsNullOrEmpty(data.HeelsData))
-                await _ipc.Heels.SetOffsetForPlayerAsync(handle.Handler.Address, data.HeelsData).ConfigureAwait(false);
             if (!string.IsNullOrEmpty(data.MoodlesData))
                 await _ipc.Moodles.SetStatusAsync(handle.Handler.Address, data.MoodlesData).ConfigureAwait(false);
             if (!string.IsNullOrEmpty(data.PetNamesData))

@@ -4,6 +4,7 @@ using FFXIVClientStructs.FFXIV.Client.Game.Character;
 using FFXIVClientStructs.FFXIV.Client.Game.Object;
 using Microsoft.Extensions.Logging;
 using System.Numerics;
+using System.Text;
 using ObjectKind = FFXIVClientStructs.FFXIV.Client.Game.Object.ObjectKind;
 using EquipmentSlot = FFXIVClientStructs.FFXIV.Client.Game.Character.DrawDataContainer.EquipmentSlot;
 using WeaponSlot = FFXIVClientStructs.FFXIV.Client.Game.Character.DrawDataContainer.WeaponSlot;
@@ -114,7 +115,9 @@ public sealed unsafe class NativeNpcSpawner
     }
     
     private const int GPosePlayerIndex = 200;
+    private const string GPoseSlotName = "Umbra Slot";
     private nint _gposeSlotBlocker;
+    private bool _gposeSlotSeen;
     public IGameObject? Spawn(string name, Vector3 position, float rotation, NpcAppearance appearance, ushort emote = 0, bool deferDraw = false)
     {
         var objectManager = ClientObjectManager.Instance();
@@ -180,8 +183,24 @@ public sealed unsafe class NativeNpcSpawner
         return handle;
     }
 
+    public void DropLostGPoseSlot()
+    {
+        if (_gposeSlotBlocker == nint.Zero) return;
+
+        bool present = _objectTable.GetObjectAddress(GPosePlayerIndex) == _gposeSlotBlocker && IsNamed(_gposeSlotBlocker, GPoseSlotName);
+        if (!present && (_gposeSlotSeen || !IsKnownToTheGame(_gposeSlotBlocker))) _gposeSlotBlocker = nint.Zero;
+        _gposeSlotSeen = present;
+    }
+
+    private static bool IsKnownToTheGame(nint address)
+    {
+        var objectManager = ClientObjectManager.Instance();
+        return objectManager == null || objectManager->GetIndexByObject((GameObject*)address) != 0xFFFFFFFF;
+    }
+
     private void BlockGPoseSlot(ClientObjectManager* objectManager)
     {
+        DropLostGPoseSlot();
         if (_gposeSlotBlocker != nint.Zero) return;
 
         var index = objectManager->CreateBattleCharacter();
@@ -210,13 +229,16 @@ public sealed unsafe class NativeNpcSpawner
         var blocker = (BattleChara*)gameObject;
         blocker->Character.CharacterSetup.SetupBNpc(0);
         blocker->Character.GameObject.TargetableStatus &= ~ObjectTargetableFlags.IsTargetable;
+        SetName(blocker, GPoseSlotName);
 
         _gposeSlotBlocker = (nint)gameObject;
+        _gposeSlotSeen = false;
         _logger.LogDebug("Slot d'objet {Index} neutralisé (réservé au joueur GPose)", GPosePlayerIndex);
     }
 
     public void ReleaseGPoseSlot()
     {
+        DropLostGPoseSlot();
         var blocker = _gposeSlotBlocker;
         if (blocker == nint.Zero) return;
         _gposeSlotBlocker = nint.Zero;
@@ -225,14 +247,12 @@ public sealed unsafe class NativeNpcSpawner
         if (objectManager == null) return;
 
         var index = objectManager->GetIndexByObject((GameObject*)blocker);
-        if (index == 0xFFFFFFFF) return;
+        if (index == 0xFFFFFFFF || !IsNamed(blocker, GPoseSlotName)) return;
 
         objectManager->DeleteObjectByIndex((ushort)index, 0);
         _logger.LogDebug("Slot d'objet {Index} libéré", GPosePlayerIndex);
     }
     
-    public void ForgetGPoseSlot() => _gposeSlotBlocker = nint.Zero;
-
     public void BeginDraw(nint address, NpcAppearance appearance, ushort emote = 0)
     {
         if (address == nint.Zero) return;
@@ -253,37 +273,16 @@ public sealed unsafe class NativeNpcSpawner
         DrawWhenReady((ushort)index, (BattleChara*)address, appearance, emote);
     }
     
-    public bool IsAlive(nint address)
+    public nint ResolveIfAlive(int objectTableIndex, nint expectedAddress, string name)
     {
-        if (address == nint.Zero) return false;
-        foreach (var obj in _objectTable)
-        {
-            if (obj != null && obj.Address == address) return true;
-        }
-        return false;
+        if (objectTableIndex < 0 || expectedAddress == nint.Zero || _objectTable.GetObjectAddress(objectTableIndex) != expectedAddress) return nint.Zero;
+        return IsNamed(expectedAddress, name) ? expectedAddress : nint.Zero;
     }
 
-    public void DespawnIfOwned(nint address, string name)
+    private static bool IsNamed(nint address, string name)
     {
-        if (address == nint.Zero) return;
-        foreach (var obj in _objectTable)
-        {
-            if (obj == null || obj.Address != address) continue;
-            if (string.Equals(obj.Name.TextValue, name, StringComparison.Ordinal)) Despawn(address);
-            return;
-        }
-    }
-
-    public int GetObjectTableIndex(nint address)
-    {
-        if (address == nint.Zero) return -1;
-        return _objectTable.CreateObjectReference(address)?.ObjectIndex ?? -1;
-    }
-    
-    public nint ResolveIfAlive(int objectTableIndex, nint expectedAddress)
-    {
-        if (objectTableIndex < 0 || expectedAddress == nint.Zero) return nint.Zero;
-        return _objectTable.GetObjectAddress(objectTableIndex) == expectedAddress ? expectedAddress : nint.Zero;
+        var bytes = ((GameObject*)address)->Name;
+        return name.Length < bytes.Length && bytes[name.Length] == 0 && Ascii.Equals(bytes[..name.Length], name);
     }
 
     public static bool HasDrawObject(nint address)
@@ -318,7 +317,7 @@ public sealed unsafe class NativeNpcSpawner
 
     private static void SetName(BattleChara* bc, string name)
     {
-        var bytes = System.Text.Encoding.UTF8.GetBytes(name);
+        var bytes = Encoding.UTF8.GetBytes(name);
         var dst = bc->Character.GameObject.Name;
         int len = Math.Min(bytes.Length, dst.Length - 1);
         for (int i = 0; i < dst.Length; i++) dst[i] = 0;

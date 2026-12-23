@@ -3,6 +3,7 @@ using FFXIVClientStructs.FFXIV.Client.Game;
 using Microsoft.Extensions.Logging;
 using UmbraSync.Services;
 using HousingFurnitureRow = Lumina.Excel.Sheets.HousingFurniture;
+using HousingYardObjectRow = Lumina.Excel.Sheets.HousingYardObject;
 
 namespace UmbraSync.Modules.Housing.Services;
 
@@ -15,16 +16,16 @@ namespace UmbraSync.Modules.Housing.Services;
 /// </summary>
 public sealed class HousingFurnitureRedrawService
 {
-    private const string IndoorFurnitureRoot = "bgcommon/hou/indoor/";
-    private const string OutdoorFurnitureRoot = "bgcommon/hou/outdoor/";
-    private const string ZoneDecorRoot = "bg/";
     private const uint IndoorFurnitureRowBase = 0x30000;
+    private const uint OutdoorFurnitureRowBase = 0x20000;
 
     private readonly ILogger<HousingFurnitureRedrawService> _logger;
     private readonly IDataManager _gameData;
     private readonly DalamudUtilService _dalamudUtil;
-    private Dictionary<uint, ushort>? _modelKeyByRow;
-    private Dictionary<uint, ushort>? _modelKeyByItem;
+    private ModelLookup? _indoorModels;
+    private ModelLookup? _outdoorModels;
+
+    private sealed record ModelLookup(uint RowBase, Dictionary<uint, ushort> ByRow, Dictionary<uint, ushort> ByItem);
 
     public HousingFurnitureRedrawService(ILogger<HousingFurnitureRedrawService> logger, IDataManager gameData,
         DalamudUtilService dalamudUtil)
@@ -34,68 +35,41 @@ public sealed class HousingFurnitureRedrawService
         _dalamudUtil = dalamudUtil;
     }
 
-    /// <param name="ModelKeys">Meubles d'intérieur touchés, par clé de modèle.</param>
-    /// <param name="HasUnmappedPaths">Des fichiers partagés ne se rattachent à aucun meuble précis.</param>
-    public readonly record struct Target(IReadOnlySet<ushort> ModelKeys, bool HasUnmappedPaths)
-    {
-        public static Target Empty { get; } = new(new HashSet<ushort>(), false);
-    }
-
-    public static Target BuildTarget(IEnumerable<string> gamePaths)
-    {
-        var modelKeys = new HashSet<ushort>();
-        bool unmapped = false;
-
-        foreach (var path in gamePaths)
-        {
-            // Le décor de zone et le mobilier de jardin ne sont pas des meubles de la pièce.
-            if (path.StartsWith(ZoneDecorRoot, StringComparison.OrdinalIgnoreCase)
-                || path.StartsWith(OutdoorFurnitureRoot, StringComparison.OrdinalIgnoreCase))
-                continue;
-
-            var key = path.StartsWith(IndoorFurnitureRoot, StringComparison.OrdinalIgnoreCase)
-                ? HousingFurnitureScanner.ExtractFurnitureKey(path)
-                : null;
-            if (key != null && ushort.TryParse(key.AsSpan(key.LastIndexOf('/') + 1), out var modelKey))
-                modelKeys.Add(modelKey);
-            else
-                unmapped = true;
-        }
-
-        return new Target(modelKeys, unmapped);
-    }
-
     /// <returns>Nombre de meubles rechargés.</returns>
-    public async Task<int> RedrawAsync(Target target)
+    public async Task<int> RedrawAsync(HousingRedrawTarget target)
     {
         if (target.ModelKeys.Count == 0) return 0;
 
-        return await _dalamudUtil.RunOnFrameworkThread(() => RedrawOnFrameworkThread(target.ModelKeys)).ConfigureAwait(false);
+        return await _dalamudUtil.RunOnFrameworkThread(() => RedrawOnFrameworkThread(target)).ConfigureAwait(false);
     }
 
-    private unsafe int RedrawOnFrameworkThread(IReadOnlySet<ushort> modelKeys)
+    private unsafe int RedrawOnFrameworkThread(HousingRedrawTarget target)
     {
         var housingManager = HousingManager.Instance();
-        if (housingManager == null) return 0;
+        if (housingManager == null || housingManager->CurrentTerritory == null) return 0;
 
-        var territory = (IndoorTerritory*)housingManager->CurrentTerritory;
-        if (territory == null || territory->GetTerritoryType() is not HousingTerritoryType.Indoor) return 0;
+        var territoryType = housingManager->CurrentTerritory->GetTerritoryType();
+        if (territoryType != (target.Outdoor ? HousingTerritoryType.Outdoor : HousingTerritoryType.Indoor)) return 0;
 
-        EnsureLookups();
+        var furnitureManager = target.Outdoor
+            ? &((OutdoorTerritory*)housingManager->CurrentTerritory)->FurnitureManager
+            : &((IndoorTerritory*)housingManager->CurrentTerritory)->FurnitureManager;
+        var models = target.Outdoor ? _outdoorModels ??= ReadOutdoorModels() : _indoorModels ??= ReadIndoorModels();
+        var objects = furnitureManager->ObjectManager.ObjectArray.Objects;
         int placed = 0;
         int identified = 0;
         int redrawn = 0;
         int sampled = 0;
 
-        foreach (ref var furniture in territory->FurnitureManager.FurnitureMemory)
+        foreach (ref var furniture in furnitureManager->FurnitureMemory)
         {
-            if (furniture.Index < 0) continue;
+            if (furniture.Index < 0 || furniture.Index >= objects.Length) continue;
 
-            var gameObject = territory->FurnitureManager.ObjectManager.ObjectArray.Objects[furniture.Index].Value;
+            var gameObject = objects[furniture.Index].Value;
             if (gameObject == null) continue;
             placed++;
 
-            if (!TryGetModelKey(gameObject->BaseId, furniture.Id, out var modelKey))
+            if (!TryGetModelKey(models, gameObject->BaseId, furniture.Id, out var modelKey))
             {
                 // Quelques exemples suffisent à comprendre un identifiant qu'on ne sait pas lire.
                 if (sampled++ < 3)
@@ -104,44 +78,44 @@ public sealed class HousingFurnitureRedrawService
             }
             identified++;
 
-            if (!modelKeys.Contains(modelKey)) continue;
+            if (!target.ModelKeys.Contains(modelKey)) continue;
 
             gameObject->DisableDraw();
             redrawn++;
         }
 
         _logger.LogInformation("Redraw housing ciblé : {Redrawn} meuble(s) rechargé(s) sur {Placed} posés ({Identified} identifiés, modèle(s) visés : {Keys})",
-            redrawn, placed, identified, string.Join(", ", modelKeys));
+            redrawn, placed, identified, string.Join(", ", target.ModelKeys));
         return redrawn;
     }
 
-    private void EnsureLookups()
+    private ModelLookup ReadIndoorModels()
+        => ReadModels(IndoorFurnitureRowBase, _gameData.GetExcelSheet<HousingFurnitureRow>().Select(r => (r.RowId, r.Item.RowId, r.ModelKey)));
+
+    private ModelLookup ReadOutdoorModels()
+        => ReadModels(OutdoorFurnitureRowBase, _gameData.GetExcelSheet<HousingYardObjectRow>().Select(r => (r.RowId, r.Item.RowId, r.ModelKey)));
+
+    private static ModelLookup ReadModels(uint rowBase, IEnumerable<(uint Row, uint Item, ushort ModelKey)> rows)
     {
-        if (_modelKeyByRow != null && _modelKeyByItem != null) return;
-
-        var byRow = new Dictionary<uint, ushort>();
-        var byItem = new Dictionary<uint, ushort>();
-        foreach (var row in _gameData.GetExcelSheet<HousingFurnitureRow>())
+        var lookup = new ModelLookup(rowBase, [], []);
+        foreach (var (row, item, modelKey) in rows)
         {
-            byRow[row.RowId] = row.ModelKey;
-            if (row.Item.RowId != 0) byItem[row.Item.RowId] = row.ModelKey;
+            lookup.ByRow[row] = modelKey;
+            if (item != 0) lookup.ByItem[item] = modelKey;
         }
-
-        _modelKeyByRow = byRow;
-        _modelKeyByItem = byItem;
+        return lookup;
     }
 
     // Selon le champ lu, un meuble posé est désigné par sa ligne de la feuille HousingFurniture,
     // par cette ligne sans sa base, ou par l'objet d'inventaire. On essaie du plus sûr au moins sûr.
-    private bool TryGetModelKey(uint baseId, uint furnitureId, out ushort modelKey)
+    private static bool TryGetModelKey(ModelLookup models, uint baseId, uint furnitureId, out ushort modelKey)
     {
-        var byRow = _modelKeyByRow!;
-        var byItem = _modelKeyByItem!;
+        var (rowBase, byRow, byItem) = models;
 
         if (byRow.TryGetValue(baseId, out modelKey) || byRow.TryGetValue(furnitureId, out modelKey)) return true;
         if (byItem.TryGetValue(baseId, out modelKey) || byItem.TryGetValue(furnitureId, out modelKey)) return true;
-        if (baseId != 0 && byRow.TryGetValue(baseId + IndoorFurnitureRowBase, out modelKey)) return true;
-        if (furnitureId != 0 && byRow.TryGetValue(furnitureId + IndoorFurnitureRowBase, out modelKey)) return true;
+        if (baseId != 0 && byRow.TryGetValue(baseId + rowBase, out modelKey)) return true;
+        if (furnitureId != 0 && byRow.TryGetValue(furnitureId + rowBase, out modelKey)) return true;
 
         modelKey = 0;
         return false;

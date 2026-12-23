@@ -17,6 +17,8 @@ public readonly record struct HousingLoadState(HousingLoadPhase Phase, int Done,
 {
     public static HousingLoadState Idle { get; } = new(HousingLoadPhase.None, 0, 0, 0, 0);
 
+    public bool Outdoor { get; init; }
+
     public float? Fraction
     {
         get
@@ -33,6 +35,7 @@ public sealed class HousingLoadTracker
     private readonly List<Operation> _operations = new();
 
     public CompletionSignal Completed { get; } = new();
+    public bool CompletedOutdoor { get; private set; }
 
     public HousingLoadState Current
     {
@@ -51,9 +54,9 @@ public sealed class HousingLoadTracker
         }
     }
 
-    public Operation Begin(HousingLoadPhase phase, int total = 0)
+    public Operation Begin(HousingLoadPhase phase, int total = 0, bool outdoor = false)
     {
-        var operation = new Operation(this);
+        var operation = new Operation(this, outdoor);
         operation.Enter(phase, total);
         lock (_lock) _operations.Add(operation);
         Completed.Reset();
@@ -64,7 +67,9 @@ public sealed class HousingLoadTracker
     {
         lock (_lock)
         {
-            if (_operations.Remove(operation) && _operations.Count == 0) Completed.Raise(Environment.TickCount64);
+            if (!_operations.Remove(operation) || _operations.Count > 0) return;
+            CompletedOutdoor = operation.State.Outdoor;
+            Completed.Raise(Environment.TickCount64);
         }
     }
 
@@ -73,7 +78,7 @@ public sealed class HousingLoadTracker
         lock (_lock) _operations.Remove(operation);
     }
 
-    public sealed class Operation(HousingLoadTracker owner) : IDisposable
+    public sealed class Operation(HousingLoadTracker owner, bool outdoor) : IDisposable
     {
         private readonly Lock _stateLock = new();
         private readonly List<Item> _items = new();
@@ -88,9 +93,10 @@ public sealed class HousingLoadTracker
             {
                 lock (_stateLock)
                 {
-                    return _download is { } download
+                    var state = _download is { } download
                         ? new HousingLoadState(_phase, download.TransferredFiles, download.TotalFiles, download.TransferredBytes, download.TotalBytes)
                         : new HousingLoadState(_phase, _done, _total, 0, 0, _items.Sum(i => i.Fraction));
+                    return state with { Outdoor = outdoor };
                 }
             }
         }

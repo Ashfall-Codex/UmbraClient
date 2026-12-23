@@ -52,6 +52,7 @@ public sealed class HousingOwnershipService : DisposableMediatorSubscriberBase, 
     /// </summary>
     public bool IsLikelyOrphan(LocationInfo loc)
     {
+        if (OutdoorAreas.IsOutdoor(loc)) return false;
         lock (_lock)
         {
             if (_knownOwned.Count == 0) return false;

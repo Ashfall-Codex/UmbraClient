@@ -14,7 +14,10 @@ public sealed class HousingFurnitureSyncService : IHostedService, IMediatorSubsc
     private readonly HousingShareManager _housingShareManager;
     private readonly UmbraConfigService _configService;
     private readonly DalamudUtilService _dalamudUtil;
+    private const int PlacesChangedDelayMs = 500;
     private readonly HousingVisitScope _visit = new();
+    private readonly HousingVisitScope _placesChange = new();
+    private readonly SharedListReader _reader = new();
     private LocationInfo? _currentPlotLocation;
 
     public HousingFurnitureSyncService(
@@ -40,11 +43,34 @@ public sealed class HousingFurnitureSyncService : IHostedService, IMediatorSubsc
         // Nettoyer les mods housing orphelins de sessions précédentes
         _housingShareManager.CleanupStaleMods();
 
-        _mediator.Subscribe<HousingPlotEnteredMessage>(this, OnHousingPlotEntered);
-        _mediator.Subscribe<HousingPlotSettledMessage>(this, OnHousingPlotSettled);
-        _mediator.Subscribe<HousingPlotLeftMessage>(this, _ => OnHousingPlotLeft());
-        _mediator.Subscribe<ZoneSwitchStartMessage>(this, _ => _visit.Cancel());
+        _mediator.Subscribe<HousingPlotEnteredMessage>(this, msg => OnPlaceEntered(msg.LocationInfo));
+        _mediator.Subscribe<HousingPlotSettledMessage>(this, msg => OnPlaceSettled(msg.LocationInfo));
+        _mediator.Subscribe<HousingPlotLeftMessage>(this, _ => OnPlaceLeft());
+        _mediator.Subscribe<OutdoorAreaEnteredMessage>(this, msg =>
+        {
+            if (OutdoorAreas.IsResidential(msg.LocationInfo)) OnPlaceEntered(msg.LocationInfo);
+        });
+        _mediator.Subscribe<OutdoorAreaSettledMessage>(this, msg =>
+        {
+            if (OutdoorAreas.IsResidential(msg.LocationInfo)) OnPlaceSettled(msg.LocationInfo);
+        });
+        _mediator.Subscribe<OutdoorAreaLeftMessage>(this, _ =>
+        {
+            if (_currentPlotLocation != null) OnPlaceLeft();
+        });
+        _mediator.Subscribe<ConnectedMessage>(this, _ => OnConnected());
+        _mediator.Subscribe<ZoneSwitchStartMessage>(this, _ =>
+        {
+            _visit.Cancel();
+            _housingShareManager.LeaveLocation();
+        });
         _mediator.Subscribe<ApplyDefaultsToAllSyncsMessage>(this, OnDefaultsChanged);
+        _mediator.Subscribe<PlacesChangedMessage>(this, _ => OnPlacesChanged());
+        _mediator.Subscribe<HousingFurnitureRecheckMessage>(this, _ => Recheck());
+        _mediator.Subscribe<ShareUnsettledMessage>(this, msg =>
+        {
+            if (msg.Element == PlaceElement.Furniture && _currentPlotLocation is { } location) _ = TryApplyHousingModsAsync(location, hasFailed: true);
+        });
 
         return Task.CompletedTask;
     }
@@ -53,15 +79,43 @@ public sealed class HousingFurnitureSyncService : IHostedService, IMediatorSubsc
     {
         _logger.LogInformation("Stopping HousingFurnitureSyncService");
         _visit.Stop();
+        _placesChange.Stop();
+        _reader.Stop();
+        _housingShareManager.LeaveLocation();
         _mediator.UnsubscribeAll(this);
         return Task.CompletedTask;
     }
 
-    private void OnHousingPlotEntered(HousingPlotEnteredMessage msg)
+    private void OnPlaceEntered(LocationInfo location)
     {
-        _currentPlotLocation = msg.LocationInfo;
+        _currentPlotLocation = location;
         var token = _visit.Renew();
-        if (_dalamudUtil.IsZoning) _ = PrepareHousingModsAsync(msg.LocationInfo, token);
+        _housingShareManager.KeepAppliedAt(location);
+        if (_dalamudUtil.IsZoning) _ = PrepareHousingModsAsync(location, token);
+    }
+
+    private void OnConnected()
+    {
+        if (_currentPlotLocation is not { } location) return;
+        _ = ApplyAfterConnectionAsync(location, _visit.EnsureActive());
+    }
+
+    private async Task ApplyAfterConnectionAsync(LocationInfo location, CancellationToken token)
+    {
+        try
+        {
+            await Task.Delay(Random.Shared.Next(2000, 8000), token).ConfigureAwait(false);
+            if (_currentPlotLocation != location || _dalamudUtil.IsZoning || _configService.Current.DefaultDisableHousingMods) return;
+            await CheckAsync(location, token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            _logger.LogDebug("Meubles à la connexion : quartier quitté ou lecture plus récente");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Vérification des meubles à la connexion en échec");
+        }
     }
 
     private async Task PrepareHousingModsAsync(LocationInfo location, CancellationToken token)
@@ -76,12 +130,12 @@ public sealed class HousingFurnitureSyncService : IHostedService, IMediatorSubsc
         }
     }
 
-    private void OnHousingPlotSettled(HousingPlotSettledMessage msg)
+    private void OnPlaceSettled(LocationInfo location)
     {
-        _logger.LogDebug("Settled in housing plot {Server}:{Territory}:{Ward}:{House}",
-            msg.LocationInfo.ServerId, msg.LocationInfo.TerritoryId, msg.LocationInfo.WardId, msg.LocationInfo.HouseId);
+        _logger.LogDebug("Settled in {Server}:{Territory}:{Ward}:{House}",
+            location.ServerId, location.TerritoryId, location.WardId, location.HouseId);
 
-        if (_currentPlotLocation != msg.LocationInfo || _dalamudUtil.IsZoning)
+        if (_currentPlotLocation != location || _dalamudUtil.IsZoning)
         {
             _logger.LogDebug("Meubles : stabilisation ignorée, localisation changée entre-temps");
             return;
@@ -92,10 +146,41 @@ public sealed class HousingFurnitureSyncService : IHostedService, IMediatorSubsc
         {
             _logger.LogInformation("Synchro housing globalement désactivée, skip");
             _visit.Cancel();
+            _housingShareManager.LeaveLocation();
             return;
         }
 
-        _ = TryApplyHousingModsAsync(msg.LocationInfo);
+        _ = TryApplyHousingModsAsync(location);
+    }
+
+    private void OnPlacesChanged()
+    {
+        if (!_configService.Current.DefaultDisableHousingMods) Recheck();
+    }
+
+    private void Recheck()
+    {
+        if (_currentPlotLocation is { } location) _ = RecheckAsync(location, _placesChange.Renew());
+    }
+
+    private async Task RecheckAsync(LocationInfo location, CancellationToken token)
+    {
+        try
+        {
+            await Task.Delay(PlacesChangedDelayMs, token).ConfigureAwait(false);
+            var visit = _visit.EnsureActive();
+            if (_currentPlotLocation != location || _dalamudUtil.IsZoning) return;
+            _housingShareManager.ForgetPreparedShares();
+            await CheckAsync(location, visit).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            _logger.LogTrace("Vérification des meubles regroupée");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Vérification des meubles en échec");
+        }
     }
 
     private void OnDefaultsChanged(ApplyDefaultsToAllSyncsMessage msg)
@@ -104,6 +189,7 @@ public sealed class HousingFurnitureSyncService : IHostedService, IMediatorSubsc
         if (!_configService.Current.DefaultDisableHousingMods) return;
 
         _visit.Cancel();
+        _housingShareManager.LeaveLocation();
         if (!_housingShareManager.IsApplied) return;
 
         _logger.LogInformation("Housing désactivé globalement, suppression du mod appliqué");
@@ -124,19 +210,29 @@ public sealed class HousingFurnitureSyncService : IHostedService, IMediatorSubsc
         }
     }
 
-    private void OnHousingPlotLeft()
+    private void OnPlaceLeft()
     {
-        _logger.LogDebug("Left housing plot");
+        _logger.LogDebug("Place left");
         _currentPlotLocation = null;
+        _placesChange.Cancel();
         _visit.Cancel();
+        _housingShareManager.LeaveLocation();
         _housingShareManager.ScheduleDelayedCleanup();
     }
 
-    private async Task TryApplyHousingModsAsync(LocationInfo location)
+    private Task CheckAsync(LocationInfo location, CancellationToken token, bool hasFailed = false)
+        => _reader.ReadAsync(() => _housingShareManager.CheckAndApplyForLocationAsync(location, token),
+            () => _currentPlotLocation == location && !_dalamudUtil.IsZoning && !_configService.Current.DefaultDisableHousingMods, token, hasFailed);
+
+    private async Task TryApplyHousingModsAsync(LocationInfo location, bool hasFailed = false)
     {
         try
         {
-            await _housingShareManager.CheckAndApplyForLocationAsync(location, _visit.EnsureActive()).ConfigureAwait(false);
+            await CheckAsync(location, _visit.EnsureActive(), hasFailed).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            _logger.LogDebug("Meubles : lieu quitté ou lecture plus récente");
         }
         catch (Exception ex)
         {

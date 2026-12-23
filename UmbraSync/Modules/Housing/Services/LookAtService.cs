@@ -50,12 +50,13 @@ public sealed unsafe class LookAtService : IDisposable
         }
     }
 
-    public void LookAt(nint source, nint target)
+    public ulong LookAt(nint source, nint target)
     {
-        if (source == nint.Zero || target == nint.Zero) return;
+        if (source == nint.Zero || target == nint.Zero) return 0;
         var src = ((BattleChara*)source)->GetGameObjectId().Id;
         var tgt = ((BattleChara*)target)->GetGameObjectId().Id;
         lock (_lock) _lookingAt[src] = tgt;
+        return src;
     }
 
     public void LookAtNothing(nint source)
@@ -63,6 +64,12 @@ public sealed unsafe class LookAtService : IDisposable
         if (source == nint.Zero) return;
         var src = ((BattleChara*)source)->GetGameObjectId().Id;
         lock (_lock) _lookingAt.Remove(src);
+    }
+
+    public void Forget(ulong sourceId)
+    {
+        if (sourceId == 0) return;
+        lock (_lock) _lookingAt.Remove(sourceId);
     }
 
     public void Clear()

@@ -10,6 +10,7 @@ namespace UmbraSync.UI.Components;
 public enum CapsuleButtonRole
 {
     Normal,
+    Confirm,
     Warning,
     Destructive,
 }
@@ -64,6 +65,7 @@ public static class CapsuleButton
         var border = hovered ? UiSharedService.ThemeCapsuleBorderHovered : UiSharedService.ThemeCapsuleBorder;
         var labelColor = role switch
         {
+            CapsuleButtonRole.Confirm => UiSharedService.ThemeSuccess,
             CapsuleButtonRole.Destructive => UiSharedService.ThemeDestructive,
             CapsuleButtonRole.Warning => ImGuiColors.DalamudYellow,
             _ => UiSharedService.ThemeCapsuleLabel,

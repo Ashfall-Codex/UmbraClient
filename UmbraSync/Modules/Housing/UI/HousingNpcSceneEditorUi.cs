@@ -9,6 +9,7 @@ using Dalamud.Plugin.Services;
 using Microsoft.Extensions.Logging;
 using System.Globalization;
 using System.Numerics;
+using System.Runtime.InteropServices;
 using UmbraSync.Services;
 using UmbraSync.Services.Mediator;
 using UmbraSync.Localization;
@@ -21,8 +22,13 @@ namespace UmbraSync.Modules.Housing.UI;
 
 public sealed class HousingNpcSceneEditorUi : WindowMediatorSubscriberBase
 {
+    private const string WindowId = "HousingNpcSceneEditor";
+    private const long DecorSaveDelayMs = 500;
+
     private readonly HousingNpcScenarioService _service;
+    private readonly DecorNpcService _decorNpcs;
     private readonly HousingScenarioManager _scenarioManager;
+    private readonly PlaceManager _places;
     private readonly UiSharedService _uiShared;
     private readonly IDataManager _dataManager;
     private readonly ITextureProvider _textureProvider;
@@ -41,15 +47,25 @@ public sealed class HousingNpcSceneEditorUi : WindowMediatorSubscriberBase
     private bool _loadingDesigns;
     private string _replaceAppearanceEntryId = string.Empty;
     private bool _designPopupRequested;
+    private string _decorSourceFile = string.Empty;
+    private string _decorUnsavedSceneId = string.Empty;
+    private long _decorChangedAt;
+    private long _decorEditTimestamp;
+    private bool _decorPreviewStale;
+    private bool _focusRequested;
+    private Task _decorBegin = Task.CompletedTask;
+    private Task _decorAdd = Task.CompletedTask;
 
     public HousingNpcSceneEditorUi(ILogger<HousingNpcSceneEditorUi> logger, MareMediator mediator,
-        HousingNpcScenarioService service, HousingScenarioManager scenarioManager, UiSharedService uiShared,
+        HousingNpcScenarioService service, DecorNpcService decorNpcs, HousingScenarioManager scenarioManager, PlaceManager places, UiSharedService uiShared,
         IDataManager dataManager, ITextureProvider textureProvider, NpcPoseCatalog poseCatalog,
         PerformanceCollectorService performanceCollectorService)
-        : base(logger, mediator, Loc.Get("HousingNpc.Editor.Title") + "###HousingNpcSceneEditor", performanceCollectorService)
+        : base(logger, mediator, $"{Loc.Get("HousingNpc.Editor.Title")}###{WindowId}", performanceCollectorService)
     {
         _service = service;
+        _decorNpcs = decorNpcs;
         _scenarioManager = scenarioManager;
+        _places = places;
         _uiShared = uiShared;
         _dataManager = dataManager;
         _textureProvider = textureProvider;
@@ -59,9 +75,253 @@ public sealed class HousingNpcSceneEditorUi : WindowMediatorSubscriberBase
             MinimumSize = new Vector2(460, 360),
             MaximumSize = new Vector2(950, 1300),
         };
+        Mediator.Subscribe<OpenDecorNpcEditorMessage>(this, (msg) => OpenDecor(msg.SourceFile, msg.Title));
+        Mediator.Subscribe<OpenHousingNpcEditorMessage>(this, (msg) => OpenHousing(msg.SceneId));
+    }
+
+    public bool IsDecorMode => _decorSourceFile.Length > 0;
+
+    public HousingNpcScenario? PlaceableDecorScene
+        => _decorNpcs.IsEditedSceneHere ? CurrentDecorScene() : null;
+
+    public override void PreDraw()
+    {
+        base.PreDraw();
+        if (!_focusRequested) return;
+
+        _focusRequested = false;
+        ImGui.SetNextWindowCollapsed(false);
+        ImGui.SetNextWindowFocus();
+    }
+
+    public override void OnClose()
+    {
+        LeaveDecor();
+        base.OnClose();
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            try
+            {
+                LeaveDecor();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogDebug(ex, "Fermeture de l'édition du décor incomplète");
+            }
+        }
+        base.Dispose(disposing);
     }
 
     protected override void DrawInternal()
+    {
+        if (IsDecorMode) DrawDecorEditor();
+        else DrawHousingEditor();
+    }
+
+    private void OpenDecor(string sourceFile, string title)
+    {
+        if (string.IsNullOrWhiteSpace(sourceFile)) return;
+
+        SaveDecorChanges();
+        _decorSourceFile = sourceFile;
+        _decorPreviewStale = false;
+        _service.SelectedEntryId = string.Empty;
+        _decorBegin = RunSafeAsync(() => _decorNpcs.BeginEditAsync(sourceFile, title));
+        WindowName = $"{Loc.Get("DecorNpc.Editor.Title")}###{WindowId}";
+        IsOpen = true;
+        _focusRequested = true;
+    }
+
+    private void OpenHousing(string? sceneId)
+    {
+        if (sceneId is { Length: > 0 }) _selectedSceneId = sceneId;
+        if (!IsDecorMode && sceneId == null)
+        {
+            Toggle();
+            return;
+        }
+
+        LeaveDecor();
+        IsOpen = true;
+        _focusRequested = true;
+    }
+
+    private void LeaveDecor()
+    {
+        if (!IsDecorMode) return;
+
+        SaveDecorChanges();
+        _decorSourceFile = string.Empty;
+        _decorPreviewStale = false;
+        _service.SelectedEntryId = string.Empty;
+        _ = RunSafeAsync(_decorNpcs.EndEditAsync);
+        WindowName = $"{Loc.Get("HousingNpc.Editor.Title")}###{WindowId}";
+    }
+
+    private HousingNpcScenario? CurrentDecorScene()
+    {
+        if (!IsDecorMode) return null;
+        bool ready = _decorBegin.IsCompleted
+            || string.Equals(_decorNpcs.EditedSourceFile, _decorSourceFile, StringComparison.OrdinalIgnoreCase);
+        return ready ? _decorNpcs.EditedScene : null;
+    }
+
+    private async Task RunSafeAsync(Func<Task> action)
+    {
+        try
+        {
+            await action().ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Action de l'éditeur de PNJ échouée");
+        }
+    }
+
+    private Task RunInBackgroundAsync(Func<Task> action) => RunSafeAsync(() => Task.Run(action));
+
+    private void MarkDecorChanged(string sceneId)
+    {
+        _decorUnsavedSceneId = sceneId;
+        _decorChangedAt = Environment.TickCount64;
+        _decorEditTimestamp = StageShareManager.EditTimestamp;
+        _decorPreviewStale = true;
+    }
+
+    private void SaveDecorChanges()
+    {
+        if (_decorUnsavedSceneId.Length == 0) return;
+
+        string sceneId = _decorUnsavedSceneId;
+        long editedAt = _decorEditTimestamp;
+        _decorUnsavedSceneId = string.Empty;
+        _ = RunSafeAsync(() => Task.Run(() => _service.PersistScene(sceneId, changedAt: editedAt)));
+    }
+
+    private void DrawDecorEditor()
+    {
+        var scene = CurrentDecorScene();
+        bool here = _decorNpcs.IsEditedSceneHere;
+        string? placementBlocked = here ? null : Loc.Get("DecorNpc.Editor.Elsewhere");
+
+        DrawDecorHeader(scene, placementBlocked);
+
+        if (scene == null)
+        {
+            UiSharedService.ColorTextWrapped(
+                Loc.Get(_decorBegin.IsCompleted ? "DecorNpc.Editor.Unavailable" : "DecorNpc.Editor.Opening"), ImGuiColors.DalamudGrey);
+            return;
+        }
+
+        if (placementBlocked != null)
+        {
+            UiSharedService.DrawNotice(placementBlocked, ImGuiColors.DalamudYellow);
+            ImGuiHelpers.ScaledDummy(4f);
+        }
+
+        var edit = new SceneEdit(scene, IsDecor: true, placementBlocked ?? DecorAddBlockedReason(scene), placementBlocked);
+        DrawCaptureButtons(edit);
+        ImGuiHelpers.ScaledDummy(4f);
+
+        if (scene.Entries.Count == 0)
+            UiSharedService.ColorTextWrapped(Loc.Get("DecorNpc.Editor.Empty"), ImGuiColors.DalamudGrey);
+
+        bool dirty = DrawNpcCards(edit, out string? entryToRemove);
+        if (dirty) MarkDecorChanged(scene.Id);
+        if (entryToRemove != null)
+        {
+            _ = RunInBackgroundAsync(() => _service.RemoveEntryAsync(scene.Id, entryToRemove));
+            return;
+        }
+
+        if (scene.Entries.Count > 0)
+        {
+            ImGui.Separator();
+            if (_uiShared.IconTextButton(FontAwesomeIcon.Check, Loc.Get("HousingNpc.Editor.Apply")))
+            {
+                bool changed = _decorUnsavedSceneId.Length > 0;
+                _decorUnsavedSceneId = string.Empty;
+                _decorPreviewStale = false;
+                _ = RunInBackgroundAsync(() => _service.PersistAndRefreshAsync(scene.Id, changed));
+            }
+            if (_decorPreviewStale && here)
+            {
+                ImGui.SameLine();
+                ImGui.TextColored(ImGuiColors.DalamudYellow, Loc.Get("HousingNpc.Editor.Unsaved"));
+            }
+        }
+
+        if (!ImGui.IsAnyItemActive() && Environment.TickCount64 - _decorChangedAt >= DecorSaveDelayMs)
+            SaveDecorChanges();
+    }
+
+    private void DrawDecorHeader(HousingNpcScenario? scene, string? placementBlocked)
+    {
+        string? count = scene == null ? null : Loc.Get("DecorNpc.Editor.Count", scene.Entries.Count, StageNpcLimits.MaxPublished);
+        string title = string.IsNullOrWhiteSpace(_decorNpcs.EditedTitle) ? Loc.Get("DecorNpc.Editor.Title") : _decorNpcs.EditedTitle;
+        float titleWidth = ImGui.GetContentRegionAvail().X - 40f * ImGuiHelpers.GlobalScale;
+        if (count != null) titleWidth -= ImGui.CalcTextSize(count).X;
+        UiSharedService.DrawCardTitle(FontAwesomeIcon.Cubes, UiSharedService.TruncateToWidth(title, titleWidth),
+            trailing: count, trailingTooltip: Loc.Get("DecorNpc.Editor.LimitReached", StageNpcLimits.MaxPublished));
+
+        string backLabel = Loc.Get("DecorNpc.Editor.BackToHousing");
+        if (scene != null)
+        {
+            DrawMoveAllButton(scene, placementBlocked);
+            CapsuleButton.ContinueRow(CapsuleButton.MeasureWidth(backLabel, FontAwesomeIcon.Home));
+        }
+        if (CapsuleButton.Draw(backLabel, FontAwesomeIcon.Home)) LeaveDecor();
+        UiSharedService.AttachToolTip(Loc.Get("DecorNpc.Editor.BackToHousing.Tooltip"));
+
+        if (scene != null)
+            UiSharedService.ColorTextWrapped(Loc.Get("DecorNpc.Editor.StagehandHint"), ImGuiColors.DalamudGrey);
+        ImGuiHelpers.ScaledDummy(4f);
+    }
+
+    private void DrawMoveAllButton(HousingNpcScenario scene, string? placementBlocked)
+    {
+        string? blocked = placementBlocked ?? (scene.Entries.Count == 0 ? Loc.Get("DecorNpc.Editor.MoveAll.Empty") : null);
+        bool moving = string.Equals(_service.SelectedEntryId, HousingNpcScenarioService.WholeSceneSelection, StringComparison.Ordinal);
+        if (moving && blocked != null)
+        {
+            _service.SelectedEntryId = string.Empty;
+            moving = false;
+        }
+
+        string label = Loc.Get(moving ? "DecorNpc.Editor.MoveAll.Done" : "DecorNpc.Editor.MoveAll");
+        using (ImRaii.Disabled(blocked != null))
+        {
+            if (CapsuleButton.Draw(label + "##moveAll", moving ? FontAwesomeIcon.Check : FontAwesomeIcon.ArrowsAlt))
+                _service.SelectedEntryId = moving ? string.Empty : HousingNpcScenarioService.WholeSceneSelection;
+        }
+        UiSharedService.AttachToolTip(blocked ?? Loc.Get("DecorNpc.Editor.MoveAll.Tooltip"));
+    }
+
+    private string? DecorAddBlockedReason(HousingNpcScenario scene)
+    {
+        if (scene.Entries.Count >= StageNpcLimits.MaxPublished)
+            return Loc.Get("DecorNpc.Editor.LimitReached", StageNpcLimits.MaxPublished);
+        return _decorAdd.IsCompleted ? null : Loc.Get("DecorNpc.Editor.Adding");
+    }
+
+    private void AddNpc(SceneEdit edit, Func<Task> add)
+    {
+        if (!edit.IsDecor)
+        {
+            _ = RunSafeAsync(add);
+            return;
+        }
+
+        var scene = PlaceableDecorScene;
+        if (scene == null || !string.Equals(scene.Id, edit.Scene.Id, StringComparison.Ordinal) || DecorAddBlockedReason(scene) != null) return;
+        _decorAdd = RunInBackgroundAsync(add);
+    }
+
+    private void DrawHousingEditor()
     {
         var loc = _service.CurrentLocation;
         if (loc == null)
@@ -71,8 +331,10 @@ public sealed class HousingNpcSceneEditorUi : WindowMediatorSubscriberBase
         }
 
         var l = loc.Value;
-        ImGui.TextColored(ImGuiColors.DalamudGrey,
-            string.Format(Loc.Get("HousingNpc.Editor.RoomInfo"), l.ServerId, l.WardId, l.HouseId, l.DivisionId, l.RoomId));
+        bool outdoor = l.HouseId == 0;
+        ImGui.TextColored(ImGuiColors.DalamudGrey, outdoor && PlaceKey.From(l) is { } key
+            ? _places.DescribeKey(key)
+            : string.Format(CultureInfo.CurrentCulture, Loc.Get("HousingNpc.Editor.RoomInfo"), l.ServerId, l.WardId, l.HouseId, l.DivisionId, l.RoomId));
         ImGui.Separator();
 
         var scenes = _service.ScenesForCurrentRoom();
@@ -80,7 +342,7 @@ public sealed class HousingNpcSceneEditorUi : WindowMediatorSubscriberBase
         DrawSpawnedSummary(scenes);
 
         if (_uiShared.IconTextButton(FontAwesomeIcon.Plus, Loc.Get("HousingNpc.Editor.NewScene")))
-            _ = _service.CreateSceneAsync(Loc.Get("HousingNpc.Editor.NewScene"));
+            _ = RunSafeAsync(() => CreateSceneAsync(Loc.Get("HousingNpc.Editor.NewScene")));
         ImGui.SameLine();
         if (_uiShared.IconTextButton(FontAwesomeIcon.FileImport, Loc.Get("HousingNpc.Editor.ImportArr")))
         {
@@ -95,7 +357,7 @@ public sealed class HousingNpcSceneEditorUi : WindowMediatorSubscriberBase
         {
             ImGui.TextColored(ImGuiColors.DalamudGrey, Loc.Get("HousingNpc.Editor.NoScenes"));
             DrawDelegatedShares();
-            DrawOrphanScenes();
+            if (!outdoor) DrawOrphanScenes();
             return;
         }
 
@@ -152,174 +414,23 @@ public sealed class HousingNpcSceneEditorUi : WindowMediatorSubscriberBase
         ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X);
         if (ImGui.InputText("##title", ref title, 64)) { current.Title = title; dirty = true; }
 
+        if (current.HiddenByPlace)
+        {
+            ImGuiHelpers.ScaledDummy(2f);
+            UiSharedService.DrawNotice(Loc.Get(outdoor ? "Places.Ui.Npc.HiddenInEditor.Outdoor" : "Places.Ui.Npc.HiddenInEditor"), ImGuiColors.DalamudYellow);
+        }
+
+        var edit = new SceneEdit(current, IsDecor: false, AddBlocked: null, PlacementBlocked: null);
+
         ImGuiHelpers.ScaledDummy(2f);
-        if (_uiShared.IconTextButton(FontAwesomeIcon.User, Loc.Get("HousingNpc.Editor.CaptureSelf")))
-            _ = _service.AddFromSelfAsync(current.Id, string.Empty);
-        UiSharedService.AttachToolTip(Loc.Get("HousingNpc.Editor.CaptureSelfTip"));
-        ImGui.SameLine();
-        if (_uiShared.IconTextButton(FontAwesomeIcon.Magic, Loc.Get("HousingNpc.Editor.CaptureSelfLive")))
-            _ = _service.AddFromSelfLiveAsync(current.Id, string.Empty);
-        UiSharedService.AttachToolTip(Loc.Get("HousingNpc.Editor.CaptureSelfLiveTip"));
-        ImGui.SameLine();
-        if (_uiShared.IconTextButton(FontAwesomeIcon.Vest, Loc.Get("HousingNpc.Editor.CaptureGlamourer")))
-        {
-            _replaceAppearanceEntryId = string.Empty;
-            _glamourerFilter = string.Empty;
-            _loadingDesigns = true;
-            _glamourerDesigns = null;
-            _ = LoadGlamourerDesignsAsync();
-            ImGui.OpenPopup("##glamourerDesigns");
-        }
-        UiSharedService.AttachToolTip(Loc.Get("HousingNpc.Editor.CaptureGlamourerTip"));
-        if (_designPopupRequested)
-        {
-            _designPopupRequested = false;
-            ImGui.OpenPopup("##glamourerDesigns");
-        }
-        DrawGlamourerDesignPopup(current.Id);
-        if (_uiShared.IconTextButton(FontAwesomeIcon.FileImport, Loc.Get("HousingNpc.Editor.ImportChara")))
-        {
-            var sceneId = current.Id;
-            _uiShared.FileDialogManager.OpenFileDialog(Loc.Get("HousingNpc.Editor.ImportPickFile"), ".chara", (success, paths) =>
-            {
-                if (!success) return;
-                if (paths.FirstOrDefault() is not { } path) return;
-                _ = _service.AddFromCharaFileAsync(sceneId, path);
-            }, 1);
-        }
-        UiSharedService.AttachToolTip(Loc.Get("HousingNpc.Editor.ImportCharaTip"));
-        ImGui.SameLine();
-        if (_uiShared.IconTextButton(FontAwesomeIcon.Sync, Loc.Get("HousingNpc.Editor.Refresh")))
-            _ = _service.RefreshAsync();
+        DrawCaptureButtons(edit);
 
         ImGuiHelpers.ScaledDummy(4f);
 
         if (current.Entries.Count == 0)
             ImGui.TextColored(ImGuiColors.DalamudGrey, Loc.Get("HousingNpc.Editor.NoNpc"));
 
-        if (current.Entries.Count > 1)
-        {
-            bool allCollapsed = current.Entries.All(e => _collapsed.Contains(e.Id));
-            if (_uiShared.IconTextButton(allCollapsed ? FontAwesomeIcon.ExpandAlt : FontAwesomeIcon.CompressAlt,
-                    Loc.Get(allCollapsed ? "HousingNpc.Editor.ExpandAll" : "HousingNpc.Editor.CollapseAll")))
-            {
-                foreach (var e in current.Entries)
-                {
-                    if (allCollapsed) _collapsed.Remove(e.Id); else _collapsed.Add(e.Id);
-                }
-            }
-            ImGuiHelpers.ScaledDummy(2f);
-        }
-
-        string? entryToRemove = null;
-        foreach (var entry in current.Entries)
-        {
-            using var id = ImRaii.PushId("npc-" + entry.Id);
-            UiSharedService.DrawCard($"card-{entry.Id}", () =>
-            {
-                bool collapsed = _collapsed.Contains(entry.Id);
-                if (_uiShared.IconButton(collapsed ? FontAwesomeIcon.ChevronRight : FontAwesomeIcon.ChevronDown))
-                {
-                    if (collapsed) _collapsed.Remove(entry.Id); else _collapsed.Add(entry.Id);
-                    collapsed = !collapsed;
-                }
-                UiSharedService.AttachToolTip(Loc.Get("HousingNpc.Editor.CollapseTip"));
-                ImGui.SameLine();
-
-                // Sélection explicite : ce PNJ devient la cible du gizmo en monde. Bouton toujours
-                // visible (indispensable quand la liste est longue) ; le sélectionné est mis en avant.
-                bool isSelected = string.Equals(entry.Id, _service.SelectedEntryId, StringComparison.Ordinal);
-                using (ImRaii.PushColor(ImGuiCol.Button, ImGuiColors.HealerGreen, isSelected))
-                {
-                    if (_uiShared.IconButton(FontAwesomeIcon.LocationCrosshairs))
-                        _service.SelectedEntryId = isSelected ? string.Empty : entry.Id;
-                }
-                UiSharedService.AttachToolTip(Loc.Get("HousingNpc.Editor.SelectTip"));
-                ImGui.SameLine();
-                _uiShared.IconText(isSelected ? FontAwesomeIcon.LocationArrow : FontAwesomeIcon.User);
-                ImGui.SameLine();
-                var name = entry.DisplayName;
-                if (collapsed)
-                {
-                    ImGui.TextUnformatted(string.IsNullOrWhiteSpace(name) ? Loc.Get("HousingNpc.Editor.NpcName") : name);
-                    if (entry.Actions.Count > 0)
-                    {
-                        ImGui.SameLine();
-                        ImGui.TextColored(ImGuiColors.DalamudGrey, string.Format(Loc.Get("HousingNpc.Editor.Sequence"), entry.Actions.Count));
-                    }
-                    return;
-                }
-                ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X);
-                if (ImGui.InputTextWithHint("##name", Loc.Get("HousingNpc.Editor.NpcName"), ref name, 64)) { entry.DisplayName = name; dirty = true; }
-
-                var pos = new Vector3(entry.X, entry.Y, entry.Z);
-                ImGui.SetNextItemWidth(240 * ImGuiHelpers.GlobalScale);
-                if (ImGui.InputFloat3(Loc.Get("HousingNpc.Editor.Position"), ref pos)) { entry.X = pos.X; entry.Y = pos.Y; entry.Z = pos.Z; dirty = true; }
-
-                var rot = entry.Rotation;
-                ImGui.SetNextItemWidth(160 * ImGuiHelpers.GlobalScale);
-                if (ThemedSlider.Float(Loc.Get("HousingNpc.Editor.Rotation"), ref rot, -3.14159f, 3.14159f, step: 0.0872665f)) { entry.Rotation = rot; dirty = true; }
-
-                var face = entry.FacePlayer;
-                if (ToggleSwitch.Draw(Loc.Get("HousingNpc.Editor.FacePlayer"), ref face)) { entry.FacePlayer = face; dirty = true; }
-                UiSharedService.AttachToolTip(Loc.Get("HousingNpc.Editor.FacePlayerTip"));
-
-                var hideWeapon = entry.Appearance.HideWeapon;
-                if (ToggleSwitch.Draw(Loc.Get("HousingNpc.Editor.HideWeapon"), ref hideWeapon)) { entry.Appearance.HideWeapon = hideWeapon; dirty = true; }
-                UiSharedService.AttachToolTip(Loc.Get("HousingNpc.Editor.HideWeaponTip"));
-
-                if (DrawBasePose(entry)) dirty = true;
-
-                if (DrawActions(current.Id, entry)) dirty = true;
-
-                ImGui.Separator();
-                ImGui.TextColored(ImGuiColors.DalamudGrey, Loc.Get("HousingNpc.Editor.ReplaceAppearance"));
-                if (_uiShared.IconTextButton(FontAwesomeIcon.Vest, Loc.Get("HousingNpc.Editor.ReplaceFromDesign")))
-                {
-                    _replaceAppearanceEntryId = entry.Id;
-                    _glamourerFilter = string.Empty;
-                    _loadingDesigns = true;
-                    _glamourerDesigns = null;
-                    _ = LoadGlamourerDesignsAsync();
-                    _designPopupRequested = true;
-                }
-                UiSharedService.AttachToolTip(Loc.Get("HousingNpc.Editor.ReplaceFromDesignTip"));
-                ImGui.SameLine();
-                if (_uiShared.IconTextButton(FontAwesomeIcon.Magic, Loc.Get("HousingNpc.Editor.ReplaceFromSelfLive")))
-                    _ = _service.ReplaceEntryAppearanceFromSelfAsync(current.Id, entry.Id, includeLive: true);
-                UiSharedService.AttachToolTip(Loc.Get("HousingNpc.Editor.ReplaceFromSelfLiveTip"));
-                ImGui.SameLine();
-                if (_uiShared.IconTextButton(FontAwesomeIcon.User, Loc.Get("HousingNpc.Editor.ReplaceFromSelf")))
-                    _ = _service.ReplaceEntryAppearanceFromSelfAsync(current.Id, entry.Id, includeLive: false);
-                UiSharedService.AttachToolTip(Loc.Get("HousingNpc.Editor.ReplaceFromSelfTip"));
-                ImGui.SameLine();
-                if (_uiShared.IconTextButton(FontAwesomeIcon.FileImport, Loc.Get("HousingNpc.Editor.ReplaceFromChara")))
-                {
-                    // Capturés maintenant : le callback survit à la disparition de la ligne d'UI.
-                    var sceneId = current.Id;
-                    var targetEntryId = entry.Id;
-                    _uiShared.FileDialogManager.OpenFileDialog(Loc.Get("HousingNpc.Editor.ImportPickFile"), ".chara", (success, paths) =>
-                    {
-                        if (!success) return;
-                        if (paths.FirstOrDefault() is not { } path) return;
-                        _ = _service.ReplaceEntryAppearanceFromCharaFileAsync(sceneId, targetEntryId, path);
-                    }, 1);
-                }
-                UiSharedService.AttachToolTip(Loc.Get("HousingNpc.Editor.ReplaceFromCharaTip"));
-
-                ImGui.Separator();
-                if (_uiShared.IconTextButton(FontAwesomeIcon.Crosshairs, Loc.Get("HousingNpc.Editor.PlaceHere")))
-                    _ = _service.MoveEntryToPlayerAsync(current.Id, entry.Id);
-                ImGui.SameLine();
-                using (ImRaii.PushColor(ImGuiCol.Button, ImGuiColors.DalamudRed))
-                {
-                    if (_uiShared.IconTextButton(FontAwesomeIcon.Trash, Loc.Get("HousingNpc.Editor.Delete")) && UiSharedService.CtrlPressed())
-                        entryToRemove = entry.Id;
-                }
-                UiSharedService.AttachToolTip(Loc.Get("HousingNpc.Editor.DeleteTip"));
-            }, stretchWidth: true);
-            ImGuiHelpers.ScaledDummy(3f);
-        }
+        dirty |= DrawNpcCards(edit, out string? entryToRemove);
 
         if (entryToRemove != null) { _ = _service.RemoveEntryAsync(current.Id, entryToRemove); return; }
 
@@ -358,14 +469,235 @@ public sealed class HousingNpcSceneEditorUi : WindowMediatorSubscriberBase
                 UiSharedService.ColorTextWrapped(_scenarioManager.LastError, ImGuiColors.DalamudRed);
                 DrawForceRepublish(current);
             }
-            else if (!string.IsNullOrEmpty(_scenarioManager.LastSuccess))
-                UiSharedService.ColorTextWrapped(_scenarioManager.LastSuccess, ImGuiColors.HealerGreen);
+            else if (_scenarioManager.ProgressStatus is { } progress)
+                UiSharedService.ColorTextWrapped(progress, ImGuiColors.DalamudGrey);
+            else if (_scenarioManager.LastSuccess is { } success)
+                UiSharedService.ColorTextWrapped(success.Message, ImGuiColors.HealerGreen);
         }
 
         DrawDelegatedShares();
-        DrawOrphanScenes();
+        if (!outdoor) DrawOrphanScenes();
     }
     
+    private async Task CreateSceneAsync(string title)
+    {
+        string? sceneId = await _service.CreateSceneAsync(title).ConfigureAwait(false);
+        if (sceneId == null) return;
+
+        _selectedSceneId = sceneId;
+        await _places.AttachSceneAsync(sceneId).ConfigureAwait(false);
+    }
+
+    private async Task ImportArrSceneAsync(string path)
+    {
+        string? sceneId = await _service.ImportArrScenarioAsync(path).ConfigureAwait(false);
+        if (sceneId == null) return;
+
+        _selectedSceneId = sceneId;
+        await _places.AttachSceneAsync(sceneId).ConfigureAwait(false);
+    }
+
+    private bool GuardedButton(string? blocked, FontAwesomeIcon icon, string labelKey, string? tooltipKey = null)
+    {
+        bool clicked;
+        using (ImRaii.Disabled(blocked != null))
+            clicked = _uiShared.IconTextButton(icon, Loc.Get(labelKey));
+        string? tooltip = blocked ?? (tooltipKey == null ? null : Loc.Get(tooltipKey));
+        if (tooltip != null) UiSharedService.AttachToolTip(tooltip);
+        return clicked;
+    }
+
+    private void DrawCaptureButtons(SceneEdit edit)
+    {
+        string sceneId = edit.Scene.Id;
+        if (GuardedButton(edit.AddBlocked, FontAwesomeIcon.User, "HousingNpc.Editor.CaptureSelf", "HousingNpc.Editor.CaptureSelfTip"))
+            AddNpc(edit, () => _service.AddFromSelfAsync(sceneId, string.Empty));
+        ImGui.SameLine();
+        if (GuardedButton(edit.AddBlocked, FontAwesomeIcon.Magic, "HousingNpc.Editor.CaptureSelfLive", "HousingNpc.Editor.CaptureSelfLiveTip"))
+            AddNpc(edit, () => _service.AddFromSelfLiveAsync(sceneId, string.Empty));
+        ImGui.SameLine();
+        if (GuardedButton(edit.AddBlocked, FontAwesomeIcon.Vest, "HousingNpc.Editor.CaptureGlamourer", "HousingNpc.Editor.CaptureGlamourerTip"))
+            RequestGlamourerDesigns(string.Empty);
+        if (_designPopupRequested)
+        {
+            _designPopupRequested = false;
+            ImGui.OpenPopup("##glamourerDesigns");
+        }
+        DrawGlamourerDesignPopup(edit);
+
+        if (GuardedButton(edit.AddBlocked, FontAwesomeIcon.FileImport, "HousingNpc.Editor.ImportChara", "HousingNpc.Editor.ImportCharaTip"))
+        {
+            _uiShared.FileDialogManager.OpenFileDialog(Loc.Get("HousingNpc.Editor.ImportPickFile"), ".chara", (success, paths) =>
+            {
+                if (!success) return;
+                if (paths.FirstOrDefault() is not { } path) return;
+                AddNpc(edit, () => _service.AddFromCharaFileAsync(sceneId, path));
+            }, 1);
+        }
+        ImGui.SameLine();
+        if (GuardedButton(edit.PlacementBlocked, FontAwesomeIcon.Sync, "HousingNpc.Editor.Refresh"))
+        {
+            if (edit.IsDecor)
+            {
+                _decorPreviewStale = false;
+                _ = RunInBackgroundAsync(() => _service.RefreshPreviewAsync(sceneId));
+            }
+            else
+            {
+                _ = RunSafeAsync(_service.RefreshLocalScenesAsync);
+            }
+        }
+    }
+
+    private void RequestGlamourerDesigns(string replacedEntryId)
+    {
+        _replaceAppearanceEntryId = replacedEntryId;
+        _glamourerFilter = string.Empty;
+        _loadingDesigns = true;
+        _glamourerDesigns = null;
+        _ = RunSafeAsync(LoadGlamourerDesignsAsync);
+        _designPopupRequested = true;
+    }
+
+    private bool DrawNpcCards(SceneEdit edit, out string? entryToRemove)
+    {
+        var entries = edit.Scene.Entries;
+        if (entries.Count > 1)
+        {
+            bool allCollapsed = entries.All(e => _collapsed.Contains(e.Id));
+            if (_uiShared.IconTextButton(allCollapsed ? FontAwesomeIcon.ExpandAlt : FontAwesomeIcon.CompressAlt,
+                    Loc.Get(allCollapsed ? "HousingNpc.Editor.ExpandAll" : "HousingNpc.Editor.CollapseAll")))
+            {
+                foreach (var e in entries)
+                {
+                    if (allCollapsed) _collapsed.Remove(e.Id); else _collapsed.Add(e.Id);
+                }
+            }
+            ImGuiHelpers.ScaledDummy(2f);
+        }
+
+        bool dirty = false;
+        string? removed = null;
+        foreach (var entry in entries)
+        {
+            using var id = ImRaii.PushId("npc-" + entry.Id);
+            UiSharedService.DrawCard($"card-{entry.Id}", () =>
+            {
+                if (DrawNpcCard(edit, entry, out bool remove)) dirty = true;
+                if (remove) removed = entry.Id;
+            }, stretchWidth: true);
+            ImGuiHelpers.ScaledDummy(3f);
+        }
+
+        entryToRemove = removed;
+        return dirty;
+    }
+
+    private bool DrawNpcCard(SceneEdit edit, HousingNpcEntry entry, out bool remove)
+    {
+        remove = false;
+        bool collapsed = _collapsed.Contains(entry.Id);
+        if (_uiShared.IconButton(collapsed ? FontAwesomeIcon.ChevronRight : FontAwesomeIcon.ChevronDown))
+        {
+            if (collapsed) _collapsed.Remove(entry.Id); else _collapsed.Add(entry.Id);
+            collapsed = !collapsed;
+        }
+        UiSharedService.AttachToolTip(Loc.Get("HousingNpc.Editor.CollapseTip"));
+        ImGui.SameLine();
+
+        // Sélection explicite : ce PNJ devient la cible du gizmo en monde. Bouton toujours
+        // visible (indispensable quand la liste est longue) ; le sélectionné est mis en avant.
+        bool isSelected = string.Equals(entry.Id, _service.SelectedEntryId, StringComparison.Ordinal);
+        using (ImRaii.Disabled(edit.PlacementBlocked != null))
+        using (ImRaii.PushColor(ImGuiCol.Button, ImGuiColors.HealerGreen, isSelected))
+        {
+            if (_uiShared.IconButton(FontAwesomeIcon.LocationCrosshairs))
+                _service.SelectedEntryId = isSelected ? string.Empty : entry.Id;
+        }
+        UiSharedService.AttachToolTip(edit.PlacementBlocked ?? Loc.Get("HousingNpc.Editor.SelectTip"));
+        ImGui.SameLine();
+        _uiShared.IconText(isSelected ? FontAwesomeIcon.LocationArrow : FontAwesomeIcon.User);
+        ImGui.SameLine();
+        var name = entry.DisplayName;
+        if (collapsed)
+        {
+            ImGui.TextUnformatted(string.IsNullOrWhiteSpace(name) ? Loc.Get("HousingNpc.Editor.NpcName") : name);
+            if (entry.Actions.Count > 0)
+            {
+                ImGui.SameLine();
+                ImGui.TextColored(ImGuiColors.DalamudGrey, string.Format(Loc.Get("HousingNpc.Editor.Sequence"), entry.Actions.Count));
+            }
+            return false;
+        }
+
+        bool dirty = false;
+        ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X);
+        if (ImGui.InputTextWithHint("##name", Loc.Get("HousingNpc.Editor.NpcName"), ref name, 64)) { entry.DisplayName = name; dirty = true; }
+
+        using (ImRaii.Disabled(edit.PlacementBlocked != null))
+        {
+            var pos = new Vector3(entry.X, entry.Y, entry.Z);
+            ImGui.SetNextItemWidth(240 * ImGuiHelpers.GlobalScale);
+            if (ImGui.InputFloat3(Loc.Get("HousingNpc.Editor.Position"), ref pos)) { entry.X = pos.X; entry.Y = pos.Y; entry.Z = pos.Z; dirty = true; }
+
+            var rot = entry.Rotation;
+            ImGui.SetNextItemWidth(160 * ImGuiHelpers.GlobalScale);
+            if (ThemedSlider.Float(Loc.Get("HousingNpc.Editor.Rotation"), ref rot, -3.14159f, 3.14159f, step: 0.0872665f)) { entry.Rotation = rot; dirty = true; }
+        }
+
+        var face = entry.FacePlayer;
+        if (ToggleSwitch.Draw(Loc.Get("HousingNpc.Editor.FacePlayer"), ref face)) { entry.FacePlayer = face; dirty = true; }
+        UiSharedService.AttachToolTip(Loc.Get("HousingNpc.Editor.FacePlayerTip"));
+
+        var hideWeapon = entry.Appearance.HideWeapon;
+        if (ToggleSwitch.Draw(Loc.Get("HousingNpc.Editor.HideWeapon"), ref hideWeapon)) { entry.Appearance.HideWeapon = hideWeapon; dirty = true; }
+        UiSharedService.AttachToolTip(Loc.Get("HousingNpc.Editor.HideWeaponTip"));
+
+        if (DrawBasePose(entry)) dirty = true;
+
+        if (DrawActions(edit, entry)) dirty = true;
+
+        ImGui.Separator();
+        ImGui.TextColored(ImGuiColors.DalamudGrey, Loc.Get("HousingNpc.Editor.ReplaceAppearance"));
+        if (_uiShared.IconTextButton(FontAwesomeIcon.Vest, Loc.Get("HousingNpc.Editor.ReplaceFromDesign")))
+            RequestGlamourerDesigns(entry.Id);
+        UiSharedService.AttachToolTip(Loc.Get("HousingNpc.Editor.ReplaceFromDesignTip"));
+        ImGui.SameLine();
+        if (_uiShared.IconTextButton(FontAwesomeIcon.Magic, Loc.Get("HousingNpc.Editor.ReplaceFromSelfLive")))
+            _ = RunSafeAsync(() => _service.ReplaceEntryAppearanceFromSelfAsync(edit.Scene.Id, entry.Id, includeLive: true));
+        UiSharedService.AttachToolTip(Loc.Get("HousingNpc.Editor.ReplaceFromSelfLiveTip"));
+        ImGui.SameLine();
+        if (_uiShared.IconTextButton(FontAwesomeIcon.User, Loc.Get("HousingNpc.Editor.ReplaceFromSelf")))
+            _ = RunSafeAsync(() => _service.ReplaceEntryAppearanceFromSelfAsync(edit.Scene.Id, entry.Id, includeLive: false));
+        UiSharedService.AttachToolTip(Loc.Get("HousingNpc.Editor.ReplaceFromSelfTip"));
+        ImGui.SameLine();
+        if (_uiShared.IconTextButton(FontAwesomeIcon.FileImport, Loc.Get("HousingNpc.Editor.ReplaceFromChara")))
+        {
+            // Capturés maintenant : le callback survit à la disparition de la ligne d'UI.
+            var sceneId = edit.Scene.Id;
+            var targetEntryId = entry.Id;
+            _uiShared.FileDialogManager.OpenFileDialog(Loc.Get("HousingNpc.Editor.ImportPickFile"), ".chara", (success, paths) =>
+            {
+                if (!success) return;
+                if (paths.FirstOrDefault() is not { } path) return;
+                _ = RunSafeAsync(() => _service.ReplaceEntryAppearanceFromCharaFileAsync(sceneId, targetEntryId, path));
+            }, 1);
+        }
+        UiSharedService.AttachToolTip(Loc.Get("HousingNpc.Editor.ReplaceFromCharaTip"));
+
+        ImGui.Separator();
+        if (GuardedButton(edit.PlacementBlocked, FontAwesomeIcon.Crosshairs, "HousingNpc.Editor.PlaceHere"))
+            _ = RunSafeAsync(() => _service.MoveEntryToPlayerAsync(edit.Scene.Id, entry.Id));
+        ImGui.SameLine();
+        using (ImRaii.PushColor(ImGuiCol.Button, ImGuiColors.DalamudRed))
+        {
+            if (_uiShared.IconTextButton(FontAwesomeIcon.Trash, Loc.Get("HousingNpc.Editor.Delete")) && UiSharedService.CtrlPressed())
+                remove = true;
+        }
+        UiSharedService.AttachToolTip(Loc.Get("HousingNpc.Editor.DeleteTip"));
+        return dirty;
+    }
+
     private void DrawForceRepublish(HousingNpcScenario current)
     {
         if (_scenarioManager.ConflictShareId is not { } conflict) return;
@@ -390,7 +722,7 @@ public sealed class HousingNpcSceneEditorUi : WindowMediatorSubscriberBase
     /// </summary>
     private void DrawDelegatedShares()
     {
-        var editable = _scenarioManager.EditableSharesHere;
+        var editable = _scenarioManager.GetEditableSharesHere();
         if (editable.Count == 0) return;
 
         ImGuiHelpers.ScaledDummy(6f);
@@ -454,7 +786,7 @@ public sealed class HousingNpcSceneEditorUi : WindowMediatorSubscriberBase
 
     private void DrawOrphanScenes()
     {
-        var orphans = _service.OrphanScenes();
+        var orphans = _service.OrphanScenes().Where(s => s.HouseId != 0).ToList();
         if (orphans.Count == 0) return;
 
         ImGuiHelpers.ScaledDummy(6f);
@@ -475,7 +807,7 @@ public sealed class HousingNpcSceneEditorUi : WindowMediatorSubscriberBase
             using (ImRaii.Disabled(needsConfirm && !UiSharedService.CtrlPressed()))
             {
                 if (_uiShared.IconTextButton(FontAwesomeIcon.PeopleCarry, Loc.Get("HousingNpc.Editor.OrphanMoveHere")))
-                    _ = _service.ReassignSceneToCurrentAsync(scene.Id);
+                    _ = _places.MoveSceneHereAsync(scene.Id);
             }
             UiSharedService.AttachToolTip(compatible switch
             {
@@ -522,7 +854,7 @@ public sealed class HousingNpcSceneEditorUi : WindowMediatorSubscriberBase
             {
                 if (ImGui.Selectable(title + "##" + path))
                 {
-                    _ = _service.ImportArrScenarioAsync(path);
+                    _ = ImportArrSceneAsync(path);
                     ImGui.CloseCurrentPopup();
                 }
             }
@@ -536,7 +868,7 @@ public sealed class HousingNpcSceneEditorUi : WindowMediatorSubscriberBase
             {
                 if (!success) return;
                 if (paths.FirstOrDefault() is not { } p) return;
-                _ = _service.ImportArrScenarioAsync(p);
+                _ = ImportArrSceneAsync(p);
             }, 1);
         }
     }
@@ -555,7 +887,7 @@ public sealed class HousingNpcSceneEditorUi : WindowMediatorSubscriberBase
         }
     }
 
-    private void DrawGlamourerDesignPopup(string sceneId)
+    private void DrawGlamourerDesignPopup(SceneEdit edit)
     {
         using var popup = ImRaii.Popup("##glamourerDesigns");
         if (!popup) return;
@@ -586,13 +918,15 @@ public sealed class HousingNpcSceneEditorUi : WindowMediatorSubscriberBase
 
             if (ImGui.Selectable(name + "##" + id))
             {
-                if (string.IsNullOrEmpty(_replaceAppearanceEntryId))
+                string sceneId = edit.Scene.Id;
+                string replacedEntryId = _replaceAppearanceEntryId;
+                if (string.IsNullOrEmpty(replacedEntryId))
                 {
-                    _ = _service.AddFromGlamourerDesignAsync(sceneId, id, name);
+                    AddNpc(edit, () => _service.AddFromGlamourerDesignAsync(sceneId, id, name));
                 }
                 else
                 {
-                    _ = _service.ReplaceEntryAppearanceFromDesignAsync(sceneId, _replaceAppearanceEntryId, id, name);
+                    _ = RunSafeAsync(() => _service.ReplaceEntryAppearanceFromDesignAsync(sceneId, replacedEntryId, id, name));
                     _replaceAppearanceEntryId = string.Empty;
                 }
                 ImGui.CloseCurrentPopup();
@@ -612,12 +946,12 @@ public sealed class HousingNpcSceneEditorUi : WindowMediatorSubscriberBase
         {
             if (picked == 0)
             {
-                if (pose != null) { entry.Actions.Remove(pose); dirty = true; }
+                if (pose != null) { entry.Actions = entry.Actions.Where(a => a != pose).ToList(); dirty = true; }
             }
             else if (pose == null)
             {
                 // En tête de séquence : la pose est prise avant tout le reste.
-                entry.Actions.Insert(0, new NpcEmoteAction { Emote = picked, StayInPose = true });
+                entry.Actions = [new NpcEmoteAction { Emote = picked, StayInPose = true }, .. entry.Actions];
                 dirty = true;
             }
             else
@@ -698,7 +1032,7 @@ public sealed class HousingNpcSceneEditorUi : WindowMediatorSubscriberBase
         _ => "?",
     };
 
-    private bool DrawActions(string sceneId, HousingNpcEntry entry)
+    private bool DrawActions(SceneEdit edit, HousingNpcEntry entry)
     {
         bool changed = false;
         float scale = ImGuiHelpers.GlobalScale;
@@ -741,28 +1075,35 @@ public sealed class HousingNpcSceneEditorUi : WindowMediatorSubscriberBase
             }
 
             ImGui.Indent();
-            if (DrawActionParams(sceneId, entry, i, action)) changed = true;
+            if (DrawActionParams(edit, entry, i, action)) changed = true;
             ImGui.Unindent();
         }
 
         if (moveUp > 0)
         {
-            (entry.Actions[moveUp - 1], entry.Actions[moveUp]) = (entry.Actions[moveUp], entry.Actions[moveUp - 1]);
+            entry.Actions = Swapped(entry.Actions, moveUp - 1);
             changed = true;
         }
         if (moveDown >= 0 && moveDown < entry.Actions.Count - 1)
         {
-            (entry.Actions[moveDown], entry.Actions[moveDown + 1]) = (entry.Actions[moveDown + 1], entry.Actions[moveDown]);
+            entry.Actions = Swapped(entry.Actions, moveDown);
             changed = true;
         }
-        if (removeAt >= 0) { entry.Actions.RemoveAt(removeAt); changed = true; }
+        if (removeAt >= 0) { entry.Actions = entry.Actions.Where((_, i) => i != removeAt).ToList(); changed = true; }
 
         ImGuiHelpers.ScaledDummy(2f);
-        if (DrawAddAction(sceneId, entry)) changed = true;
+        if (DrawAddAction(edit, entry)) changed = true;
         return changed;
     }
 
-    private bool DrawActionParams(string sceneId, HousingNpcEntry entry, int index, NpcAction action)
+    private static List<NpcAction> Swapped(List<NpcAction> actions, int index)
+    {
+        List<NpcAction> swapped = [.. actions];
+        (swapped[index], swapped[index + 1]) = (swapped[index + 1], swapped[index]);
+        return swapped;
+    }
+
+    private bool DrawActionParams(SceneEdit edit, HousingNpcEntry entry, int index, NpcAction action)
     {
         bool changed = false;
         float scale = ImGuiHelpers.GlobalScale;
@@ -782,7 +1123,7 @@ public sealed class HousingNpcSceneEditorUi : WindowMediatorSubscriberBase
                 UiSharedService.AttachToolTip(Loc.Get("HousingNpc.Editor.StayPoseTip"));
                 ImGui.SameLine();
                 var ed = e.Duration;
-                ImGui.SetNextItemWidth(70f);
+                ImGui.SetNextItemWidth(70 * scale);
                 if (ImGui.InputFloat(Loc.Get("HousingNpc.Editor.EmoteSec"), ref ed, 0f, 0f, "%.1f")) { e.Duration = MathF.Max(0f, ed); changed = true; }
                 UiSharedService.AttachToolTip(Loc.Get("HousingNpc.Editor.EmoteSecTip"));
                 break;
@@ -791,7 +1132,10 @@ public sealed class HousingNpcSceneEditorUi : WindowMediatorSubscriberBase
             {
                 var p = new Vector3(m.X, m.Y, m.Z);
                 ImGui.SetNextItemWidth(200 * scale);
-                if (ImGui.InputFloat3(Loc.Get("HousingNpc.Editor.Position"), ref p)) { m.X = p.X; m.Y = p.Y; m.Z = p.Z; changed = true; }
+                using (ImRaii.Disabled(edit.PlacementBlocked != null))
+                {
+                    if (ImGui.InputFloat3(Loc.Get("HousingNpc.Editor.Position"), ref p)) { m.X = p.X; m.Y = p.Y; m.Z = p.Z; changed = true; }
+                }
                 var sp = DrawSpeedCombo("ms" + index, m.Speed, out var sc);
                 if (sc) { m.Speed = sp; changed = true; }
                 if (m.Speed == NpcMoveSpeed.Custom)
@@ -805,9 +1149,8 @@ public sealed class HousingNpcSceneEditorUi : WindowMediatorSubscriberBase
             }
             case NpcPathAction path:
             {
-                if (_uiShared.IconTextButton(FontAwesomeIcon.MapMarkerAlt, Loc.Get("HousingNpc.Editor.AddWaypoint")))
-                    _ = _service.AddPathPointAtPlayerAsync(sceneId, entry.Id, index, false);
-                UiSharedService.AttachToolTip(Loc.Get("HousingNpc.Editor.AddWaypointTip"));
+                if (GuardedButton(edit.PlacementBlocked, FontAwesomeIcon.MapMarkerAlt, "HousingNpc.Editor.AddWaypoint", "HousingNpc.Editor.AddWaypointTip"))
+                    _ = RunSafeAsync(() => _service.AddPathPointAtPlayerAsync(edit.Scene.Id, entry.Id, index, false));
                 int rm = -1;
                 for (int pi = 0; pi < path.Points.Count; pi++)
                 {
@@ -823,7 +1166,7 @@ public sealed class HousingNpcSceneEditorUi : WindowMediatorSubscriberBase
                         if (_uiShared.IconButton(FontAwesomeIcon.Trash)) rm = pi;
                     }
                 }
-                if (rm >= 0) { path.Points.RemoveAt(rm); changed = true; }
+                if (rm >= 0) { path.Points = path.Points.Where((_, i) => i != rm).ToList(); changed = true; }
                 break;
             }
             case NpcRotationAction r:
@@ -832,8 +1175,8 @@ public sealed class HousingNpcSceneEditorUi : WindowMediatorSubscriberBase
                 ImGui.SetNextItemWidth(160 * scale);
                 if (ThemedSlider.Float(Loc.Get("HousingNpc.Editor.Rotation"), ref rr, -3.14159f, 3.14159f, step: 0.0872665f)) { r.TargetRotation = rr; changed = true; }
                 ImGui.SameLine();
-                if (_uiShared.IconTextButton(FontAwesomeIcon.LocationArrow, Loc.Get("HousingNpc.Editor.UseMyFacing")))
-                    _ = _service.SetActionRotationToPlayerAsync(sceneId, entry.Id, index);
+                if (GuardedButton(edit.PlacementBlocked, FontAwesomeIcon.LocationArrow, "HousingNpc.Editor.UseMyFacing"))
+                    _ = RunSafeAsync(() => _service.SetActionRotationToPlayerAsync(edit.Scene.Id, entry.Id, index));
                 break;
             }
             case NpcWaitAction w:
@@ -866,7 +1209,7 @@ public sealed class HousingNpcSceneEditorUi : WindowMediatorSubscriberBase
 
                 ImGui.SameLine();
                 var addTimeline = DrawTimelinePicker("tl" + index + entry.Id);
-                if (addTimeline != 0) { t.TimelineIds.Add(addTimeline); changed = true; }
+                if (addTimeline != 0) { t.TimelineIds = [.. t.TimelineIds, addTimeline]; changed = true; }
 
                 ImGui.SameLine();
                 var td = t.Duration;
@@ -881,7 +1224,7 @@ public sealed class HousingNpcSceneEditorUi : WindowMediatorSubscriberBase
         return changed;
     }
 
-    private bool DrawAddAction(string sceneId, HousingNpcEntry entry)
+    private bool DrawAddAction(SceneEdit edit, HousingNpcEntry entry)
     {
         bool changed = false;
         if (!_addActionKind.TryGetValue(entry.Id, out int kind)) kind = 0;
@@ -896,19 +1239,19 @@ public sealed class HousingNpcSceneEditorUi : WindowMediatorSubscriberBase
         ImGui.SetNextItemWidth(150 * ImGuiHelpers.GlobalScale);
         if (UiSharedService.Combo("##addkind", ref kind, names, names.Length)) _addActionKind[entry.Id] = kind;
         ImGui.SameLine();
-        if (_uiShared.IconTextButton(FontAwesomeIcon.Plus, Loc.Get("HousingNpc.Editor.AddAction")))
+        if (GuardedButton(kind == 1 ? edit.PlacementBlocked : null, FontAwesomeIcon.Plus, "HousingNpc.Editor.AddAction"))
         {
             switch (kind)
             {
-                case 0: entry.Actions.Add(new NpcEmoteAction()); changed = true; break;
-                case 1: _ = _service.AddMovementAtPlayerAsync(sceneId, entry.Id, false); break;
-                case 2: entry.Actions.Add(new NpcPathAction()); changed = true; break;
-                case 3: entry.Actions.Add(new NpcRotationAction { TargetRotation = entry.Rotation }); changed = true; break;
-                case 4: entry.Actions.Add(new NpcWaitAction { Duration = 1f }); changed = true; break;
-                case 5: entry.Actions.Add(new NpcIdleAction()); changed = true; break;
-                case 6: entry.Actions.Add(new NpcVisibilityAction()); changed = true; break;
-                case 7: entry.Actions.Add(new NpcTimelineAction()); changed = true; break;
-                case 8: entry.Actions.Add(new NpcSyncAction()); changed = true; break;
+                case 0: entry.Actions = [.. entry.Actions, new NpcEmoteAction()]; changed = true; break;
+                case 1: _ = RunSafeAsync(() => _service.AddMovementAtPlayerAsync(edit.Scene.Id, entry.Id, false)); break;
+                case 2: entry.Actions = [.. entry.Actions, new NpcPathAction()]; changed = true; break;
+                case 3: entry.Actions = [.. entry.Actions, new NpcRotationAction { TargetRotation = entry.Rotation }]; changed = true; break;
+                case 4: entry.Actions = [.. entry.Actions, new NpcWaitAction { Duration = 1f }]; changed = true; break;
+                case 5: entry.Actions = [.. entry.Actions, new NpcIdleAction()]; changed = true; break;
+                case 6: entry.Actions = [.. entry.Actions, new NpcVisibilityAction()]; changed = true; break;
+                case 7: entry.Actions = [.. entry.Actions, new NpcTimelineAction()]; changed = true; break;
+                case 8: entry.Actions = [.. entry.Actions, new NpcSyncAction()]; changed = true; break;
             }
         }
         return changed;
@@ -1102,4 +1445,7 @@ public sealed class HousingNpcSceneEditorUi : WindowMediatorSubscriberBase
         }
         return result;
     }
+
+    [StructLayout(LayoutKind.Auto)]
+    private readonly record struct SceneEdit(HousingNpcScenario Scene, bool IsDecor, string? AddBlocked, string? PlacementBlocked);
 }

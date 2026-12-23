@@ -14,20 +14,38 @@ public sealed partial class CharaDataHubUi
     private const float HubPagePadding = 8f;
     private const float HubIntroMinWidth = 240f;
 
-    private static Vector2 BeginTrailingRow(float rowWidth, float trailingWidth, out float textLimitX)
+    private static Vector2 BeginTrailingRow(float rowWidth, float trailingWidth, out float textLimitX, float? rowHeight = null)
     {
         float startX = ImGui.GetCursorPosX();
         float rowY = ImGui.GetCursorPosY();
         textLimitX = startX + rowWidth - trailingWidth - ImGui.GetStyle().ItemSpacing.X * 2f;
-        ImGui.SetCursorPosY(rowY + MathF.Max(0f, (CapsuleButton.HitRegionHeight - ImGui.GetTextLineHeight()) / 2f));
+        ImGui.SetCursorPosY(rowY + MathF.Max(0f, ((rowHeight ?? CapsuleButton.HitRegionHeight) - ImGui.GetTextLineHeight()) / 2f));
         return new Vector2(startX + rowWidth - trailingWidth, rowY);
+    }
+
+    private static bool BeginSectionCardWithAction(string title, FontAwesomeIcon icon, string actionLabel, string actionTooltip, bool disabled)
+    {
+        UiSharedService.EndSectionCard();
+        float titleY = ImGui.GetCursorPosY() + 4f * ImGuiHelpers.GlobalScale + ImGui.GetStyle().ItemSpacing.Y;
+        UiSharedService.BeginSectionCard(title, icon);
+
+        var content = ImGui.GetCursorPos();
+        ImGui.SetCursorPos(new Vector2(
+            content.X + ImGui.GetContentRegionAvail().X - CapsuleButton.MeasureWidth(actionLabel),
+            titleY - (ImGui.GetFrameHeight() - ImGui.GetTextLineHeight()) / 2f));
+        bool clicked;
+        using (ImRaii.Disabled(disabled))
+            clicked = CapsuleButton.DrawInline(actionLabel);
+        UiSharedService.AttachToolTip(actionTooltip);
+        ImGui.SetCursorPos(content);
+        return clicked;
     }
 
     private static bool DrawHubPageHeader(string intro, string actionLabel, FontAwesomeIcon actionIcon)
         => DrawHubPageHeader(intro, actionLabel, actionIcon, null, null, out _);
 
     private static bool DrawHubPageHeader(string intro, string actionLabel, FontAwesomeIcon actionIcon,
-        string? secondaryLabel, FontAwesomeIcon? secondaryIcon, out bool secondaryClicked)
+        string? secondaryLabel, FontAwesomeIcon? secondaryIcon, out bool secondaryClicked, string? actionBlocked = null)
     {
         float scale = ImGuiHelpers.GlobalScale;
         float pad = HubPagePadding * scale;
@@ -60,7 +78,11 @@ public sealed partial class CharaDataHubUi
             ImGui.SameLine();
             ImGui.SetCursorPosY(rowY);
         }
-        return CapsuleButton.Draw(actionLabel, actionIcon);
+        bool clicked;
+        using (ImRaii.Disabled(actionBlocked != null))
+            clicked = CapsuleButton.Draw(actionLabel, actionIcon) && actionBlocked == null;
+        if (actionBlocked != null) UiSharedService.AttachToolTip(actionBlocked);
+        return clicked;
     }
 
     private static void DrawHubPageStatus(string? progress, string? error, string? success, string? warning = null)
@@ -106,20 +128,6 @@ public sealed partial class CharaDataHubUi
         if (!string.IsNullOrEmpty(confirmTooltip))
             UiSharedService.AttachToolTip(confirmTooltip);
         return confirmed;
-    }
-
-    private static float ActionColumnWidth(params string[] labels)
-    {
-        float spacing = ImGui.GetStyle().ItemSpacing.X;
-        float widest = 0f;
-        float total = -spacing;
-        foreach (var label in labels)
-        {
-            float width = CapsuleButton.MeasureWidth(label);
-            widest = MathF.Max(widest, width);
-            total += width + spacing;
-        }
-        return MathF.Ceiling(MathF.Min(total, MathF.Max(widest, ImGui.GetContentRegionAvail().X * 0.35f)));
     }
 
     private void DrawGposeTargetBar()

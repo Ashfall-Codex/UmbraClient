@@ -217,6 +217,7 @@ public class RgpdDataService : DisposableMediatorSubscriberBase
                 {
                     "server.json : clés secrètes de connexion, volontairement exclues de l'export",
                     "housing_npc_scenarios.json : scènes PNJ que vous avez créées, conservées sur place",
+                    "decor_npc_scenes.json et ses copies .bak : PNJ de vos décors, conservés sur place",
                 },
             };
 

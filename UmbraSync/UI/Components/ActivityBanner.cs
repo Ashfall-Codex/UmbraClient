@@ -159,7 +159,10 @@ public sealed class ActivityBanner
         drawList.AddRectFilled(start, end, Fade(UiSharedService.WithAlpha(UiSharedService.ThemeCapsule, availableWidth == null ? 0.92f : 1f)), rounding);
         drawList.AddRect(start, end, Fade(UiSharedService.ThemeCapsuleBorder), rounding, ImDrawFlags.RoundCornersAll, scale);
 
-        DrawIcon(drawList, new Vector2(start.X + padding + iconRadius, start.Y + padding + headHeight / 2f), iconRadius);
+        DrawIcon(drawList, new Vector2(start.X + padding + iconRadius, start.Y + padding + headHeight / 2f), iconRadius,
+            _shown.Completed ? FontAwesomeIcon.Check : _shown.Icon,
+            _shown.Completed ? UiSharedService.ThemeSuccess : UiSharedService.ThemeAccentSoft,
+            _shown.Completed ? UiSharedService.ThemeSuccess : UiSharedService.AccentColor, Opacity);
 
         var textStart = new Vector2(MathF.Round(start.X + textOffset), MathF.Round(start.Y + padding + (headHeight - textHeight) / 2f));
         float right = end.X - padding;
@@ -185,16 +188,14 @@ public sealed class ActivityBanner
         return (height + Spacing * scale) * Opacity;
     }
 
-    private void DrawIcon(ImDrawListPtr drawList, Vector2 center, float radius)
+    public static void DrawIcon(ImDrawListPtr drawList, Vector2 center, float radius, FontAwesomeIcon symbol, Vector4 color, Vector4 background, float opacity)
     {
-        var color = _shown.Completed ? UiSharedService.ThemeSuccess : UiSharedService.ThemeAccentSoft;
-        var background = _shown.Completed ? UiSharedService.ThemeSuccess : UiSharedService.AccentColor;
         using var font = ImRaii.PushFont(UiBuilder.IconFont);
-        var icon = (_shown.Completed ? FontAwesomeIcon.Check : _shown.Icon).ToIconString();
+        var icon = symbol.ToIconString();
         var iconCenter = GlyphCenter(icon);
         var iconStart = new Vector2(MathF.Round(center.X - iconCenter.X), MathF.Round(center.Y - iconCenter.Y));
-        drawList.AddCircleFilled(iconStart + iconCenter, radius, Fade(UiSharedService.WithAlpha(background, 0.22f)), 32);
-        drawList.AddText(iconStart, Fade(color), icon);
+        drawList.AddCircleFilled(iconStart + iconCenter, radius, UiSharedService.Color(background with { W = 0.22f * opacity }), 32);
+        drawList.AddText(iconStart, UiSharedService.Color(color with { W = color.W * opacity }), icon);
     }
 
     private static unsafe Vector2 GlyphCenter(string icon)

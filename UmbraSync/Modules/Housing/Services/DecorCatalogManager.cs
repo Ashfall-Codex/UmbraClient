@@ -16,6 +16,8 @@ namespace UmbraSync.Modules.Housing.Services;
 public sealed class DecorCatalogManager : IDisposable
 {
     public const int PageSize = 24;
+    private const int ZonePageSize = 50;
+    private const int MaxPagesPerZone = 10;
     public const int MaxNameLength = 128;
     public const int MaxDescriptionLength = 1024;
     public const int MaxReasonLength = 500;
@@ -53,7 +55,7 @@ public sealed class DecorCatalogManager : IDisposable
     public DecorCatalogListRequestDto LastRequest { get; private set; } = new() { PageSize = PageSize };
     public bool IsBusy => _currentTask is { IsCompleted: false };
     public string? LastError { get; private set; }
-    public string? LastSuccess { get; private set; }
+    public HubSuccess? LastSuccess { get; private set; }
     public bool IsStagehandAvailable => _stageShareManager.IsStagehandAvailable;
 
     public Task SearchAsync(DecorCatalogListRequestDto request)
@@ -70,13 +72,42 @@ public sealed class DecorCatalogManager : IDisposable
                 return;
             }
 
-            _entries = response.Entries ?? [];
-            TotalCount = response.TotalCount;
-            Page = response.Page;
+            KeepResponse(request, response);
         });
     }
 
+    private void KeepResponse(DecorCatalogListRequestDto request, DecorCatalogListResponseDto response)
+    {
+        var entries = response.Entries ?? [];
+        bool unfiltered = request.Territory > 0 && entries.Exists(e => e.Territory != request.Territory);
+        _entries = unfiltered ? entries.FindAll(e => e.Territory == request.Territory) : entries;
+        TotalCount = unfiltered ? _entries.Count : response.TotalCount;
+        Page = response.Page;
+    }
+
     public Task RefreshAsync() => SearchAsync(LastRequest);
+
+    public async Task<IReadOnlyList<DecorCatalogEntryDto>?> ListAtAsync(uint territoryId, CancellationToken token)
+    {
+        List<DecorCatalogEntryDto> found = [];
+        for (int page = 0; page < MaxPagesPerZone; page++)
+        {
+            token.ThrowIfCancellationRequested();
+            var response = await _apiController.DecorCatalogList(new DecorCatalogListRequestDto
+            {
+                Territory = (int)territoryId,
+                Sort = DecorCatalogSort.Popular,
+                Page = page,
+                PageSize = ZonePageSize,
+            }).ConfigureAwait(false);
+            if (response.TotalCount < 0) return null;
+
+            var entries = (response.Entries ?? []).Where(e => e != null && e.Territory == territoryId).ToList();
+            found.AddRange(entries);
+            if (entries.Count == 0 || (page + 1) * ZonePageSize >= response.TotalCount) break;
+        }
+        return found;
+    }
 
     public ProfileImage TryGetPreview(DecorCatalogEntryDto entry)
     {
@@ -110,71 +141,108 @@ public sealed class DecorCatalogManager : IDisposable
     public string? GetSourceFile(Guid id)
         => _configService.Current.DecorCatalogSourceFiles.TryGetValue(id.ToString(), out string? path) ? path : null;
 
-    public Task PublishAsync(LocalStageDefinition stage, string name, string description, byte[]? preview, Guid? existingId = null, CancellationToken ct = default)
+    public Task PublishAsync(LocalStageDefinition stage, string name, string description, byte[]? preview, Guid? existingId = null,
+        bool npcConsent = false, bool allowNpcLoss = false, CancellationToken ct = default)
     {
         return RunOperation(async () =>
         {
-            if (!IsStagehandAvailable)
+            try
             {
-                LastError = Loc.Get("DecorCatalog.Error.StagehandMissing");
-                return;
+                await PublishInternalAsync(stage, name, description, preview, existingId, npcConsent, allowNpcLoss, ct).ConfigureAwait(false);
             }
-
-            var transform = await _dalamudUtil.GetPlayerTransformAsync().ConfigureAwait(false);
-            if (transform == null)
+            finally
             {
-                LastError = Loc.Get("DecorCatalog.Error.PositionUnknown");
-                return;
+                _stageShareManager.ReportProgress(null, 0f);
             }
-
-            var build = await _stageShareManager.BuildPlaintextAsync(stage, ct).ConfigureAwait(false);
-            if (build.Plaintext == null || build.Path == null)
-            {
-                LastError = build.ErrorDetail ?? Loc.Get(build.ErrorKey ?? "Stages.Error.ParseFailed");
-                return;
-            }
-
-            byte[] content = StageSharePayloadCodec.Encode(build.Plaintext);
-            if (content.Length > MaxContentBytes)
-            {
-                LastError = Loc.Get("DecorCatalog.Error.TooLarge");
-                return;
-            }
-
-            string finalName = string.IsNullOrWhiteSpace(name) ? build.Plaintext.StageName : name.Trim();
-            var location = await _stageShareManager.GetLocationAsync().ConfigureAwait(false);
-            var entry = await _apiController.DecorCatalogPublish(new DecorCatalogPublishRequestDto
-            {
-                Id = existingId ?? Guid.NewGuid(),
-                Name = Truncate(finalName, MaxNameLength),
-                Description = Truncate(description.Trim(), MaxDescriptionLength),
-                PreviewImageBase64 = preview == null ? null : Convert.ToBase64String(preview),
-                Content = content,
-                AnchorX = transform.Value.Position.X,
-                AnchorY = transform.Value.Position.Y,
-                AnchorZ = transform.Value.Position.Z,
-                AnchorTerritory = location?.TerritoryId ?? 0,
-                StageFormatVersion = build.Plaintext.StageFormatVersion,
-                FileCount = build.Plaintext.Files.Count,
-                TotalBytes = build.Plaintext.Files.Sum(f => f.Size),
-            }).ConfigureAwait(false);
-
-            if (entry == null)
-            {
-                LastError = Loc.Get("DecorCatalog.Error.PublishRefused");
-                return;
-            }
-
-            _configService.Current.DecorCatalogSourceFiles[entry.Id.ToString()] = build.Path;
-            _configService.Save();
-            _previewFailures.TryRemove(entry.Id, out _);
-
-            await ReloadInternalAsync().ConfigureAwait(false);
-            LastSuccess = build.Skipped > 0
-                ? string.Format(CultureInfo.CurrentCulture, Loc.Get("DecorCatalog.Success.PublishedSkipped"), build.Skipped)
-                : Loc.Get("DecorCatalog.Success.Published");
-            _mediator.Publish(new NotificationMessage(Loc.Get("DecorCatalog.Notification.Title"), LastSuccess, NotificationType.Info));
         });
+    }
+
+    private async Task PublishInternalAsync(LocalStageDefinition stage, string name, string description, byte[]? preview, Guid? existingId,
+        bool npcConsent, bool allowNpcLoss, CancellationToken ct)
+    {
+        if (!IsStagehandAvailable)
+        {
+            LastError = Loc.Get("DecorCatalog.Error.StagehandMissing");
+            return;
+        }
+
+        if (!npcConsent && _stageShareManager.HasLocalNpcs(stage))
+        {
+            LastError = Loc.Get("DecorNpc.Consent.Required");
+            return;
+        }
+
+        var transform = await _dalamudUtil.GetPlayerTransformAsync().ConfigureAwait(false);
+        if (transform == null)
+        {
+            LastError = Loc.Get("DecorCatalog.Error.PositionUnknown");
+            return;
+        }
+
+        var location = await _stageShareManager.GetLocationAsync().ConfigureAwait(false);
+        long startedAt = StageShareManager.EditTimestamp;
+        var build = await _stageShareManager.BuildPlaintextAsync(stage, location, ct).ConfigureAwait(false);
+        if (build.Plaintext == null || build.Path == null)
+        {
+            LastError = build.ErrorDetail ?? Loc.Get(build.ErrorKey ?? "Stages.Error.ParseFailed");
+            return;
+        }
+
+        if (build.NpcCount > 0 && !npcConsent)
+        {
+            LastError = Loc.Get("DecorNpc.Consent.Required");
+            return;
+        }
+        if (build.NpcCount == 0 && !allowNpcLoss && _entries.FirstOrDefault(e => e.Id == existingId) is { NpcCount: > 0 } published)
+        {
+            LastError = Loc.Get("DecorNpc.Republish.Loss", published.Name);
+            return;
+        }
+
+        byte[] content = StageSharePayloadCodec.Encode(build.Plaintext);
+        if (content.Length > MaxContentBytes)
+        {
+            LastError = Loc.Get("DecorCatalog.Error.TooLarge");
+            return;
+        }
+
+        _stageShareManager.ReportProgress(Loc.Get("Stages.Progress.Publishing"), 0.80f);
+        string finalName = string.IsNullOrWhiteSpace(name) ? build.Plaintext.StageName : name.Trim();
+        var anchor = StageSpots.CenterOf(StageSpots.Of(build.Plaintext)) ?? transform.Value.Position;
+        var entry = await _apiController.DecorCatalogPublish(new DecorCatalogPublishRequestDto
+        {
+            Id = existingId ?? Guid.NewGuid(),
+            Name = Truncate(finalName, MaxNameLength),
+            Description = Truncate(description.Trim(), MaxDescriptionLength),
+            PreviewImageBase64 = preview == null ? null : Convert.ToBase64String(preview),
+            Content = content,
+            AnchorX = anchor.X,
+            AnchorY = anchor.Y,
+            AnchorZ = anchor.Z,
+            AnchorTerritory = location?.TerritoryId ?? 0,
+            StageFormatVersion = build.Plaintext.StageFormatVersion,
+            FileCount = build.Plaintext.Files.Count + build.NpcFileCount,
+            TotalBytes = build.Plaintext.Files.Sum(f => f.Size) + build.NpcModBytes,
+        }).ConfigureAwait(false);
+
+        if (entry == null)
+        {
+            LastError = Loc.Get("DecorCatalog.Error.PublishRefused");
+            return;
+        }
+
+        _configService.Current.DecorCatalogSourceFiles[entry.Id.ToString()] = build.Path;
+        _configService.Save();
+        _stageShareManager.MarkPublished(entry.Id, build.Path, startedAt);
+        _previewFailures.TryRemove(entry.Id, out _);
+
+        await ReloadInternalAsync().ConfigureAwait(false);
+        string message = build.Skipped > 0
+            ? string.Format(CultureInfo.CurrentCulture, Loc.Get("DecorCatalog.Success.PublishedSkipped"), build.Skipped)
+            : Loc.Get("DecorCatalog.Success.Published");
+        string npcs = StageShareManager.DescribePublishedNpcs(build);
+        LastSuccess = HubSuccess.For(message, entry.Name, npcs);
+        _mediator.Publish(new NotificationMessage(Loc.Get("DecorCatalog.Notification.Title"), message + npcs, StageShareManager.PublishedNotificationType(build)));
     }
 
     public Task UpdateAsync(Guid id, string name, string description, string? previewBase64)
@@ -197,7 +265,7 @@ public sealed class DecorCatalogManager : IDisposable
 
             _previewFailures.TryRemove(id, out _);
             await ReloadInternalAsync().ConfigureAwait(false);
-            LastSuccess = Loc.Get("DecorCatalog.Success.Updated");
+            LastSuccess = HubSuccess.For(Loc.Get("DecorCatalog.Success.Updated"), updated.Name);
         });
     }
 
@@ -205,6 +273,7 @@ public sealed class DecorCatalogManager : IDisposable
     {
         return RunOperation(async () =>
         {
+            string? name = NameOf(id);
             bool deleted = await _apiController.DecorCatalogDelete(id).ConfigureAwait(false);
             if (!deleted)
             {
@@ -214,8 +283,9 @@ public sealed class DecorCatalogManager : IDisposable
 
             _configService.Current.DecorCatalogSourceFiles.Remove(id.ToString());
             _configService.Save();
+            _stageShareManager.ForgetEdits(id);
             await ReloadInternalAsync().ConfigureAwait(false);
-            LastSuccess = Loc.Get("DecorCatalog.Success.Deleted");
+            LastSuccess = HubSuccess.For(Loc.Get("DecorCatalog.Success.Deleted"), name);
         });
     }
 
@@ -237,13 +307,15 @@ public sealed class DecorCatalogManager : IDisposable
         return RunOperation(async () =>
         {
             await _apiController.DecorCatalogReport(new DecorCatalogReportDto { Id = id, Reason = Truncate(reason.Trim(), MaxReasonLength) }).ConfigureAwait(false);
-            LastSuccess = Loc.Get("DecorCatalog.Success.Reported");
+            LastSuccess = HubSuccess.For(Loc.Get("DecorCatalog.Success.Reported"), NameOf(id));
         });
     }
 
-    public Task DisplayHereAsync(DecorCatalogEntryDto entry, CancellationToken ct = default)
+    public async Task<bool> DisplayHereAsync(DecorCatalogEntryDto entry, bool remember = false, CancellationToken ct = default)
     {
-        return RunOperation(async () =>
+        long epoch = _stageShareManager.LocationEpoch;
+        bool isSettled = false;
+        await RunOperation(async () =>
         {
             if (!IsStagehandAvailable)
             {
@@ -251,7 +323,14 @@ public sealed class DecorCatalogManager : IDisposable
                 return;
             }
 
-            var payload = await _apiController.DecorCatalogDownload(entry.Id).ConfigureAwait(false);
+            ct.ThrowIfCancellationRequested();
+            (var payload, isSettled) = await DownloadAsync(entry.Id).ConfigureAwait(false);
+            ct.ThrowIfCancellationRequested();
+            if (!isSettled)
+            {
+                LastError = Loc.Get("HousingShare.ServerRequired");
+                return;
+            }
             if (payload == null || payload.Content == null)
             {
                 LastError = Loc.Get("DecorCatalog.Error.ContentUnreadable");
@@ -273,26 +352,46 @@ public sealed class DecorCatalogManager : IDisposable
             float[] t = plaintext.Translation is { Length: 3 } ? plaintext.Translation : [0f, 0f, 0f];
             Vector3 translation = new(t[0], t[1], t[2]);
             string name = string.IsNullOrWhiteSpace(entry.Name) ? plaintext.StageName : entry.Name;
-            await _stageShareManager.ShowExternalAsync(entry.Id, plaintext, translation, entry.OwnerUid, name, ct).ConfigureAwait(false);
+            var target = new StageShareManager.AppliedStage(entry.Id, entry.OwnerUid, name, true, StageShareManager.AppliedStageSource.Catalog,
+                ModifiedUtc: ModifiedUtcOf(entry), Territory: remember ? entry.Territory : 0);
+            (bool shown, isSettled) = await _stageShareManager.ShowExternalAsync(target, plaintext, translation, epoch, ct).ConfigureAwait(false);
 
-            if (!string.IsNullOrEmpty(_stageShareManager.LastError))
+            if (!shown)
             {
                 LastError = _stageShareManager.LastError;
                 return;
             }
 
             if (!entry.IsOwner) entry.DisplayCount++;
-            LastSuccess = Loc.Get("DecorCatalog.Success.Displayed");
-        });
+            LastSuccess = HubSuccess.For(Loc.Get("DecorCatalog.Success.Displayed"), name);
+        }).ConfigureAwait(false);
+        return isSettled;
     }
+
+    private async Task<(DecorCatalogPayloadDto? Payload, bool WasReached)> DownloadAsync(Guid id)
+    {
+        bool wasConnected = _apiController.IsConnected;
+        try
+        {
+            var payload = await _apiController.DecorCatalogDownload(id).ConfigureAwait(false);
+            return (payload, payload != null || (wasConnected && _apiController.IsConnected));
+        }
+        catch (InvalidOperationException ex)
+        {
+            _logger.LogWarning(ex, "Décor {Id} : le serveur n'a pas répondu", id);
+            return (null, false);
+        }
+    }
+
+    public static DateTime ModifiedUtcOf(DecorCatalogEntryDto entry) => entry.UpdatedUtc ?? entry.CreatedUtc;
+
+    private string? NameOf(Guid id) => _entries.FirstOrDefault(e => e.Id == id)?.Name;
 
     private async Task ReloadInternalAsync()
     {
         var response = await _apiController.DecorCatalogList(LastRequest).ConfigureAwait(false);
         if (response.TotalCount < 0) return;
-        _entries = response.Entries ?? [];
-        TotalCount = response.TotalCount;
-        Page = response.Page;
+        KeepResponse(LastRequest, response);
     }
 
     private static string Truncate(string value, int maxLength)
@@ -317,7 +416,7 @@ public sealed class DecorCatalogManager : IDisposable
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Erreur pendant une opération du catalogue de décors");
-                LastError = ex.Message;
+                LastError = Loc.Get("HousingScenario.Error.Unexpected");
             }
             finally
             {

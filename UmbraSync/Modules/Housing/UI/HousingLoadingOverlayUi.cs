@@ -13,30 +13,29 @@ using UmbraSync.UI.Components;
 namespace UmbraSync.Modules.Housing.UI;
 
 /// <summary>
-/// Bandeaux de chargement d'un logement : meubles moddés partagés, puis scène PNJ, du début de la
-/// récupération jusqu'à la mise en place du dernier personnage.
+/// Bandeau de chargement d'un lieu : meubles moddés et scène PNJ réunis, du début de la récupération
+/// jusqu'à la mise en place du dernier personnage.
 /// </summary>
 public sealed class HousingLoadingOverlayUi : WindowMediatorSubscriberBase
 {
     private const float ScreenHeightRatio = 0.6f;
     private const float IndeterminateUpTo = 0.10f;
-    private static readonly BannerTexts FurnitureTexts = new(FontAwesomeIcon.Couch, "HousingShare.Overlay.Title",
-        "HousingShare.Progress.Fetching", "HousingShare.Overlay.Installing");
-    private static readonly BannerTexts NpcTexts = new(FontAwesomeIcon.Users, "HousingNpc.ApplyOverlay.Title",
-        "HousingNpc.ApplyOverlay.Fetching", "HousingNpc.ApplyOverlay.Progress");
-
-    private readonly HousingLoadTracker _loadTracker;
+    private const int CombinedStage = 100;
+    private const int KindStageOffset = 10;
+    private readonly HousingLoads _loads;
     private readonly HousingShareManager _housingShareManager;
-    private readonly ActivityBanner _furnitureBanner = new();
-    private readonly ActivityBanner _npcBanner = new();
+    private readonly HousingLoadSession _session;
+    private readonly ActivityBanner _banner = new();
+    private bool _bannerShowsLoad;
 
     public HousingLoadingOverlayUi(ILogger<HousingLoadingOverlayUi> logger, MareMediator mediator,
-        HousingLoadTracker loadTracker, HousingShareManager housingShareManager,
+        HousingLoads loads, HousingShareManager housingShareManager,
         PerformanceCollectorService performanceCollectorService)
         : base(logger, mediator, nameof(HousingLoadingOverlayUi), performanceCollectorService)
     {
-        _loadTracker = loadTracker;
+        _loads = loads;
         _housingShareManager = housingShareManager;
+        _session = new HousingLoadSession(housingShareManager.Load, loads.Npc, loads.Decor);
 
         RespectCloseHotkey = false;
         DisableWindowSounds = true;
@@ -51,16 +50,15 @@ public sealed class HousingLoadingOverlayUi : WindowMediatorSubscriberBase
         Mediator.Subscribe<GposeStartMessage>(this, (_) =>
         {
             IsOpen = false;
-            _furnitureBanner.Hide();
-            _npcBanner.Hide();
+            _banner.Hide();
+            _session.Reset();
         });
         Mediator.Subscribe<GposeEndMessage>(this, (_) => IsOpen = true);
     }
 
     public override bool DrawConditions()
-        => _furnitureBanner.Opacity > 0f || _npcBanner.Opacity > 0f
-            || _housingShareManager.IsBusy || _housingShareManager.Load.Current.Phase != HousingLoadPhase.None
-            || _loadTracker.Current.Phase != HousingLoadPhase.None;
+        => _banner.Opacity > 0f
+            || _housingShareManager.IsBusy || _session.IsLoading;
 
     protected override void DrawInternal()
     {
@@ -68,14 +66,16 @@ public sealed class HousingLoadingOverlayUi : WindowMediatorSubscriberBase
         {
             float elapsed = ImGui.GetIO().DeltaTime;
             long now = Environment.TickCount64;
-            UpdateBanner(_furnitureBanner, FurnitureTexts, _housingShareManager.Load, now, elapsed, DescribePublishing);
-            UpdateBanner(_npcBanner, NpcTexts, _loadTracker, now, elapsed);
+            var content = _session.Update(now) is { } view ? Describe(view) : (ActivityBannerContent?)null;
+            if (content != null) _bannerShowsLoad = true;
+            else if (!_loads.IsHubShown(now) && DescribePublishing() is { } publishing) (content, _bannerShowsLoad) = (publishing, false);
+            _banner.Update(content, elapsed);
+            if (_bannerShowsLoad && _banner.Opacity > 0f) _loads.MarkLoadShown(now);
 
             var drawList = ImGui.GetBackgroundDrawList();
             var viewport = ImGui.GetMainViewport();
             var topCenter = new Vector2(viewport.GetCenter().X, viewport.Pos.Y + viewport.Size.Y * ScreenHeightRatio);
-            topCenter.Y += _furnitureBanner.Draw(drawList, topCenter);
-            _npcBanner.Draw(drawList, topCenter);
+            _banner.Draw(drawList, topCenter);
         }
         catch
         {
@@ -83,22 +83,15 @@ public sealed class HousingLoadingOverlayUi : WindowMediatorSubscriberBase
         }
     }
 
-    private static void UpdateBanner(ActivityBanner banner, BannerTexts texts, HousingLoadTracker tracker, long now, float elapsed,
-        Func<ActivityBannerContent?>? fallback = null)
+    private static ActivityBannerContent Describe(HousingLoadView view)
     {
-        var state = tracker.Current;
-        ActivityBannerContent? content = null;
-        if (state.Phase != HousingLoadPhase.None)
-        {
-            content = new ActivityBannerContent(IconFor(state, texts), Loc.Get(texts.TitleKey), DescribeStep(state, texts), state.Fraction, (int)state.Phase);
-        }
-        else if (tracker.Completed.TryConsume(now))
-        {
-            content = new ActivityBannerContent(FontAwesomeIcon.Check, Loc.Get(texts.TitleKey), Loc.Get("HousingLoading.Completed"), 1f,
-                (int)HousingLoadPhase.Placing, Completed: true);
-        }
-
-        banner.Update(content ?? fallback?.Invoke(), elapsed);
+        var icon = view.DecorOnly ? FontAwesomeIcon.Users : view.Outdoor ? FontAwesomeIcon.Tree : FontAwesomeIcon.Home;
+        string title = Loc.Get(view.DecorOnly ? "DecorNpc.ApplyOverlay.Title" : view.Outdoor ? "CharaDataHub.Nav.Outdoor" : "CharaDataHub.Nav.Indoor");
+        var phase = view.Completed ? HousingLoadPhase.Placing : view.State.Phase;
+        int stage = view.Combined ? CombinedStage : (int)phase + (int)view.Lead * KindStageOffset;
+        return view.Completed
+            ? new ActivityBannerContent(FontAwesomeIcon.Check, title, Loc.Get("HousingLoading.Completed"), 1f, stage, Completed: true)
+            : new ActivityBannerContent(icon, title, DescribeStep(view.State, view.Lead == HousingLoadKind.Furniture), view.Fraction, stage);
     }
 
     private ActivityBannerContent? DescribePublishing()
@@ -107,29 +100,19 @@ public sealed class HousingLoadingOverlayUi : WindowMediatorSubscriberBase
 
         float percent = Math.Clamp(_housingShareManager.ProgressPercent, 0f, 1f);
         return percent > 0f
-            ? new ActivityBannerContent(FurnitureTexts.Icon, Loc.Get(FurnitureTexts.TitleKey), status, percent > IndeterminateUpTo ? percent : null)
+            ? new ActivityBannerContent(FontAwesomeIcon.Couch, Loc.Get("HousingShare.Overlay.Title"), status, percent > IndeterminateUpTo ? percent : null)
             : null;
     }
 
-    private static string DescribeStep(HousingLoadState state, BannerTexts texts) => state.Phase switch
+    private static string DescribeStep(HousingLoadState state, bool furniture) => state.Phase switch
     {
         HousingLoadPhase.CheckingFiles when state.Total > 0 => Format("HousingLoading.Checking", state.Done, state.Total),
         HousingLoadPhase.Downloading when state.BytesTotal > 0 => Format("HousingLoading.DownloadingBytes",
             state.Done, state.Total, UiSharedService.ByteToString(Math.Min(state.BytesDone, state.BytesTotal)), UiSharedService.ByteToString(state.BytesTotal)),
         HousingLoadPhase.Downloading when state.Total > 0 => Format("HousingLoading.Downloading", state.Done, state.Total),
-        HousingLoadPhase.Placing => Format(texts.PlacingKey, state.Done, state.Total),
-        _ => Loc.Get(texts.FetchingKey),
+        HousingLoadPhase.Placing => Format(furniture ? "HousingShare.Overlay.Installing" : "HousingNpc.ApplyOverlay.Progress", state.Done, state.Total),
+        _ => Loc.Get(furniture ? "HousingShare.Progress.Fetching" : "HousingNpc.ApplyOverlay.Fetching"),
     };
-
-    private static FontAwesomeIcon IconFor(HousingLoadState state, BannerTexts texts) => state.Phase switch
-    {
-        HousingLoadPhase.CheckingFiles => FontAwesomeIcon.Search,
-        HousingLoadPhase.Downloading => FontAwesomeIcon.Download,
-        HousingLoadPhase.Placing => texts.Icon,
-        _ => FontAwesomeIcon.CloudDownloadAlt,
-    };
-
-    private sealed record BannerTexts(FontAwesomeIcon Icon, string TitleKey, string FetchingKey, string PlacingKey);
 
     private static string Format(string key, params object[] args) => string.Format(CultureInfo.CurrentCulture, Loc.Get(key), args);
 }
