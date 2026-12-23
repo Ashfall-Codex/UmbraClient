@@ -4,8 +4,24 @@ public static class HousingSharePathPolicy
 {
     private const int MaxGamePathLength = 260;
     private const string HousingCommonPrefix = "bgcommon/hou/";
+    public const string IndoorRoot = "bgcommon/hou/indoor/";
+    public const string OutdoorRoot = "bgcommon/hou/outdoor/";
     private const string HousingZonePrefix = "bg/ffxiv/";
     private const string HousingZoneSegment = "/hou/";
+    private const string InteriorZoneSegment = "/ind/";
+    private const string HousingPartsPrefix = "bgcommon/hou/dyna/";
+    private static readonly string[] InteriorPrefixes =
+    [
+        IndoorRoot,
+        "bgcommon/hou/craft/",
+        "bgcommon/hou/dyna/mat/",
+        "bgcommon/hou/dyna/lmp/",
+        "bgcommon/hou/common/envroom/",
+        "bgcommon/hou/common/factory/",
+        "bgcommon/hou/common/lightshaft/",
+        "bgcommon/hou/common/mantion/",
+    ];
+    private static readonly string[] SharedPartSegments = ["/dor/", "/wid/"];
     private static readonly string[] AllowedExtensions = [".mdl", ".tex", ".mtrl", ".sgb", ".lgb"];
     private static readonly char[] ForbiddenChars = ['\\', ':', '*', '?', '"', '<', '>', '|'];
     private static readonly HashSet<string> ReservedDeviceNames = new(StringComparer.OrdinalIgnoreCase)
@@ -55,6 +71,25 @@ public static class HousingSharePathPolicy
 
         return gamePath.StartsWith(HousingZonePrefix, StringComparison.OrdinalIgnoreCase)
             && gamePath.Contains(HousingZoneSegment, StringComparison.OrdinalIgnoreCase);
+    }
+
+    public static bool IsIndoorPath(string gamePath)
+        => Array.Exists(InteriorPrefixes, p => gamePath.StartsWith(p, StringComparison.OrdinalIgnoreCase))
+            || (gamePath.StartsWith(HousingZonePrefix, StringComparison.OrdinalIgnoreCase)
+                && gamePath.Contains(InteriorZoneSegment, StringComparison.OrdinalIgnoreCase));
+
+    public static bool ServesIndoors(string gamePath)
+        => IsIndoorPath(gamePath)
+            || (gamePath.StartsWith(HousingPartsPrefix, StringComparison.OrdinalIgnoreCase)
+                && Array.Exists(SharedPartSegments, s => gamePath.Contains(s, StringComparison.OrdinalIgnoreCase)));
+
+    public static bool BelongsTo(string gamePath, bool outdoor) => !outdoor || !IsIndoorPath(gamePath);
+
+    public static string? ExtractFurnitureKey(string gamePath)
+    {
+        string[] segments = gamePath.Split('/');
+        int index = Array.FindIndex(segments, s => s.Length is >= 3 and <= 5 && int.TryParse(s, System.Globalization.NumberStyles.None, null, out _));
+        return index < 0 ? null : string.Join('/', segments[..(index + 1)]);
     }
 
     public static bool HasAllowedExtension(string gamePath)
