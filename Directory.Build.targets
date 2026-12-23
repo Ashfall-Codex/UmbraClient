@@ -1,6 +1,6 @@
 <Project>
   <PropertyGroup>
-    <UmbraApiVersion>5002.1.0</UmbraApiVersion>
+    <UmbraApiVersion>5002.3.0</UmbraApiVersion>
     <UmbraApiProject>$(MSBuildThisFileDirectory)UmbraAPI/UmbraSyncAPI/UmbraSync.API.csproj</UmbraApiProject>
     <UseLocalUmbraApi Condition="'$(UseLocalUmbraApi)' == '' and Exists('$(UmbraApiProject)')">true</UseLocalUmbraApi>
   </PropertyGroup>
