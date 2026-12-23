@@ -1154,6 +1154,7 @@ public sealed class PairManager : DisposableMediatorSubscriberBase
                     }
 
                     RecreateLazyImmediate();
+                    Mediator.Publish(new PairListChangedMessage());
 
                     if (coalesced > 1 && Logger.IsEnabled(LogLevel.Debug))
                     {

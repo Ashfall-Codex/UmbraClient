@@ -60,6 +60,10 @@ public class DalamudUtilService : IHostedService, IMediatorSubscriber
     private string _lastGlobalBlockPlayer = string.Empty;
     private string _lastGlobalBlockReason = string.Empty;
     private uint _lastZone;
+    private long _lastAwayTick;
+    private long _awaySinceTick;
+    private bool _wasAway;
+    private long _lastFrameTick;
     private readonly Dictionary<string, PlayerCharacter> _playerCharas = new(StringComparer.Ordinal);
     private readonly List<string> _notUpdatedCharas = [];
     private bool _sentBetweenAreas;
@@ -180,6 +184,10 @@ public class DalamudUtilService : IHostedService, IMediatorSubscriber
         => frameCount <= 0 ? Task.CompletedTask : _framework.DelayTicks(frameCount, token);
 
     public bool IsZoning => _condition[ConditionFlag.BetweenAreas] || _condition[ConditionFlag.BetweenAreas51];
+    public bool IsAway => IsZoning || !_clientState.IsLoggedIn;
+    public long LastAwayTick => Volatile.Read(ref _lastAwayTick);
+    public (long Start, long End) LastLoading => (Volatile.Read(ref _awaySinceTick), LastAwayTick);
+    public long LastFrameTick => Volatile.Read(ref _lastFrameTick);
     public bool IsInCombatOrPerforming { get; private set; }
     public bool IsInHousingMode => _condition[ConditionFlag.UsingHousingFunctions];
     public unsafe bool OwnsCurrentHouse()
@@ -857,7 +865,21 @@ public class DalamudUtilService : IHostedService, IMediatorSubscriber
 
     private void FrameworkOnUpdate(IFramework framework)
     {
+        bool isAway = IsAway;
+        if (isAway)
+        {
+            long now = Environment.TickCount64;
+            if (!_wasAway) Volatile.Write(ref _awaySinceTick, now);
+            Volatile.Write(ref _lastAwayTick, now);
+        }
+        _wasAway = isAway;
         _performanceCollector.LogPerformance(this, $"FrameworkOnUpdate", FrameworkOnUpdateInternal);
+    }
+
+    private void PublishFrameworkUpdate()
+    {
+        Mediator.Publish(new FrameworkUpdateMessage());
+        Volatile.Write(ref _lastFrameTick, Environment.TickCount64);
     }
 
     private void FrameworkOnUpdateInternal()
@@ -1015,7 +1037,7 @@ public class DalamudUtilService : IHostedService, IMediatorSubscriber
             Mediator.Publish(new PriorityFrameworkUpdateMessage());
 
             if (!IsInCombatOrPerforming)
-                Mediator.Publish(new FrameworkUpdateMessage());
+                PublishFrameworkUpdate();
 
             if (isNormalFrameworkUpdate)
                 return;
@@ -1035,7 +1057,7 @@ public class DalamudUtilService : IHostedService, IMediatorSubscriber
             }
 
             if (IsInCombatOrPerforming)
-                Mediator.Publish(new FrameworkUpdateMessage());
+                PublishFrameworkUpdate();
 
             Mediator.Publish(new DelayedFrameworkUpdateMessage());
 
