@@ -303,7 +303,7 @@ public sealed class ArrivalOfferService(ILogger<ArrivalOfferService> logger, Mar
 
     private bool IsSettled(DecorCatalogEntryDto decor)
         => !DecorsHeld().Contains(decor.Id)
-            && (_answeredFrom.Exists(from => ArrivalRange.AreClose(from, AnchorOf(decor))) || _range.IsCloseTo(_answeredPlaces, AnchorOf(decor)));
+            && (_answeredFrom.Exists(from => _range.IsSameSpot(from, AnchorOf(decor))) || _range.IsSameSpot(_answeredPlaces, AnchorOf(decor)));
 
     private HashSet<Guid> DecorsHeld()
     {
@@ -329,7 +329,7 @@ public sealed class ArrivalOfferService(ILogger<ArrivalOfferService> logger, Mar
             _failedReadings = 0;
         }
         Unlist(PlaceElement.Furniture, PlaceElement.Npc);
-        _range.Clear();
+        _range.Enter(OutdoorAreas.IsResidential(location) ? ArrivalReach.Residential : ArrivalReach.Area);
         _evaluation.Cancel();
         ForgetReached();
         _stay.Renew();
@@ -373,12 +373,14 @@ public sealed class ArrivalOfferService(ILogger<ArrivalOfferService> logger, Mar
     }
 
     private bool IsLeftBehind(ArrivalOffer offer)
-        => offer.FromCatalog ? offer.Ids.All(_range.IsFar) : offer.Packs.All(p => IsLeftBehind(p.Pack));
+        => offer.FromCatalog ? offer.Ids.All(_range.IsFar) : offer.Packs.All(p => IsFarAway(p.Pack));
 
-    private bool IsLeftBehind(VisitPack pack)
+    public bool IsNearby(VisitPack pack) => !IsWorthLocating(pack, RulesAnywhere()) || NearPartOf(pack).Shares.Count > 0;
+
+    private bool IsFarAway(VisitPack pack)
     {
-        var located = pack.Shares.Select(s => s.Id).Where(_range.IsTracked).ToList();
-        return !IsOfferedWhole(pack) && located.Count > 0 && located.TrueForAll(_range.IsFar);
+        var located = pack.Shares.Select(s => s.Id).Where(_range.IsLocated).ToList();
+        return located.Count > 0 && located.TrueForAll(_range.IsFar);
     }
 
     private void OnStagehandBack()
@@ -672,9 +674,13 @@ public sealed class ArrivalOfferService(ILogger<ArrivalOfferService> logger, Mar
 
     private ArrivalPlan PlanFor(IReadOnlyList<VisitPack> packs) => ArrivalPolicy.Plan(packs, RulesHere(packs), consent, visits.IsShown);
 
+    private ArrivalRules RulesAnywhere()
+        => new(uid => pairManager.GetPairByUID(uid) != null, configService.Current.ArrivalOfferMode, configService.Current.ArrivalOffersFromOthers);
+
+    private bool IsWorthLocating(VisitPack pack, ArrivalRules rules) => ArrivalPolicy.ModeFor(pack, rules, consent) != ArrivalOfferMode.Never || pack.Shares.Any(IsKept);
+
     private ArrivalRules RulesHere(IReadOnlyList<VisitPack> packs)
     {
-        var config = configService.Current;
         HashSet<PlaceElement> occupied = [], askBefore = [];
         if (visits.ShowsFurnitureOf(apiController.UID)) occupied.Add(PlaceElement.Furniture);
         if (consent.AcceptedDecorAt((int)OutdoorTerritory) is { } kept && !_range.IsFar(kept)) occupied.Add(PlaceElement.Decor);
@@ -687,7 +693,7 @@ public sealed class ArrivalOfferService(ILogger<ArrivalOfferService> logger, Mar
         long enteredAt;
         lock (_lock) enteredAt = _enteredAt;
         var hidden = packs.SelectMany(p => HiddenIn(p, enteredAt));
-        return new ArrivalRules(uid => pairManager.GetPairByUID(uid) != null, config.ArrivalOfferMode, config.ArrivalOffersFromOthers)
+        return RulesAnywhere() with
         {
             Occupied = occupied,
             AskBefore = askBefore,
@@ -827,8 +833,7 @@ public sealed class ArrivalOfferService(ILogger<ArrivalOfferService> logger, Mar
         int immediate = MaxImmediateReadings;
         var packs = PacksAt(here);
         var rules = RulesHere(packs);
-        var shares = packs.Where(p => IsOfferedWhole(p) ? IsPlaceAnswered(p)
-            : ArrivalPolicy.ModeFor(p, rules, consent) != ArrivalOfferMode.Never || p.Shares.Any(IsKept)).SelectMany(p => p.Shares).Where(s => s.Element != PlaceElement.Furniture);
+        var shares = packs.Where(p => IsWorthLocating(p, rules)).SelectMany(p => p.Shares);
         var familiar = packs.Where(p => rules.IsTrusted(p.OwnerUid) || consent.HasAcceptedPack(p.ConsentKey)).SelectMany(p => p.Shares).Select(s => s.Id).ToHashSet();
         foreach (var share in shares.OrderByDescending(IsKept).ThenByDescending(s => familiar.Contains(s.Id)).ThenByDescending(s => s.CreatedUtc).Take(MaxLocatedShares).ToList())
         {
@@ -850,11 +855,6 @@ public sealed class ArrivalOfferService(ILogger<ArrivalOfferService> logger, Mar
         return complete;
     }
 
-    private bool IsPlaceAnswered(VisitPack pack)
-    {
-        lock (_lock) return pack.Shares.Any(s => _answeredPlaces.Contains(s.Id));
-    }
-
     private bool IsOutdated(VisitShare share) => _spots.TryGetValue(share.Id, out var known) && known.ModifiedUtc != share.ModifiedUtc;
 
     private void TrackShownDecors()
@@ -871,9 +871,10 @@ public sealed class ArrivalOfferService(ILogger<ArrivalOfferService> logger, Mar
 
     private VisitPack NearPartOf(VisitPack pack)
     {
-        if (IsOfferedWhole(pack)) return pack;
         var near = _range.NearTogether(pack.Shares.Select(s => s.Id));
-        if (!pack.Shares.Any(s => near.Contains(s.Id) && !IsOutdated(s))) return pack.Only(_ => false);
+        bool isNear = pack.Shares.Any(s => near.Contains(s.Id) && !IsOutdated(s));
+        if (IsOfferedWhole(pack) && (isNear || pack.Shares.All(s => _range.IsPlaceless(s.Id)))) return pack;
+        if (!isNear || IsOfferedWhole(pack)) return pack.Only(_ => false);
         var found = pack.Shares.Where(s => near.Contains(s.Id)).Select(s => s.Element).ToHashSet();
         return pack.Only(s => near.Contains(s.Id) || (found.Count > 0 && !found.Contains(s.Element) && (!_range.IsTracked(s.Id) || IsOutdated(s))));
     }

@@ -4,14 +4,13 @@ namespace UmbraSync.Modules.Housing.Services;
 
 public sealed class ArrivalRange
 {
-    public const float EnterDistance = 150f;
-    public const float LeaveDistance = 200f;
-    private const float CellSize = 10f;
+    private const float CellSize = 2f;
     private const int MaxSpots = 512;
 
     private readonly Lock _lock = new();
     private readonly Dictionary<Guid, IReadOnlyList<Vector3>> _spots = [];
     private readonly HashSet<Guid> _near = [];
+    private ArrivalReach _reach = ArrivalReach.Area;
     private Vector3? _position;
 
     public Vector3? Position
@@ -22,10 +21,11 @@ public sealed class ArrivalRange
         }
     }
 
-    public void Clear()
+    public void Enter(ArrivalReach reach)
     {
         lock (_lock)
         {
+            _reach = reach;
             _spots.Clear();
             _near.Clear();
             _position = null;
@@ -67,6 +67,11 @@ public sealed class ArrivalRange
         lock (_lock) return _spots.GetValueOrDefault(id) is { Count: 0 };
     }
 
+    public bool IsLocated(Guid id)
+    {
+        lock (_lock) return _spots.GetValueOrDefault(id) is { Count: > 0 };
+    }
+
     public bool IsWithinReach(Guid id)
     {
         lock (_lock) return _near.Contains(id) || _spots.GetValueOrDefault(id) is not { Count: > 0 };
@@ -88,9 +93,14 @@ public sealed class ArrivalRange
         }
     }
 
-    public bool IsCloseTo(IEnumerable<Guid> ids, Vector3 point)
+    public bool IsSameSpot(Vector3 first, Vector3 second)
     {
-        lock (_lock) return ids.Any(id => _spots.GetValueOrDefault(id)?.Any(p => AreClose(p, point)) == true);
+        lock (_lock) return AreWithin(first, second, _reach.SameSpot);
+    }
+
+    public bool IsSameSpot(IEnumerable<Guid> ids, Vector3 point)
+    {
+        lock (_lock) return ids.Any(id => _spots.GetValueOrDefault(id)?.Any(p => AreWithin(p, point, _reach.SameSpot)) == true);
     }
 
     public IReadOnlySet<Guid> ReachedFrom(IReadOnlyList<Vector3> from, IReadOnlyCollection<Guid> ids)
@@ -100,16 +110,18 @@ public sealed class ArrivalRange
     {
         Dictionary<Guid, IReadOnlyList<Vector3>> spots;
         HashSet<Guid> reached;
+        float together;
         lock (_lock)
         {
+            together = _reach.Together;
             spots = ids.Distinct().Where(_spots.ContainsKey).ToDictionary(id => id, id => _spots[id]);
-            reached = [.. spots.Keys.Where(id => from == null ? _near.Contains(id) : AreClose(spots[id], from))];
+            reached = [.. spots.Keys.Where(id => from == null ? _near.Contains(id) : AreClose(spots[id], from, together))];
         }
 
         var frontier = new Queue<Guid>(reached);
         while (frontier.TryDequeue(out var id))
         {
-            foreach (var other in spots.Keys.Where(o => !reached.Contains(o) && AreClose(spots[id], spots[o])).ToList())
+            foreach (var other in spots.Keys.Where(o => !reached.Contains(o) && AreClose(spots[id], spots[o], together)).ToList())
             {
                 reached.Add(other);
                 frontier.Enqueue(other);
@@ -132,13 +144,13 @@ public sealed class ArrivalRange
         return kept;
     }
 
-    public static bool AreClose(Vector3 first, Vector3 second) => Vector3.DistanceSquared(first, second) <= EnterDistance * EnterDistance;
+    private static bool AreWithin(Vector3 first, Vector3 second, float distance) => Vector3.DistanceSquared(first, second) <= distance * distance;
 
-    private static bool AreClose(IReadOnlyList<Vector3> first, IReadOnlyList<Vector3> second) => first.Any(a => second.Any(b => AreClose(a, b)));
+    private static bool AreClose(IReadOnlyList<Vector3> first, IReadOnlyList<Vector3> second, float distance) => first.Any(a => second.Any(b => AreWithin(a, b, distance)));
 
     private bool Update(Guid id, IReadOnlyList<Vector3> points, Vector3 position)
     {
-        float distance = _near.Contains(id) ? LeaveDistance : EnterDistance;
-        return points.Any(p => Vector3.DistanceSquared(p, position) <= distance * distance) ? _near.Add(id) : _near.Remove(id);
+        float distance = _near.Contains(id) ? _reach.Leave : _reach.Enter;
+        return points.Any(p => AreWithin(p, position, distance)) ? _near.Add(id) : _near.Remove(id);
     }
 }

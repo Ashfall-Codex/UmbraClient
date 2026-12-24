@@ -34,7 +34,7 @@ public sealed class VisitShareSource(HousingShareManager furniture, HousingScena
 
     public Task<IReadOnlyList<Vector3>?> LocateAsync(VisitShare share, CancellationToken token) => share.Element switch
     {
-        PlaceElement.Furniture => Task.FromResult<IReadOnlyList<Vector3>?>(null),
+        PlaceElement.Furniture => furniture.LocateAsync(share.Id, token),
         PlaceElement.Npc => scenarios.LocateAsync(share.Id, token),
         _ => stages.LocateAsync(share.Id, token),
     };

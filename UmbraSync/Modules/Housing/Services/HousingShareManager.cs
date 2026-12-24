@@ -1,6 +1,7 @@
 using MessagePack;
 using Microsoft.Extensions.Logging;
 using System.Globalization;
+using System.Numerics;
 using System.Security.Cryptography;
 using System.Text.Json;
 using UmbraSync.API.Data;
@@ -30,6 +31,7 @@ public sealed class HousingShareManager : IDisposable
 
     private const byte PayloadVersionFileTransfer = 1;
     private const int MaxPayloadEntries = 50_000;
+    private const string UnavailableError = "HousingShare.Error.Unavailable";
     private static readonly MessagePackSerializerOptions UntrustedPayloadOptions =
         MessagePackSerializerOptions.Standard.WithSecurity(MessagePackSecurity.UntrustedData);
 
@@ -63,7 +65,7 @@ public sealed class HousingShareManager : IDisposable
     private PreparedShares? _preparedShares;
     private HousingLoadTracker.Operation? _pendingLoad;
 
-    private sealed record ShareContent(IReadOnlyDictionary<string, string> Hashes, IReadOnlyCollection<string> UnavailablePaths);
+    private sealed record ShareContent(IReadOnlyDictionary<string, string> Hashes, IReadOnlyCollection<string> UnavailablePaths, IReadOnlyList<Vector3> Spots);
     private sealed record PreparedShares(LocationInfo Location, List<HousingShareEntryDto> Shares, DateTime FetchedUtc);
 
     public HousingShareManager(ILogger<HousingShareManager> logger, ApiController apiController,
@@ -235,10 +237,10 @@ public sealed class HousingShareManager : IDisposable
             // Sérialiser avec préfixe de version v1
             ProgressStatus = Loc.Get("HousingShare.Progress.Applying");
             ProgressPercent = 0.80f;
-            var mapBytes = MessagePackSerializer.Serialize(hashPaths);
-            var dataBytes = new byte[1 + mapBytes.Length];
-            dataBytes[0] = PayloadVersionFileTransfer;
-            Buffer.BlockCopy(mapBytes, 0, dataBytes, 1, mapBytes.Length);
+            var spots = outdoor
+                ? await _furnitureRedraw.LocateOnPlotAsync(HousingRedrawTarget.Build(hashPaths.Keys, outdoor), address.TerritoryId).ConfigureAwait(false)
+                : [];
+            byte[] dataBytes = [PayloadVersionFileTransfer, .. MessagePackSerializer.Serialize(hashPaths), .. HousingShareSpots.Write(spots)];
 
             var shareId = existingShareId is { } existing && _ownShares.Any(s => s.Id == existing) ? existing : Guid.NewGuid();
             byte[] salt = RandomNumberGenerator.GetBytes(16);
@@ -504,6 +506,16 @@ public sealed class HousingShareManager : IDisposable
             return await _fileSizes.MeasureMissingAsync($"HousingSize_{shareId:N}", wanted, token).ConfigureAwait(false);
         }, token);
 
+    public Task<IReadOnlyList<Vector3>?> LocateAsync(Guid shareId, CancellationToken token)
+        => ReadSilentlyAsync<IReadOnlyList<Vector3>>(async () =>
+        {
+            if (AvailableHere.FirstOrDefault(s => s.Id == shareId) is not { } share) return null;
+            var (cached, error) = await GetContentAsync(share, token).ConfigureAwait(false);
+            token.ThrowIfCancellationRequested();
+            if (cached != null) return ReadContent(cached.Content, shareId)?.Spots ?? [];
+            return string.Equals(error, UnavailableError, StringComparison.Ordinal) ? null : [];
+        }, token);
+
     private async Task<bool> CheckAndApplyInternalAsync(LocationInfo location, CancellationToken token)
     {
         ProgressStatus = Loc.Get("HousingShare.Progress.Searching");
@@ -596,7 +608,7 @@ public sealed class HousingShareManager : IDisposable
         token.ThrowIfCancellationRequested();
         if (cached == null)
         {
-            LastError = Loc.Get(error ?? "HousingShare.Error.Unavailable");
+            LastError = Loc.Get(error ?? UnavailableError);
             return null;
         }
 
@@ -633,12 +645,12 @@ public sealed class HousingShareManager : IDisposable
     private async Task<(byte[]? Plaintext, string? Error)> DownloadContentAsync(Guid shareId)
     {
         var payload = await _apiController.HousingShareDownload(shareId).ConfigureAwait(false);
-        if (payload == null) return (null, "HousingShare.Error.Unavailable");
+        if (payload == null) return (null, UnavailableError);
 
         if (payload.CipherData == null || payload.Nonce == null || payload.Salt == null || payload.Tag == null)
         {
             _logger.LogWarning("Housing share {ShareId} : payload incomplet", shareId);
-            return (null, "HousingShare.Error.Unavailable");
+            return (null, UnavailableError);
         }
 
         byte[] key = ShareCryptoHelper.DeriveKey(payload.ShareId, payload.Salt);
@@ -1048,7 +1060,7 @@ public sealed class HousingShareManager : IDisposable
             return null;
         }
 
-        var rawMap = MessagePackSerializer.Deserialize<Dictionary<string, string>>(payloadBody, UntrustedPayloadOptions);
+        var rawMap = MessagePackSerializer.Deserialize<Dictionary<string, string>>(payloadBody, UntrustedPayloadOptions, out int mapLength);
 
         if (rawMap == null || rawMap.Count == 0) return null;
 
@@ -1078,7 +1090,7 @@ public sealed class HousingShareManager : IDisposable
                 shareId, rejectedPaths, rejectedHashes);
         }
 
-        return hashMap.Count > 0 ? new ShareContent(hashMap, expected) : null;
+        return hashMap.Count > 0 ? new ShareContent(hashMap, expected, HousingShareSpots.Read(payloadBody[mapLength..])) : null;
     }
 
     private async Task<Dictionary<string, string>> ResolveFilesAsync(IReadOnlyDictionary<string, string> hashes, Guid shareId,

@@ -1,8 +1,11 @@
 using Dalamud.Plugin.Services;
 using FFXIVClientStructs.FFXIV.Client.Game;
+using FFXIVClientStructs.FFXIV.Client.Game.Object;
 using Microsoft.Extensions.Logging;
+using System.Numerics;
 using UmbraSync.Services;
 using HousingFurnitureRow = Lumina.Excel.Sheets.HousingFurniture;
+using HousingMapMarkerRow = Lumina.Excel.Sheets.HousingMapMarkerInfo;
 using HousingYardObjectRow = Lumina.Excel.Sheets.HousingYardObject;
 
 namespace UmbraSync.Modules.Housing.Services;
@@ -18,6 +21,7 @@ public sealed class HousingFurnitureRedrawService
 {
     private const uint IndoorFurnitureRowBase = 0x30000;
     private const uint OutdoorFurnitureRowBase = 0x20000;
+    private const int PlotsPerWard = 60;
 
     private readonly ILogger<HousingFurnitureRedrawService> _logger;
     private readonly IDataManager _gameData;
@@ -26,6 +30,7 @@ public sealed class HousingFurnitureRedrawService
     private ModelLookup? _outdoorModels;
 
     private sealed record ModelLookup(uint RowBase, Dictionary<uint, ushort> ByRow, Dictionary<uint, ushort> ByItem);
+    private sealed record PlacedModels(List<nint> Targeted, int Placed, int Identified);
 
     public HousingFurnitureRedrawService(ILogger<HousingFurnitureRedrawService> logger, IDataManager gameData,
         DalamudUtilService dalamudUtil)
@@ -43,22 +48,56 @@ public sealed class HousingFurnitureRedrawService
         return await _dalamudUtil.RunOnFrameworkThread(() => RedrawOnFrameworkThread(target)).ConfigureAwait(false);
     }
 
+    public async Task<IReadOnlyList<Vector3>> LocateOnPlotAsync(HousingRedrawTarget target, uint territoryId)
+    {
+        if (await _dalamudUtil.GetPlayerTransformAsync().ConfigureAwait(false) is not { } owner) return [];
+
+        var furniture = await _dalamudUtil.RunOnFrameworkThread(() => PositionsOnFrameworkThread(target)).ConfigureAwait(false);
+        var spots = HousingShareSpots.OnPlotOf(owner.Position, ReadPlots(territoryId), furniture);
+        _logger.LogInformation("Position des meubles partagés : {Spots} point(s) retenu(s), {Placed} meuble(s) visé(s) dans le quartier", spots.Count, furniture.Count);
+        return spots;
+    }
+
+    private Vector3[] ReadPlots(uint territoryId)
+        => _gameData.GetSubrowExcelSheet<HousingMapMarkerRow>().GetRowOrDefault(territoryId) is { } plots
+            ? [.. plots.Take(PlotsPerWard).Select(p => new Vector3(p.X, p.Y, p.Z))]
+            : [];
+
+    private unsafe List<Vector3> PositionsOnFrameworkThread(HousingRedrawTarget target)
+    {
+        List<Vector3> positions = [];
+        if (FindOnFrameworkThread(target) is not { } models) return positions;
+        foreach (nint address in models.Targeted) positions.Add(((GameObject*)address)->Position);
+        return positions;
+    }
+
     private unsafe int RedrawOnFrameworkThread(HousingRedrawTarget target)
     {
+        if (FindOnFrameworkThread(target) is not { } models) return 0;
+
+        foreach (nint address in models.Targeted) ((GameObject*)address)->DisableDraw();
+
+        _logger.LogInformation("Redraw housing ciblé : {Redrawn} meuble(s) rechargé(s) sur {Placed} posés ({Identified} identifiés, modèle(s) visés : {Keys})",
+            models.Targeted.Count, models.Placed, models.Identified, string.Join(", ", target.ModelKeys));
+        return models.Targeted.Count;
+    }
+
+    private unsafe PlacedModels? FindOnFrameworkThread(HousingRedrawTarget target)
+    {
         var housingManager = HousingManager.Instance();
-        if (housingManager == null || housingManager->CurrentTerritory == null) return 0;
+        if (housingManager == null || housingManager->CurrentTerritory == null) return null;
 
         var territoryType = housingManager->CurrentTerritory->GetTerritoryType();
-        if (territoryType != (target.Outdoor ? HousingTerritoryType.Outdoor : HousingTerritoryType.Indoor)) return 0;
+        if (territoryType != (target.Outdoor ? HousingTerritoryType.Outdoor : HousingTerritoryType.Indoor)) return null;
 
         var furnitureManager = target.Outdoor
             ? &((OutdoorTerritory*)housingManager->CurrentTerritory)->FurnitureManager
             : &((IndoorTerritory*)housingManager->CurrentTerritory)->FurnitureManager;
         var models = target.Outdoor ? _outdoorModels ??= ReadOutdoorModels() : _indoorModels ??= ReadIndoorModels();
         var objects = furnitureManager->ObjectManager.ObjectArray.Objects;
+        List<nint> targeted = [];
         int placed = 0;
         int identified = 0;
-        int redrawn = 0;
         int sampled = 0;
 
         foreach (ref var furniture in furnitureManager->FurnitureMemory)
@@ -78,15 +117,10 @@ public sealed class HousingFurnitureRedrawService
             }
             identified++;
 
-            if (!target.ModelKeys.Contains(modelKey)) continue;
-
-            gameObject->DisableDraw();
-            redrawn++;
+            if (target.ModelKeys.Contains(modelKey)) targeted.Add((nint)gameObject);
         }
 
-        _logger.LogInformation("Redraw housing ciblé : {Redrawn} meuble(s) rechargé(s) sur {Placed} posés ({Identified} identifiés, modèle(s) visés : {Keys})",
-            redrawn, placed, identified, string.Join(", ", target.ModelKeys));
-        return redrawn;
+        return new PlacedModels(targeted, placed, identified);
     }
 
     private ModelLookup ReadIndoorModels()
