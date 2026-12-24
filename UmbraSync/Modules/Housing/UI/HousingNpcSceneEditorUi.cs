@@ -217,6 +217,11 @@ public sealed class HousingNpcSceneEditorUi : WindowMediatorSubscriberBase
             return;
         }
 
+        if (_uiShared.StagehandRequirement is { } missing)
+        {
+            UiSharedService.DrawNotice(missing, ImGuiColors.DalamudGrey, FontAwesomeIcon.InfoCircle);
+            ImGuiHelpers.ScaledDummy(4f);
+        }
         if (placementBlocked != null)
         {
             UiSharedService.DrawNotice(placementBlocked, ImGuiColors.DalamudYellow);
@@ -266,7 +271,7 @@ public sealed class HousingNpcSceneEditorUi : WindowMediatorSubscriberBase
         float titleWidth = ImGui.GetContentRegionAvail().X - 40f * ImGuiHelpers.GlobalScale;
         if (count != null) titleWidth -= ImGui.CalcTextSize(count).X;
         UiSharedService.DrawCardTitle(FontAwesomeIcon.Cubes, UiSharedService.TruncateToWidth(title, titleWidth),
-            trailing: count, trailingTooltip: Loc.Get("DecorNpc.Editor.LimitReached", StageNpcLimits.MaxPublished));
+            trailing: count, trailingTooltip: Loc.Get("DecorNpc.Editor.LimitReached", StageNpcLimits.MaxPublished) + "\n" + CrowdedWarning);
 
         string backLabel = Loc.Get("DecorNpc.Editor.BackToHousing");
         if (scene != null)
@@ -559,9 +564,16 @@ public sealed class HousingNpcSceneEditorUi : WindowMediatorSubscriberBase
         _designPopupRequested = true;
     }
 
+    private static string CrowdedWarning => Loc.Get("DecorNpc.Crowded", StageNpcLimits.CrowdedCount);
+
     private bool DrawNpcCards(SceneEdit edit, out string? entryToRemove)
     {
         var entries = edit.Scene.Entries;
+        if (entries.Count >= StageNpcLimits.CrowdedCount)
+        {
+            UiSharedService.DrawNotice(CrowdedWarning, ImGuiColors.DalamudYellow);
+            ImGuiHelpers.ScaledDummy(4f);
+        }
         if (entries.Count > 1)
         {
             bool allCollapsed = entries.All(e => _collapsed.Contains(e.Id));
@@ -687,7 +699,7 @@ public sealed class HousingNpcSceneEditorUi : WindowMediatorSubscriberBase
 
         ImGui.Separator();
         if (GuardedButton(edit.PlacementBlocked, FontAwesomeIcon.Crosshairs, "HousingNpc.Editor.PlaceHere"))
-            _ = RunSafeAsync(() => _service.MoveEntryToPlayerAsync(edit.Scene.Id, entry.Id));
+            _ = RunInBackgroundAsync(() => _service.MoveEntryToPlayerAsync(edit.Scene.Id, entry.Id));
         ImGui.SameLine();
         using (ImRaii.PushColor(ImGuiCol.Button, ImGuiColors.DalamudRed))
         {
@@ -1150,7 +1162,7 @@ public sealed class HousingNpcSceneEditorUi : WindowMediatorSubscriberBase
             case NpcPathAction path:
             {
                 if (GuardedButton(edit.PlacementBlocked, FontAwesomeIcon.MapMarkerAlt, "HousingNpc.Editor.AddWaypoint", "HousingNpc.Editor.AddWaypointTip"))
-                    _ = RunSafeAsync(() => _service.AddPathPointAtPlayerAsync(edit.Scene.Id, entry.Id, index, false));
+                    _ = RunInBackgroundAsync(() => _service.AddPathPointAtPlayerAsync(edit.Scene.Id, entry.Id, index, false));
                 int rm = -1;
                 for (int pi = 0; pi < path.Points.Count; pi++)
                 {
@@ -1176,7 +1188,7 @@ public sealed class HousingNpcSceneEditorUi : WindowMediatorSubscriberBase
                 if (ThemedSlider.Float(Loc.Get("HousingNpc.Editor.Rotation"), ref rr, -3.14159f, 3.14159f, step: 0.0872665f)) { r.TargetRotation = rr; changed = true; }
                 ImGui.SameLine();
                 if (GuardedButton(edit.PlacementBlocked, FontAwesomeIcon.LocationArrow, "HousingNpc.Editor.UseMyFacing"))
-                    _ = RunSafeAsync(() => _service.SetActionRotationToPlayerAsync(edit.Scene.Id, entry.Id, index));
+                    _ = RunInBackgroundAsync(() => _service.SetActionRotationToPlayerAsync(edit.Scene.Id, entry.Id, index));
                 break;
             }
             case NpcWaitAction w:
@@ -1244,7 +1256,7 @@ public sealed class HousingNpcSceneEditorUi : WindowMediatorSubscriberBase
             switch (kind)
             {
                 case 0: entry.Actions = [.. entry.Actions, new NpcEmoteAction()]; changed = true; break;
-                case 1: _ = RunSafeAsync(() => _service.AddMovementAtPlayerAsync(edit.Scene.Id, entry.Id, false)); break;
+                case 1: _ = RunInBackgroundAsync(() => _service.AddMovementAtPlayerAsync(edit.Scene.Id, entry.Id, false)); break;
                 case 2: entry.Actions = [.. entry.Actions, new NpcPathAction()]; changed = true; break;
                 case 3: entry.Actions = [.. entry.Actions, new NpcRotationAction { TargetRotation = entry.Rotation }]; changed = true; break;
                 case 4: entry.Actions = [.. entry.Actions, new NpcWaitAction { Duration = 1f }]; changed = true; break;

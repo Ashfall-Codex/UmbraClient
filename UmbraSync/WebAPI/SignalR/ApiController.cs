@@ -42,6 +42,7 @@ public sealed partial class ApiController : DisposableMediatorSubscriberBase, IM
     private CancellationTokenSource _connectionCancellationTokenSource;
     private readonly IModuleRegistry _modules;
     private ConnectionDto? _connectionDto;
+    private string _connectedServerUri = string.Empty;
     private bool _doNotNotifyOnNextInfo;
     private CancellationTokenSource? _healthCheckTokenSource = new();
     private bool _initialized;
@@ -112,6 +113,8 @@ public sealed partial class ApiController : DisposableMediatorSubscriberBase, IM
     public SystemInfoDto SystemInfoDto { get; private set; } = new();
 
     public string UID => _connectionDto?.User.UID ?? string.Empty;
+
+    public string AccountScope => UID is { Length: > 0 } uid ? _connectedServerUri + "|" + uid.ToUpperInvariant() : string.Empty;
 
     public async Task<bool> CheckClientHealth()
     {
@@ -202,6 +205,7 @@ public sealed partial class ApiController : DisposableMediatorSubscriberBase, IM
 
                 if (token.IsCancellationRequested) break;
 
+                _connectedServerUri = _serverManager.CurrentApiUrl;
                 _mareHub = await _hubFactory.GetOrCreate(token).ConfigureAwait(false);
 
                 BeginBootstrap();

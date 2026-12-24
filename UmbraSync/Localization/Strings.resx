@@ -4305,6 +4305,15 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
   <data name="Ipc.Stagehand.Unavailable.TooNew" xml:space="preserve">
     <value>Your Stagehand version is newer than the one UmbraSync supports. Please update UmbraSync.</value>
   </data>
+  <data name="Ipc.Stagehand.Required" xml:space="preserve">
+    <value>Requires the "Stagehand" plugin</value>
+  </data>
+  <data name="Ipc.Stagehand.Required.TooOld" xml:space="preserve">
+    <value>Stagehand is too old: please update it</value>
+  </data>
+  <data name="Ipc.Stagehand.Required.TooNew" xml:space="preserve">
+    <value>Stagehand is too recent: please update UmbraSync</value>
+  </data>
   <data name="Notification.PluginIntegration.MissingPlugins.Title" xml:space="preserve">
     <value>Missing Plugins for {0}</value>
   </data>
@@ -7784,7 +7793,7 @@ Experimental: these hooks are low level; if anything goes wrong, turn this off (
     <value>Browse the decors published by the community. Each one is displayed where its author placed it.</value>
   </data>
   <data name="DecorCatalog.StagehandMissing" xml:space="preserve">
-    <value>Stagehand is required to display a decor. You can still browse the catalogue.</value>
+    <value>{0}. You can still browse the catalog.</value>
   </data>
   <data name="DecorCatalog.Processing" xml:space="preserve">
     <value>Processing...</value>
@@ -7866,9 +7875,6 @@ Experimental: these hooks are low level; if anything goes wrong, turn this off (
   </data>
   <data name="EmptyState.DecorCatalog.NoLocalStage.Hint" xml:space="preserve">
     <value>Create a decor in Stagehand: it will appear here, ready to publish.</value>
-  </data>
-  <data name="DecorCatalog.Publish.Blocked.Stagehand" xml:space="preserve">
-    <value>Stagehand is required to publish a decor.</value>
   </data>
   <data name="DecorCatalog.Publish.Blocked.SelectStage" xml:space="preserve">
     <value>Pick the decor to publish.</value>
@@ -8027,7 +8033,7 @@ Experimental: these hooks are low level; if anything goes wrong, turn this off (
     <value>This decor is too large for the catalogue.</value>
   </data>
   <data name="DecorCatalog.Error.PublishRefused" xml:space="preserve">
-    <value>The server refused the publication (20 decors quota reached, empty name or decor too large).</value>
+    <value>The server refused the publication (20 decors quota reached, empty name, too many NPCs or decor too large).</value>
   </data>
   <data name="DecorCatalog.Error.UpdateFailed" xml:space="preserve">
     <value>The update failed.</value>
@@ -8061,9 +8067,6 @@ Experimental: these hooks are low level; if anything goes wrong, turn this off (
   </data>
   <data name="DecorCatalog.Notification.Title" xml:space="preserve">
     <value>Decor catalogue</value>
-  </data>
-  <data name="Stages.StagehandMissing" xml:space="preserve">
-    <value>The Stagehand plugin is required to share and display Stages.</value>
   </data>
   <data name="Stages.StagehandRepo" xml:space="preserve">
     <value>Copy the Stagehand repository link</value>
@@ -9957,7 +9960,7 @@ UmbraSync enforces this limit: a modified plugin could bypass it. Only share wit
     <value>Decor NPCs are not available during a duty.</value>
   </data>
   <data name="DecorNpc.Notif.LimitReached" xml:space="preserve">
-    <value>Too many NPCs are already shown here (limit: {0}). Hide some to see this decor's NPCs.</value>
+    <value>Too many NPCs are already shown here (limit: {0}). Hide some, then click “Refresh” in this decor's editor.</value>
   </data>
   <data name="DecorNpc.Editor.Title" xml:space="preserve">
     <value>Decor NPCs</value>
@@ -10034,6 +10037,12 @@ UmbraSync enforces this limit: a modified plugin could bypass it. Only share wit
   <data name="DecorNpc.State.Shown" xml:space="preserve">
     <value>NPCs shown: {0}</value>
   </data>
+  <data name="DecorNpc.State.Crowded" xml:space="preserve">
+    <value>may slow your game</value>
+  </data>
+  <data name="DecorNpc.State.Crowded.Tooltip" xml:space="preserve">
+    <value>If your game slows down, hide these NPCs.</value>
+  </data>
   <data name="DecorNpc.State.PartialCount" xml:space="preserve">
     <value>NPCs shown: {0} of {1}</value>
   </data>
@@ -10096,6 +10105,9 @@ UmbraSync enforces this limit: a modified plugin could bypass it. Only share wit
   </data>
   <data name="DecorNpc.Publish.Heavy" xml:space="preserve">
     <value>These mods are large: the NPCs will take a while to appear for visitors.</value>
+  </data>
+  <data name="DecorNpc.Crowded" xml:space="preserve">
+    <value>With {0} or more NPCs, the game may slow down for some players.</value>
   </data>
   <data name="DecorNpc.Progress.Preparing" xml:space="preserve">
     <value>Preparing NPCs</value>
@@ -10598,9 +10610,6 @@ UmbraSync enforces this limit: a modified plugin could bypass it. Only share wit
   <data name="Places.Ui.Decor.Count.Many" xml:space="preserve">
     <value>{0} decors</value>
   </data>
-  <data name="Places.Ui.StagehandMissing" xml:space="preserve">
-    <value>Stagehand required</value>
-  </data>
   <data name="Places.Ui.StagehandOptions" xml:space="preserve">
     <value>Stagehand options</value>
   </data>
@@ -10619,11 +10628,11 @@ UmbraSync enforces this limit: a modified plugin could bypass it. Only share wit
   <data name="Places.Ui.Visit.Applied" xml:space="preserve">
     <value>Shown on your screen</value>
   </data>
-  <data name="Places.Ui.Visit.NotApplied" xml:space="preserve">
-    <value>Nothing shown</value>
-  </data>
   <data name="Places.Ui.Visit.Npc.More" xml:space="preserve">
     <value>NPCs shown: {0}, more available</value>
+  </data>
+  <data name="Places.Ui.Visit.Npc.More.Tooltip" xml:space="preserve">
+    <value>Turn the switch off, then on again, to show them all.</value>
   </data>
   <data name="Places.Ui.Visit.Offer" xml:space="preserve">
     <value>Outside your pairs and syncshells</value>
@@ -10635,7 +10644,7 @@ UmbraSync enforces this limit: a modified plugin could bypass it. Only share wit
     <value>Only one share is shown at a time: this one will replace the previous one.</value>
   </data>
   <data name="Places.Ui.Visit.Switch.Tooltip" xml:space="preserve">
-    <value>Only changes your own display, everywhere this person shares.</value>
+    <value>Only changes your own display, in this place.</value>
   </data>
   <data name="Places.Ui.Visit.Delegated" xml:space="preserve">
     <value>Edit the NPCs here</value>
@@ -10688,9 +10697,6 @@ UmbraSync enforces this limit: a modified plugin could bypass it. Only share wit
   <data name="Places.Ui.Npc.Move.Published" xml:space="preserve">
     <value>Its published version stays online at the previous address.</value>
   </data>
-  <data name="Stages.Here.Help" xml:space="preserve">
-    <value>Only one decor is shown at a time.</value>
-  </data>
   <data name="Arrival.Place" xml:space="preserve">
     <value>{0}, near you</value>
   </data>
@@ -10732,9 +10738,6 @@ UmbraSync enforces this limit: a modified plugin could bypass it. Only share wit
   </data>
   <data name="Arrival.Mode.Never" xml:space="preserve">
     <value>Do not offer</value>
-  </data>
-  <data name="Arrival.Mode.Automatic.Help" xml:space="preserve">
-    <value>Above {0} MiB to download, UmbraSync asks first.</value>
   </data>
   <data name="Arrival.Others" xml:space="preserve">
     <value>Other players</value>

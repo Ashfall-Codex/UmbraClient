@@ -13,6 +13,8 @@ public enum CapsuleButtonRole
     Confirm,
     Warning,
     Destructive,
+    Blocking,
+    Suggestion,
 }
 
 public static class CapsuleButton
@@ -32,6 +34,12 @@ public static class CapsuleButton
         float content = ImGui.CalcTextSize(VisibleLabel(label)).X;
         if (icon is { } symbol) content += IconSize(symbol).X + IconSpacing * scale;
         return MathF.Max(MinimumHitSize * scale, content + HorizontalPadding * scale * 2f);
+    }
+
+    public static string Truncate(string label, FontAwesomeIcon icon, float maxWidth)
+    {
+        float scale = ImGuiHelpers.GlobalScale;
+        return UiSharedService.TruncateToWidth(label, maxWidth - HorizontalPadding * scale * 2f - IconSize(icon).X - IconSpacing * scale);
     }
 
     public static bool Draw(string label, FontAwesomeIcon? icon = null, CapsuleButtonRole role = CapsuleButtonRole.Normal)
@@ -58,16 +66,18 @@ public static class CapsuleButton
         bool pressed = hovered && ImGui.IsItemActive();
         if (hovered) ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
 
+        bool isSuggestion = role is CapsuleButtonRole.Suggestion;
         Vector4 fill;
         if (pressed) fill = UiSharedService.ThemeCapsulePressed;
         else if (hovered) fill = UiSharedService.ThemeCapsuleHovered;
-        else fill = UiSharedService.ThemeCapsule;
-        var border = hovered ? UiSharedService.ThemeCapsuleBorderHovered : UiSharedService.ThemeCapsuleBorder;
+        else fill = isSuggestion ? UiSharedService.ThemeFrameBg : UiSharedService.ThemeCapsule;
         var labelColor = role switch
         {
             CapsuleButtonRole.Confirm => UiSharedService.ThemeSuccess,
             CapsuleButtonRole.Destructive => UiSharedService.ThemeDestructive,
+            CapsuleButtonRole.Blocking => UiSharedService.ThemeBlocking,
             CapsuleButtonRole.Warning => ImGuiColors.DalamudYellow,
+            CapsuleButtonRole.Suggestion when !hovered => UiSharedService.ThemeNavText,
             _ => UiSharedService.ThemeCapsuleLabel,
         };
         if (pressed) labelColor.W *= PressedLabelOpacity;
@@ -77,7 +87,11 @@ public static class CapsuleButton
         float radius = capsuleHeight / 2f;
         var drawList = ImGui.GetWindowDrawList();
         drawList.AddRectFilled(min, max, ImGui.GetColorU32(fill), radius);
-        drawList.AddRect(min, max, ImGui.GetColorU32(border), radius, ImDrawFlags.None, scale);
+        if (hovered || !isSuggestion)
+        {
+            var border = hovered ? UiSharedService.ThemeCapsuleBorderHovered : UiSharedService.ThemeCapsuleBorder;
+            drawList.AddRect(min, max, ImGui.GetColorU32(border), radius, ImDrawFlags.None, scale);
+        }
 
         var textSize = ImGui.CalcTextSize(visibleLabel);
         float contentWidth = textSize.X;

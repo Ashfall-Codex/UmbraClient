@@ -83,7 +83,8 @@ public sealed partial class CharaDataHubUi
             DecorSearch();
         }
 
-        if (DrawHubPageHeader(Loc.Get("DecorCatalog.Intro"), Loc.Get("DecorCatalog.Publish.Open"), FontAwesomeIcon.Upload))
+        string? missing = MissingPluginFor(PlaceElement.Decor);
+        if (DrawHubPageHeader(Loc.Get("DecorCatalog.Intro"), Loc.Get("DecorCatalog.Publish.Open"), FontAwesomeIcon.Upload, null, null, out _, missing))
         {
             _decorPublishOpen = !_decorPublishOpen;
             ResetDecorNpcConsent();
@@ -92,13 +93,17 @@ public sealed partial class CharaDataHubUi
         UpdateHubBanner(FontAwesomeIcon.Store, Loc.Get("DecorCatalog.Title"),
             manager.IsBusy || stages.IsBusy ? stages.ProgressStatus ?? Loc.Get("DecorCatalog.Processing") : null,
             stages.ProgressPercent, manager.LastSuccess);
-        DrawHubPageStatus(null, manager.LastError, null,
-            manager.IsStagehandAvailable ? null : Loc.Get("DecorCatalog.StagehandMissing"));
+        if (missing != null)
+        {
+            using var indent = ImRaii.PushIndent(HubPagePadding * ImGuiHelpers.GlobalScale, false);
+            UiSharedService.ColorTextWrapped(Loc.Get("DecorCatalog.StagehandMissing", missing), ImGuiColors.DalamudGrey);
+        }
+        DrawHubPageStatus(null, manager.LastError, null);
 
-        if (_decorPublishOpen)
+        if (_decorPublishOpen && missing == null)
             DrawDecorPublish(manager, stages);
         else if (_decorEditingId != null)
-            DrawDecorEdit(manager, stages);
+            DrawDecorEdit(manager, stages, missing);
 
         DrawCatalogAppliedCard(stages);
 
@@ -133,6 +138,7 @@ public sealed partial class CharaDataHubUi
     private int DecorTerritoryHere()
     {
         uint territory = CurrentStageLocation()?.TerritoryId ?? _arrivalOffers?.OutdoorTerritory ?? 0;
+        if (territory == 0 && _uiSharedService.StagehandRequirement != null) territory = _housingLocationPoll.Poll(_logger).TerritoryId;
         return territory == 0 ? int.MaxValue : (int)territory;
     }
 
@@ -329,9 +335,10 @@ public sealed partial class CharaDataHubUi
         }
         else if (_decorSubTab == DecorTabMine)
         {
+            string? missing = MissingPluginFor(PlaceElement.Decor);
             if (_uiSharedService.DrawEmptyState(FontAwesomeIcon.User,
-                    Loc.Get("EmptyState.DecorCatalog.Mine.Title"), Loc.Get("EmptyState.DecorCatalog.Mine.Hint"),
-                    Loc.Get("DecorCatalog.Publish.Open"), FontAwesomeIcon.Upload, topPadding: pad))
+                    Loc.Get("EmptyState.DecorCatalog.Mine.Title"), missing ?? Loc.Get("EmptyState.DecorCatalog.Mine.Hint"),
+                    missing == null ? Loc.Get("DecorCatalog.Publish.Open") : null, FontAwesomeIcon.Upload, topPadding: pad))
             {
                 OpenDecorPublish();
             }
@@ -481,7 +488,8 @@ public sealed partial class CharaDataHubUi
         }
         else
         {
-            using (ImRaii.Disabled(busy || !manager.IsStagehandAvailable))
+            string? missing = MissingPluginFor(PlaceElement.Decor);
+            using (ImRaii.Disabled(busy || missing != null))
             {
                 if (CapsuleButton.Draw(Loc.Get("DecorCatalog.DisplayHere")))
                 {
@@ -489,7 +497,7 @@ public sealed partial class CharaDataHubUi
                     else _ = manager.DisplayHereAsync(entry);
                 }
             }
-            UiSharedService.AttachToolTip(Loc.Get("DecorCatalog.DisplayHere.Tooltip"));
+            UiSharedService.AttachToolTip(missing ?? Loc.Get("DecorCatalog.DisplayHere.Tooltip"));
         }
 
         string favoriteCount = entry.FavoriteCount > 0 ? entry.FavoriteCount.ToString(CultureInfo.CurrentCulture) : string.Empty;
@@ -614,7 +622,7 @@ public sealed partial class CharaDataHubUi
         UiSharedService.AttachToolTip(Loc.Get("DecorCatalog.Next"));
     }
 
-    private void DrawDecorEdit(DecorCatalogManager manager, StageShareManager stages)
+    private void DrawDecorEdit(DecorCatalogManager manager, StageShareManager stages, string? missing)
     {
         var entry = manager.Entries.FirstOrDefault(e => e.Id == _decorEditingId);
         if (entry == null)
@@ -690,7 +698,15 @@ public sealed partial class CharaDataHubUi
         float trailing = CapsuleButton.MeasureWidth(cancelLabel) + ImGui.GetStyle().ItemSpacing.X + CapsuleButton.MeasureWidth(saveLabel, FontAwesomeIcon.Save);
         var pos = BeginTrailingRow(ImGui.GetContentRegionAvail().X, trailing, out _);
 
-        if (source != null)
+        if (missing != null)
+        {
+            ImGui.SetCursorPosY(pos.Y);
+            using (ImRaii.Disabled())
+                CapsuleButton.Draw(Loc.Get("DecorCatalog.UpdateContent"), FontAwesomeIcon.Upload);
+            UiSharedService.AttachToolTip(missing);
+            ImGui.SameLine();
+        }
+        else if (source != null)
         {
             bool edited = stages.IsRepublishPending(entry.Id);
             ImGui.SetCursorPosY(pos.Y);
@@ -861,8 +877,7 @@ public sealed partial class CharaDataHubUi
         ImGuiHelpers.ScaledDummy(6f);
         bool busy = manager.IsBusy || stages.IsBusy;
         string? blockedHint = null;
-        if (!manager.IsStagehandAvailable) blockedHint = Loc.Get("DecorCatalog.Publish.Blocked.Stagehand");
-        else if (selectedIndex < 0) blockedHint = Loc.Get("DecorCatalog.Publish.Blocked.SelectStage");
+        if (selectedIndex < 0) blockedHint = Loc.Get("DecorCatalog.Publish.Blocked.SelectStage");
         else if (selectedMissing) blockedHint = Loc.Get("DecorCatalog.Publish.Blocked.FileMissing");
         else if (string.IsNullOrWhiteSpace(_decorPublishName)) blockedHint = Loc.Get("DecorCatalog.Publish.Blocked.Name");
         else if (!npcConsent) blockedHint = Loc.Get("DecorNpc.Consent.Required");

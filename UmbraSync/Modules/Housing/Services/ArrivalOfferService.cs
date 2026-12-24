@@ -16,7 +16,7 @@ namespace UmbraSync.Modules.Housing.Services;
 
 public sealed class ArrivalOfferService(ILogger<ArrivalOfferService> logger, MareMediator mediator, ApiController apiController,
     UmbraConfigService configService, PairManager pairManager, DalamudUtilService dalamudUtil, VisitShareSource visits,
-    StageShareManager stages, DecorCatalogManager catalog, ArrivalConsent consent) : IHostedService, IMediatorSubscriber
+    StageShareManager stages, DecorCatalogManager catalog, ArrivalConsent consent, VisitSwitches switches) : IHostedService, IMediatorSubscriber
 {
     private const int GatherDelayMs = 1500;
     private const int SizePatienceMs = 3000;
@@ -42,6 +42,7 @@ public sealed class ArrivalOfferService(ILogger<ArrivalOfferService> logger, Mar
     private ArrivalOffer? _current;
     private readonly HashSet<PlaceElement> _listed = [];
     private readonly HashSet<Guid> _answered = [];
+    private readonly HashSet<Guid> _replaced = [];
     private readonly List<Vector3> _answeredFrom = [];
     private readonly HashSet<Guid> _answeredPlaces = [];
     private readonly HashSet<Guid> _decorsAccepted = [];
@@ -72,6 +73,7 @@ public sealed class ArrivalOfferService(ILogger<ArrivalOfferService> logger, Mar
     public Task StartAsync(CancellationToken cancellationToken)
     {
         consent.Declined += OnDeclined;
+        switches.Changed += OnSwitched;
         mediator.Subscribe<HousingPlotEnteredMessage>(this, msg => OnEntered(msg.LocationInfo));
         mediator.Subscribe<OutdoorAreaEnteredMessage>(this, msg => OnEntered(msg.LocationInfo));
         mediator.Subscribe<HousingPlotLeftMessage>(this, _ => OnLeft());
@@ -101,6 +103,7 @@ public sealed class ArrivalOfferService(ILogger<ArrivalOfferService> logger, Mar
     {
         mediator.UnsubscribeAll(this);
         consent.Declined -= OnDeclined;
+        switches.Changed -= OnSwitched;
         _stay.Stop();
         _evaluation.Stop();
         _decorChoice.Stop();
@@ -211,8 +214,10 @@ public sealed class ArrivalOfferService(ILogger<ArrivalOfferService> logger, Mar
         }, "Affichage d'un décor du catalogue");
     }
 
-    public void Supersede(Guid shownId, PlaceElement element)
+    public void Supersede(Guid shownId, PlaceElement element, bool isPicked = true)
     {
+        if (isPicked && PlaceHere() is { } here && Array.Find(ListedAt(here), p => p.Shares.Any(s => s.Id == shownId)) is { } pack)
+            switches.Choose(pack, pack.Shares.First(s => s.Id == shownId));
         if (element == PlaceElement.Decor)
         {
             RenewDecorChoice(shownId);
@@ -224,12 +229,22 @@ public sealed class ArrivalOfferService(ILogger<ArrivalOfferService> logger, Mar
         lock (_lock)
         {
             _answered.Remove(shownId);
+            _replaced.Remove(shownId);
             if (_current?.Ids.Contains(shownId) == true) _current = null;
         }
         Reconsider();
     }
 
-    public void Decline(Guid shareId) => consent.Decline(shareId);
+    public void Decline(VisitShare share) => consent.Decline(share.Id, keepPack: true);
+
+    private void OnSwitched()
+    {
+        lock (_lock)
+        {
+            if (_current?.Packs.Any(p => p.Shares.Any(s => IsSwitchedOff(p.Pack, s.Element))) == true) _current = null;
+        }
+        Reconsider();
+    }
 
     private void OnDeclined(Guid shareId)
     {
@@ -267,7 +282,18 @@ public sealed class ArrivalOfferService(ILogger<ArrivalOfferService> logger, Mar
     private void MarkReplaced(HashSet<PlaceElement> elements, IEnumerable<Guid> chosen)
     {
         var replaced = KeptHere(elements).Except(chosen).ToList();
-        lock (_lock) _answered.UnionWith(replaced);
+        lock (_lock) _replaced.UnionWith(replaced);
+        ForgetReplacedAway();
+    }
+
+    private void ForgetReplacedAway()
+    {
+        LocationInfo? here;
+        lock (_lock) here = _replaced.Count > 0 ? _here : null;
+        if (here is not { } location || !OutdoorAreas.IsResidential(location) || PlaceKey.From(location) is not { } key) return;
+
+        var packs = ListedAt(key);
+        lock (_lock) _replaced.RemoveWhere(id => IsFarAway(Array.Find(packs, p => p.Shares.Any(s => s.Id == id))?.Shares.Select(s => s.Id) ?? [id]));
     }
 
     private List<Guid> KeptHere(HashSet<PlaceElement> elements)
@@ -283,6 +309,8 @@ public sealed class ArrivalOfferService(ILogger<ArrivalOfferService> logger, Mar
         return kept;
     }
 
+    public bool IsOn(VisitShare share) => IsKept(share) && !consent.IsQuiet(share.Id);
+
     private bool IsKept(VisitShare share) => visits.IsShown(share) || consent.IsAccepted(share.Id, share.ModifiedUtc);
 
     private bool Answer(ArrivalOffer offer, bool accepted = false)
@@ -295,7 +323,11 @@ public sealed class ArrivalOfferService(ILogger<ArrivalOfferService> logger, Mar
             _answeredPlaces.UnionWith(places.Where(id => !_range.IsTracked(id)));
             _answered.UnionWith(offer.Nearby.Except(DecorsHeld()));
             _answered.UnionWith(offer.Ids);
-            if (accepted) _answered.ExceptWith(offer.Ids);
+            if (accepted)
+            {
+                _answered.ExceptWith(offer.Ids);
+                _replaced.ExceptWith(offer.Ids);
+            }
             _current = null;
             return true;
         }
@@ -319,6 +351,7 @@ public sealed class ArrivalOfferService(ILogger<ArrivalOfferService> logger, Mar
             _here = location;
             _enteredAt = Environment.TickCount64;
             _answered.Clear();
+            _replaced.Clear();
             _answeredFrom.Clear();
             _answeredPlaces.Clear();
             _decorsAccepted.Clear();
@@ -362,7 +395,7 @@ public sealed class ArrivalOfferService(ILogger<ArrivalOfferService> logger, Mar
     {
         uint territory = OutdoorTerritory;
         if (territory == 0 || message.TerritoryId != territory) return;
-        bool isCrossing = _range.Move(message.Position);
+        bool isCrossing = MoveTo(message.Position);
         lock (_lock)
         {
             if (!isCrossing && (_hiddenFrom is not { } from || Vector3.Distance(from, message.Position) < LookAgainDistance)) return;
@@ -372,14 +405,26 @@ public sealed class ArrivalOfferService(ILogger<ArrivalOfferService> logger, Mar
         Reconsider();
     }
 
-    private bool IsLeftBehind(ArrivalOffer offer)
-        => offer.FromCatalog ? offer.Ids.All(_range.IsFar) : offer.Packs.All(p => IsFarAway(p.Pack));
-
-    public bool IsNearby(VisitPack pack) => !IsWorthLocating(pack, RulesAnywhere()) || NearPartOf(pack).Shares.Count > 0;
-
-    private bool IsFarAway(VisitPack pack)
+    private bool MoveTo(Vector3 position)
     {
-        var located = pack.Shares.Select(s => s.Id).Where(_range.IsLocated).ToList();
+        bool isCrossing = _range.Move(position);
+        if (isCrossing) ForgetReplacedAway();
+        return isCrossing;
+    }
+
+    private bool IsLeftBehind(ArrivalOffer offer)
+        => offer.FromCatalog ? offer.Ids.All(_range.IsFar) : offer.Packs.All(p => IsFarAway(p.Pack.Landmarks.Select(s => s.Id)));
+
+    public bool IsNearby(VisitPack pack)
+    {
+        var active = ActivePartOf(pack);
+        if (active.Shares.Count > 0) return !IsWorthLocating(active, RulesAnywhere()) || NearPartOf(active).Shares.Count > 0;
+        return !pack.Shares.Any(s => _range.IsTracked(s.Id)) || NearPartOf(pack).Shares.Count > 0;
+    }
+
+    private bool IsFarAway(IEnumerable<Guid> shareIds)
+    {
+        var located = shareIds.Where(_range.IsLocated).ToList();
         return located.Count > 0 && located.TrueForAll(_range.IsFar);
     }
 
@@ -554,8 +599,8 @@ public sealed class ArrivalOfferService(ILogger<ArrivalOfferService> logger, Mar
 
         bool located = !outdoor || await LocateAsync(key, token).ConfigureAwait(false);
         if (outdoor) await ShowKeptAsync(key, token).ConfigureAwait(false);
-        bool measured = await OfferAsync(location, key, outdoor, token).ConfigureAwait(false);
-        int failures = CountFailedReadings(located && measured);
+        bool isRead = await OfferAsync(location, key, outdoor, token).ConfigureAwait(false);
+        int failures = CountFailedReadings(located && isRead);
         bool decorDue = IsDecorDueAgain();
         if (failures == 0 && !decorDue) return;
 
@@ -565,7 +610,7 @@ public sealed class ArrivalOfferService(ILogger<ArrivalOfferService> logger, Mar
 
     private async Task LookAroundAsync(bool isFirstLook = false)
     {
-        bool isCrossing = await dalamudUtil.GetPlayerTransformAsync().ConfigureAwait(false) is { } player && _range.Move(player.Position);
+        bool isCrossing = await dalamudUtil.GetPlayerTransformAsync().ConfigureAwait(false) is { } player && MoveTo(player.Position);
         TrackShownDecors();
         if (isCrossing && !isFirstLook) Reconsider();
     }
@@ -618,46 +663,40 @@ public sealed class ArrivalOfferService(ILogger<ArrivalOfferService> logger, Mar
     {
         var packs = PacksNear(key, outdoor);
         var plan = PlanFor(packs);
-        var ask = plan.Ask;
-        bool measured = true;
-        long? bytes = null;
-        if (plan.Automatic.Count > 0)
+        bool isUnread = plan.Automatic.Count > 0;
+        if (isUnread)
         {
-            var weighed = await WeighAsync(plan.Automatic, token).ConfigureAwait(false);
-            measured = IdsOf(weighed.Readable).SetEquals(IdsOf(plan.Automatic));
-            bytes = measured ? weighed.Bytes : null;
+            var readable = await ReadablePartOfAsync(plan.Automatic, token).ConfigureAwait(false);
             token.ThrowIfCancellationRequested();
             if (!IdsOf(PlanFor(PacksNear(key, outdoor)).Automatic).SetEquals(IdsOf(plan.Automatic)))
             {
                 Reconsider();
                 return true;
             }
-            if (weighed.Readable.Count > 0 && ArrivalPolicy.FitsAutomatic(weighed.Bytes))
+            if (readable.Count > 0)
             {
                 lock (_lock) _current = null;
-                await ShowPacksAsync(weighed.Readable, automatic: true).ConfigureAwait(false);
+                await ShowPacksAsync(readable, automatic: true).ConfigureAwait(false);
                 token.ThrowIfCancellationRequested();
                 Reconsider();
                 return true;
             }
-            if (configService.Current.ArrivalOfferMode != ArrivalOfferMode.Never)
-                ask = [.. plan.Automatic.Where(p => measured || !consent.HasAcceptedPack(p.Pack.ConsentKey)), .. plan.Ask];
         }
 
         var config = configService.Current;
         var decors = config.ArrivalOffersFromCatalog ? DecorsToOffer() : [];
+        List<ArrivalPack> ask;
         List<Guid> nearby = [.. packs.SelectMany(p => p.Shares).Where(s => !IsKept(s)).Select(s => s.Id), .. decors.Where(d => consent.AcceptedDecorAt(d.Territory) != d.Id).Select(d => d.Id)];
         lock (_lock)
         {
             token.ThrowIfCancellationRequested();
-            ask = [.. ask.Where(p => p.Shares.Any(s => !IsAnswered(s.Id)))];
+            ask = [.. plan.Ask.Where(p => p.Shares.Any(s => !IsAnswered(s.Id)))];
             decors.RemoveAll(d => IsAnswered(d.Id) || IsSettled(d));
         }
         if (ask.Count > 0)
         {
-            var offer = new ArrivalOffer(ask, [], outdoor) { Bytes = IdsOf(ask).SetEquals(IdsOf(plan.Automatic)) ? bytes : null, Nearby = nearby };
-            await ProposePacksAsync(offer, token).ConfigureAwait(false);
-            return measured;
+            await ProposePacksAsync(new ArrivalOffer(ask, [], outdoor) { Nearby = nearby }, token).ConfigureAwait(false);
+            return !isUnread;
         }
 
         bool occupied = (consent.AcceptedDecorAt((int)location.TerritoryId) is { } kept && !_range.IsFar(kept)) || stages.AppliedStages.Any(a => a.Visible && !_range.IsFar(a.ShareId))
@@ -669,13 +708,13 @@ public sealed class ArrivalOfferService(ILogger<ArrivalOfferService> logger, Mar
             Bytes = decors.Count == 1 && decors[0].TotalBytes > 0 ? decors[0].TotalBytes : null,
             Nearby = nearby,
         }, token);
-        return measured;
+        return !isUnread;
     }
 
     private ArrivalPlan PlanFor(IReadOnlyList<VisitPack> packs) => ArrivalPolicy.Plan(packs, RulesHere(packs), consent, visits.IsShown);
 
     private ArrivalRules RulesAnywhere()
-        => new(uid => pairManager.GetPairByUID(uid) != null, configService.Current.ArrivalOfferMode, configService.Current.ArrivalOffersFromOthers);
+        => new(uid => pairManager.GetPairByUID(uid) != null, configService.Current.ArrivalOfferMode, configService.Current.ArrivalOffersFromOthers) { Preferred = switches.PreferredIn };
 
     private bool IsWorthLocating(VisitPack pack, ArrivalRules rules) => ArrivalPolicy.ModeFor(pack, rules, consent) != ArrivalOfferMode.Never || pack.Shares.Any(IsKept);
 
@@ -784,7 +823,7 @@ public sealed class ArrivalOfferService(ILogger<ArrivalOfferService> logger, Mar
         return config.PairSyncOverrides.GetValueOrDefault(ownerUid ?? string.Empty)?.DisableStages ?? config.DefaultDisableStages;
     }
 
-    private bool IsAnswered(Guid shareId) => _answered.Contains(shareId) || consent.IsDeclinedSince(shareId, _enteredAt);
+    private bool IsAnswered(Guid shareId) => _answered.Contains(shareId) || _replaced.Contains(shareId) || consent.IsDeclinedSince(shareId, _enteredAt);
 
     private static HashSet<Guid> IdsOf(IReadOnlyList<ArrivalPack> packs) => [.. packs.SelectMany(p => p.Shares).Select(s => s.Id)];
 
@@ -798,12 +837,6 @@ public sealed class ArrivalOfferService(ILogger<ArrivalOfferService> logger, Mar
 
         var pack = offer.Packs[0].Pack;
         offer = offer with { OwnerName = NameOf(pack.OwnerUid, pack.OwnerAlias) };
-        if (offer.Bytes != null)
-        {
-            Propose(offer, token);
-            return;
-        }
-
         var absent = offer.Packs.SelectMany(p => p.Shares).Where(s => !visits.IsShown(s)).ToList();
         var measure = MeasureAsync(offer.Packs, token);
         if (await Task.WhenAny(measure, Task.Delay(SizePatienceMs, token)).ConfigureAwait(false) != measure) Propose(offer, token);
@@ -831,9 +864,9 @@ public sealed class ArrivalOfferService(ILogger<ArrivalOfferService> logger, Mar
 
         bool complete = true;
         int immediate = MaxImmediateReadings;
-        var packs = PacksAt(here);
-        var rules = RulesHere(packs);
-        var shares = packs.Where(p => IsWorthLocating(p, rules)).SelectMany(p => p.Shares);
+        var packs = ListedAt(here);
+        var rules = RulesHere(PacksAt(here));
+        var shares = packs.Where(p => IsWorthLocating(p, rules)).SelectMany(p => p.Shares).Where(s => IsUsable(s.Element));
         var familiar = packs.Where(p => rules.IsTrusted(p.OwnerUid) || consent.HasAcceptedPack(p.ConsentKey)).SelectMany(p => p.Shares).Select(s => s.Id).ToHashSet();
         foreach (var share in shares.OrderByDescending(IsKept).ThenByDescending(s => familiar.Contains(s.Id)).ThenByDescending(s => s.CreatedUtc).Take(MaxLocatedShares).ToList())
         {
@@ -871,22 +904,34 @@ public sealed class ArrivalOfferService(ILogger<ArrivalOfferService> logger, Mar
 
     private VisitPack NearPartOf(VisitPack pack)
     {
-        var near = _range.NearTogether(pack.Shares.Select(s => s.Id));
-        bool isNear = pack.Shares.Any(s => near.Contains(s.Id) && !IsOutdated(s));
-        if (IsOfferedWhole(pack) && (isNear || pack.Shares.All(s => _range.IsPlaceless(s.Id)))) return pack;
+        var near = _range.NearTogether(pack.Landmarks.Select(s => s.Id));
+        bool isNear = pack.Landmarks.Any(s => near.Contains(s.Id) && !IsOutdated(s));
+        if (IsOfferedWhole(pack) && (isNear || pack.Landmarks.All(s => _range.IsPlaceless(s.Id)))) return pack;
         if (!isNear || IsOfferedWhole(pack)) return pack.Only(_ => false);
-        var found = pack.Shares.Where(s => near.Contains(s.Id)).Select(s => s.Element).ToHashSet();
-        return pack.Only(s => near.Contains(s.Id) || (found.Count > 0 && !found.Contains(s.Element) && (!_range.IsTracked(s.Id) || IsOutdated(s))));
+        var found = pack.Landmarks.Where(s => near.Contains(s.Id)).Select(s => s.Element).ToHashSet();
+        return pack.Only(IsAround, IsAround);
+
+        bool IsAround(VisitShare share) => near.Contains(share.Id) || (!found.Contains(share.Element) && (!_range.IsTracked(share.Id) || IsOutdated(share)));
     }
 
-    private VisitPack[] PacksAt(PlaceKey here)
+    private VisitPack[] ListedAt(PlaceKey here)
     {
         var packs = new VisitPacks();
-        packs.Update(visits.At(here).Where(s => s.OwnerUid.Length > 0 && !string.Equals(s.OwnerUid, apiController.UID, StringComparison.Ordinal)),
-            (_, _) => false, (_, _) => true, Environment.TickCount64);
-        if (stages.IsStagehandAvailable) return [.. packs.All];
-        return [.. packs.All.Select(p => p.Only(s => s.Element != PlaceElement.Decor)).Where(p => p.Shares.Count > 0)];
+        packs.Update(visits.At(here).Where(s => s.OwnerUid.Length > 0 && !string.Equals(s.OwnerUid, apiController.UID, StringComparison.Ordinal)), Environment.TickCount64);
+        return [.. packs.All];
     }
+
+    private VisitPack[] PacksAt(PlaceKey here) => [.. ListedAt(here).Select(ActivePartOf).Where(p => p.Shares.Count > 0)];
+
+    private VisitPack ActivePartOf(VisitPack pack)
+    {
+        var active = pack.Elements.Where(e => IsUsable(e) && !IsSwitchedOff(pack, e)).ToHashSet();
+        return pack.Only(s => active.Contains(s.Element), s => IsUsable(s.Element));
+    }
+
+    private bool IsUsable(PlaceElement element) => element != PlaceElement.Decor || stages.IsStagehandAvailable;
+
+    private bool IsSwitchedOff(VisitPack pack, PlaceElement element) => switches.IsOff(pack, VisitSwitches.Of(element));
 
     private List<DecorCatalogEntryDto> DecorsToOffer()
     {
@@ -908,22 +953,14 @@ public sealed class ArrivalOfferService(ILogger<ArrivalOfferService> logger, Mar
         return missing.Values.Sum();
     }
 
-    private async Task<(IReadOnlyList<ArrivalPack> Readable, long Bytes)> WeighAsync(IReadOnlyList<ArrivalPack> packs, CancellationToken token)
+    private async Task<IReadOnlyList<ArrivalPack>> ReadablePartOfAsync(IReadOnlyList<ArrivalPack> packs, CancellationToken token)
     {
-        Dictionary<string, long> missing = new(StringComparer.Ordinal);
-        HashSet<Guid> unread = [];
+        HashSet<Guid> readable = [];
         foreach (var share in packs.SelectMany(p => p.Shares))
         {
-            if (await visits.MeasureAsync(share, token).ConfigureAwait(false) is not { } sizes) unread.Add(share.Id);
-            else foreach (var (hash, size) in sizes) missing[hash] = size;
+            if (await visits.IsReadableAsync(share, token).ConfigureAwait(false)) readable.Add(share.Id);
         }
-        return ([.. packs.Select(ReadablePartOf).Where(p => p.Shares.Count > 0)], missing.Values.Sum());
-
-        ArrivalPack ReadablePartOf(ArrivalPack pack)
-        {
-            if (!pack.Shares.Any(s => unread.Contains(s.Id))) return pack;
-            return pack with { Shares = consent.HasAcceptedPack(pack.Pack.ConsentKey) ? [.. pack.Shares.Where(s => !unread.Contains(s.Id))] : [] };
-        }
+        return [.. packs.Select(p => p with { Shares = [.. p.Shares.Where(s => readable.Contains(s.Id))] }).Where(p => p.Shares.Count > 0)];
     }
 
     private async Task ShowPacksAsync(IReadOnlyList<ArrivalPack> packs, bool automatic)

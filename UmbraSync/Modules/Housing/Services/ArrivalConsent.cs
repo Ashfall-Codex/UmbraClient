@@ -18,6 +18,7 @@ public sealed class ArrivalConsent(Func<long> clock, Func<(long Start, long End)
     private readonly List<Refusal> _refusals = [];
     private readonly Dictionary<int, (Guid Id, DateTime ModifiedUtc)> _decors = [];
     private readonly Dictionary<Guid, PlaceKey> _stagePlaces = [];
+    private readonly Dictionary<Guid, HousingVisitScope> _loads = [];
 
     private sealed record Refusal(string PackKey, long Since, IReadOnlyList<Vector3>? From, HashSet<Guid> Exempt);
 
@@ -199,14 +200,23 @@ public sealed class ArrivalConsent(Func<long> clock, Func<(long Start, long End)
         }
     }
 
-    public void Decline(Guid shareId)
+    public void Decline(Guid shareId, bool keepPack = false)
     {
         lock (_lock)
         {
-            Forget(shareId, keepPack: false);
+            Forget(shareId, keepPack);
             _declined[shareId] = clock();
         }
         Declined?.Invoke(shareId);
+    }
+
+    public CancellationTokenSource LinkLoad(Guid shareId, CancellationToken visit)
+    {
+        lock (_lock)
+        {
+            if (!_loads.TryGetValue(shareId, out var load)) _loads[shareId] = load = new HousingVisitScope();
+            return CancellationTokenSource.CreateLinkedTokenSource(visit, load.Token);
+        }
     }
 
     public void Release(Guid shareId)
@@ -230,6 +240,7 @@ public sealed class ArrivalConsent(Func<long> clock, Func<(long Start, long End)
 
     private void Forget(Guid shareId, bool keepPack)
     {
+        if (_loads.Remove(shareId, out var load)) load.Cancel();
         _stagePlaces.Remove(shareId);
         _shares.Remove(shareId);
         _automaticShares.Remove(shareId);

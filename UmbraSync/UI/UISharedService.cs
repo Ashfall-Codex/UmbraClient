@@ -91,6 +91,7 @@ public partial class UiSharedService : DisposableMediatorSubscriberBase
     public static readonly Vector4 ThemeCapsuleLabel = new(1f, 1f, 1f, 1f);
     public static readonly Vector4 ThemeSuccess = new(0.19f, 0.82f, 0.35f, 1f);
     public static readonly Vector4 ThemeDestructive = new(1f, 0.27f, 0.23f, 1f);
+    public static readonly Vector4 ThemeBlocking = new(0.78f, 0.16f, 0.16f, 1f);
     public static Vector4 ThemeCardBorder => WithAlpha(AccentColor, 0.45f);
     public static Vector4 ThemeCardBg => WithAlpha(ThemeButtonBg, CardAlpha());
     public const int ThemeColorCount = 27;
@@ -447,8 +448,11 @@ public partial class UiSharedService : DisposableMediatorSubscriberBase
 
     public ApiController ApiController => _apiController;
 
+    public string? StagehandRequirement => _ipcManager.Stagehand.DescribeRequirement();
+
     // Plugin chargé comme dev plugin. Volontairement pas IsTesting : le canal testing, ce sont de vrais joueurs sur la prod.
     public bool IsDevBuild => _pluginInterface.IsDev;
+    public void OpenPluginUpdates() => _pluginInterface.OpenPluginInstallerTo(PluginInstallerOpenKind.UpdateablePlugins);
 
     public bool EditTrackerPosition { get; set; }
 
@@ -463,7 +467,7 @@ public partial class UiSharedService : DisposableMediatorSubscriberBase
         ("Brio", _brioExists, null),
         ("A Quest Reborn", _questRebornExists, null),
         ("A Realm Repopulated", _aRealmRepopulatedExists, null),
-        ("Stagehand", _stagehandExists, "Settings.Plugins.Stagehand.Hint"),
+        ("Stagehand", _stagehandExists, _ipcManager.Stagehand.IsOutdated ? _ipcManager.Stagehand.UnavailabilityKey : "Settings.Plugins.Stagehand.Hint"),
     ];
 
     public IReadOnlyList<(string Name, bool Exists, string? HintKey)> GetDetectedPluginStates() =>
@@ -2129,17 +2133,17 @@ public partial class UiSharedService : DisposableMediatorSubscriberBase
             ImGui.SameLine();
             DrawHelpText(Loc.Get("Settings.Plugins.Optional.Hint"));
 
-            var optionalPlugins = new (string Name, bool Exists)[]
+            var optionalPlugins = new (string Name, bool Exists, string? Reason)[]
             {
-                ("SimpleHeels", _heelsExists),
-                ("Customize+", _customizePlusExists),
-                ("Honorific", _honorificExists),
-                ("PetNicknames", _petNamesExists),
-                ("Moodles", _moodlesExists),
-                ("Brio", _brioExists),
-                ("A Quest Reborn", _questRebornExists),
-                ("A Realm Repopulated", _aRealmRepopulatedExists),
-                ("Stagehand", _stagehandExists),
+                ("SimpleHeels", _heelsExists, null),
+                ("Customize+", _customizePlusExists, null),
+                ("Honorific", _honorificExists, null),
+                ("PetNicknames", _petNamesExists, null),
+                ("Moodles", _moodlesExists, null),
+                ("Brio", _brioExists, null),
+                ("A Quest Reborn", _questRebornExists, null),
+                ("A Realm Repopulated", _aRealmRepopulatedExists, null),
+                ("Stagehand", _stagehandExists, _stagehandUnavailableReason),
             };
             if (ImGui.BeginTable("##OptionalPlugins", 2, ImGuiTableFlags.SizingFixedFit))
             {
@@ -2149,7 +2153,7 @@ public partial class UiSharedService : DisposableMediatorSubscriberBase
                 {
                     if (pi % 2 == 0) ImGui.TableNextRow();
                     ImGui.TableNextColumn();
-                    DrawPluginEntry(optionalPlugins[pi].Name, optionalPlugins[pi].Exists, check, cross);
+                    DrawPluginEntry(optionalPlugins[pi].Name, optionalPlugins[pi].Exists, check, cross, optionalPlugins[pi].Reason);
                 }
                 ImGui.EndTable();
             }

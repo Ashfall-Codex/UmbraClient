@@ -188,6 +188,7 @@ public class DalamudUtilService : IHostedService, IMediatorSubscriber
     public long LastAwayTick => Volatile.Read(ref _lastAwayTick);
     public (long Start, long End) LastLoading => (Volatile.Read(ref _awaySinceTick), LastAwayTick);
     public long LastFrameTick => Volatile.Read(ref _lastFrameTick);
+    public bool IsInCombat => _condition[ConditionFlag.InCombat];
     public bool IsInCombatOrPerforming { get; private set; }
     public bool IsInHousingMode => _condition[ConditionFlag.UsingHousingFunctions];
     public unsafe bool OwnsCurrentHouse()

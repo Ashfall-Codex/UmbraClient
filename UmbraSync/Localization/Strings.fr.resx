@@ -4209,6 +4209,15 @@ Note : Les armes ne s'afficheront pas correctement sauf si vous utilisez le m&#x
   <data name="Ipc.Stagehand.Unavailable.TooNew" xml:space="preserve">
     <value>Votre version de Stagehand est plus récente que celle prise en charge par UmbraSync. Mettez UmbraSync à jour.</value>
   </data>
+  <data name="Ipc.Stagehand.Required" xml:space="preserve">
+    <value>Nécessite le plugin "Stagehand"</value>
+  </data>
+  <data name="Ipc.Stagehand.Required.TooOld" xml:space="preserve">
+    <value>Stagehand est trop ancien : mettez-le à jour</value>
+  </data>
+  <data name="Ipc.Stagehand.Required.TooNew" xml:space="preserve">
+    <value>Stagehand est trop récent : mettez UmbraSync à jour</value>
+  </data>
   <data name="Notification.PluginIntegration.MissingPlugins.Title" xml:space="preserve">
     <value>Plugins manquants pour {0}</value>
   </data>
@@ -7697,7 +7706,7 @@ Expérimental : ces hooks sont bas niveau ; en cas de souci, désactivez l'optio
     <value>Parcourez les décors publiés par la communauté. Chacun s'affiche là où son auteur l'a placé.</value>
   </data>
   <data name="DecorCatalog.StagehandMissing" xml:space="preserve">
-    <value>Stagehand est nécessaire pour afficher un décor. Vous pouvez tout de même parcourir le catalogue.</value>
+    <value>{0}. Vous pouvez tout de même parcourir le catalogue.</value>
   </data>
   <data name="DecorCatalog.Processing" xml:space="preserve">
     <value>Traitement en cours...</value>
@@ -7779,9 +7788,6 @@ Expérimental : ces hooks sont bas niveau ; en cas de souci, désactivez l'optio
   </data>
   <data name="EmptyState.DecorCatalog.NoLocalStage.Hint" xml:space="preserve">
     <value>Créez un décor dans Stagehand : il apparaîtra ici, prêt à être publié.</value>
-  </data>
-  <data name="DecorCatalog.Publish.Blocked.Stagehand" xml:space="preserve">
-    <value>Stagehand est nécessaire pour publier un décor.</value>
   </data>
   <data name="DecorCatalog.Publish.Blocked.SelectStage" xml:space="preserve">
     <value>Choisissez le décor à publier.</value>
@@ -7940,7 +7946,7 @@ Expérimental : ces hooks sont bas niveau ; en cas de souci, désactivez l'optio
     <value>Ce décor est trop volumineux pour le catalogue.</value>
   </data>
   <data name="DecorCatalog.Error.PublishRefused" xml:space="preserve">
-    <value>Le serveur a refusé la publication (quota de 20 décors atteint, nom vide ou décor trop volumineux).</value>
+    <value>Le serveur a refusé la publication (quota de 20 décors atteint, nom vide, trop de PNJ ou décor trop volumineux).</value>
   </data>
   <data name="DecorCatalog.Error.UpdateFailed" xml:space="preserve">
     <value>La mise à jour a échoué.</value>
@@ -7974,9 +7980,6 @@ Expérimental : ces hooks sont bas niveau ; en cas de souci, désactivez l'optio
   </data>
   <data name="DecorCatalog.Notification.Title" xml:space="preserve">
     <value>Catalogue de décors</value>
-  </data>
-  <data name="Stages.StagehandMissing" xml:space="preserve">
-    <value>Le plugin Stagehand est nécessaire pour partager et afficher des décors.</value>
   </data>
   <data name="Stages.StagehandRepo" xml:space="preserve">
     <value>Copier le lien du dépôt Stagehand</value>
@@ -9870,7 +9873,7 @@ C'est UmbraSync qui applique cette limite : un plugin modifié pourrait la conto
     <value>Les PNJ de décor ne sont pas disponibles pendant une mission.</value>
   </data>
   <data name="DecorNpc.Notif.LimitReached" xml:space="preserve">
-    <value>Trop de PNJ sont déjà affichés ici (limite : {0}). Masquez-en pour voir ceux de ce décor.</value>
+    <value>Trop de PNJ sont déjà affichés ici (limite : {0}). Masquez-en, puis cliquez sur « Rafraîchir » dans l'éditeur de ce décor.</value>
   </data>
   <data name="DecorNpc.Editor.Title" xml:space="preserve">
     <value>PNJ du décor</value>
@@ -9947,6 +9950,12 @@ C'est UmbraSync qui applique cette limite : un plugin modifié pourrait la conto
   <data name="DecorNpc.State.Shown" xml:space="preserve">
     <value>PNJ affichés : {0}</value>
   </data>
+  <data name="DecorNpc.State.Crowded" xml:space="preserve">
+    <value>ralentissements possibles</value>
+  </data>
+  <data name="DecorNpc.State.Crowded.Tooltip" xml:space="preserve">
+    <value>Si votre jeu ralentit, masquez ces PNJ.</value>
+  </data>
   <data name="DecorNpc.State.PartialCount" xml:space="preserve">
     <value>PNJ affichés : {0} sur {1}</value>
   </data>
@@ -10009,6 +10018,9 @@ C'est UmbraSync qui applique cette limite : un plugin modifié pourrait la conto
   </data>
   <data name="DecorNpc.Publish.Heavy" xml:space="preserve">
     <value>Ces mods sont volumineux : les PNJ mettront du temps à apparaître chez les visiteurs.</value>
+  </data>
+  <data name="DecorNpc.Crowded" xml:space="preserve">
+    <value>À partir de {0} PNJ, le jeu peut ralentir chez certains joueurs.</value>
   </data>
   <data name="DecorNpc.Progress.Preparing" xml:space="preserve">
     <value>Préparation des PNJ</value>
@@ -10511,9 +10523,6 @@ C'est UmbraSync qui applique cette limite : un plugin modifié pourrait la conto
   <data name="Places.Ui.Decor.Count.Many" xml:space="preserve">
     <value>{0} décors</value>
   </data>
-  <data name="Places.Ui.StagehandMissing" xml:space="preserve">
-    <value>Stagehand requis</value>
-  </data>
   <data name="Places.Ui.StagehandOptions" xml:space="preserve">
     <value>Options Stagehand</value>
   </data>
@@ -10532,11 +10541,11 @@ C'est UmbraSync qui applique cette limite : un plugin modifié pourrait la conto
   <data name="Places.Ui.Visit.Applied" xml:space="preserve">
     <value>Affiché sur votre écran</value>
   </data>
-  <data name="Places.Ui.Visit.NotApplied" xml:space="preserve">
-    <value>Rien d'affiché</value>
-  </data>
   <data name="Places.Ui.Visit.Npc.More" xml:space="preserve">
     <value>PNJ affichés : {0}, d'autres disponibles</value>
+  </data>
+  <data name="Places.Ui.Visit.Npc.More.Tooltip" xml:space="preserve">
+    <value>Coupez l'interrupteur puis rallumez-le pour tout afficher.</value>
   </data>
   <data name="Places.Ui.Visit.Offer" xml:space="preserve">
     <value>Hors de vos paires et syncshells</value>
@@ -10548,7 +10557,7 @@ C'est UmbraSync qui applique cette limite : un plugin modifié pourrait la conto
     <value>Un seul partage est affiché à la fois : celui-ci remplacera le précédent.</value>
   </data>
   <data name="Places.Ui.Visit.Switch.Tooltip" xml:space="preserve">
-    <value>Ne change que votre affichage, partout où cette personne partage.</value>
+    <value>Ne change que votre affichage, dans ce lieu.</value>
   </data>
   <data name="Places.Ui.Visit.Delegated" xml:space="preserve">
     <value>Modifier les PNJ d'ici</value>
@@ -10601,9 +10610,6 @@ C'est UmbraSync qui applique cette limite : un plugin modifié pourrait la conto
   <data name="Places.Ui.Npc.Move.Published" xml:space="preserve">
     <value>Sa version publiée reste en ligne à l'ancienne adresse.</value>
   </data>
-  <data name="Stages.Here.Help" xml:space="preserve">
-    <value>Un seul décor est affiché à la fois.</value>
-  </data>
   <data name="Arrival.Place" xml:space="preserve">
     <value>{0}, proche de vous</value>
   </data>
@@ -10645,9 +10651,6 @@ C'est UmbraSync qui applique cette limite : un plugin modifié pourrait la conto
   </data>
   <data name="Arrival.Mode.Never" xml:space="preserve">
     <value>Ne rien proposer</value>
-  </data>
-  <data name="Arrival.Mode.Automatic.Help" xml:space="preserve">
-    <value>Au-delà de {0} Mio à télécharger, UmbraSync vous demande d'abord.</value>
   </data>
   <data name="Arrival.Others" xml:space="preserve">
     <value>Autres joueurs</value>

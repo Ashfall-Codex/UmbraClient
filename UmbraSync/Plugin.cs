@@ -22,6 +22,7 @@ using UmbraSync.Services.Rendering;
 using UmbraSync.Services.Notification;
 using UmbraSync.Services.ServerConfiguration;
 using UmbraSync.UI;
+using UmbraSync.UI.Components;
 using UmbraSync.UI.Components.Popup;
 using UmbraSync.UI.Handlers;
 using UmbraSync.WebAPI;
@@ -214,6 +215,7 @@ public sealed class Plugin : IDalamudPlugin
         collection.AddSingleton<NotificationService>();
         collection.AddSingleton<UmbraSync.Services.Network.NetworkDiagnosticService>();
         collection.AddSingleton<NotificationTracker>();
+        collection.AddSingleton<BannerSlots>();
         collection.AddSingleton<PenumbraPrecacheService>();
         collection.AddSingleton<SlotService>();
         collection.AddSingleton<HousingMonitorService>();

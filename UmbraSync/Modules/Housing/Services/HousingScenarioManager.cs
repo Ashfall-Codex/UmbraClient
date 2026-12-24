@@ -443,21 +443,34 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
         _consent.Reach(shareId);
         foreach (var other in AvailableHere.Where(s => s.Id != shareId)) _consent.Release(other.Id);
 
+        using var showing = _consent.LinkLoad(shareId, choice.Token);
+        var token = showing.Token;
         bool isSettled = false;
         await RunOperation(async () =>
         {
             try
             {
-                if (AvailableHere.Any(s => s.Id == shareId)) await ReplaceAppliedAsync(choice.Share, choice.Location, choice.Token).ConfigureAwait(false);
+                if (AvailableHere.Any(s => s.Id == shareId)) await ReplaceAppliedAsync(choice.Share, choice.Location, token).ConfigureAwait(false);
                 isSettled = true;
             }
             finally
             {
                 if (!IsApplied || AppliedShareId != shareId) _offers.Forget(shareId);
             }
-        }, choice.Token).ConfigureAwait(false);
-        if (!isSettled && !choice.Token.IsCancellationRequested) _mediator.Publish(new ShareUnsettledMessage(PlaceElement.Npc));
+        }, token).ConfigureAwait(false);
+        if (!isSettled && !token.IsCancellationRequested) _mediator.Publish(new ShareUnsettledMessage(PlaceElement.Npc));
     }
+
+    public Task HideAsync(Guid shareId)
+        => RunOperation(async () =>
+        {
+            _offers.Forget(shareId);
+            if (IsApplied && AppliedShareId == shareId) await RemoveAppliedInternalAsync().ConfigureAwait(false);
+        });
+
+    public async Task<bool> IsReadableAsync(Guid shareId, CancellationToken token)
+        => await ReadSilentlyAsync(async () => AvailableHere.FirstOrDefault(s => s.Id == shareId) is { } share
+            ? (await ReadSceneAsync(share, token).ConfigureAwait(false)).Scene : null, token).ConfigureAwait(false) != null;
 
     public Task<IReadOnlyDictionary<string, long>?> MeasureAsync(Guid shareId, CancellationToken token)
         => ReadSilentlyAsync(async () =>
@@ -578,7 +591,8 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
             return true;
         }
 
-        await ReplaceAppliedAsync(share, location, token).ConfigureAwait(false);
+        using var showing = _consent.LinkLoad(share.Id, token);
+        await ReplaceAppliedAsync(share, location, showing.Token).ConfigureAwait(false);
         return true;
     }
 
@@ -914,9 +928,10 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
         var shares = await _apiController.HousingScenarioGetOwn().ConfigureAwait(false);
         if (shares != null) _ownShares = shares.ToList();
 
+        var scope = _apiController.AccountScope;
         var delegated = await _apiController.HousingScenarioGetDelegatedToMe().ConfigureAwait(false);
         DelegationQuerySupported = delegated != null;
-        if (delegated == null) return shares != null;
+        if (delegated == null || scope.Length == 0 || !string.Equals(scope, _apiController.AccountScope, StringComparison.Ordinal)) return shares != null;
         var delegatedList = delegated.ToList();
         var known = _configService.Current.KnownDelegatedScenarios;
         var fresh = delegatedList.Where(s => known.Add(s.Id.ToString("N", System.Globalization.CultureInfo.InvariantCulture))).ToList();
@@ -929,19 +944,17 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
                 NotifyDelegation(share);
         }
 
-        await PurgeRevokedDelegationsAsync(delegatedList).ConfigureAwait(false);
+        await PurgeRevokedDelegationsAsync(delegatedList, scope).ConfigureAwait(false);
         return shares != null;
     }
     
-    private async Task PurgeRevokedDelegationsAsync(List<HousingScenarioEntryDto> delegated)
+    private async Task PurgeRevokedDelegationsAsync(List<HousingScenarioEntryDto> delegated, string scope)
     {
         var stillGranted = delegated
             .Select(d => d.Id.ToString("N", System.Globalization.CultureInfo.InvariantCulture))
             .ToHashSet(StringComparer.Ordinal);
 
-        var revoked = _npcService.DelegatedWorkingCopies()
-            .Where(s => !stillGranted.Contains(s.LinkedShareId))
-            .ToList();
+        var revoked = _npcService.RevokedWorkingCopies(stillGranted, scope);
         if (revoked.Count == 0) return;
 
         var known = _configService.Current.KnownDelegatedScenarios;
@@ -1054,6 +1067,7 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
             var scene = await DownloadAndDecryptSceneAsync(shareId).ConfigureAwait(false);
             if (scene == null) return; // LastError déjà posé
 
+            scene.LinkedShareScope = _apiController.AccountScope;
             var adopted = _npcService.AdoptSharedSceneForEditing(scene, shareId, entry.Description, entry.ContentRevision);
             if (adopted == null)
             {
@@ -1189,7 +1203,7 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
         }
         catch (OperationCanceledException) when (token.CanBeCanceled)
         {
-            _logger.LogInformation("Chargement du scénario interrompu : lieu quitté");
+            _logger.LogInformation("Chargement du scénario interrompu : lieu quitté ou affichage coupé");
             if (!IsApplied) (AppliedShareOwnerUid, AppliedLocation) = (null, null);
         }
         catch (Exception ex)

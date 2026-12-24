@@ -48,6 +48,7 @@ public sealed partial class StageShareManager : IDisposable
         long Epoch = 0, ShownStageNpcs? Npcs = null, string ContentHash = "", DateTime ModifiedUtc = default, int Territory = 0)
     {
         public IReadOnlyList<Vector3> Spots { get; init; } = [];
+        public IReadOnlyList<string> SwitchKeys { get; init; } = [];
         public int MissingFiles { get; init; }
     }
 
@@ -121,6 +122,7 @@ public sealed partial class StageShareManager : IDisposable
     public string? ProgressStatus { get; private set; }
     public float ProgressPercent { get; private set; }
     public bool IsStagehandAvailable => _stagehand.APIAvailable;
+    public bool IsStagehandOutdated => _stagehand.IsOutdated;
     public string StagehandUnavailableReason => _stagehand.DescribeUnavailability();
     public static int SupportedFormatVersion => StageDefinition.CurrentFormatVersion;
 
@@ -773,11 +775,19 @@ public sealed partial class StageShareManager : IDisposable
 
         bool hasApproach = !IsIndoor(location) && OutdoorAreas.HasApproach(location.TerritoryId) && !_dalamudUtil.IsInDuty;
         if (shares.Where(s => _consent.IsAccepted(s.Id, ModifiedUtcOf(s)) && (!hasApproach || _consent.IsReached(s.Id))).MaxBy(s => s.CreatedUtc) is not { } accepted) return true;
+        using var showing = _consent.LinkLoad(accepted.Id, ct);
         return _appliedStages.Any(a => a.Visible && (a.ShareId != accepted.Id || (a.MissingFiles == 0 && a.ModifiedUtc == ModifiedUtcOf(accepted))))
-            || await ShowInternalAsync(accepted.Id, epoch, ct).ConfigureAwait(false);
+            || await ShowInternalAsync(accepted.Id, epoch, showing.Token).ConfigureAwait(false);
     }
 
     private static DateTime ModifiedUtcOf(StageShareEntryDto share) => share.UpdatedUtc ?? share.CreatedUtc;
+
+    public async Task<bool> IsReadableAsync(Guid shareId, CancellationToken ct)
+    {
+        long epoch = LocationEpoch;
+        return await ReadSilentlyAsync(async () => IsCurrentEpoch(epoch) && _availableStages.FirstOrDefault(s => s.Id == shareId) is { } share
+            ? (await FetchAsync(share).ConfigureAwait(false)).Plaintext : null, ct).ConfigureAwait(false) != null;
+    }
 
     public Task<IReadOnlyDictionary<string, long>?> MeasureAsync(Guid shareId, CancellationToken ct)
     {
@@ -830,11 +840,13 @@ public sealed partial class StageShareManager : IDisposable
 
     public static bool IsIndoor(StageLocationDto location) => PlaceKey.IsIndoor(location);
 
-    public Task ShowStageAsync(Guid shareId, CancellationToken ct = default)
+    public async Task ShowStageAsync(Guid shareId, CancellationToken ct = default)
     {
         long epoch = LocationEpoch;
         AgreeTo(shareId);
-        return RunDisplayAsync(() => ShowInternalAsync(shareId, epoch, ct), epoch, ct);
+        using var showing = _consent.LinkLoad(shareId, ct);
+        var token = showing.Token;
+        await RunDisplayAsync(() => ShowInternalAsync(shareId, epoch, token), epoch, token).ConfigureAwait(false);
     }
 
     private async Task RunDisplayAsync(Func<Task<bool>> display, long epoch, CancellationToken ct)
@@ -865,6 +877,7 @@ public sealed partial class StageShareManager : IDisposable
         var entry = _availableStages.FirstOrDefault(s => s.Id == shareId);
         if (entry == null || !_stagehand.APIAvailable || !IsCurrentEpoch(epoch)) return true;
 
+        ct.ThrowIfCancellationRequested();
         _consent.Reach(shareId);
         await HideOthersAsync(shareId).ConfigureAwait(false);
 
@@ -1010,7 +1023,11 @@ public sealed partial class StageShareManager : IDisposable
 
         float[] t = plaintext.Translation is { Length: 3 } ? plaintext.Translation : [0f, 0f, 0f];
         string stageName = string.IsNullOrWhiteSpace(plaintext.StageName) ? share.StageName : plaintext.StageName;
-        await ApplyPlaintextAsync(new AppliedStage(share.Id, share.OwnerUid, stageName, true, ModifiedUtc: ModifiedUtcOf(share)), plaintext, new Vector3(t[0], t[1], t[2]), epoch, ct).ConfigureAwait(false);
+        var target = new AppliedStage(share.Id, share.OwnerUid, stageName, true, ModifiedUtc: ModifiedUtcOf(share))
+        {
+            SwitchKeys = PlaceKey.From(share.Location) is { } place ? VisitSwitches.KeysOf(place.Area, share.OwnerUid, share.PlaceId, share.Id) : [],
+        };
+        await ApplyPlaintextAsync(target, plaintext, new Vector3(t[0], t[1], t[2]), epoch, ct).ConfigureAwait(false);
     }
 
     private async Task<(StageSharePlaintextV1? Plaintext, string? Error)> FetchAsync(StageShareEntryDto share)
@@ -1112,6 +1129,7 @@ public sealed partial class StageShareManager : IDisposable
             _logger.LogDebug("Stage {ShareId} abandonné : le lieu a changé pendant le chargement", target.ShareId);
             return false;
         }
+        ct.ThrowIfCancellationRequested();
 
         bool created = await _stagehand.CreateOrUpdateTemporaryStageAsync(stageId, root.ToJsonString(),
             translation, rotation, scale, "UmbraSync " + target.StageName).ConfigureAwait(false);
@@ -1125,7 +1143,7 @@ public sealed partial class StageShareManager : IDisposable
             await _stagehand.SetTemporaryStageVisibleAsync(stageId, true).ConfigureAwait(false);
 
         var npcs = plaintext.NpcBlock is { Length: > 0 } block
-            ? new ShownStageNpcs(target.ShareId, target.OwnerUid, target.StageName, target.Source, block, translation, rotation, scale)
+            ? new ShownStageNpcs(target.ShareId, target.OwnerUid, target.StageName, target.Source, block, translation, rotation, scale) { SwitchKeys = target.SwitchKeys }
             : null;
         var shown = target with
         {

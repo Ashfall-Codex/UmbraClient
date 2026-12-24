@@ -26,6 +26,15 @@ public sealed class VisitShareSource(HousingShareManager furniture, HousingScena
         _ => stages.AppliedStages.Any(a => a.Visible && a.ShareId == share.Id),
     };
 
+    public bool CanShow(PlaceElement element) => element != PlaceElement.Decor || stages.IsStagehandAvailable;
+
+    public bool Replaces(VisitShare share) => share.Element switch
+    {
+        PlaceElement.Furniture => furniture is { IsApplied: true, IsCleanupPending: false } && furniture.AppliedShareId != share.Id,
+        PlaceElement.Npc => scenarios.IsApplied && scenarios.AppliedShareId != share.Id,
+        _ => stages.AppliedStages.Any(a => a.Visible && a.ShareId != share.Id),
+    };
+
     public bool ShowsFurnitureOf(string uid)
         => furniture is { IsApplied: true, IsCleanupPending: false } && string.Equals(furniture.AppliedShareOwnerUid, uid, StringComparison.Ordinal);
 
@@ -44,6 +53,20 @@ public sealed class VisitShareSource(HousingShareManager furniture, HousingScena
         PlaceElement.Furniture => furniture.ShowAvailableAsync(share.Id),
         PlaceElement.Npc => scenarios.ShowAvailableAsync(share.Id),
         _ => stages.ShowStageAsync(share.Id),
+    };
+
+    public Task HideAsync(VisitShare share) => share.Element switch
+    {
+        PlaceElement.Furniture => furniture.HideAsync(share.Id),
+        PlaceElement.Npc => scenarios.HideAsync(share.Id),
+        _ => stages.HideStageAsync(share.Id),
+    };
+
+    public Task<bool> IsReadableAsync(VisitShare share, CancellationToken token) => share.Element switch
+    {
+        PlaceElement.Furniture => furniture.IsReadableAsync(share.Id, token),
+        PlaceElement.Npc => scenarios.IsReadableAsync(share.Id, token),
+        _ => stages.IsReadableAsync(share.Id, token),
     };
 
     public Task<IReadOnlyDictionary<string, long>?> MeasureAsync(VisitShare share, CancellationToken token) => share.Element switch

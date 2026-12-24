@@ -29,6 +29,11 @@ public sealed partial class CharaDataHubUi
 
     private LocalStageDefinition[] PollLocalStages(StageShareManager stages)
     {
+        if (!stages.IsStagehandAvailable)
+        {
+            _localStagesPoll = null;
+            return [];
+        }
         _localStagesPoll ??= new PolledUiValue<LocalStageDefinition[]>(() => LoadLocalStagesAsync(stages), LocalStagesPollInterval, []);
         return _localStagesPoll.Poll(_logger);
     }
@@ -53,26 +58,26 @@ public sealed partial class CharaDataHubUi
     private (string? Path, bool Exists) LocalStagePathOf(LocalStageDefinition stage)
         => !string.IsNullOrWhiteSpace(stage.Filename) && _localStagePaths.TryGetValue(stage.Filename, out var known) ? known : (null, false);
 
-    private void DrawStagehandMissing(StageShareManager manager)
+    private void DrawStagehandMissing(StageShareManager manager, string requirement)
     {
-        UiSharedService.BeginSectionCard(Loc.Get("Places.Ui.StagehandMissing"), FontAwesomeIcon.Cubes);
-        UiSharedService.ColorTextWrapped(Loc.Get("Stages.StagehandMissing"), ImGuiColors.DalamudYellow);
-        string reason = manager.StagehandUnavailableReason;
-        if (!string.IsNullOrEmpty(reason)) UiSharedService.TextWrapped(reason);
-        ImGuiHelpers.ScaledDummy(3f);
-        UiSharedService.ColorTextWrapped(Loc.Get("Stages.StagehandRepo.Hint"), ImGuiColors.DalamudGrey);
-        ImGuiHelpers.ScaledDummy(2f);
-        if (CapsuleButton.Draw(Loc.Get("Stages.StagehandRepo"), FontAwesomeIcon.Copy))
+        UiSharedService.BeginSectionCard(requirement, FontAwesomeIcon.Cubes);
+        UiSharedService.TextWrapped(manager.StagehandUnavailableReason);
+        if (!manager.IsStagehandOutdated)
         {
-            ImGui.SetClipboardText(Constants.StagehandRepoUrl);
-            _stagehandLinkCopiedAt = DateTime.UtcNow;
+            UiSharedService.ColorTextWrapped(Loc.Get("Stages.StagehandRepo.Hint"), ImGuiColors.DalamudGrey);
+            ImGuiHelpers.ScaledDummy(2f);
+            if (CapsuleButton.Draw(Loc.Get("Stages.StagehandRepo"), FontAwesomeIcon.Copy))
+            {
+                ImGui.SetClipboardText(Constants.StagehandRepoUrl);
+                _stagehandLinkCopiedAt = DateTime.UtcNow;
+            }
+            bool copied = (DateTime.UtcNow - _stagehandLinkCopiedAt).TotalSeconds < 2;
+            UiSharedService.AttachToolTip(copied ? Loc.Get("Stages.StagehandRepo.Copied") : Constants.StagehandRepoUrl);
         }
-        bool copied = (DateTime.UtcNow - _stagehandLinkCopiedAt).TotalSeconds < 2;
-        UiSharedService.AttachToolTip(copied ? Loc.Get("Stages.StagehandRepo.Copied") : Constants.StagehandRepoUrl);
         UiSharedService.EndSectionCard();
     }
 
-    private void DrawStageRow(StageShareManager stages, Guid id, string name, bool visible, bool applied, string? origin, string? description)
+    private void DrawStageRow(StageShareManager stages, Guid id, string name, bool visible, bool applied, string? origin)
     {
         using var pushId = ImRaii.PushId(id.ToString("N"));
         float scale = ImGuiHelpers.GlobalScale;
@@ -88,9 +93,7 @@ public sealed partial class CharaDataHubUi
             UiSharedService.ColorText(shownName, UiSharedService.AccentColor);
         else
             ImGui.TextUnformatted(shownName);
-        if (!string.IsNullOrEmpty(description))
-            UiSharedService.AttachToolTip(description);
-        else if (shownName.Length != fullName.Length)
+        if (shownName.Length != fullName.Length)
             UiSharedService.AttachToolTip(fullName);
 
         ImGui.SameLine();
@@ -120,7 +123,7 @@ public sealed partial class CharaDataHubUi
             string origin = FormatPairLabel(stage.OwnerUid);
             if (!fromCatalog) origin = Loc.Get("Stages.Origin.Share") + " · " + origin;
             else if (catalogOnly) origin = Loc.Get("DecorCatalog.AppliedOrigin") + " · " + origin;
-            DrawStageRow(stages, stage.ShareId, stage.StageName, stage.Visible, true, origin, null);
+            DrawStageRow(stages, stage.ShareId, stage.StageName, stage.Visible, true, origin);
             if (stage.Visible) DrawShownNpcsRow(stage.ShareId);
         }
     }
@@ -134,10 +137,10 @@ public sealed partial class CharaDataHubUi
 
         using var pushId = ImRaii.PushId("npcs" + shareId.ToString("N"));
         using var indent = ImRaii.PushIndent();
-        var (text, tooltip, color) = DescribeShownNpcs(state);
         bool canShow = state.Status == DecorNpcStatus.Hidden;
         bool canHide = !state.Previewed && state.Status is DecorNpcStatus.Loading or DecorNpcStatus.Shown or DecorNpcStatus.Partial
             or DecorNpcStatus.LimitReached or DecorNpcStatus.Failed;
+        var (text, tooltip, color) = WithCrowdWarning(DescribeShownNpcs(state), state.Placed, canHide);
         if (!canShow && !canHide)
         {
             UiSharedService.ColorTextWrapped(text, color);
@@ -193,6 +196,14 @@ public sealed partial class CharaDataHubUi
         }
     }
 
+    private static (string Text, string? Tooltip, Vector4 Color) WithCrowdWarning((string Text, string? Tooltip, Vector4 Color) shown, int onScreen, bool canHide)
+    {
+        if (onScreen < StageNpcLimits.CrowdedCount) return shown;
+        string? tooltip = shown.Tooltip;
+        if (canHide) tooltip = (tooltip == null ? string.Empty : tooltip + "\n") + Loc.Get("DecorNpc.State.Crowded.Tooltip");
+        return (shown.Text + " · " + Loc.Get("DecorNpc.State.Crowded"), tooltip, shown.Color);
+    }
+
     private static string FormatNpcCount(int count)
         => count == 1 ? Loc.Get("DecorNpc.Count.One", count) : Loc.Get("DecorNpc.Count.Many", count);
 
@@ -221,9 +232,10 @@ public sealed partial class CharaDataHubUi
         }
     }
 
-    private void DrawStageOptions()
+    private void DrawStageOptions(bool enabled)
     {
         UiSharedService.BeginSectionCard(Loc.Get("Stages.Options"), FontAwesomeIcon.SlidersH);
+        using var disabled = ImRaii.Disabled(!enabled);
 
         bool clampShadowRanges = _mareConfigService.Current.StageClampShadowRanges;
         if (ToggleSwitch.Draw(Loc.Get("Stages.ShadowRange"), ref clampShadowRanges))

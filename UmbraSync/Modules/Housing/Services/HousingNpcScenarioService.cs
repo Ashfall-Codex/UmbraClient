@@ -26,9 +26,10 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
     private readonly NpcSceneFileResolver _sceneFiles;
     private readonly ApplicationSemaphoreService _applicationLimits;
 
-    public const int MaxActorsForDecor = 32;
+    public const int MaxActorsForDecor = 64;
     public const string WholeSceneSelection = "*";
     private const int MaxParallelSpawns = 3;
+    private const int MaxParallelDespawns = 8;
     private readonly HousingVisitScope _visit = new();
     private TaskCompletionSource _localPassStarted = CompletedPass();
 
@@ -609,11 +610,14 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
     /// dans le fichier, seule la clé de localisation ne correspond plus. Elles sont récupérables via
     /// <see cref="ReassignSceneToCurrentAsync"/>.
     /// </summary>
-    /// <summary>Copies de travail issues d'une délégation, tous logements confondus.</summary>
-    public List<HousingNpcScenario> DelegatedWorkingCopies()
-        => _store.AllScenes()
-            .Where(s => s.LinkedShareIsDelegated && !string.IsNullOrEmpty(s.LinkedShareId))
-            .ToList();
+    public List<HousingNpcScenario> RevokedWorkingCopies(IReadOnlySet<string> stillGranted, string scope)
+    {
+        var copies = _store.AllScenes().FindAll(s => s.LinkedShareIsDelegated && !string.IsNullOrEmpty(s.LinkedShareId));
+        var unassigned = copies.FindAll(s => s.LinkedShareScope == null && stillGranted.Contains(s.LinkedShareId));
+        foreach (var copy in unassigned) copy.LinkedShareScope = scope;
+        if (unassigned.Count > 0) _store.SaveChanges();
+        return copies.FindAll(s => LocalSharePolicy.IsRevoked(s, stillGranted, scope));
+    }
 
     public List<HousingNpcScenario> OrphanScenes()
         => (_currentLocation is { } loc ? _store.ScenesNotAtLocation(loc) : _store.AllScenes()).FindAll(s => s.HouseId != 0);
@@ -722,8 +726,18 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
         entry.Y = position.Y;
         entry.Z = position.Z;
         entry.Rotation = rotation;
-        await PersistAndRefreshAsync(sceneId).ConfigureAwait(false);
+        await PersistAndRespawnAsync(entry, sceneId).ConfigureAwait(false);
     }
+
+    private async Task PersistAndRespawnAsync(HousingNpcEntry entry, string sceneId)
+    {
+        PersistScene(sceneId);
+        if (!CanRespawnAlone(entry, sceneId) || !await TryRespawnShownAsync(entry, sceneId).ConfigureAwait(false))
+            await RefreshSceneAsync(sceneId).ConfigureAwait(false);
+    }
+
+    private bool CanRespawnAlone(HousingNpcEntry entry, string sceneId)
+        => FindScene(sceneId)?.AllowsSingleNpcRefresh(IsDecorScene(sceneId) || !IsPlaced(NpcGroupKey.HousingLocal, entry.Id)) == true;
 
     public async Task PersistAndRefreshAsync()
     {
@@ -734,9 +748,11 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
     public async Task PersistAndRefreshAsync(string sceneId, bool changed = true)
     {
         PersistScene(sceneId, changed);
-        if (IsDecorScene(sceneId)) await RefreshWantedPreviewAsync(sceneId).ConfigureAwait(false);
-        else await RefreshLocalScenesAsync().ConfigureAwait(false);
+        await RefreshSceneAsync(sceneId).ConfigureAwait(false);
     }
+
+    private Task RefreshSceneAsync(string sceneId)
+        => IsDecorScene(sceneId) ? RefreshWantedPreviewAsync(sceneId) : RefreshLocalScenesAsync();
 
     public void PersistScenes() => _store.SaveChanges();
 
@@ -933,7 +949,7 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
                 Speed = run ? NpcMoveSpeed.Run : NpcMoveSpeed.Walk,
             },
         ];
-        await PersistAndRefreshAsync(sceneId).ConfigureAwait(false);
+        await PersistAndRespawnAsync(entry, sceneId).ConfigureAwait(false);
     }
 
     public async Task AddPathPointAtPlayerAsync(string sceneId, string entryId, int actionIndex, bool run)
@@ -956,7 +972,7 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
                 Speed = run ? NpcMoveSpeed.Run : NpcMoveSpeed.Walk,
             },
         ];
-        await PersistAndRefreshAsync(sceneId).ConfigureAwait(false);
+        await PersistAndRespawnAsync(entry, sceneId).ConfigureAwait(false);
     }
 
     public async Task SetActionRotationToPlayerAsync(string sceneId, string entryId, int actionIndex)
@@ -967,7 +983,7 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
         var transform = await _dalamudUtil.GetPlayerTransformAsync().ConfigureAwait(false);
         if (transform == null) return;
         rot.TargetRotation = transform.Value.Rotation;
-        await PersistAndRefreshAsync(sceneId).ConfigureAwait(false);
+        await PersistAndRespawnAsync(entry, sceneId).ConfigureAwait(false);
     }
 
     private async Task OnEnteredAsync(LocationInfo loc, bool keepShared = false, bool onlyIfIncomplete = false)
@@ -1397,17 +1413,20 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
 
     private async Task DespawnAsync(List<SpawnedNpc> npcs)
     {
-        foreach (var npc in npcs)
-        {
-            try
-            {
-                if (npc.Live != null) await _liveAppearance.RevertAsync(npc.Live).ConfigureAwait(false);
-                await _dalamudUtil.RunOnFrameworkThread(() => DespawnActor(npc)).ConfigureAwait(false);
-            }
-            catch (Exception ex) { Logger.LogWarning(ex, "Despawn PNJ échoué ({Addr:X})", npc.Address); }
-        }
+        foreach (var batch in npcs.Chunk(MaxParallelDespawns))
+            await Task.WhenAll(batch.Select(DespawnOneAsync)).ConfigureAwait(false);
 
         await ReleaseGPoseSlotIfIdleAsync().ConfigureAwait(false);
+    }
+
+    private async Task DespawnOneAsync(SpawnedNpc npc)
+    {
+        try
+        {
+            if (npc.Live != null) await _liveAppearance.RevertAsync(npc.Live).ConfigureAwait(false);
+            await _dalamudUtil.RunOnFrameworkThread(() => DespawnActor(npc)).ConfigureAwait(false);
+        }
+        catch (Exception ex) { Logger.LogWarning(ex, "Despawn PNJ échoué ({Addr:X})", npc.Address); }
     }
 
     private void DespawnActor(SpawnedNpc npc)
@@ -2082,14 +2101,28 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
 
     private async Task RespawnEntryAsync(HousingNpcEntry entry, string sceneId)
     {
-        if (IsDecorScene(sceneId) && (TryGetSpawnedAddress(entry.Id) == nint.Zero || !TryGetIdlePreview(sceneId, out _)))
+        if (IsDecorScene(sceneId))
         {
-            await RefreshWantedPreviewAsync(sceneId).ConfigureAwait(false);
+            if (!await TryRespawnShownAsync(entry, sceneId).ConfigureAwait(false))
+                await RefreshWantedPreviewAsync(sceneId).ConfigureAwait(false);
             return;
         }
 
         await _gate.WaitAsync().ConfigureAwait(false);
         try { await RespawnEntryInternalAsync(entry, sceneId).ConfigureAwait(false); }
+        finally { _gate.Release(); }
+    }
+
+    private async Task<bool> TryRespawnShownAsync(HousingNpcEntry entry, string sceneId)
+    {
+        await _gate.WaitAsync().ConfigureAwait(false);
+        try
+        {
+            if (TryGetSpawnedAddress(entry.Id) == nint.Zero) return false;
+            if (IsDecorScene(sceneId) && !TryGetIdlePreview(sceneId, out _)) return false;
+            await RespawnEntryInternalAsync(entry, sceneId).ConfigureAwait(false);
+            return true;
+        }
         finally { _gate.Release(); }
     }
 
@@ -2120,7 +2153,12 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
         try
         {
             if (existing != null) await DespawnAsync([existing]).ConfigureAwait(false);
-            await SpawnEntryInternalAsync(entry, sceneId, run, files: null).ConfigureAwait(false);
+            bool placed = await SpawnEntryInternalAsync(entry, sceneId, run, files: null).ConfigureAwait(false);
+            if (WasCutByLoading(placed ? 1 : 0, 1, run)) MarkLost(run);
+        }
+        catch (OperationCanceledException) when (run.Cancelled)
+        {
+            Logger.LogDebug("PNJ retiré pendant qu'il était recréé");
         }
         finally { ReleaseRun(run); }
     }

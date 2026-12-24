@@ -471,6 +471,8 @@ public sealed class HousingShareManager : IDisposable
         _consent.Accept(shareId, ModifiedUtcOf(choice.Share));
         foreach (var other in AvailableHere.Where(s => s.Id != shareId)) _consent.Release(other.Id);
 
+        using var showing = _consent.LinkLoad(shareId, choice.Token);
+        var token = showing.Token;
         bool isSettled = false;
         await RunOperation(() => Task.Run(async () =>
         {
@@ -482,15 +484,33 @@ public sealed class HousingShareManager : IDisposable
                     CancelDelayedCleanup();
                     isSettled = true;
                 }
-                else isSettled = await ApplyAsync(choice.Share, choice.Token).ConfigureAwait(false);
+                else isSettled = await ApplyAsync(choice.Share, token, choice.Token).ConfigureAwait(false);
             }
             finally
             {
                 if (AppliedShareId != shareId) _offers.Forget(shareId);
             }
-        }, choice.Token), choice.Token).ConfigureAwait(false);
-        if (!isSettled && !choice.Token.IsCancellationRequested) _mediator.Publish(new ShareUnsettledMessage(PlaceElement.Furniture));
+        }, token), token).ConfigureAwait(false);
+        if (!isSettled && !token.IsCancellationRequested) _mediator.Publish(new ShareUnsettledMessage(PlaceElement.Furniture));
     }
+
+    public Task HideAsync(Guid shareId)
+        => RunOperation(async () =>
+        {
+            _offers.Forget(shareId);
+            if (!IsApplied || AppliedShareId != shareId) return;
+            CancelDelayedCleanup();
+            await RemoveAppliedInternalAsync().ConfigureAwait(false);
+            await RedrawPreviouslyModdedFurnitureAsync().ConfigureAwait(false);
+        });
+
+    public async Task<bool> IsReadableAsync(Guid shareId, CancellationToken token)
+        => await ReadSilentlyAsync(async () =>
+        {
+            if (AvailableHere.FirstOrDefault(s => s.Id == shareId) is not { } share) return null;
+            var (cached, _) = await GetContentAsync(share, token).ConfigureAwait(false);
+            return cached == null ? null : ReadContent(cached.Content, shareId);
+        }, token).ConfigureAwait(false) != null;
 
     public Task<IReadOnlyDictionary<string, long>?> MeasureAsync(Guid shareId, CancellationToken token)
         => ReadSilentlyAsync(async () =>
@@ -565,7 +585,16 @@ public sealed class HousingShareManager : IDisposable
             return wasRead;
         }
 
-        return await ApplyAsync(share, token).ConfigureAwait(false) && wasRead;
+        using var showing = _consent.LinkLoad(share.Id, token);
+        try
+        {
+            return await ApplyAsync(share, showing.Token, token).ConfigureAwait(false) && wasRead;
+        }
+        catch (OperationCanceledException) when (showing.IsCancellationRequested && !token.IsCancellationRequested)
+        {
+            _logger.LogInformation("Affichage des meubles {ShareId} coupé pendant le chargement", share.Id);
+            return wasRead;
+        }
     }
 
     private async Task RemoveAppliedHereAsync()
@@ -690,7 +719,7 @@ public sealed class HousingShareManager : IDisposable
         return content;
     }
 
-    private async Task<bool> ApplyAsync(HousingShareEntryDto share, CancellationToken token)
+    private async Task<bool> ApplyAsync(HousingShareEntryDto share, CancellationToken token, CancellationToken visit)
     {
         Guid shareId = share.Id;
         using var load = Load.Begin(HousingLoadPhase.Fetching, outdoor: OutdoorAreas.IsOutdoor(share.Location));
@@ -763,9 +792,9 @@ public sealed class HousingShareManager : IDisposable
 
         try
         {
-            await ReloadAppliedFurnitureAsync(shareId, modPaths, redrawTarget, replacedTarget, load, token).ConfigureAwait(false);
+            await ReloadAppliedFurnitureAsync(shareId, modPaths, redrawTarget, replacedTarget, load, visit).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        catch (OperationCanceledException) when (visit.IsCancellationRequested)
         {
             ScheduleDelayedCleanup();
             throw;
@@ -1477,7 +1506,7 @@ public sealed class HousingShareManager : IDisposable
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested)
             {
-                _logger.LogInformation("Chargement des meubles interrompu : lieu quitté");
+                _logger.LogInformation("Chargement des meubles interrompu : lieu quitté ou affichage coupé");
             }
             catch (Exception ex)
             {

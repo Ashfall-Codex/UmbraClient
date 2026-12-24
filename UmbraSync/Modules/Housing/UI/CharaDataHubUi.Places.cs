@@ -22,6 +22,7 @@ public sealed partial class CharaDataHubUi
 {
     private const long PlaceSnapshotLifetimeMs = 250;
     private const long PlaceRetryDelayMs = 15_000;
+    private const float PlaceEmptyPadding = 24f;
 
     private enum PlaceView
     {
@@ -60,6 +61,7 @@ public sealed partial class CharaDataHubUi
     private readonly HousingLoads? _housingLoads;
     private readonly VisitShareSource? _visitShares;
     private readonly ArrivalOfferService? _arrivalOffers;
+    private readonly VisitDisplays? _visitDisplays;
     private readonly PlaceNavigation _indoorNavigation = new();
     private readonly PlaceNavigation _outdoorNavigation = new();
     private readonly Dictionary<Guid, PlaceSnapshot> _placeSnapshots = [];
@@ -144,13 +146,15 @@ public sealed partial class CharaDataHubUi
             GoToPlaceView(navigation, PlaceView.List);
         }
 
-        if (!places.IsSupported)
+        if (!places.IsSupported && navigation.View is not (PlaceView.StagehandOptions or PlaceView.ArrivalOptions))
         {
             if (_uiSharedService.DrawEmptyState(PlaceIcon(kind), Loc.Get(kind == PlaceKind.Indoor ? "Places.Ui.Unsupported" : "Places.Ui.Unsupported.Outdoor"),
-                    Loc.Get("Places.Ui.Unsupported.Hint"), Loc.Get("Places.Ui.Refresh"), FontAwesomeIcon.Sync) && !places.IsBusy)
+                    Loc.Get("Places.Ui.Unsupported.Hint"), Loc.Get("Places.Ui.Refresh"), FontAwesomeIcon.Sync, PlaceEmptyPadding * ImGuiHelpers.GlobalScale) && !places.IsBusy)
                 RefreshPlacesPage(places);
             ImGuiHelpers.ScaledDummy(16f);
             DrawPlaceVisits(navigation, kind, here);
+            ImGuiHelpers.ScaledDummy(8f);
+            DrawPlaceOptionRows(navigation);
             DrawHubBanner();
             return;
         }
@@ -425,7 +429,7 @@ public sealed partial class CharaDataHubUi
 
     private void DrawPlaceListEmpty(PlaceManager places, PlaceNavigation navigation, PlaceKind kind, string? blocked)
     {
-        float padding = 24f * ImGuiHelpers.GlobalScale;
+        float padding = PlaceEmptyPadding * ImGuiHelpers.GlobalScale;
         if (!places.IsLoaded)
         {
             if (places.LastError == null) _uiSharedService.DrawEmptyState(PlaceIcon(kind), Loc.Get("Places.Ui.Loading"), string.Empty, topPadding: padding);
@@ -571,9 +575,21 @@ public sealed partial class CharaDataHubUi
             if (DrawPlaceRow("sharedWithMe", new PlaceRow(FontAwesomeIcon.UserShield, title, subtitle) { Openable = true, Muted = true }) == PlaceRowAction.Open)
                 GoToPlaceView(navigation, PlaceView.SharedWithMe);
         }
+        DrawPlaceOptionRows(navigation);
+    }
+
+    private void DrawPlaceOptionRows(PlaceNavigation navigation)
+    {
         if (DrawPlaceRow("arrivalOptions", new PlaceRow(FontAwesomeIcon.Bell, Loc.Get("Arrival.Options"), Loc.Get("Arrival.Options.Subtitle", Loc.Get(ArrivalModeKey(_mareConfigService.Current.ArrivalOfferMode)))) { Openable = true, Muted = true }) == PlaceRowAction.Open)
             GoToPlaceView(navigation, PlaceView.ArrivalOptions);
-        if (DrawPlaceRow("stagehandOptions", new PlaceRow(FontAwesomeIcon.SlidersH, Loc.Get("Places.Ui.StagehandOptions"), Loc.Get("Places.Ui.StagehandOptions.Subtitle")) { Openable = true, Muted = true }) == PlaceRowAction.Open)
+        DrawStagehandOptionsRow(navigation);
+    }
+
+    private void DrawStagehandOptionsRow(PlaceNavigation navigation)
+    {
+        string? missing = _uiSharedService.StagehandRequirement;
+        if (DrawPlaceRow("stagehandOptions", new PlaceRow(FontAwesomeIcon.SlidersH, Loc.Get("Places.Ui.StagehandOptions"), missing ?? Loc.Get("Places.Ui.StagehandOptions.Subtitle"))
+            { Openable = true, Muted = true, Unavailable = missing != null }) == PlaceRowAction.Open)
             GoToPlaceView(navigation, PlaceView.StagehandOptions);
     }
 
@@ -632,17 +648,25 @@ public sealed partial class CharaDataHubUi
         string subtitle, PlaceView settings, bool placeActive, bool divided)
     {
         bool on = IsPlaceElementOn(place, element);
-        var action = DrawPlaceRow(element.ToString(), new PlaceRow(PlaceElementIcon(element), PlaceElementTitle(element), subtitle)
+        var snapshot = SnapshotOf(places, place);
+        string? missing = MissingPluginFor(element);
+        bool isBlocked = missing != null && snapshot.Decors.Count == 0;
+        var action = DrawPlaceRow(element.ToString(), new PlaceRow(PlaceElementIcon(element), PlaceElementTitle(element), missing ?? subtitle)
         {
             Openable = true,
             Switch = on,
-            SwitchTooltip = Loc.Get(PlaceSwitchTooltipKey(element, SnapshotOf(places, place))),
+            SwitchDisabled = isBlocked,
+            SwitchTooltip = isBlocked ? missing : Loc.Get(PlaceSwitchTooltipKey(element, snapshot)),
             Muted = !on || !placeActive,
+            Unavailable = missing != null,
+            Detail = missing != null && !isBlocked ? subtitle : string.Empty,
             Divided = divided,
         });
         if (action == PlaceRowAction.Toggle) SetPlaceElement(places, place, element, !on);
         else if (action == PlaceRowAction.Open) GoToPlaceView(navigation, settings);
     }
+
+    private string? MissingPluginFor(PlaceElement element) => element == PlaceElement.Decor ? _uiSharedService.StagehandRequirement : null;
 
     private void DrawPlaceHeading(PlaceManager places, PlaceEntryDto place, PlaceKey? here)
     {

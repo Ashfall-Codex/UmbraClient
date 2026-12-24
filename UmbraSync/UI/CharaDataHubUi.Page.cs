@@ -41,9 +41,6 @@ public sealed partial class CharaDataHubUi
         return clicked;
     }
 
-    private static bool DrawHubPageHeader(string intro, string actionLabel, FontAwesomeIcon actionIcon)
-        => DrawHubPageHeader(intro, actionLabel, actionIcon, null, null, out _);
-
     private static bool DrawHubPageHeader(string intro, string actionLabel, FontAwesomeIcon actionIcon,
         string? secondaryLabel, FontAwesomeIcon? secondaryIcon, out bool secondaryClicked, string? actionBlocked = null)
     {

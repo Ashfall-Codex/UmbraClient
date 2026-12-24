@@ -174,7 +174,8 @@ public sealed partial class CharaDataHubUi : WindowMediatorSubscriberBase
                          PlaceManager? placeManager = null,
                          HousingLoads? housingLoads = null,
                          VisitShareSource? visitShares = null,
-                         ArrivalOfferService? arrivalOffers = null)
+                         ArrivalOfferService? arrivalOffers = null,
+                         VisitDisplays? visitDisplays = null)
         : base(logger, mediator, $"{Loc.Get("CharaDataHub.WindowTitle")}###UmbraCharaDataUI", performanceCollectorService)
     {
         SetWindowSizeConstraints();
@@ -218,6 +219,7 @@ public sealed partial class CharaDataHubUi : WindowMediatorSubscriberBase
         _housingLoads = housingLoads;
         _visitShares = visitShares;
         _arrivalOffers = arrivalOffers;
+        _visitDisplays = visitDisplays;
         _rpJournal = rpJournalService;
         _umbraProfileManager = umbraProfileManager;
         _apiController = apiController;

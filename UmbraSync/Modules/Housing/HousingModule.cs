@@ -2,6 +2,7 @@ using Dalamud.Interface;
 using Dalamud.Plugin;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using UmbraSync.MareConfiguration;
 using UmbraSync.Modules.Housing.Services;
 using UmbraSync.Modules.Housing.UI;
 using UmbraSync.Services;
@@ -32,6 +33,15 @@ public sealed class HousingModule : IUmbraModule
             var dalamudUtil = sp.GetRequiredService<DalamudUtilService>();
             return new ArrivalConsent(() => Environment.TickCount64, () => dalamudUtil.LastLoading);
         });
+        services.AddSingleton(sp =>
+        {
+            var configuration = sp.GetRequiredService<UmbraConfigService>();
+            return new VisitSwitches(() => configuration.Current.VisitSwitches ?? [], switches =>
+            {
+                configuration.Current.VisitSwitches = switches;
+                configuration.Save();
+            });
+        });
         services.AddSingleton<NpcSceneFileResolver>();
         services.AddSingleton(sp => new NpcLightTextureMemory(sp.GetRequiredService<ILogger<NpcLightTextureMemory>>(),
             sp.GetRequiredService<IDalamudPluginInterface>().ConfigDirectory.FullName));
@@ -55,6 +65,7 @@ public sealed class HousingModule : IUmbraModule
         services.AddSingleton<DecorReportPopupHandler>();
         services.AddSingleton<VisitShareSource>();
         services.AddSingleton<ArrivalOfferService>();
+        services.AddSingleton<VisitDisplays>();
 
         services.AddHostedService(sp => sp.GetRequiredService<HousingFurnitureSyncService>());
         services.AddHostedService(sp => sp.GetRequiredService<HousingScenarioSyncService>());

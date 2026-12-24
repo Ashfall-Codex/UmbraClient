@@ -269,9 +269,11 @@ public sealed partial class CharaDataHubUi
         var service = _housingNpcScenarioService;
         if (service == null) return;
         var snapshot = SnapshotOf(places, place);
-        if (DrawPlaceSettingsHeader(navigation, place, Loc.Get("Places.Ui.Npc"), Loc.Get("Places.Ui.Npc.Intro"))) return;
+        string intro = Loc.Get("Places.Ui.Npc.Intro") + " " + Loc.Get("DecorNpc.Crowded", StageNpcLimits.CrowdedCount);
+        if (DrawPlaceSettingsHeader(navigation, place, Loc.Get("Places.Ui.Npc"), intro)) return;
         var decors = NpcDecorsOf(place);
-        bool withDecors = decors.Count > 0 || CanListLocalDecors(place);
+        string? missing = _decorNpcService == null ? null : MissingPluginFor(PlaceElement.Decor);
+        bool withDecors = decors.Count > 0 || missing != null || CanListLocalDecors(place);
         DrawPlaceErrors(manager.LastError, withDecors ? _stageShareManager!.LastError : null);
         if (withDecors) DrawPlaceGroupTitle(Loc.Get("Places.Ui.Npc.InPlace"), false, true);
 
@@ -306,7 +308,7 @@ public sealed partial class CharaDataHubUi
                     _ = CreatePlaceSceneAsync(places, service, place);
             }
         }
-        if (withDecors) DrawPlaceNpcDecors(navigation, place, decors);
+        if (withDecors) DrawPlaceNpcDecors(navigation, place, decors, missing);
 
         if (place.Kind != PlaceKind.Indoor) return;
         int elsewhere = ElsewhereOf(service, place).Count;
@@ -317,21 +319,21 @@ public sealed partial class CharaDataHubUi
             GoToPlaceView(navigation, PlaceView.NpcElsewhere);
     }
 
-    private void DrawPlaceNpcDecors(PlaceNavigation navigation, PlaceEntryDto place, List<PlaceNpcDecor> decors)
+    private void DrawPlaceNpcDecors(PlaceNavigation navigation, PlaceEntryDto place, List<PlaceNpcDecor> decors, string? missing)
     {
         DrawPlaceGroupTitle(Loc.Get("Places.Ui.Npc.InDecors"), false, false);
         if (decors.Count > 0)
         {
             BeginPlainCard();
-            for (int i = 0; i < decors.Count; i++) DrawPlaceNpcDecorRow(navigation, place, decors[i], i < decors.Count - 1);
+            for (int i = 0; i < decors.Count; i++) DrawPlaceNpcDecorRow(navigation, place, decors[i], missing, i < decors.Count - 1);
             EndPlainCard();
         }
-        if (!CanListLocalDecors(place)) return;
+        if (missing == null && !CanListLocalDecors(place)) return;
         using var indent = ImRaii.PushIndent(HubPagePadding * ImGuiHelpers.GlobalScale, false);
-        UiSharedService.ColorTextWrapped(Loc.Get("Places.Ui.Npc.InDecors.Hint"), ImGuiColors.DalamudGrey);
+        UiSharedService.ColorTextWrapped(missing ?? Loc.Get("Places.Ui.Npc.InDecors.Hint"), ImGuiColors.DalamudGrey);
     }
 
-    private void DrawPlaceNpcDecorRow(PlaceNavigation navigation, PlaceEntryDto place, PlaceNpcDecor decor, bool divided)
+    private void DrawPlaceNpcDecorRow(PlaceNavigation navigation, PlaceEntryDto place, PlaceNpcDecor decor, string? missing, bool divided)
     {
         var manager = _stageShareManager!;
         var share = decor.Share;
@@ -346,15 +348,17 @@ public sealed partial class CharaDataHubUi
         var action = DrawPlaceRow("decor" + decor.Path, new PlaceRow(FontAwesomeIcon.Cubes, decor.Title,
             (decor.Count == 0 ? Loc.Get("DecorNpc.None") : FormatNpcCount(decor.Count)) + " · " + state)
         {
-            Openable = true,
+            Openable = missing == null,
+            Unavailable = missing != null,
             Divided = divided,
             Muted = share != null && !IsPlaceElementShown(place, PlaceElement.Decor),
-            Tooltip = Loc.Get("DecorNpc.Field.Tooltip"),
+            Tooltip = missing ?? Loc.Get("DecorNpc.Field.Tooltip"),
             SubtitleColor = pending ? ImGuiColors.DalamudYellow : null,
             Button = button == null ? null : Loc.Get(button),
             ButtonRole = pending ? CapsuleButtonRole.Warning : CapsuleButtonRole.Normal,
-            ButtonDisabled = !edits && (source == null || manager.IsBusy),
-            ButtonTooltip = edits ? null
+            ButtonDisabled = missing != null || (!edits && (source == null || manager.IsBusy)),
+            ButtonTooltip = missing != null ? missing
+                : edits ? null
                 : source == null ? Loc.Get("Places.Ui.Decor.NoSource")
                 : Loc.Get(pending ? "Stages.EditedLocally" : "Places.Ui.Npc.InDecors.Publish.Tooltip"),
         });
@@ -850,28 +854,24 @@ public sealed partial class CharaDataHubUi
             EndPlainCard();
         }
 
-        if (!manager.IsStagehandAvailable)
-        {
-            DrawStagehandMissing(manager);
-        }
-        else if (_placeDecorAddOpen)
+        string? missing = MissingPluginFor(PlaceElement.Decor);
+        if (_placeDecorAddOpen && missing == null)
         {
             DrawPlaceDecorAdd(manager, place);
         }
         else
         {
-            bool atPlace = IsAtPlaceForDecor(place, here);
+            string? blocked = missing ?? (IsAtPlaceForDecor(place, here) ? null : DecorNotHereReason(place, here));
             using var indent = ImRaii.PushIndent(HubPagePadding * ImGuiHelpers.GlobalScale, false);
-            if (!atPlace) UiSharedService.ColorTextWrapped(DecorNotHereReason(place, here), ImGuiColors.DalamudGrey);
-            using (ImRaii.Disabled(!atPlace))
+            if (blocked != null) UiSharedService.ColorTextWrapped(blocked, ImGuiColors.DalamudGrey);
+            using (ImRaii.Disabled(blocked != null))
             {
-                if (CapsuleButton.Draw(Loc.Get("Places.Ui.Decor.Add"), FontAwesomeIcon.Plus) && atPlace) _placeDecorAddOpen = true;
+                if (CapsuleButton.Draw(Loc.Get("Places.Ui.Decor.Add"), FontAwesomeIcon.Plus) && blocked == null) _placeDecorAddOpen = true;
             }
         }
 
         ImGuiHelpers.ScaledDummy(8f);
-        if (DrawPlaceRow("stagehandOptions", new PlaceRow(FontAwesomeIcon.SlidersH, Loc.Get("Places.Ui.StagehandOptions"), Loc.Get("Places.Ui.StagehandOptions.Subtitle")) { Openable = true, Muted = true }) == PlaceRowAction.Open)
-            GoToPlaceView(navigation, PlaceView.StagehandOptions);
+        DrawStagehandOptionsRow(navigation);
     }
 
     private bool IsAtPlaceForDecor(PlaceEntryDto place, PlaceKey? here)
@@ -884,17 +884,13 @@ public sealed partial class CharaDataHubUi
         return Loc.Get(key is { OutdoorPlot: > 0 } ? "Places.Ui.Decor.NotInGarden" : "Places.Ui.Decor.NotInStreet");
     }
 
-    private LocalStageDefinition[] LocalStages()
-    {
-        var manager = _stageShareManager!;
-        if (!manager.IsStagehandAvailable) return [];
-        return PollLocalStages(manager);
-    }
+    private LocalStageDefinition[] LocalStages() => PollLocalStages(_stageShareManager!);
 
     private void DrawPlaceDecorRow(StageShareManager manager, PlaceEntryDto place, StageShareEntryDto entry, bool divided)
     {
         string id = entry.Id.ToString("N");
         string confirmId = "decor" + id;
+        string? missing = MissingPluginFor(PlaceElement.Decor);
         LocalStageDefinition? source = FindLocalStage(manager, manager.GetSourceFile(entry.Id));
         bool pending = source != null && manager.IsRepublishPending(entry.Id);
         string subtitle = pending
@@ -909,7 +905,7 @@ public sealed partial class CharaDataHubUi
             Button = Loc.Get("Places.Ui.Update"),
             ButtonRole = pending ? CapsuleButtonRole.Warning : CapsuleButtonRole.Normal,
             ButtonDisabled = source == null || manager.IsBusy,
-            ButtonTooltip = source == null ? Loc.Get("Places.Ui.Decor.NoSource") : Loc.Get(pending ? "Stages.EditedLocally" : "Stages.Republish.Tooltip"),
+            ButtonTooltip = missing ?? (source == null ? Loc.Get("Places.Ui.Decor.NoSource") : Loc.Get(pending ? "Stages.EditedLocally" : "Stages.Republish.Tooltip")),
             Menu = () => DrawPlaceDecorMenu(manager, entry, confirmId),
         });
         if (action == PlaceRowAction.Button && source is { } stage) RepublishPlaceDecor(manager, place, entry, stage, allowNpcLoss: false);
@@ -1046,8 +1042,9 @@ public sealed partial class CharaDataHubUi
             return;
         }
         DrawPlaceSubheading(Loc.Get("Places.Ui.StagehandOptions"), null);
-        if (_stageShareManager is { IsStagehandAvailable: false } manager) DrawStagehandMissing(manager);
-        DrawStageOptions();
+        string? missing = MissingPluginFor(PlaceElement.Decor);
+        if (missing != null) DrawStagehandMissing(_stageShareManager!, missing);
+        DrawStageOptions(missing == null);
         UiSharedService.EndSectionCard();
     }
 
@@ -1082,8 +1079,6 @@ public sealed partial class CharaDataHubUi
                 }
             }
         }
-        if (configuration.ArrivalOfferMode == ArrivalOfferMode.Automatic)
-            UiSharedService.ColorTextWrapped(Loc.Get("Arrival.Mode.Automatic.Help", ArrivalPolicy.MaxAutomaticBytes >> 20), ImGuiColors.DalamudGrey);
 
         UiSharedService.BeginSectionCard(Loc.Get("Arrival.Others"), FontAwesomeIcon.Globe);
         bool fromOthers = configuration.ArrivalOffersFromOthers;
@@ -1093,12 +1088,17 @@ public sealed partial class CharaDataHubUi
             SaveArrivalOptions();
         }
         bool fromCatalog = configuration.ArrivalOffersFromCatalog;
-        if (ToggleSwitch.Draw(Loc.Get("Arrival.Others.Catalog"), ref fromCatalog))
+        string? missing = MissingPluginFor(PlaceElement.Decor);
+        using (ImRaii.Disabled(missing != null))
         {
-            configuration.ArrivalOffersFromCatalog = fromCatalog;
-            SaveArrivalOptions();
-            if (fromCatalog) _arrivalOffers?.RefreshCatalog();
+            if (ToggleSwitch.Draw(Loc.Get("Arrival.Others.Catalog"), ref fromCatalog) && missing == null)
+            {
+                configuration.ArrivalOffersFromCatalog = fromCatalog;
+                SaveArrivalOptions();
+                if (fromCatalog) _arrivalOffers?.RefreshCatalog();
+            }
         }
+        if (missing != null) UiSharedService.ColorTextWrapped(missing, ImGuiColors.DalamudGrey);
         UiSharedService.ColorTextWrapped(Loc.Get("Arrival.Others.Help"), ImGuiColors.DalamudGrey);
         UiSharedService.EndSectionCard();
     }

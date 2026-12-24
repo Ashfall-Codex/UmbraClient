@@ -27,6 +27,7 @@ public sealed class DecorNpcService : DisposableMediatorSubscriberBase, IHostedS
     private readonly ApiController _apiController;
     private readonly UmbraConfigService _configService;
     private readonly ArrivalConsent _consent;
+    private readonly VisitSwitches _switches;
 
     private readonly Lock _lock = new();
     private readonly SemaphoreSlim _wake = new(0);
@@ -72,7 +73,7 @@ public sealed class DecorNpcService : DisposableMediatorSubscriberBase, IHostedS
 
     public DecorNpcService(ILogger<DecorNpcService> logger, MareMediator mediator, HousingNpcScenarioService scenarioService,
         StageShareManager stageShares, DecorNpcStore store, NpcSceneFileResolver sceneFiles, HousingLoads loads,
-        DalamudUtilService dalamudUtil, ApiController apiController, UmbraConfigService configService, ArrivalConsent consent)
+        DalamudUtilService dalamudUtil, ApiController apiController, UmbraConfigService configService, ArrivalConsent consent, VisitSwitches switches)
         : base(logger, mediator)
     {
         _scenarioService = scenarioService;
@@ -84,6 +85,7 @@ public sealed class DecorNpcService : DisposableMediatorSubscriberBase, IHostedS
         _apiController = apiController;
         _configService = configService;
         _consent = consent;
+        _switches = switches;
 
         Mediator.Subscribe<StageNpcsChangedMessage>(this, _ => OnShownNpcsChanged());
         Mediator.Subscribe<StagehandLocationChangedMessage>(this, _ => OnPlaceChanged());
@@ -157,6 +159,7 @@ public sealed class DecorNpcService : DisposableMediatorSubscriberBase, IHostedS
             else _hidden.Remove(shareId);
         }
         if (hidden) CancelLoad(load => load.Shown.ShareId == shareId);
+        else if (_stageShares.ShownNpcs is { } shown && shown.ShareId == shareId) _switches.TurnOn(shown.SwitchKeys, VisitSwitch.DecorNpc);
         Signal();
     }
 
@@ -221,6 +224,7 @@ public sealed class DecorNpcService : DisposableMediatorSubscriberBase, IHostedS
     public Task StartAsync(CancellationToken cancellationToken)
     {
         var token = _lifetime.Token;
+        _switches.Changed += OnSwitched;
         _loop = Task.Run(() => RunAsync(token), CancellationToken.None);
         Signal();
         return Task.CompletedTask;
@@ -228,6 +232,7 @@ public sealed class DecorNpcService : DisposableMediatorSubscriberBase, IHostedS
 
     public async Task StopAsync(CancellationToken cancellationToken)
     {
+        _switches.Changed -= OnSwitched;
         _lifetime.Stop();
         CancelLoad(_ => true);
         try
@@ -290,6 +295,12 @@ public sealed class DecorNpcService : DisposableMediatorSubscriberBase, IHostedS
         {
             if (_load != null && match(_load)) _load.Scope.Cancel();
         }
+    }
+
+    private void OnSwitched()
+    {
+        CancelLoad(load => _switches.IsOff(load.Shown.SwitchKeys, VisitSwitch.DecorNpc));
+        Signal();
     }
 
     private void Signal()
@@ -571,7 +582,7 @@ public sealed class DecorNpcService : DisposableMediatorSubscriberBase, IHostedS
         return new DecorNpcInputs
         {
             HasNpcs = true,
-            Hidden = _hidden.Contains(shown.ShareId),
+            Hidden = _hidden.Contains(shown.ShareId) || _switches.IsOff(shown.SwitchKeys, VisitSwitch.DecorNpc),
             InDuty = _dalamudUtil.IsInDuty,
             OutOfReach = _place is { InteriorTerritoryId: 0 } here && OutdoorAreas.HasApproach(here.TerritoryId) && !_consent.IsReached(shown.ShareId),
             Disabled = DecorNpcPolicy.IsDisabled(config.DefaultDisableHousingScenarios, overrides?.DisableHousingScenarios,

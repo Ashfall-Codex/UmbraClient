@@ -2,7 +2,6 @@ using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 using Microsoft.Extensions.Logging;
 using System.Globalization;
-using System.Numerics;
 using UmbraSync.Localization;
 using UmbraSync.Modules.Housing.Services;
 using UmbraSync.Services;
@@ -18,23 +17,25 @@ namespace UmbraSync.Modules.Housing.UI;
 /// </summary>
 public sealed class HousingLoadingOverlayUi : WindowMediatorSubscriberBase
 {
-    private const float ScreenHeightRatio = 0.6f;
     private const float IndeterminateUpTo = 0.10f;
     private const int CombinedStage = 100;
     private const int KindStageOffset = 10;
     private readonly HousingLoads _loads;
     private readonly HousingShareManager _housingShareManager;
     private readonly HousingLoadSession _session;
+    private readonly BannerSlots _bannerSlots;
     private readonly ActivityBanner _banner = new();
     private bool _bannerShowsLoad;
+    private BannerLane _lane;
 
     public HousingLoadingOverlayUi(ILogger<HousingLoadingOverlayUi> logger, MareMediator mediator,
-        HousingLoads loads, HousingShareManager housingShareManager,
+        HousingLoads loads, HousingShareManager housingShareManager, BannerSlots bannerSlots,
         PerformanceCollectorService performanceCollectorService)
         : base(logger, mediator, nameof(HousingLoadingOverlayUi), performanceCollectorService)
     {
         _loads = loads;
         _housingShareManager = housingShareManager;
+        _bannerSlots = bannerSlots;
         _session = new HousingLoadSession(housingShareManager.Load, loads.Npc, loads.Decor);
 
         RespectCloseHotkey = false;
@@ -69,13 +70,15 @@ public sealed class HousingLoadingOverlayUi : WindowMediatorSubscriberBase
             var content = _session.Update(now) is { } view ? Describe(view) : (ActivityBannerContent?)null;
             if (content != null) _bannerShowsLoad = true;
             else if (!_loads.IsHubShown(now) && DescribePublishing() is { } publishing) (content, _bannerShowsLoad) = (publishing, false);
+            bool wasShown = _banner.Opacity > 0f;
             _banner.Update(content, elapsed);
-            if (_bannerShowsLoad && _banner.Opacity > 0f) _loads.MarkLoadShown(now);
+            if (_banner.Opacity <= 0f) return;
 
-            var drawList = ImGui.GetBackgroundDrawList();
-            var viewport = ImGui.GetMainViewport();
-            var topCenter = new Vector2(viewport.GetCenter().X, viewport.Pos.Y + viewport.Size.Y * ScreenHeightRatio);
-            _banner.Draw(drawList, topCenter);
+            if (_bannerShowsLoad) _loads.MarkLoadShown(now);
+            var lane = _bannerShowsLoad ? BannerLane.Places : BannerLane.Publishing;
+            if (wasShown && lane != _lane) _bannerSlots.Move(_lane, lane, ImGui.GetFrameCount());
+            _lane = lane;
+            _banner.Draw(ImGui.GetBackgroundDrawList(), PromptBanner.TopCenterOf(_bannerSlots, lane, ActivityBanner.MeasureHeight()));
         }
         catch
         {

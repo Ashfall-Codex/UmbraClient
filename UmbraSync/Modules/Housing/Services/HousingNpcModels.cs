@@ -86,6 +86,9 @@ public sealed class HousingNpcScenario
     public int? LinkedShareRevision { get; set; }
     public bool LinkedShareIsDelegated { get; set; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? LinkedShareScope { get; set; }
+
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public Guid? PlaceId { get; set; }
 
@@ -102,4 +105,8 @@ public sealed class HousingNpcScenario
         PlaceId = null;
         HiddenByPlace = false;
     }
+
+    public bool AllowsSingleNpcRefresh(bool shownWhileOff)
+        => (Enabled || shownWhileOff)
+            && (Entries.Count < 2 || !Entries.Exists(e => e.Actions.Exists(a => a is NpcSyncAction { Enabled: true })));
 }

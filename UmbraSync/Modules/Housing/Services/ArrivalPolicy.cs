@@ -17,14 +17,11 @@ public sealed record ArrivalRules(Func<string, bool> IsTrusted, ArrivalOfferMode
     public IReadOnlySet<PlaceElement> Occupied { get; init; } = new HashSet<PlaceElement>();
     public IReadOnlySet<PlaceElement> AskBefore { get; init; } = new HashSet<PlaceElement>();
     public IReadOnlySet<Guid> Refused { get; init; } = new HashSet<Guid>();
+    public Func<VisitPack, PlaceElement, VisitShare?> Preferred { get; init; } = (pack, element) => pack.Latest(element);
 }
 
 public static class ArrivalPolicy
 {
-    public const long MaxAutomaticBytes = 200L << 20;
-
-    public static bool FitsAutomatic(long? bytes) => bytes is >= 0 and <= MaxAutomaticBytes;
-
     public static ArrivalPlan Plan(IReadOnlyList<VisitPack> packs, ArrivalRules rules, ArrivalConsent consent, Func<VisitShare, bool> isShown)
     {
         List<ArrivalPack> automatic = [];
@@ -37,7 +34,7 @@ public static class ArrivalPolicy
                 .SelectMany(other => other.Shares.Where(s => IsTaken(s) || (IsAwaited(other, s) && !awaited.Contains(s.Element)))).Select(s => s.Element).ToHashSet();
             if (!followed && takenElsewhere.Count > 0 && awaited.Count == 0) continue;
 
-            var waiting = Enum.GetValues<PlaceElement>().Where(e => !rules.Occupied.Contains(e) && !takenElsewhere.Contains(e)).Select(e => PreferredOf(pack, e, consent)).OfType<VisitShare>()
+            var waiting = Enum.GetValues<PlaceElement>().Where(e => !rules.Occupied.Contains(e) && !takenElsewhere.Contains(e)).Select(e => PreferredOf(pack, e, rules, consent)).OfType<VisitShare>()
                 .Where(s => !consent.IsQuiet(s.Id) && !rules.Refused.Contains(s.Id) && (followed ? !IsAccepted(s) : !IsTaken(s))
                     && !pack.Shares.Any(o => o.Id != s.Id && o.Element == s.Element && IsTaken(o))).ToList();
             if (waiting.Count == 0) continue;
@@ -68,8 +65,8 @@ public static class ArrivalPolicy
         return consent.HasAcceptedPack(pack.ConsentKey) ? ArrivalOfferMode.Automatic : rules.TrustedMode;
     }
 
-    private static VisitShare? PreferredOf(VisitPack pack, PlaceElement element, ArrivalConsent consent)
-        => pack.Shares.Where(s => s.Element == element && consent.WasAccepted(s.Id)).MaxBy(s => s.CreatedUtc) ?? pack.Latest(element);
+    private static VisitShare? PreferredOf(VisitPack pack, PlaceElement element, ArrivalRules rules, ArrivalConsent consent)
+        => pack.Shares.Where(s => s.Element == element && consent.WasAccepted(s.Id)).MaxBy(s => s.CreatedUtc) ?? rules.Preferred(pack, element);
 
     private static List<ArrivalPack> OnePerElement(List<ArrivalPack> packs)
     {

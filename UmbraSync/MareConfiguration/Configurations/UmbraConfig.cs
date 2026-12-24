@@ -128,6 +128,7 @@ public class UmbraConfig : IMareConfiguration
     public ArrivalOfferMode ArrivalOfferMode { get; set; } = ArrivalOfferMode.Ask;
     public bool ArrivalOffersFromOthers { get; set; } = true;
     public bool ArrivalOffersFromCatalog { get; set; } = true;
+    public Dictionary<string, Guid> VisitSwitches { get; set; } = new(StringComparer.Ordinal);
     public string? StagehandStagesPathOverride { get; set; }
     public Dictionary<string, string> StageShareSourceFiles { get; set; } = new(StringComparer.Ordinal);
     public Dictionary<string, string> DecorCatalogSourceFiles { get; set; } = new(StringComparer.Ordinal);

@@ -9,14 +9,20 @@ public sealed record VisitShare(Guid Id, PlaceElement Element, string OwnerUid, 
     public Guid? PlaceId { get; init; }
     public string PlaceName { get; init; } = string.Empty;
 
-    public string PackKey => PlaceId is { } placeId ? OwnerUid + ":" + placeId.ToString("N") : OwnerUid;
-    public string ConsentKey => Address + "|" + PackKey;
+    public string PackKey => PackKeyOf(OwnerUid, PlaceId);
+    public string ConsentKey => ConsentKeyOf(Address, OwnerUid, PlaceId);
+
+    public static string ConsentKeyOf(PlaceKey address, string ownerUid, Guid? placeId) => address + "|" + PackKeyOf(ownerUid, placeId);
+
+    private static string PackKeyOf(string ownerUid, Guid? placeId) => placeId is { } id ? ownerUid + ":" + id.ToString("N") : ownerUid;
 }
 
 public sealed class VisitPack(string key, string ownerUid)
 {
+    private IReadOnlyList<VisitShare>? _landmarks;
+
     internal Dictionary<PlaceElement, long> SeenAt { get; } = [];
-    internal HashSet<PlaceElement> PlacedElements { get; } = [];
+    internal bool IsPlaced { get; set; }
     internal long PlacedAt { get; set; }
 
     public string Key { get; } = key;
@@ -26,15 +32,26 @@ public sealed class VisitPack(string key, string ownerUid)
     public string Name { get; internal set; } = string.Empty;
     public IReadOnlyList<VisitShare> Shares { get; internal set; } = [];
     public IReadOnlyList<PlaceElement> Elements { get; internal set; } = [];
+    public IReadOnlyList<VisitShare> Landmarks => _landmarks ?? Shares;
 
     public IReadOnlySet<string> GetConsentKeys() => Shares.Select(s => s.ConsentKey).Append(ConsentKey).ToHashSet(StringComparer.Ordinal);
 
     public VisitShare? Latest(PlaceElement element) => Shares.Where(s => s.Element == element).MaxBy(s => s.CreatedUtc);
 
-    public VisitPack Only(Func<VisitShare, bool> isKept)
+    public IReadOnlyList<VisitShare> Listed(PlaceElement element)
+        => [.. Shares.Where(s => s.Element == element).OrderByDescending(s => s.CreatedUtc)];
+
+    public VisitPack Only(Func<VisitShare, bool> isKept, Func<VisitShare, bool>? isLandmark = null)
     {
         List<VisitShare> kept = [.. Shares.Where(isKept)];
-        return new VisitPack(Key, OwnerUid) { OwnerAlias = OwnerAlias, Name = Name, Shares = kept, Elements = [.. kept.Select(s => s.Element).Distinct().Order()] };
+        return new VisitPack(Key, OwnerUid)
+        {
+            OwnerAlias = OwnerAlias,
+            Name = Name,
+            Shares = kept,
+            Elements = [.. kept.Select(s => s.Element).Distinct().Order()],
+            _landmarks = isLandmark == null ? null : [.. Landmarks.Where(isLandmark)],
+        };
     }
 }
 
@@ -54,9 +71,9 @@ public sealed class VisitPacks
         All = [];
     }
 
-    public void Update(IEnumerable<VisitShare> shares, Func<string, PlaceElement, bool> hasSwitch, Func<string, PlaceElement, bool> isSwitchedOn, long now)
+    public void Update(IEnumerable<VisitShare> shares, long now)
     {
-        var offered = Gather(shares, (uid, element) => hasSwitch(uid, element) && !isSwitchedOn(uid, element), now);
+        var offered = Gather(shares, now);
         foreach (var (key, content) in offered)
         {
             if (!_packs.TryGetValue(key, out var pack)) _packs[key] = pack = new VisitPack(key, content[0].OwnerUid);
@@ -64,7 +81,7 @@ public sealed class VisitPacks
             {
                 pack.SeenAt[share.Element] = now;
                 if (share.PlaceId == null) continue;
-                pack.PlacedElements.Add(share.Element);
+                pack.IsPlaced = true;
                 pack.PlacedAt = now;
             }
             pack.OwnerAlias = FirstText(content.Select(s => s.OwnerAlias)) ?? pack.OwnerAlias;
@@ -74,13 +91,7 @@ public sealed class VisitPacks
         foreach (var pack in _packs.Values.ToList())
         {
             pack.Shares = offered.TryGetValue(pack.Key, out var content) ? [.. content.OrderBy(s => s.Element).ThenByDescending(s => s.CreatedUtc)] : [];
-            foreach (var element in pack.SeenAt.Keys.ToList())
-            {
-                if (pack.Latest(element) != null) continue;
-                bool switchable = hasSwitch(pack.OwnerUid, element);
-                if (switchable && !isSwitchedOn(pack.OwnerUid, element)) pack.SeenAt[element] = now;
-                else if (!switchable || now - pack.SeenAt[element] >= ForgetDelayMs) pack.SeenAt.Remove(element);
-            }
+            foreach (var element in pack.SeenAt.Where(seen => now - seen.Value >= ForgetDelayMs).Select(seen => seen.Key).ToList()) pack.SeenAt.Remove(element);
             pack.Elements = [.. pack.SeenAt.Keys.Order()];
             if (pack.Elements.Count == 0) _packs.Remove(pack.Key);
         }
@@ -88,12 +99,12 @@ public sealed class VisitPacks
         All = [.. _packs.Values.OrderBy(p => p.OwnerUid, StringComparer.Ordinal).ThenBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).ThenBy(p => p.Key, StringComparer.Ordinal)];
     }
 
-    private Dictionary<string, List<VisitShare>> Gather(IEnumerable<VisitShare> shares, Func<string, PlaceElement, bool> isSwitchedOff, long now)
+    private Dictionary<string, List<VisitShare>> Gather(IEnumerable<VisitShare> shares, long now)
     {
         var offered = shares.GroupBy(s => s.PackKey, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.ToList(), StringComparer.Ordinal);
         foreach (string uid in offered.Values.Where(c => c[0].PlaceId == null).Select(c => c[0].OwnerUid).ToList())
         {
-            if (SinglePlaceOf(uid, offered, isSwitchedOff, now) is not { } place) continue;
+            if (SinglePlaceOf(uid, offered, now) is not { } place) continue;
             if (offered.TryGetValue(place, out var content)) content.AddRange(offered[uid]);
             else offered[place] = offered[uid];
             offered.Remove(uid);
@@ -102,14 +113,10 @@ public sealed class VisitPacks
         return offered;
     }
 
-    private string? SinglePlaceOf(string uid, Dictionary<string, List<VisitShare>> offered, Func<string, PlaceElement, bool> isSwitchedOff, long now)
+    private string? SinglePlaceOf(string uid, Dictionary<string, List<VisitShare>> offered, long now)
     {
         var places = offered.Where(o => o.Value[0].PlaceId != null && string.Equals(o.Value[0].OwnerUid, uid, StringComparison.Ordinal)).Select(o => o.Key).ToHashSet(StringComparer.Ordinal);
-        foreach (var pack in _packs.Values.Where(p => p.PlacedElements.Count > 0 && string.Equals(p.OwnerUid, uid, StringComparison.Ordinal)))
-        {
-            if (pack.PlacedElements.Any(e => isSwitchedOff(uid, e))) pack.PlacedAt = now;
-            if (now - pack.PlacedAt < ForgetDelayMs) places.Add(pack.Key);
-        }
+        places.UnionWith(_packs.Values.Where(p => p.IsPlaced && now - p.PlacedAt < ForgetDelayMs && string.Equals(p.OwnerUid, uid, StringComparison.Ordinal)).Select(p => p.Key));
         return places.Count == 1 ? places.First() : null;
     }
 

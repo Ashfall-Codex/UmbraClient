@@ -122,7 +122,7 @@ public sealed class ActivityBanner
         if (Opacity > 0f && ImGui.GetScrollMaxY() > 0f) ImGui.Dummy(new Vector2(1f, (MeasureHeight() + Spacing * ImGuiHelpers.GlobalScale) * Opacity));
     }
 
-    private static float MeasureHeight()
+    public static float MeasureHeight()
     {
         float scale = ImGuiHelpers.GlobalScale;
         float headHeight = MathF.Max(ImGui.GetTextLineHeight() * 2f + LineSpacing * scale, IconRadius * scale * 2f);

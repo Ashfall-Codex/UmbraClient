@@ -26,6 +26,7 @@ public sealed partial class CharaDataHubUi
     {
         public bool Openable { get; init; }
         public bool Muted { get; init; }
+        public bool Unavailable { get; init; }
         public bool Divided { get; init; }
         public bool Checked { get; init; }
         public bool HideChevron { get; init; }
@@ -33,6 +34,7 @@ public sealed partial class CharaDataHubUi
         public string Detail { get; init; } = string.Empty;
         public Vector4? SubtitleColor { get; init; }
         public bool? Switch { get; init; }
+        public bool SwitchDisabled { get; init; }
         public string? SwitchTooltip { get; init; }
         public string? Badge { get; init; }
         public string? Button { get; init; }
@@ -42,32 +44,15 @@ public sealed partial class CharaDataHubUi
         public Action? Menu { get; init; }
     }
 
-    private Vector2 _plainCardStart;
-    private float _plainCardWidth;
+    private readonly PlainCard _plainCard = new();
 
     private void BeginPlainCard()
     {
         UiSharedService.EndSectionCard();
-        var drawList = ImGui.GetWindowDrawList();
-        _plainCardStart = ImGui.GetCursorScreenPos();
-        _plainCardWidth = ImGui.GetContentRegionAvail().X;
-        drawList.ChannelsSplit(2);
-        drawList.ChannelsSetCurrent(1);
-        ImGuiHelpers.ScaledDummy(1f);
+        _plainCard.Begin();
     }
 
-    private void EndPlainCard()
-    {
-        float scale = ImGuiHelpers.GlobalScale;
-        ImGuiHelpers.ScaledDummy(1f);
-        var drawList = ImGui.GetWindowDrawList();
-        var max = new Vector2(_plainCardStart.X + _plainCardWidth, ImGui.GetCursorScreenPos().Y);
-        drawList.ChannelsSetCurrent(0);
-        drawList.AddRectFilled(_plainCardStart, max, ImGui.GetColorU32(UiSharedService.ThemeCardBg), UiSharedService.RadiusCard * scale);
-        drawList.AddRect(_plainCardStart, max, ImGui.GetColorU32(UiSharedService.ThemeCardBorder), UiSharedService.RadiusCard * scale);
-        drawList.ChannelsMerge();
-        ImGuiHelpers.ScaledDummy(6f);
-    }
+    private void EndPlainCard() => _plainCard.End();
 
     private static bool DrawPlaceBack(string label)
     {
@@ -128,7 +113,7 @@ public sealed partial class CharaDataHubUi
         string subtitle = UiSharedService.TruncateToWidth(row.Subtitle, textWidth / UiSharedService.ContentFontScale);
         string detail = UiSharedService.TruncateToWidth(row.Detail, textWidth / UiSharedService.ContentFontScale);
         var textMin = new Vector2(min.X + textX, MathF.Round(min.Y + (height - textBlock) / 2f));
-        drawList.AddText(textMin, ImGui.GetColorU32(ImGuiCol.Text), title);
+        drawList.AddText(textMin, row.Unavailable ? ImGui.GetColorU32(ImGuiColors.DalamudGrey3) : ImGui.GetColorU32(ImGuiCol.Text), title);
         if (subtitle.Length > 0)
             drawList.AddText(ImGui.GetFont(), smallSize, textMin + new Vector2(0f, lineHeight + 2f * scale),
                 ImGui.GetColorU32(row.SubtitleColor ?? ImGuiColors.DalamudGrey), subtitle);
@@ -152,18 +137,12 @@ public sealed partial class CharaDataHubUi
 
     private void DrawPlaceRowIcon(PlaceRow row, Vector2 min, float size)
     {
-        var color = row.Muted ? ImGuiColors.DalamudGrey : UiSharedService.ThemeAccentSoft;
-        var glyph = UiSharedService.GetIconSize(row.Icon);
-        var drawList = ImGui.GetWindowDrawList();
-        drawList.AddRectFilled(min, min + new Vector2(size, size), ImGui.GetColorU32(color with { W = 0.18f }), UiSharedService.RadiusCard * ImGuiHelpers.GlobalScale);
-        DrawPlaceGlyph(row.Icon, min + (new Vector2(size, size) - glyph) / 2f, color);
+        var color = row.Unavailable ? ImGuiColors.DalamudGrey3 : row.Muted ? ImGuiColors.DalamudGrey : UiSharedService.ThemeAccentSoft;
+        IconTile.Draw(_uiSharedService.IconFont, row.Icon, min, size, color);
     }
 
     private void DrawPlaceGlyph(FontAwesomeIcon icon, Vector2 position, Vector4 color)
-    {
-        using var font = _uiSharedService.IconFont.Push();
-        ImGui.GetWindowDrawList().AddText(new Vector2(MathF.Round(position.X), MathF.Round(position.Y)), ImGui.GetColorU32(color), icon.ToIconString());
-    }
+        => IconTile.DrawGlyph(_uiSharedService.IconFont, icon, position, color);
 
     private PlaceRowAction DrawPlaceRowTrailing(PlaceRow row, Vector2 start, float width, float height, out float left, out float right)
     {
@@ -199,7 +178,10 @@ public sealed partial class CharaDataHubUi
         {
             left -= ToggleSwitch.MeasureWidth("##switch");
             ImGui.SetCursorPos(new Vector2(start.X + left, controlY));
-            if (ToggleSwitch.Draw("##switch", ref value)) action = PlaceRowAction.Toggle;
+            using (ImRaii.Disabled(row.SwitchDisabled))
+            {
+                if (ToggleSwitch.Draw("##switch", ref value) && !row.SwitchDisabled) action = PlaceRowAction.Toggle;
+            }
             if (row.SwitchTooltip != null) UiSharedService.AttachToolTip(row.SwitchTooltip);
             left -= gap;
         }
