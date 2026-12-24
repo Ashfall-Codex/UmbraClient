@@ -339,6 +339,7 @@ public sealed class ChangelogUi : WindowMediatorSubscriberBase
                 new("Correction : Une scène de PNJ qu'on vous a partagée n'est plus effacée de votre ordinateur quand vous changez de compte ou de serveur."),
                 new("À savoir : Vos partages déjà publiés sont conservés. Ouvrez la page Intérieur ou Extérieur : UmbraSync les range dans des lieux que vous pouvez renommer."),
                 new("À savoir : Vos destinataires doivent avoir la dernière version (4.0.0) pour ouvrir un MCDF chiffré. Gardez une copie de votre clé secrète : sans elle, vos MCDF chiffrés sont perdus."),
+                new("À savoir : Votre clé secrète ne change pas et vous n'avez rien à faire. Le serveur n'en garde qu'une empreinte, pour vous reconnaître. Jusqu'ici, elle suffisait pour se connecter : en cas de vol de la base de données, quelqu'un aurait pu utiliser votre compte. Par précaution, la 4.0.0 remplace cette empreinte par une autre, qui ne le permet pas."),
             }),
         };
     }
