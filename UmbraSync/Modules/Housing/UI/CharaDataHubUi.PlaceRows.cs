@@ -30,6 +30,7 @@ public sealed partial class CharaDataHubUi
         public bool Checked { get; init; }
         public bool HideChevron { get; init; }
         public string? Tooltip { get; init; }
+        public string Detail { get; init; } = string.Empty;
         public Vector4? SubtitleColor { get; init; }
         public bool? Switch { get; init; }
         public string? SwitchTooltip { get; init; }
@@ -93,8 +94,10 @@ public sealed partial class CharaDataHubUi
         float iconSize = LibraryRowIconSize * scale;
         float lineHeight = ImGui.GetTextLineHeight();
         float smallSize = ImGui.GetFontSize() * UiSharedService.ContentFontScale;
-        float textBlock = row.Subtitle.Length > 0 ? lineHeight + 2f * scale + smallSize : lineHeight;
-        float height = MathF.Round(MathF.Max(iconSize, lineHeight + 2f * scale + smallSize) + pad * 2f);
+        float smallLine = 2f * scale + smallSize;
+        int smallLines = (row.Subtitle.Length > 0 ? 1 : 0) + (row.Detail.Length > 0 ? 1 : 0);
+        float textBlock = lineHeight + smallLines * smallLine;
+        float height = MathF.Round(MathF.Max(iconSize, lineHeight + Math.Max(1, smallLines) * smallLine) + pad * 2f);
         float width = ImGui.GetContentRegionAvail().X;
         var start = ImGui.GetCursorPos();
         var min = ImGui.GetCursorScreenPos();
@@ -123,20 +126,23 @@ public sealed partial class CharaDataHubUi
         float textWidth = MathF.Max(20f * scale, controlsLeft - textX - pad);
         string title = UiSharedService.TruncateToWidth(row.Title, textWidth);
         string subtitle = UiSharedService.TruncateToWidth(row.Subtitle, textWidth / UiSharedService.ContentFontScale);
+        string detail = UiSharedService.TruncateToWidth(row.Detail, textWidth / UiSharedService.ContentFontScale);
         var textMin = new Vector2(min.X + textX, MathF.Round(min.Y + (height - textBlock) / 2f));
         drawList.AddText(textMin, ImGui.GetColorU32(ImGuiCol.Text), title);
         if (subtitle.Length > 0)
             drawList.AddText(ImGui.GetFont(), smallSize, textMin + new Vector2(0f, lineHeight + 2f * scale),
                 ImGui.GetColorU32(row.SubtitleColor ?? ImGuiColors.DalamudGrey), subtitle);
+        if (detail.Length > 0)
+            drawList.AddText(ImGui.GetFont(), smallSize, textMin + new Vector2(0f, textBlock - smallSize), ImGui.GetColorU32(ImGuiColors.DalamudGrey), detail);
         if (row.Divided)
             drawList.AddLine(new Vector2(textMin.X, max.Y + scale), new Vector2(max.X - pad, max.Y + scale), ImGui.GetColorU32(UiSharedService.ThemeSeparator), scale);
 
         ImGui.SetCursorPos(start);
         ImGui.Dummy(new Vector2(width, height));
-        bool truncated = title.Length != row.Title.Length || subtitle.Length != row.Subtitle.Length;
+        bool truncated = title.Length != row.Title.Length || subtitle.Length != row.Subtitle.Length || detail.Length != row.Detail.Length;
         if ((truncated || row.Tooltip != null) && mouseX < controlsLeft)
         {
-            string full = truncated ? row.Title + "\n" + row.Subtitle : string.Empty;
+            string full = truncated ? string.Join("\n", new[] { row.Title, row.Subtitle, row.Detail }.Where(t => t.Length > 0)) : string.Empty;
             string tooltip = row.Tooltip == null ? full : full.Length > 0 ? full + "\n" + row.Tooltip : row.Tooltip;
             UiSharedService.AttachToolTip(tooltip);
         }

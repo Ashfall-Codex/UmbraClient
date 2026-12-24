@@ -196,26 +196,14 @@ public sealed partial class CharaDataHubUi
     private static string FormatNpcCount(int count)
         => count == 1 ? Loc.Get("DecorNpc.Count.One", count) : Loc.Get("DecorNpc.Count.Many", count);
 
-    private int DrawDecorNpcField(string? sourcePath, string title, float width)
+    private int DrawDecorNpcCount(string? sourcePath, float width)
     {
-        var service = _decorNpcService;
-        if (service == null || sourcePath == null) return 0;
+        if (_decorNpcService == null || sourcePath == null) return 0;
 
-        using var pushId = ImRaii.PushId("decorNpcs");
-        int count = service.CountForSource(sourcePath);
-        string label = count > 0 ? Loc.Get("DecorNpc.Edit") : Loc.Get("DecorNpc.Add");
+        int count = _decorNpcService.CountForSource(sourcePath);
         ImGuiHelpers.ScaledDummy(2f);
-        var pos = BeginTrailingRow(width, CapsuleButton.MeasureWidth(label, FontAwesomeIcon.UserFriends), out _);
-        if (count > 0)
-            ImGui.TextUnformatted(FormatNpcCount(count));
-        else
-            UiSharedService.ColorText(Loc.Get("DecorNpc.None"), ImGuiColors.DalamudGrey);
-        UiSharedService.AttachToolTip(Loc.Get("DecorNpc.Field.Tooltip"));
-
-        ImGui.SameLine();
-        ImGui.SetCursorPos(pos);
-        if (CapsuleButton.Draw(label, FontAwesomeIcon.UserFriends))
-            Mediator.Publish(new OpenDecorNpcEditorMessage(sourcePath, title));
+        UiSharedService.ColorTextWrapped((count == 0 ? Loc.Get("DecorNpc.None") : FormatNpcCount(count)) + ". " + Loc.Get("DecorNpc.Field.Where"),
+            ImGuiColors.DalamudGrey, ImGui.GetCursorPosX() + width);
         UiSharedService.AttachToolTip(Loc.Get("DecorNpc.Field.Tooltip"));
         return count;
     }

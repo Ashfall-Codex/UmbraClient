@@ -10005,7 +10005,7 @@ UmbraSync enforces this limit: a modified plugin could bypass it. Only share wit
     <value>Leaves this decor and shows your NPC scenes at this spot. Your changes are saved. If this decor is already published, republish it to share them.</value>
   </data>
   <data name="DecorNpc.None" xml:space="preserve">
-    <value>NPCs: none</value>
+    <value>No NPCs</value>
   </data>
   <data name="DecorNpc.Count.One" xml:space="preserve">
     <value>{0} NPC</value>
@@ -10016,11 +10016,11 @@ UmbraSync enforces this limit: a modified plugin could bypass it. Only share wit
   <data name="DecorNpc.Add" xml:space="preserve">
     <value>Add NPCs</value>
   </data>
-  <data name="DecorNpc.Edit" xml:space="preserve">
-    <value>Edit NPCs</value>
-  </data>
   <data name="DecorNpc.Field.Tooltip" xml:space="preserve">
     <value>NPCs are published with the decor. They do not follow objects you move in Stagehand.</value>
+  </data>
+  <data name="DecorNpc.Field.Where" xml:space="preserve">
+    <value>NPCs are placed from "NPCs", on the page of a place (Indoor or Outdoor).</value>
   </data>
   <data name="DecorNpc.Show" xml:space="preserve">
     <value>Show NPCs</value>
@@ -10404,7 +10404,22 @@ UmbraSync enforces this limit: a modified plugin could bypass it. Only share wit
     <value>{0} items scanned</value>
   </data>
   <data name="Places.Ui.Npc.Intro" xml:space="preserve">
-    <value>Place your NPCs in a scene, then publish it.</value>
+    <value>Place your NPCs in a scene or in a Stagehand decor, then publish.</value>
+  </data>
+  <data name="Places.Ui.Npc.InPlace" xml:space="preserve">
+    <value>In this place</value>
+  </data>
+  <data name="Places.Ui.Npc.InDecors" xml:space="preserve">
+    <value>In your Stagehand decors</value>
+  </data>
+  <data name="Places.Ui.Npc.InDecors.Hint" xml:space="preserve">
+    <value>A decor appears here as soon as it is shown in Stagehand.</value>
+  </data>
+  <data name="Places.Ui.Npc.InDecors.NotPublished" xml:space="preserve">
+    <value>decor not published here</value>
+  </data>
+  <data name="Places.Ui.Npc.InDecors.Publish.Tooltip" xml:space="preserve">
+    <value>Opens "Stagehand decors" to publish this decor with its NPCs.</value>
   </data>
   <data name="Places.Ui.Npc.Create" xml:space="preserve">
     <value>New scene</value>
@@ -10593,7 +10608,10 @@ UmbraSync enforces this limit: a modified plugin could bypass it. Only share wit
     <value>Shadows and decor folder</value>
   </data>
   <data name="Places.Ui.Visit" xml:space="preserve">
-    <value>Here, at {0}'s place</value>
+    <value>Near you</value>
+  </data>
+  <data name="Places.Ui.Visit.Away" xml:space="preserve">
+    <value>Further away</value>
   </data>
   <data name="Places.Ui.Visit.Off" xml:space="preserve">
     <value>Hidden on your screen</value>
@@ -10603,6 +10621,9 @@ UmbraSync enforces this limit: a modified plugin could bypass it. Only share wit
   </data>
   <data name="Places.Ui.Visit.NotApplied" xml:space="preserve">
     <value>Nothing shown</value>
+  </data>
+  <data name="Places.Ui.Visit.Npc.More" xml:space="preserve">
+    <value>NPCs shown: {0}, more available</value>
   </data>
   <data name="Places.Ui.Visit.Offer" xml:space="preserve">
     <value>Outside your pairs and syncshells</value>
@@ -10646,6 +10667,9 @@ UmbraSync enforces this limit: a modified plugin could bypass it. Only share wit
   <data name="Places.Ui.Switch.Npc" xml:space="preserve">
     <value>Hides or shows them for everyone, including you. Nothing is deleted.</value>
   </data>
+  <data name="Places.Ui.Switch.Npc.WithDecors" xml:space="preserve">
+    <value>Hides or shows the NPCs of your scenes for everyone, including you. Those in your decors follow the "Stagehand decors" switch.</value>
+  </data>
   <data name="Places.Ui.Switch.Decor" xml:space="preserve">
     <value>Hides or shows them for your visitors. Stagehand keeps showing your own local decor.</value>
   </data>
@@ -10668,16 +10692,16 @@ UmbraSync enforces this limit: a modified plugin could bypass it. Only share wit
     <value>Only one decor is shown at a time.</value>
   </data>
   <data name="Arrival.Place" xml:space="preserve">
-    <value>{0}, by {1}</value>
+    <value>{0}, near you</value>
   </data>
   <data name="Arrival.Places" xml:space="preserve">
-    <value>{0} places shared here</value>
+    <value>{0} places near you</value>
   </data>
   <data name="Arrival.Decor" xml:space="preserve">
-    <value>Catalog decor, by {0}</value>
+    <value>Catalog decor</value>
   </data>
   <data name="Arrival.Decors" xml:space="preserve">
-    <value>Several catalog decors here</value>
+    <value>Catalog decors near you</value>
   </data>
   <data name="Arrival.See" xml:space="preserve">
     <value>View</value>

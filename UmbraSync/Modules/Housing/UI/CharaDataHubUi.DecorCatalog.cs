@@ -669,7 +669,7 @@ public sealed partial class CharaDataHubUi
         bool losesNpcs = false;
         if (source != null && sourcePath != null)
         {
-            int npcCount = DrawDecorNpcField(sourcePath, entry.Name, fieldWidth);
+            int npcCount = DrawDecorNpcCount(sourcePath, fieldWidth);
             npcConsent = DrawDecorNpcConsent(sourcePath, npcCount);
             losesNpcs = npcCount == 0 && entry.NpcCount > 0;
             if (!losesNpcs) _decorEditNpcLoss = false;
@@ -796,7 +796,7 @@ public sealed partial class CharaDataHubUi
                 if (selectedMissing)
                     UiSharedService.ColorTextWrapped(Loc.Get("Stages.Error.FileNotFound"), ImGuiColors.DalamudRed, ImGui.GetCursorPosX() + fieldWidth);
                 else if (path != null)
-                    npcConsent = DrawDecorNpcConsent(path, DrawDecorNpcField(path, StageLabel(localStages[selectedIndex]), fieldWidth));
+                    npcConsent = DrawDecorNpcConsent(path, DrawDecorNpcCount(path, fieldWidth));
             }
 
             ImGuiHelpers.ScaledDummy(4f);

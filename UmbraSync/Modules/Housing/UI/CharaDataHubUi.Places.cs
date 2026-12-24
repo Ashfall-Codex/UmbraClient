@@ -51,9 +51,9 @@ public sealed partial class CharaDataHubUi
     }
 
     private sealed record PlaceSnapshot(IReadOnlyList<HousingShareEntryDto> Furniture, IReadOnlyList<HousingNpcScenario> Scenes,
-        IReadOnlyList<HousingScenarioEntryDto> Scenarios, IReadOnlyList<StageShareEntryDto> Decors, int StrayCount, long TakenAt)
+        IReadOnlyList<HousingScenarioEntryDto> Scenarios, IReadOnlyList<StageShareEntryDto> Decors, int DecorNpcCount, int StrayCount, long TakenAt)
     {
-        public static readonly PlaceSnapshot Empty = new([], [], [], [], 0, 0);
+        public static readonly PlaceSnapshot Empty = new([], [], [], [], 0, 0, 0);
     }
 
     private readonly PlaceManager? _placeManager;
@@ -299,8 +299,9 @@ public sealed partial class CharaDataHubUi
         try
         {
             var strays = places.StraysFor(place);
+            var decors = places.DecorsOf(place.Id);
             known = new PlaceSnapshot(places.FurnitureOf(place.Id), places.ScenesOf(place.Id), places.ScenariosOf(place.Id),
-                places.DecorsOf(place.Id), strays.Furniture.Count + strays.Scenes.Count + strays.Decors.Count + strays.Scenarios.Count, now);
+                decors, decors.Sum(CountDecorNpcs), strays.Furniture.Count + strays.Scenes.Count + strays.Decors.Count + strays.Scenarios.Count, now);
         }
         catch (InvalidOperationException ex)
         {
@@ -491,7 +492,7 @@ public sealed partial class CharaDataHubUi
     private static bool HasContent(PlaceSnapshot snapshot, PlaceElement element) => element switch
     {
         PlaceElement.Furniture => snapshot.Furniture.Count > 0,
-        PlaceElement.Npc => snapshot.Scenes.Count > 0 || snapshot.Scenarios.Count > 0,
+        PlaceElement.Npc => snapshot.Scenes.Count > 0 || snapshot.Scenarios.Count > 0 || snapshot.DecorNpcCount > 0,
         _ => snapshot.Decors.Count > 0,
     };
 
@@ -502,10 +503,10 @@ public sealed partial class CharaDataHubUi
         _ => "Places.Ui.Decor.Short",
     };
 
-    private static string PlaceSwitchTooltipKey(PlaceElement element) => element switch
+    private static string PlaceSwitchTooltipKey(PlaceElement element, PlaceSnapshot snapshot) => element switch
     {
         PlaceElement.Furniture => "Places.Ui.Switch.Furniture",
-        PlaceElement.Npc => "Places.Ui.Switch.Npc",
+        PlaceElement.Npc => snapshot.DecorNpcCount > 0 ? "Places.Ui.Switch.Npc.WithDecors" : "Places.Ui.Switch.Npc",
         _ => "Places.Ui.Switch.Decor",
     };
 
@@ -602,7 +603,7 @@ public sealed partial class CharaDataHubUi
         BeginPlainCard();
         if (PlaceElementsOf(place).Contains(PlaceElement.Furniture))
             DrawPlaceElementRow(places, navigation, place, PlaceElement.Furniture, DescribeFurniture(place, snapshot), PlaceView.Furniture, active, true);
-        DrawPlaceElementRow(places, navigation, place, PlaceElement.Npc, DescribeNpcs(snapshot), PlaceView.Npc, active, true);
+        DrawPlaceElementRow(places, navigation, place, PlaceElement.Npc, DescribeNpcs(snapshot, NpcDecorsOf(place)), PlaceView.Npc, active, true);
         DrawPlaceElementRow(places, navigation, place, PlaceElement.Decor, DescribeDecors(snapshot), PlaceView.Decor, active, false);
         EndPlainCard();
 
@@ -635,7 +636,7 @@ public sealed partial class CharaDataHubUi
         {
             Openable = true,
             Switch = on,
-            SwitchTooltip = Loc.Get(PlaceSwitchTooltipKey(element)),
+            SwitchTooltip = Loc.Get(PlaceSwitchTooltipKey(element, SnapshotOf(places, place))),
             Muted = !on || !placeActive,
             Divided = divided,
         });

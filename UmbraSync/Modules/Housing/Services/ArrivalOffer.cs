@@ -15,6 +15,7 @@ public sealed record ArrivalOffer(IReadOnlyList<ArrivalPack> Packs, IReadOnlyLis
     public IEnumerable<PlaceElement> Elements => Packs.SelectMany(p => p.Shares).Select(s => s.Element).Distinct().Order();
     public bool HasDecor => FromCatalog || Elements.Contains(PlaceElement.Decor);
     public IEnumerable<Guid> Ids => FromCatalog ? Decors.Select(d => d.Id) : Packs.SelectMany(p => p.Shares).Select(s => s.Id);
+    public IEnumerable<Guid> NpcSources => FromCatalog ? Ids : Packs.SelectMany(p => p.Shares.Any(s => s.Element == PlaceElement.Npc) ? p.Pack.Shares : p.Shares).Select(s => s.Id);
 
     public bool HasSameContent(ArrivalOffer other) => Ids.ToHashSet().SetEquals(other.Ids);
 }

@@ -34,10 +34,15 @@ public sealed partial class CharaDataHubUi
     private Guid _placeDecorDescriptionId;
     private string _placeDecorDescriptionEdit = string.Empty;
     private ElsewhereSnapshot _elsewhere = new(Guid.Empty, [], [], 0, 0);
+    private NpcDecorSnapshot _npcDecors = new(Guid.Empty, [], 0);
     private List<HousingScenarioEntryDto> _looseScenarios = [];
     private long _looseScenariosAt = -PlaceSnapshotLifetimeMs;
 
     private sealed record ElsewhereSnapshot(Guid PlaceId, List<HousingNpcScenario> Scenes, List<HousingScenarioEntryDto> Shares, int Count, long TakenAt);
+
+    private sealed record PlaceNpcDecor(string Path, string Title, int Count, StageShareEntryDto? Share);
+
+    private sealed record NpcDecorSnapshot(Guid PlaceId, List<PlaceNpcDecor> Decors, long TakenAt);
 
     private static bool IsSameArea(PlaceKey? left, PlaceKey? right) => left is { } first && right is { } second && first.Area == second.Area;
 
@@ -214,11 +219,48 @@ public sealed partial class CharaDataHubUi
         _placeDisableSourceMods = false;
     }
 
-    private static string DescribeNpcs(PlaceSnapshot snapshot)
+    private static string DescribeNpcs(PlaceSnapshot snapshot, List<PlaceNpcDecor> decors)
     {
-        int count = snapshot.Scenes.Sum(s => s.Entries.Count);
-        if (count == 0) return Loc.Get(snapshot.Scenarios.Count > 0 ? "Places.Ui.Npc.PublishedElsewhere" : "Places.Ui.Nothing");
-        return snapshot.Scenarios.Count > 0 ? FormatNpcCount(count) : FormatNpcCount(count) + " · " + Loc.Get("Places.Ui.NotPublished");
+        int inScenes = snapshot.Scenes.Sum(s => s.Entries.Count);
+        int count = inScenes + snapshot.DecorNpcCount;
+        if (count == 0 && snapshot.Scenarios.Count > 0) return Loc.Get("Places.Ui.Npc.PublishedElsewhere");
+
+        bool unpublished = inScenes > 0 && snapshot.Scenarios.Count == 0;
+        if (count == 0)
+        {
+            count = decors.Where(d => d.Share == null).Sum(d => d.Count);
+            unpublished = true;
+        }
+        if (count == 0) return Loc.Get("Places.Ui.Nothing");
+        return unpublished ? FormatNpcCount(count) + " · " + Loc.Get("Places.Ui.NotPublished") : FormatNpcCount(count);
+    }
+
+    private int CountDecorNpcs(StageShareEntryDto entry)
+        => _decorNpcService is { } service && _stageShareManager?.GetSourceFile(entry.Id) is { } path ? service.CountForSource(path) : 0;
+
+    private bool CanListLocalDecors(PlaceEntryDto place) => _decorNpcService != null && _stageShareManager is { IsStagehandAvailable: true } && IsAtPlace(place);
+
+    private List<PlaceNpcDecor> NpcDecorsOf(PlaceEntryDto place)
+    {
+        if (_decorNpcService is not { } service || _stageShareManager is not { } manager) return [];
+        long now = Environment.TickCount64;
+        if (_npcDecors.PlaceId == place.Id && now - _npcDecors.TakenAt < PlaceSnapshotLifetimeMs) return _npcDecors.Decors;
+
+        var key = PlaceKey.From(place);
+        var shares = manager.OwnShares.Where(s => s.PlaceId == place.Id || IsSameArea(PlaceKey.From(s.Location), key)).ToList();
+        var published = shares.Select(s => new PublishedDecor(s.Id, s.PlaceId, DecorTitle(s), manager.GetSourceFile(s.Id)));
+        var decors = NpcDecorPolicy.Choose(place.Id, published, CanListLocalDecors(place) ? LocalDecorsHere(service) : [])
+            .Select(d => new PlaceNpcDecor(d.Path, d.Title, service.CountForSource(d.Path), shares.Find(s => s.Id == d.ShareId))).ToList();
+        _npcDecors = new NpcDecorSnapshot(place.Id, decors, now);
+        return decors;
+    }
+
+    private IEnumerable<LocalDecor> LocalDecorsHere(DecorNpcService service)
+    {
+        foreach (var stage in LocalStages())
+        {
+            if (LocalStagePathOf(stage).Path is { } path) yield return new LocalDecor(path, StageLabel(stage), stage.IsVisible, service.HasNpcsHere(path));
+        }
     }
 
     private void DrawPlaceNpcs(PlaceManager places, PlaceNavigation navigation, PlaceEntryDto place)
@@ -228,7 +270,10 @@ public sealed partial class CharaDataHubUi
         if (service == null) return;
         var snapshot = SnapshotOf(places, place);
         if (DrawPlaceSettingsHeader(navigation, place, Loc.Get("Places.Ui.Npc"), Loc.Get("Places.Ui.Npc.Intro"))) return;
-        DrawPlaceErrors(manager.LastError);
+        var decors = NpcDecorsOf(place);
+        bool withDecors = decors.Count > 0 || CanListLocalDecors(place);
+        DrawPlaceErrors(manager.LastError, withDecors ? _stageShareManager!.LastError : null);
+        if (withDecors) DrawPlaceGroupTitle(Loc.Get("Places.Ui.Npc.InPlace"), false, true);
 
         string? blocked = PlaceNpcBlockedReason(place);
         var areaPlaces = PlacesSharingArea(places, place, PlaceElement.Npc);
@@ -261,6 +306,7 @@ public sealed partial class CharaDataHubUi
                     _ = CreatePlaceSceneAsync(places, service, place);
             }
         }
+        if (withDecors) DrawPlaceNpcDecors(navigation, place, decors);
 
         if (place.Kind != PlaceKind.Indoor) return;
         int elsewhere = ElsewhereOf(service, place).Count;
@@ -269,6 +315,70 @@ public sealed partial class CharaDataHubUi
         if (DrawPlaceRow("elsewhere", new PlaceRow(FontAwesomeIcon.PeopleCarry, Loc.Get("Places.Ui.Npc.Elsewhere"), FormatCount("Places.Ui.Npc.Elsewhere.Count", elsewhere))
             { Openable = true, Muted = true }) == PlaceRowAction.Open)
             GoToPlaceView(navigation, PlaceView.NpcElsewhere);
+    }
+
+    private void DrawPlaceNpcDecors(PlaceNavigation navigation, PlaceEntryDto place, List<PlaceNpcDecor> decors)
+    {
+        DrawPlaceGroupTitle(Loc.Get("Places.Ui.Npc.InDecors"), false, false);
+        if (decors.Count > 0)
+        {
+            BeginPlainCard();
+            for (int i = 0; i < decors.Count; i++) DrawPlaceNpcDecorRow(navigation, place, decors[i], i < decors.Count - 1);
+            EndPlainCard();
+        }
+        if (!CanListLocalDecors(place)) return;
+        using var indent = ImRaii.PushIndent(HubPagePadding * ImGuiHelpers.GlobalScale, false);
+        UiSharedService.ColorTextWrapped(Loc.Get("Places.Ui.Npc.InDecors.Hint"), ImGuiColors.DalamudGrey);
+    }
+
+    private void DrawPlaceNpcDecorRow(PlaceNavigation navigation, PlaceEntryDto place, PlaceNpcDecor decor, bool divided)
+    {
+        var manager = _stageShareManager!;
+        var share = decor.Share;
+        LocalStageDefinition? source = FindLocalStage(manager, decor.Path);
+        bool pending = share != null && manager.IsRepublishPending(share.Id);
+        string state = pending ? Loc.Get("Places.Ui.Decor.Pending")
+            : share == null ? Loc.Get("Places.Ui.Npc.InDecors.NotPublished")
+            : Loc.Get("Places.Ui.PublishedOn", FormatPlaceDate(share.UpdatedUtc ?? share.CreatedUtc));
+        string? button = pending ? "Places.Ui.Update" : decor.Count == 0 ? "DecorNpc.Add" : share == null ? "Places.Ui.Publish" : null;
+        bool edits = !pending && decor.Count == 0;
+
+        var action = DrawPlaceRow("decor" + decor.Path, new PlaceRow(FontAwesomeIcon.Cubes, decor.Title,
+            (decor.Count == 0 ? Loc.Get("DecorNpc.None") : FormatNpcCount(decor.Count)) + " · " + state)
+        {
+            Openable = true,
+            Divided = divided,
+            Muted = share != null && !IsPlaceElementShown(place, PlaceElement.Decor),
+            Tooltip = Loc.Get("DecorNpc.Field.Tooltip"),
+            SubtitleColor = pending ? ImGuiColors.DalamudYellow : null,
+            Button = button == null ? null : Loc.Get(button),
+            ButtonRole = pending ? CapsuleButtonRole.Warning : CapsuleButtonRole.Normal,
+            ButtonDisabled = !edits && (source == null || manager.IsBusy),
+            ButtonTooltip = edits ? null
+                : source == null ? Loc.Get("Places.Ui.Decor.NoSource")
+                : Loc.Get(pending ? "Stages.EditedLocally" : "Places.Ui.Npc.InDecors.Publish.Tooltip"),
+        });
+        if (action == PlaceRowAction.Open || (action == PlaceRowAction.Button && edits))
+        {
+            Mediator.Publish(new OpenDecorNpcEditorMessage(decor.Path, decor.Title));
+        }
+        else if (action == PlaceRowAction.Button && source is { } stage)
+        {
+            if (share != null) RepublishPlaceDecor(manager, place, share, stage, allowNpcLoss: false);
+            else OpenPlaceDecorAdd(navigation, stage);
+        }
+        if (share == null) return;
+
+        using var indent = ImRaii.PushIndent(HubPagePadding * ImGuiHelpers.GlobalScale, false);
+        using var pushId = ImRaii.PushId("decor" + share.Id.ToString("N"));
+        DrawPlaceNpcLoss(manager, place, share, source);
+    }
+
+    private void OpenPlaceDecorAdd(PlaceNavigation navigation, LocalStageDefinition stage)
+    {
+        GoToPlaceView(navigation, PlaceView.Decor);
+        _placeDecorAddOpen = true;
+        _placeDecorFilename = stage.Filename;
     }
 
     private string? PlaceNpcBlockedReason(PlaceEntryDto place)
@@ -800,29 +910,29 @@ public sealed partial class CharaDataHubUi
             ButtonRole = pending ? CapsuleButtonRole.Warning : CapsuleButtonRole.Normal,
             ButtonDisabled = source == null || manager.IsBusy,
             ButtonTooltip = source == null ? Loc.Get("Places.Ui.Decor.NoSource") : Loc.Get(pending ? "Stages.EditedLocally" : "Stages.Republish.Tooltip"),
-            Menu = () => DrawPlaceDecorMenu(manager, entry, source, confirmId),
+            Menu = () => DrawPlaceDecorMenu(manager, entry, confirmId),
         });
         if (action == PlaceRowAction.Button && source is { } stage) RepublishPlaceDecor(manager, place, entry, stage, allowNpcLoss: false);
 
         using var indent = ImRaii.PushIndent(HubPagePadding * ImGuiHelpers.GlobalScale, false);
         using var pushId = ImRaii.PushId(confirmId);
-        if (manager.IsNpcLossPending(entry.Id))
-        {
-            if (DrawNpcLossPrompt(DecorTitle(entry), source != null && !manager.IsBusy, out bool cancelled) && source is { } confirmed)
-                RepublishPlaceDecor(manager, place, entry, confirmed, allowNpcLoss: true);
-            if (cancelled) manager.DismissNpcLoss(entry.Id);
-        }
+        DrawPlaceNpcLoss(manager, place, entry, source);
         if (_placeDecorDescriptionId == entry.Id) DrawPlaceDecorDescription(manager, entry);
         if (DrawPlaceConfirm(confirmId, Loc.Get("Places.Ui.Decor.Unpublish.Confirm"), Loc.Get("Places.Ui.Unpublish"), !manager.IsBusy))
             _ = manager.DeleteAsync(entry.Id);
     }
 
-    private void DrawPlaceDecorMenu(StageShareManager manager, StageShareEntryDto entry, LocalStageDefinition? source, string confirmId)
+    private void DrawPlaceNpcLoss(StageShareManager manager, PlaceEntryDto place, StageShareEntryDto entry, LocalStageDefinition? source)
+    {
+        if (!manager.IsNpcLossPending(entry.Id)) return;
+        if (DrawNpcLossPrompt(DecorTitle(entry), source != null && !manager.IsBusy, out bool cancelled) && source is { } confirmed)
+            RepublishPlaceDecor(manager, place, entry, confirmed, allowNpcLoss: true);
+        if (cancelled) manager.DismissNpcLoss(entry.Id);
+    }
+
+    private void DrawPlaceDecorMenu(StageShareManager manager, StageShareEntryDto entry, string confirmId)
     {
         bool idle = !manager.IsBusy;
-        if (_decorNpcService != null && source is { } stage && LocalStagePathOf(stage).Path is { } path
-            && PlaceMenuRow(FontAwesomeIcon.UserFriends, Loc.Get(_decorNpcService.CountForSource(path) > 0 ? "DecorNpc.Edit" : "DecorNpc.Add"), "npcs"))
-            Mediator.Publish(new OpenDecorNpcEditorMessage(path, StageLabel(stage)));
         if (PlaceMenuRow(FontAwesomeIcon.Edit, Loc.Get("Places.Ui.Decor.EditDescription"), "description", idle))
         {
             _placeDecorDescriptionId = entry.Id;
@@ -895,7 +1005,7 @@ public sealed partial class CharaDataHubUi
                 }
                 else
                 {
-                    DrawDecorNpcField(path, StageLabel(localStages[selected]), fieldWidth);
+                    DrawDecorNpcCount(path, fieldWidth);
                 }
             }
 

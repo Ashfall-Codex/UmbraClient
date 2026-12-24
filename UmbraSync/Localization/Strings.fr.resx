@@ -9918,7 +9918,7 @@ C'est UmbraSync qui applique cette limite : un plugin modifié pourrait la conto
     <value>Quitte ce décor et affiche vos scènes PNJ à cet endroit. Vos modifications sont enregistrées. Si ce décor est déjà publié, republiez-le pour les partager.</value>
   </data>
   <data name="DecorNpc.None" xml:space="preserve">
-    <value>PNJ : aucun</value>
+    <value>Aucun PNJ</value>
   </data>
   <data name="DecorNpc.Count.One" xml:space="preserve">
     <value>{0} PNJ</value>
@@ -9929,11 +9929,11 @@ C'est UmbraSync qui applique cette limite : un plugin modifié pourrait la conto
   <data name="DecorNpc.Add" xml:space="preserve">
     <value>Ajouter des PNJ</value>
   </data>
-  <data name="DecorNpc.Edit" xml:space="preserve">
-    <value>Modifier les PNJ</value>
-  </data>
   <data name="DecorNpc.Field.Tooltip" xml:space="preserve">
     <value>Les PNJ sont publiés avec le décor. Ils ne suivent pas les objets que vous déplacez dans Stagehand.</value>
+  </data>
+  <data name="DecorNpc.Field.Where" xml:space="preserve">
+    <value>Les PNJ se placent depuis « PNJ », sur la page d'un lieu (Intérieur ou Extérieur).</value>
   </data>
   <data name="DecorNpc.Show" xml:space="preserve">
     <value>Afficher les PNJ</value>
@@ -10317,7 +10317,22 @@ C'est UmbraSync qui applique cette limite : un plugin modifié pourrait la conto
     <value>{0} meubles relevés</value>
   </data>
   <data name="Places.Ui.Npc.Intro" xml:space="preserve">
-    <value>Placez vos PNJ dans une scène, puis publiez-la.</value>
+    <value>Placez vos PNJ dans une scène ou dans un décor Stagehand, puis publiez.</value>
+  </data>
+  <data name="Places.Ui.Npc.InPlace" xml:space="preserve">
+    <value>Dans ce lieu</value>
+  </data>
+  <data name="Places.Ui.Npc.InDecors" xml:space="preserve">
+    <value>Dans vos décors Stagehand</value>
+  </data>
+  <data name="Places.Ui.Npc.InDecors.Hint" xml:space="preserve">
+    <value>Un décor apparaît ici dès qu'il est affiché dans Stagehand.</value>
+  </data>
+  <data name="Places.Ui.Npc.InDecors.NotPublished" xml:space="preserve">
+    <value>décor non publié ici</value>
+  </data>
+  <data name="Places.Ui.Npc.InDecors.Publish.Tooltip" xml:space="preserve">
+    <value>Ouvre « Décors Stagehand » pour publier ce décor avec ses PNJ.</value>
   </data>
   <data name="Places.Ui.Npc.Create" xml:space="preserve">
     <value>Nouvelle scène</value>
@@ -10506,7 +10521,10 @@ C'est UmbraSync qui applique cette limite : un plugin modifié pourrait la conto
     <value>Ombres et dossier des décors</value>
   </data>
   <data name="Places.Ui.Visit" xml:space="preserve">
-    <value>Ici, chez {0}</value>
+    <value>Proche de vous</value>
+  </data>
+  <data name="Places.Ui.Visit.Away" xml:space="preserve">
+    <value>Plus loin</value>
   </data>
   <data name="Places.Ui.Visit.Off" xml:space="preserve">
     <value>Masqué sur votre écran</value>
@@ -10516,6 +10534,9 @@ C'est UmbraSync qui applique cette limite : un plugin modifié pourrait la conto
   </data>
   <data name="Places.Ui.Visit.NotApplied" xml:space="preserve">
     <value>Rien d'affiché</value>
+  </data>
+  <data name="Places.Ui.Visit.Npc.More" xml:space="preserve">
+    <value>PNJ affichés : {0}, d'autres disponibles</value>
   </data>
   <data name="Places.Ui.Visit.Offer" xml:space="preserve">
     <value>Hors de vos paires et syncshells</value>
@@ -10559,6 +10580,9 @@ C'est UmbraSync qui applique cette limite : un plugin modifié pourrait la conto
   <data name="Places.Ui.Switch.Npc" xml:space="preserve">
     <value>Masque ou affiche pour tout le monde, vous compris. Rien n'est supprimé.</value>
   </data>
+  <data name="Places.Ui.Switch.Npc.WithDecors" xml:space="preserve">
+    <value>Masque ou affiche les PNJ de vos scènes pour tout le monde, vous compris. Ceux de vos décors suivent l'interrupteur « Décors Stagehand ».</value>
+  </data>
   <data name="Places.Ui.Switch.Decor" xml:space="preserve">
     <value>Masque ou affiche pour vos visiteurs. Votre décor local reste affiché par Stagehand.</value>
   </data>
@@ -10581,16 +10605,16 @@ C'est UmbraSync qui applique cette limite : un plugin modifié pourrait la conto
     <value>Un seul décor est affiché à la fois.</value>
   </data>
   <data name="Arrival.Place" xml:space="preserve">
-    <value>{0}, chez {1}</value>
+    <value>{0}, proche de vous</value>
   </data>
   <data name="Arrival.Places" xml:space="preserve">
-    <value>{0} lieux partagés ici</value>
+    <value>{0} lieux proches de vous</value>
   </data>
   <data name="Arrival.Decor" xml:space="preserve">
-    <value>Décor du catalogue, par {0}</value>
+    <value>Décor du catalogue</value>
   </data>
   <data name="Arrival.Decors" xml:space="preserve">
-    <value>Plusieurs décors du catalogue ici</value>
+    <value>Décors du catalogue proches de vous</value>
   </data>
   <data name="Arrival.See" xml:space="preserve">
     <value>Voir</value>

@@ -20,24 +20,27 @@ public sealed class ArrivalOfferUi : WindowMediatorSubscriberBase
     private const float Padding = 14f;
     private const float IconRadius = 18f;
     private const float IconSpacing = 12f;
-    private const float LineSpacing = 3f;
-    private const float ButtonSpacing = 10f;
+    private const float LineSpacing = 5f;
+    private const float ButtonSpacing = 4f;
+    private const float ButtonGap = 8f;
     private const float FadeInSeconds = 0.18f;
     private const float FadeOutSeconds = 0.25f;
     private const float LifetimeSeconds = 30f;
 
     private readonly ArrivalOfferService _offers;
+    private readonly DecorNpcService _decorNpcs;
     private readonly HousingLoads _loads;
     private readonly DalamudUtilService _dalamudUtil;
     private ArrivalOffer? _shown;
     private float _opacity;
     private float _visibleFor;
 
-    public ArrivalOfferUi(ILogger<ArrivalOfferUi> logger, MareMediator mediator, ArrivalOfferService offers, HousingLoads loads,
-        DalamudUtilService dalamudUtil, PerformanceCollectorService performanceCollectorService)
+    public ArrivalOfferUi(ILogger<ArrivalOfferUi> logger, MareMediator mediator, ArrivalOfferService offers, DecorNpcService decorNpcs,
+        HousingLoads loads, DalamudUtilService dalamudUtil, PerformanceCollectorService performanceCollectorService)
         : base(logger, mediator, "###UmbraSyncArrivalOffer", performanceCollectorService)
     {
         _offers = offers;
+        _decorNpcs = decorNpcs;
         _loads = loads;
         _dalamudUtil = dalamudUtil;
 
@@ -100,20 +103,15 @@ public sealed class ArrivalOfferUi : WindowMediatorSubscriberBase
     }
 
     private static float CardHeight()
-    {
-        float scale = ImGuiHelpers.GlobalScale;
-        return Padding * scale * 2f + HeadHeight() + ButtonSpacing * scale + ImGui.GetFrameHeight();
-    }
+        => (Padding * 2f + ButtonSpacing) * ImGuiHelpers.GlobalScale + HeadHeight() + ImGui.GetFrameHeight();
 
-    private static float HeadHeight()
-        => MathF.Max(ImGui.GetTextLineHeight() * 2f + LineSpacing * ImGuiHelpers.GlobalScale, IconRadius * ImGuiHelpers.GlobalScale * 2f);
+    private static float HeadHeight() => ImGui.GetTextLineHeight() * 2f + LineSpacing * ImGuiHelpers.GlobalScale;
 
     private void DrawOffer(ArrivalOffer offer, bool interactive)
     {
         float scale = ImGuiHelpers.GlobalScale;
         float padding = Padding * scale;
         float iconRadius = IconRadius * scale;
-        float headHeight = HeadHeight();
         var start = ImGui.GetWindowPos();
         var end = start + ImGui.GetWindowSize();
         float right = end.X - padding;
@@ -125,43 +123,51 @@ public sealed class ArrivalOfferUi : WindowMediatorSubscriberBase
         var inset = new Vector2(scale / 2f);
         drawList.AddRectFilled(start + inset, end - inset, ImGui.GetColorU32(UiSharedService.WithAlpha(UiSharedService.ThemeCapsule, 0.92f)), rounding);
         drawList.AddRect(start + inset, end - inset, ImGui.GetColorU32(UiSharedService.ThemeCapsuleBorder), rounding, ImDrawFlags.RoundCornersAll, scale);
-        ActivityBanner.DrawIcon(drawList, new Vector2(start.X + padding + iconRadius, start.Y + padding + headHeight / 2f), iconRadius,
+        ActivityBanner.DrawIcon(drawList, new Vector2(start.X + padding + iconRadius, (start.Y + end.Y) / 2f), iconRadius,
             IconOf(offer), UiSharedService.ThemeAccentSoft, UiSharedService.AccentColor, _opacity);
 
-        float lineHeight = ImGui.GetTextLineHeight();
         float textX = MathF.Round(start.X + padding + iconRadius * 2f + IconSpacing * scale);
-        float textY = MathF.Round(start.Y + padding + (headHeight - lineHeight * 2f - LineSpacing * scale) / 2f);
+        float textY = MathF.Round(start.Y + padding);
+        float buttonsTop = MathF.Round(end.Y - padding - ImGui.GetFrameHeight());
+        float ownerRight = right - ButtonsWidth(offer) - IconSpacing * scale;
         string title = TitleOf(offer);
         string detail = DetailOf(offer);
         string shownTitle = UiSharedService.TruncateToWidth(title, right - textX);
         string shownDetail = UiSharedService.TruncateToWidth(detail, right - textX);
+        string shownOwner = UiSharedService.TruncateToWidth(offer.OwnerName, ownerRight - textX);
+        uint detailColor = ImGui.GetColorU32(UiSharedService.ThemeNavText);
         drawList.AddText(new Vector2(textX, textY), ImGui.GetColorU32(UiSharedService.ThemeCapsuleLabel), shownTitle);
-        drawList.AddText(new Vector2(textX, MathF.Round(textY + lineHeight + LineSpacing * scale)), ImGui.GetColorU32(UiSharedService.ThemeNavText), shownDetail);
+        drawList.AddText(new Vector2(textX, MathF.Round(textY + HeadHeight() - ImGui.GetTextLineHeight())), detailColor, shownDetail);
+        if (shownOwner.Length > 0)
+            drawList.AddText(new Vector2(textX, MathF.Round(buttonsTop + ImGui.GetStyle().FramePadding.Y)), detailColor, shownOwner);
         drawList.PopClipRect();
-        bool truncated = shownTitle.Length != title.Length || shownDetail.Length != detail.Length;
-        if (truncated && ImGui.IsMouseHoveringRect(new Vector2(textX, textY), new Vector2(right, start.Y + padding + headHeight)))
+
+        bool truncated = shownTitle.Length != title.Length || shownDetail.Length != detail.Length || shownOwner.Length != offer.OwnerName.Length;
+        if (truncated && (ImGui.IsMouseHoveringRect(new Vector2(textX, textY), new Vector2(right, buttonsTop))
+            || ImGui.IsMouseHoveringRect(new Vector2(textX, buttonsTop), new Vector2(ownerRight, end.Y - padding))))
         {
             using var tooltip = ImRaii.Tooltip();
             using var wrap = ImRaii.TextWrapPos(ImGui.GetFontSize() * 35f);
-            ImGui.TextUnformatted(title + "\n" + detail);
+            ImGui.TextUnformatted(string.Join("\n", new[] { title, detail, offer.OwnerName }.Where(t => t.Length > 0)));
         }
 
-        DrawButtons(offer, new Vector2(right, end.Y - padding - ImGui.GetFrameHeight()), interactive);
+        DrawButtons(offer, new Vector2(right, buttonsTop), interactive);
     }
+
+    private static string AcceptLabel(ArrivalOffer offer) => Loc.Get(offer.IsSingle ? "Places.Ui.Show" : "Arrival.See");
+
+    private static float ButtonsWidth(ArrivalOffer offer)
+        => CapsuleButton.MeasureWidth(Loc.Get("Arrival.Later")) + ButtonGap * ImGuiHelpers.GlobalScale + CapsuleButton.MeasureWidth(AcceptLabel(offer));
 
     private void DrawButtons(ArrivalOffer offer, Vector2 rightTop, bool interactive)
     {
-        string accept = Loc.Get(offer.IsSingle ? "Places.Ui.Show" : "Arrival.See");
-        string later = Loc.Get("Arrival.Later");
-        float acceptWidth = CapsuleButton.MeasureWidth(accept);
-        float laterWidth = CapsuleButton.MeasureWidth(later);
-        float spacing = 8f * ImGuiHelpers.GlobalScale;
-
-        ImGui.SetCursorScreenPos(rightTop with { X = MathF.Round(rightTop.X - acceptWidth - spacing - laterWidth) });
-        bool dismissed = CapsuleButton.DrawInline(later, role: CapsuleButtonRole.Destructive);
-        ImGui.SetCursorScreenPos(rightTop with { X = MathF.Round(rightTop.X - acceptWidth) });
+        string accept = AcceptLabel(offer);
+        ImGui.SetCursorScreenPos(rightTop with { X = MathF.Round(rightTop.X - ButtonsWidth(offer)) });
+        bool dismissed = CapsuleButton.DrawInline(Loc.Get("Arrival.Later"), role: CapsuleButtonRole.Destructive);
+        ImGui.SetCursorScreenPos(rightTop with { X = MathF.Round(rightTop.X - CapsuleButton.MeasureWidth(accept)) });
         bool accepted = CapsuleButton.DrawInline(accept, role: CapsuleButtonRole.Confirm);
         if (!interactive) return;
+        if (accepted && offer.IsSingle) _decorNpcs.Reveal(offer.NpcSources);
         if (accepted) _offers.Accept(offer);
         else if (dismissed) _offers.Dismiss(offer);
     }
@@ -173,13 +179,13 @@ public sealed class ArrivalOfferUi : WindowMediatorSubscriberBase
     {
         if (!offer.IsSingle) return offer.FromCatalog ? Loc.Get("Arrival.Decors") : Loc.Get("Arrival.Places", offer.Count);
         string name = NameOrDefault(offer.Names.First());
-        return offer.FromCatalog ? name : Loc.Get("Arrival.Place", name, offer.OwnerName);
+        return offer.FromCatalog ? name : Loc.Get("Arrival.Place", name);
     }
 
     private static string DetailOf(ArrivalOffer offer)
     {
         if (!offer.IsSingle) return string.Join(", ", offer.Names.Select(NameOrDefault));
-        string content = offer.FromCatalog ? Loc.Get("Arrival.Decor", offer.OwnerName) : string.Join(", ", offer.Elements.Select(e => Loc.Get(ElementKey(e))));
+        string content = offer.FromCatalog ? Loc.Get("Arrival.Decor") : string.Join(", ", offer.Elements.Select(e => Loc.Get(ElementKey(e))));
         return offer.Bytes is > 0 and var bytes ? content + " · " + UiSharedService.ByteToString(bytes) : content;
     }
 
