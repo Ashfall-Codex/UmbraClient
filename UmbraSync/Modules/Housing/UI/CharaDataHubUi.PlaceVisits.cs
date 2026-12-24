@@ -107,6 +107,8 @@ public sealed partial class CharaDataHubUi
     {
         var plan = _visitDisplays!.PlanOf(pack, VisitOffIn(kind, pack));
         string subtitle = plan.Active.Count == 0 ? Loc.Get("Places.Ui.Visit.Off") : string.Join(", ", plan.Active.Select(e => Loc.Get(PlaceElementShortKey(e))));
+        string? button = plan.CanHide ? Loc.Get("Places.Ui.Hide") : null;
+        if (plan.CanShow) button = Loc.Get("Places.Ui.Show");
 
         var action = DrawPlaceRow(pack.Key, new PlaceRow(PlaceIcon(kind), VisitPackTitle(pack), subtitle)
         {
@@ -115,7 +117,7 @@ public sealed partial class CharaDataHubUi
             Divided = divided,
             Tooltip = IsVisitOwnerTrusted(pack.OwnerUid) ? null : Loc.Get("Places.Ui.Visit.Offer.Tooltip"),
             Detail = FormatVisitOwner(pack),
-            Button = plan.CanShow ? Loc.Get("Places.Ui.Show") : plan.CanHide ? Loc.Get("Places.Ui.Hide") : null,
+            Button = button,
             ButtonDisabled = plan.CanShow && plan.Active.Any(IsVisitElementBusy),
             ButtonTooltip = Loc.Get(plan.CanShow && plan.Missing.Any(_visitShares!.Replaces) ? "Places.Ui.Visit.Show.Tooltip" : "Places.Ui.Visit.Switch.Tooltip"),
         });

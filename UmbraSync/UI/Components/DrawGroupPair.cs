@@ -161,8 +161,8 @@ public class DrawGroupPair : DrawPairBase
         var entryIsOwner = string.Equals(_pair.UserData.UID, _group.OwnerUID, StringComparison.Ordinal);
         var entryIsPinned = _fullInfoDto.GroupPairStatusInfo.IsPinned();
         var presenceIcon = _pair.IsVisible ? FontAwesomeIcon.Eye : FontAwesomeIcon.CloudMoon;
-        var presenceColor = _pair.IsPaused ? ImGuiColors.DalamudOrange
-            : (_pair.IsOnline || _pair.IsVisible) ? UiSharedService.ThemePresence : ImGuiColors.DalamudGrey;
+        var presenceColor = _pair.IsOnline || _pair.IsVisible ? UiSharedService.ThemePresence : ImGuiColors.DalamudGrey;
+        if (_pair.IsPaused) presenceColor = ImGuiColors.DalamudOrange;
         var presenceText = string.Format(CultureInfo.CurrentCulture, Loc.Get("GroupPair.Offline"), entryUID);
 
         ImGui.SetCursorPosY(textPosY);

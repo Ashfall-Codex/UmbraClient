@@ -63,12 +63,12 @@ public class NearbyDiscoveryService(ILogger<NearbyDiscoveryService> logger, Mare
                 _suppressNextEnabledNotification = true;
         });
         _mediator.Subscribe<DisconnectedMessage>(this, _ => { _isConnected = false; _lastPublishedSignature = null; });
-        _mediator.Subscribe<AllowPairRequestsToggled>(this, OnAllowPairRequestsToggled);
+        _mediator.Subscribe<AllowPairRequestsToggled>(this, msg => _ = OnAllowPairRequestsToggledAsync());
         _ = Task.Run(() => Loop(_loopCts.Token));
         _lastAutoDetectState = _config.Current.EnableAutoDetectDiscovery;
         return Task.CompletedTask;
     }
-    private async void OnAllowPairRequestsToggled(AllowPairRequestsToggled msg)
+    private async Task OnAllowPairRequestsToggledAsync()
     {
         try
         {

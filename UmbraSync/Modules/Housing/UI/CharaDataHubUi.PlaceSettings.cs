@@ -339,14 +339,10 @@ public sealed partial class CharaDataHubUi
         var share = decor.Share;
         LocalStageDefinition? source = FindLocalStage(manager, decor.Path);
         bool pending = share != null && manager.IsRepublishPending(share.Id);
-        string state = pending ? Loc.Get("Places.Ui.Decor.Pending")
-            : share == null ? Loc.Get("Places.Ui.Npc.InDecors.NotPublished")
-            : Loc.Get("Places.Ui.PublishedOn", FormatPlaceDate(share.UpdatedUtc ?? share.CreatedUtc));
-        string? button = pending ? "Places.Ui.Update" : decor.Count == 0 ? "DecorNpc.Add" : share == null ? "Places.Ui.Publish" : null;
         bool edits = !pending && decor.Count == 0;
 
         var action = DrawPlaceRow("decor" + decor.Path, new PlaceRow(FontAwesomeIcon.Cubes, decor.Title,
-            (decor.Count == 0 ? Loc.Get("DecorNpc.None") : FormatNpcCount(decor.Count)) + " · " + state)
+            (decor.Count == 0 ? Loc.Get("DecorNpc.None") : FormatNpcCount(decor.Count)) + " · " + DescribePlaceNpcDecor(decor, pending))
         {
             Openable = missing == null,
             Unavailable = missing != null,
@@ -354,13 +350,10 @@ public sealed partial class CharaDataHubUi
             Muted = share != null && !IsPlaceElementShown(place, PlaceElement.Decor),
             Tooltip = missing ?? Loc.Get("DecorNpc.Field.Tooltip"),
             SubtitleColor = pending ? ImGuiColors.DalamudYellow : null,
-            Button = button == null ? null : Loc.Get(button),
+            Button = PlaceNpcDecorButton(decor, pending),
             ButtonRole = pending ? CapsuleButtonRole.Warning : CapsuleButtonRole.Normal,
             ButtonDisabled = missing != null || (!edits && (source == null || manager.IsBusy)),
-            ButtonTooltip = missing != null ? missing
-                : edits ? null
-                : source == null ? Loc.Get("Places.Ui.Decor.NoSource")
-                : Loc.Get(pending ? "Stages.EditedLocally" : "Places.Ui.Npc.InDecors.Publish.Tooltip"),
+            ButtonTooltip = missing ?? (edits ? null : PlaceNpcDecorHint(source, pending)),
         });
         if (action == PlaceRowAction.Open || (action == PlaceRowAction.Button && edits))
         {
@@ -376,6 +369,27 @@ public sealed partial class CharaDataHubUi
         using var indent = ImRaii.PushIndent(HubPagePadding * ImGuiHelpers.GlobalScale, false);
         using var pushId = ImRaii.PushId("decor" + share.Id.ToString("N"));
         DrawPlaceNpcLoss(manager, place, share, source);
+    }
+
+    private static string DescribePlaceNpcDecor(PlaceNpcDecor decor, bool pending)
+    {
+        if (pending) return Loc.Get("Places.Ui.Decor.Pending");
+        return decor.Share is { } share
+            ? Loc.Get("Places.Ui.PublishedOn", FormatPlaceDate(share.UpdatedUtc ?? share.CreatedUtc))
+            : Loc.Get("Places.Ui.Npc.InDecors.NotPublished");
+    }
+
+    private static string? PlaceNpcDecorButton(PlaceNpcDecor decor, bool pending)
+    {
+        if (pending) return Loc.Get("Places.Ui.Update");
+        if (decor.Count == 0) return Loc.Get("DecorNpc.Add");
+        return decor.Share == null ? Loc.Get("Places.Ui.Publish") : null;
+    }
+
+    private static string PlaceNpcDecorHint(LocalStageDefinition? source, bool pending)
+    {
+        if (source == null) return Loc.Get("Places.Ui.Decor.NoSource");
+        return Loc.Get(pending ? "Stages.EditedLocally" : "Places.Ui.Npc.InDecors.Publish.Tooltip");
     }
 
     private void OpenPlaceDecorAdd(PlaceNavigation navigation, LocalStageDefinition stage)

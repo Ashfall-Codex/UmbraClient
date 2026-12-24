@@ -49,6 +49,8 @@ public sealed partial class CharaDataHubUi
 
     private enum LibraryPanel { None, Save, Import, Share }
 
+    private readonly record struct LibraryFileFormat(bool Readable, UfcBlock? Block);
+
     private sealed record LibraryItem(LibraryKind Kind, string Key, string Name, string Details, DateTime Date, string SearchText)
     {
         public string FavoriteId { get; init; } = string.Empty;
@@ -96,7 +98,8 @@ public sealed partial class CharaDataHubUi
     private bool _libraryPendingOpen;
     private bool _libraryScrollTop;
     private string _libraryFormatKey = string.Empty;
-    private Task<UfcBlock?>? _libraryFormatTask;
+    private Task<LibraryFileFormat>? _libraryFormatTask;
+    private LibraryFileFormat? _libraryFormat;
     private static readonly UfcQuality[] UfcQualities = [UfcQuality.Standard, UfcQuality.Light, UfcQuality.Original];
     private Task<bool>? _libraryFetchTask;
     private bool _libraryFetchFailed;
@@ -524,11 +527,13 @@ public sealed partial class CharaDataHubUi
     {
         var chosen = _configService.Current.LibraryCharacters;
         var guessed = AppearanceCharacterGuesser.Guess(items.Where(HasLibraryName).Select(item => item.DisplayName), chosen.Values.ToList());
-        return items.Select(item => item with
+        return items.Select(item => item with { Character = CharacterOf(item) });
+
+        string CharacterOf(LibraryItem item)
         {
-            Character = chosen.TryGetValue(item.Key, out var character) ? character
-                : HasLibraryName(item) ? guessed[item.DisplayName] : string.Empty,
-        });
+            if (chosen.TryGetValue(item.Key, out var character)) return character;
+            return HasLibraryName(item) ? guessed[item.DisplayName] : string.Empty;
+        }
     }
 
     private static bool HasLibraryName(LibraryItem item)
@@ -1777,13 +1782,26 @@ public sealed partial class CharaDataHubUi
         if (!string.Equals(key, _libraryFormatKey, StringComparison.Ordinal))
         {
             _libraryFormatKey = key;
-            _libraryFormatTask = CharaDataFileHandler.ReadUfcBlockAsync(file.FilePath);
-            _ = _libraryFormatTask.ContinueWith(task => _logger.LogDebug(task.Exception, "Lecture du type de fichier impossible"),
-                CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted, TaskScheduler.Default);
+            _libraryFormat = null;
+            _libraryFormatTask = ReadLibraryFormatAsync(file.FilePath);
         }
 
-        if (_libraryFormatTask is not { IsCompleted: true } task) return "–";
-        return task.IsCompletedSuccessfully ? DescribeMcdfFormat(task.Result) : Loc.Get("CharaDataHub.Ufc.Import.Unreadable");
+        if (UiSharedService.TryConsumeUiTask(ref _libraryFormatTask, _logger, out var read)) _libraryFormat = read;
+        if (_libraryFormat is not { } format) return "–";
+        return format.Readable ? DescribeMcdfFormat(format.Block) : Loc.Get("CharaDataHub.Ufc.Import.Unreadable");
+    }
+
+    private async Task<LibraryFileFormat> ReadLibraryFormatAsync(string filePath)
+    {
+        try
+        {
+            return new LibraryFileFormat(true, await CharaDataFileHandler.ReadUfcBlockAsync(filePath).ConfigureAwait(false));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Lecture du type de fichier impossible");
+            return new LibraryFileFormat(false, null);
+        }
     }
 
     private string FormatLibraryShareAccess(McdfShareEntryDto share)

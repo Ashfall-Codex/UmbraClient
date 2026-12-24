@@ -127,8 +127,8 @@ public sealed partial class CharaDataHubUi
         bool truncated = title.Length != row.Title.Length || subtitle.Length != row.Subtitle.Length || detail.Length != row.Detail.Length;
         if ((truncated || row.Tooltip != null) && mouseX < controlsLeft)
         {
-            string full = truncated ? string.Join("\n", new[] { row.Title, row.Subtitle, row.Detail }.Where(t => t.Length > 0)) : string.Empty;
-            string tooltip = row.Tooltip == null ? full : full.Length > 0 ? full + "\n" + row.Tooltip : row.Tooltip;
+            string tooltip = truncated ? string.Join("\n", new[] { row.Title, row.Subtitle, row.Detail }.Where(t => t.Length > 0)) : string.Empty;
+            if (row.Tooltip != null) tooltip = tooltip.Length > 0 ? tooltip + "\n" + row.Tooltip : row.Tooltip;
             UiSharedService.AttachToolTip(tooltip);
         }
         ImGui.SetCursorPosY(start.Y + height + LibraryRowGap * scale);
@@ -137,7 +137,8 @@ public sealed partial class CharaDataHubUi
 
     private void DrawPlaceRowIcon(PlaceRow row, Vector2 min, float size)
     {
-        var color = row.Unavailable ? ImGuiColors.DalamudGrey3 : row.Muted ? ImGuiColors.DalamudGrey : UiSharedService.ThemeAccentSoft;
+        var color = row.Muted ? ImGuiColors.DalamudGrey : UiSharedService.ThemeAccentSoft;
+        if (row.Unavailable) color = ImGuiColors.DalamudGrey3;
         IconTile.Draw(_uiSharedService.IconFont, row.Icon, min, size, color);
     }
 

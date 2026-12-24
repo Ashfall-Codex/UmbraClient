@@ -51,9 +51,8 @@ public readonly record struct PlaceKey(PlaceKind Kind, uint World, uint District
     {
         var stage = place.StageLocation is { } located ? From(located) : null;
         var location = From(place.Location);
-        return place.Kind == PlaceKind.Outdoor
-            ? stage ?? (location is { Kind: PlaceKind.Outdoor } ? location : null)
-            : location is { Kind: PlaceKind.Indoor } ? location : stage;
+        if (place.Kind == PlaceKind.Outdoor) return stage ?? (location is { Kind: PlaceKind.Outdoor } ? location : null);
+        return location is { Kind: PlaceKind.Indoor } ? location : stage;
     }
 
     public static LocationInfo? OutdoorArea(LocationInfo location) => OutdoorAreas.Normalize(location);

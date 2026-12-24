@@ -238,7 +238,6 @@ public class SettingsUi : WindowMediatorSubscriberBase
     }
 
     public CharacterData? LastCreatedCharacterData { private get; set; }
-    private ApiController ApiController => _uiShared.ApiController;
 
     protected override void DrawInternal()
     {
@@ -595,7 +594,7 @@ public class SettingsUi : WindowMediatorSubscriberBase
 
         if (ImGui.BeginTabBar("TransfersTabBar"))
         {
-            if (ApiController.ServerState is ServerState.Connected && ImGui.BeginTabItem(Loc.Get("Settings.Transfer.Current.Tab.Transfers") + "###transfersTabCurrent"))
+            if (_apiController.ServerState is ServerState.Connected && ImGui.BeginTabItem(Loc.Get("Settings.Transfer.Current.Tab.Transfers") + "###transfersTabCurrent"))
             {
                 ImGui.TextUnformatted(Loc.Get("Settings.Transfer.Current.Uploads"));
                 if (ImGui.BeginTable("UploadsTable", 3))
@@ -1413,7 +1412,7 @@ public class SettingsUi : WindowMediatorSubscriberBase
             _rgpdExportStatusMessage = Loc.Get("Settings.Privacy.Export.InProgress");
         }
 
-        if (ApiController.ServerAlive)
+        if (_apiController.ServerAlive)
         {
             ImGui.SameLine();
             if (_uiShared.IconTextButton(FontAwesomeIcon.CloudDownloadAlt, Loc.Get("Settings.Privacy.Export.ServerButton")))
@@ -1497,7 +1496,7 @@ public class SettingsUi : WindowMediatorSubscriberBase
         UiSharedService.ColorTextWrapped(Loc.Get("Rgpd.Consent.ConnectNotice"), ImGuiColors.DalamudGrey3);
         ImGuiHelpers.ScaledDummy(4f);
 
-        using (ImRaii.Disabled(!ApiController.ServerAlive))
+        using (ImRaii.Disabled(!_apiController.ServerAlive))
         {
             if (_uiShared.IconTextButton(FontAwesomeIcon.UserSlash, Loc.Get("Settings.Privacy.ServerDelete.Button")))
             {
@@ -1506,7 +1505,7 @@ public class SettingsUi : WindowMediatorSubscriberBase
                 ImGui.OpenPopup("###rgpdDeleteServerPopup");
             }
         }
-        if (!ApiController.ServerAlive)
+        if (!_apiController.ServerAlive)
         {
             ImGuiHelpers.ScaledDummy(2f);
             UiSharedService.ColorTextWrapped(Loc.Get("Settings.Privacy.ServerDelete.Offline"), ImGuiColors.DalamudYellow);
@@ -3606,7 +3605,7 @@ public class SettingsUi : WindowMediatorSubscriberBase
                     ImGui.EndPopup();
                 }
 
-                if (ApiController.ServerAlive)
+                if (_apiController.ServerAlive)
                 {
                     ImGuiHelpers.ScaledDummy(new Vector2(5, 5));
                     ImGui.Separator();
@@ -3633,7 +3632,7 @@ public class SettingsUi : WindowMediatorSubscriberBase
 
                         if (ImGui.Button(Loc.Get("Settings.Account.DeleteAccount"), new Vector2(buttonSize, 0)))
                         {
-                            _ = Task.Run(ApiController.UserDelete);
+                            _ = Task.Run(_apiController.UserDelete);
                             _deleteAccountPopupModalShown = false;
                             Mediator.Publish(new SwitchToIntroUiMessage());
                         }

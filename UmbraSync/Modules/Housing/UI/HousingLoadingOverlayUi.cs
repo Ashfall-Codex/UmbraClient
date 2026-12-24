@@ -88,13 +88,20 @@ public sealed class HousingLoadingOverlayUi : WindowMediatorSubscriberBase
 
     private static ActivityBannerContent Describe(HousingLoadView view)
     {
-        var icon = view.DecorOnly ? FontAwesomeIcon.Users : view.Outdoor ? FontAwesomeIcon.Tree : FontAwesomeIcon.Home;
-        string title = Loc.Get(view.DecorOnly ? "DecorNpc.ApplyOverlay.Title" : view.Outdoor ? "CharaDataHub.Nav.Outdoor" : "CharaDataHub.Nav.Indoor");
+        var (icon, title) = IdentityOf(view);
         var phase = view.Completed ? HousingLoadPhase.Placing : view.State.Phase;
         int stage = view.Combined ? CombinedStage : (int)phase + (int)view.Lead * KindStageOffset;
         return view.Completed
             ? new ActivityBannerContent(FontAwesomeIcon.Check, title, Loc.Get("HousingLoading.Completed"), 1f, stage, Completed: true)
             : new ActivityBannerContent(icon, title, DescribeStep(view.State, view.Lead == HousingLoadKind.Furniture), view.Fraction, stage);
+    }
+
+    private static (FontAwesomeIcon Icon, string Title) IdentityOf(HousingLoadView view)
+    {
+        if (view.DecorOnly) return (FontAwesomeIcon.Users, Loc.Get("DecorNpc.ApplyOverlay.Title"));
+        return view.Outdoor
+            ? (FontAwesomeIcon.Tree, Loc.Get("CharaDataHub.Nav.Outdoor"))
+            : (FontAwesomeIcon.Home, Loc.Get("CharaDataHub.Nav.Indoor"));
     }
 
     private ActivityBannerContent? DescribePublishing()

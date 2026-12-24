@@ -60,7 +60,10 @@ public sealed class ArrivalOfferUi : PromptBannerUi<ArrivalOffer>
     }
 
     private static FontAwesomeIcon IconOf(ArrivalOffer offer)
-        => offer.FromCatalog ? FontAwesomeIcon.Store : offer.Outdoor ? FontAwesomeIcon.Tree : FontAwesomeIcon.Home;
+    {
+        if (offer.FromCatalog) return FontAwesomeIcon.Store;
+        return offer.Outdoor ? FontAwesomeIcon.Tree : FontAwesomeIcon.Home;
+    }
 
     private static string TitleOf(ArrivalOffer offer)
     {
