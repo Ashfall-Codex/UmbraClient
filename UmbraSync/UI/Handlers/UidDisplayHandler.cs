@@ -18,6 +18,8 @@ namespace UmbraSync.UI.Handlers;
 
 public class UidDisplayHandler
 {
+    public const int MaxNoteLength = 255;
+
     private readonly UmbraConfigService _mareConfigService;
     private readonly MareMediator _mediator;
     private readonly PairManager _pairManager;
@@ -173,7 +175,7 @@ public class UidDisplayHandler
             ImGui.SetCursorPosY(originalY);
 
             ImGui.SetNextItemWidth(editBoxWidth.Invoke());
-            if (ImGui.InputTextWithHint("##" + pair.UserData.UID, Loc.Get("UidDisplay.EditPlaceholder"), ref _editUserComment, 255, ImGuiInputTextFlags.EnterReturnsTrue))
+            if (ImGui.InputTextWithHint("##" + pair.UserData.UID, Loc.Get("UidDisplay.EditPlaceholder"), ref _editUserComment, MaxNoteLength, ImGuiInputTextFlags.EnterReturnsTrue))
             {
                 _serverManager.SetNoteForUid(pair.UserData.UID, _editUserComment);
                 _serverManager.SaveNotes();

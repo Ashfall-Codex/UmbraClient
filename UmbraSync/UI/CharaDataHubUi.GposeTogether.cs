@@ -6,6 +6,7 @@ using Dalamud.Interface.Utility.Raii;
 using System.Globalization;
 using UmbraSync.Localization;
 using UmbraSync.Services.CharaData.Models;
+using UmbraSync.UI.Components;
 
 namespace UmbraSync.UI;
 
@@ -36,20 +37,21 @@ public sealed partial class CharaDataHubUi
         UiSharedService.BeginSectionCard(Loc.Get("CharaDataHub.GposeTogether.LobbyControls"), FontAwesomeIcon.DoorOpen);
         if (string.IsNullOrEmpty(_charaDataGposeTogetherManager.CurrentGPoseLobbyId))
         {
-            if (_uiSharedService.IconTextButton(FontAwesomeIcon.Plus, Loc.Get("CharaDataHub.GposeTogether.CreateLobby")))
+            if (CapsuleButton.Draw(Loc.Get("CharaDataHub.GposeTogether.CreateLobby"), FontAwesomeIcon.Plus))
             {
                 _charaDataGposeTogetherManager.CreateNewLobby();
             }
             ImGuiHelpers.ScaledDummy(5);
-            ImGui.SetNextItemWidth(250);
+            ImGui.SetNextItemWidth(250f * ImGuiHelpers.GlobalScale);
             ImGui.InputTextWithHint("##lobbyId", Loc.Get("CharaDataHub.GposeTogether.LobbyIdPlaceholder"), ref _joinLobbyId, 30);
-            if (_uiSharedService.IconTextButton(FontAwesomeIcon.ArrowRight, Loc.Get("CharaDataHub.GposeTogether.JoinLobby")))
+            ImGui.SameLine();
+            if (CapsuleButton.DrawInline(Loc.Get("CharaDataHub.GposeTogether.JoinLobby"), FontAwesomeIcon.ArrowRight))
             {
                 _charaDataGposeTogetherManager.JoinGPoseLobby(_joinLobbyId);
                 _joinLobbyId = string.Empty;
             }
             if (!string.IsNullOrEmpty(_charaDataGposeTogetherManager.LastGPoseLobbyId)
-                && _uiSharedService.IconTextButton(FontAwesomeIcon.LongArrowAltRight, string.Format(CultureInfo.CurrentCulture, Loc.Get("CharaDataHub.GposeTogether.RejoinLobby"), _charaDataGposeTogetherManager.LastGPoseLobbyId)))
+                && CapsuleButton.Draw(string.Format(CultureInfo.CurrentCulture, Loc.Get("CharaDataHub.GposeTogether.RejoinLobby"), _charaDataGposeTogetherManager.LastGPoseLobbyId), FontAwesomeIcon.LongArrowAltRight))
             {
                 _charaDataGposeTogetherManager.JoinGPoseLobby(_charaDataGposeTogetherManager.LastGPoseLobbyId);
             }
@@ -68,7 +70,7 @@ public sealed partial class CharaDataHubUi
             UiSharedService.AttachToolTip(Loc.Get("CharaDataHub.GposeTogether.CopyLobbyIdTooltip"));
             using (ImRaii.Disabled(!UiSharedService.CtrlPressed()))
             {
-                if (_uiSharedService.IconTextButton(FontAwesomeIcon.ArrowLeft, Loc.Get("CharaDataHub.GposeTogether.LeaveLobby")))
+                if (CapsuleButton.Draw(Loc.Get("CharaDataHub.GposeTogether.LeaveLobby"), FontAwesomeIcon.ArrowLeft))
                 {
                     _charaDataGposeTogetherManager.LeaveGPoseLobby();
                 }
@@ -78,7 +80,7 @@ public sealed partial class CharaDataHubUi
         UiSharedService.DistanceSeparator();
         using (ImRaii.Disabled(string.IsNullOrEmpty(_charaDataGposeTogetherManager.CurrentGPoseLobbyId)))
         {
-            if (_uiSharedService.IconTextButton(FontAwesomeIcon.ArrowUp, Loc.Get("CharaDataHub.GposeTogether.SendCharacterData")))
+            if (CapsuleButton.Draw(Loc.Get("CharaDataHub.GposeTogether.SendCharacterData"), FontAwesomeIcon.ArrowUp))
             {
                 _ = _charaDataGposeTogetherManager.PushCharacterDownloadDto();
             }

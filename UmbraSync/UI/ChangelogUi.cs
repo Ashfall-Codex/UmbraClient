@@ -164,7 +164,7 @@ public sealed class ChangelogUi : WindowMediatorSubscriberBase
             string.Format(CultureInfo.CurrentCulture, Loc.Get("ChangelogUi.LoadedVersion"), _currentVersionLabel), availWidth);
 
         ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + availWidth);
-        ImGui.TextColored(UiSharedService.AccentColor, Loc.Get("ChangelogUi.Tagline"));
+        ImGui.TextColored(UiSharedService.AccentColor, _entries[0].Intro);
         ImGui.PopTextWrapPos();
         ImGuiHelpers.ScaledDummy(6f);
 
@@ -318,19 +318,32 @@ public sealed class ChangelogUi : WindowMediatorSubscriberBase
     {
         return new List<ChangelogEntry>
         {
-            new(new Version(3, 2, 7, 1221), "3.2.7.1221", new List<ChangelogLine>
+            new(new Version(4, 0, 0, 1224), "4.0.0.1224",
+                "Mise à jour majeure : refonte du partage de décors, de quelques aspects de l'interface, des demandes d'appairage et du partage MCDF, avec des optimisations et de meilleures performances.",
+                new List<ChangelogLine>
             {
-                new("Correction : Près d'un décor qui contient beaucoup de lumières, l'interface du jeu (minicarte, barres d'action, noms) ne clignote plus. Les ombres des lumières d'un décor reçu ne sont plus calculées au-delà de ce que la lumière éclaire. Aucune lumière ne perd ses ombres."),
-                new("Nouveauté : L'option « Limiter la portée des ombres des lumières », active par défaut, se trouve dans Décors > Sur place, carte « Options ». Si vous la désactivez, cliquez sur « Tout retirer » puis affichez à nouveau le décor pour que le changement s'applique."),
-                new("Amélioration : Les pages des décors ont leur propre groupe « Décors » sous Housing. « Sur place » réunit les décors partagés là où vous êtes et vos publications, « Catalogue » ouvre le catalogue public."),
-                new("Amélioration : Dans le Catalogue, la grille occupe toute la largeur, les fiches ont la même hauteur et le décor affiché porte la mention « Affiché ». Les filtres, la recherche et le tri sont sur une seule rangée."),
-                new("Amélioration : Les formulaires de publication ne sont plus affichés en permanence. Ils s'ouvrent avec « Publier un décor » dans le Catalogue et « Publier un décor ici » dans Sur place."),
-                new("Amélioration : Dans Sur place, le lieu est écrit en clair, avec la zone et le monde. Le dossier des décors se règle dans la carte « Options »."),
+                new("Nouveauté : Dans le hub de données, « Lieux » réunit vos meubles moddés, vos PNJ et vos décors Stagehand sous un même nom, en intérieur comme en extérieur. Chacun a son interrupteur, et le lieu un seul réglage d'accès."),
+                new("Nouveauté : Quand vous arrivez dans un lieu partagé, un bandeau vous demande s'il faut l'afficher. Pour que les lieux de vos paires et de vos syncshells s'affichent directement, choisissez « Afficher automatiquement » dans Lieux > Intérieur ou Extérieur > « À l'arrivée »."),
+                new("Nouveauté : Vous pouvez placer jusqu'à 32 PNJ dans un décor Stagehand, publiés avec lui, même au catalogue. À partir de 15, le jeu peut ralentir chez certains joueurs."),
+                new("Nouveauté : Chez un autre joueur, vous pouvez masquer les meubles, les PNJ ou le décor. Ce choix ne vaut que pour vous, dans ce lieu."),
+                new("Nouveauté : La Bibliothèque réunit vos MCDF en ligne, vos fichiers, les données reçues et vos favoris, avec une recherche et un tri par personnage."),
+                new("Nouveauté : Vous pouvez chiffrer un MCDF au moment de le partager. Seuls vous et vos destinataires pouvez alors le lire, pas le serveur. Ce réglage est désactivé par défaut."),
+                new("Amélioration : « Générer » crée un fichier UFC (UmbraSync Files Character), plus léger qu'un MCDF et qui s'ouvre partout où un MCDF s'ouvre."),
+                new("Amélioration : Les partages déjà annoncés ne reviennent plus dans les notifications à chaque connexion, et les demandes qui attendent une réponse sont séparées du reste."),
+                new("Amélioration : Vous répondez aux demandes d'appairage depuis un bandeau, puis vous choisissez le nom affiché dans votre liste."),
+                new("Amélioration : Sur macOS et système Linux, les fichiers déjà présents dans votre stockage sont retrouvés beaucoup plus vite."),
+                new("Amélioration : Les PNJ et les meubles déjà vus sont gardés 30 jours sur votre disque, au lieu d'être téléchargés à chaque visite."),
+                new("Correction : Entrer dans la maison d'un SyncSlot ne vous annonce plus comme sorti."),
+                new("Correction : Accepter quelqu'un qui vous avait retiré recrée bien la paire, et retirer une paire puis la reprendre ne bloque plus la fenêtre principale."),
+                new("Correction : Dans votre profil, enregistrer un onglet n'efface plus ce que vous écriviez dans l'autre."),
+                new("Correction : Une scène de PNJ qu'on vous a partagée n'est plus effacée de votre ordinateur quand vous changez de compte ou de serveur."),
+                new("À savoir : Vos partages déjà publiés sont conservés. Ouvrez la page Intérieur ou Extérieur : UmbraSync les range dans des lieux que vous pouvez renommer."),
+                new("À savoir : Vos destinataires doivent avoir la dernière version (4.0.0) pour ouvrir un MCDF chiffré. Gardez une copie de votre clé secrète : sans elle, vos MCDF chiffrés sont perdus."),
             }),
         };
     }
 
-    private readonly record struct ChangelogEntry(Version Version, string VersionLabel, IReadOnlyList<ChangelogLine> Lines);
+    private readonly record struct ChangelogEntry(Version Version, string VersionLabel, string Intro, IReadOnlyList<ChangelogLine> Lines);
 
     private readonly record struct ChangelogLine(string Text, int IndentLevel = 0, System.Numerics.Vector4? Color = null);
 }

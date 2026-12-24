@@ -17,11 +17,15 @@ public class RgpdDataService : DisposableMediatorSubscriberBase
     private readonly ServerBlockConfigService _serverBlockConfigService;
     private readonly EstablishmentConfigService _establishmentConfigService;
     private readonly SyncshellConfigService _syncshellConfigService;
+    private readonly ShareKeysConfigService _shareKeysConfigService;
     private readonly CharaDataConfigService _charaDataConfigService;
     private readonly TransientConfigService _transientConfigService;
     private readonly PlayerPerformanceConfigService _playerPerformanceConfigService;
     private readonly NotificationTracker _notificationTracker;
+    private readonly ReceivedShareLedger _shareLedger;
     private readonly UmbraProfileManager _umbraProfileManager;
+    private readonly HousingContentStore _housingContentStore;
+    private readonly CacheFolders _cacheFolders;
     private readonly string _configDirectory;
     private static readonly TimeSpan BackupPurgeDelay = TimeSpan.FromSeconds(8);
 
@@ -39,11 +43,15 @@ public class RgpdDataService : DisposableMediatorSubscriberBase
         ServerBlockConfigService serverBlockConfigService,
         EstablishmentConfigService establishmentConfigService,
         SyncshellConfigService syncshellConfigService,
+        ShareKeysConfigService shareKeysConfigService,
         CharaDataConfigService charaDataConfigService,
         TransientConfigService transientConfigService,
         PlayerPerformanceConfigService playerPerformanceConfigService,
         NotificationTracker notificationTracker,
+        ReceivedShareLedger shareLedger,
         UmbraProfileManager umbraProfileManager,
+        HousingContentStore housingContentStore,
+        CacheFolders cacheFolders,
         Dalamud.Plugin.IDalamudPluginInterface pluginInterface) : base(logger, mediator)
     {
         _configService = configService;
@@ -53,11 +61,15 @@ public class RgpdDataService : DisposableMediatorSubscriberBase
         _serverBlockConfigService = serverBlockConfigService;
         _establishmentConfigService = establishmentConfigService;
         _syncshellConfigService = syncshellConfigService;
+        _shareKeysConfigService = shareKeysConfigService;
         _charaDataConfigService = charaDataConfigService;
         _transientConfigService = transientConfigService;
         _playerPerformanceConfigService = playerPerformanceConfigService;
         _notificationTracker = notificationTracker;
+        _shareLedger = shareLedger;
         _umbraProfileManager = umbraProfileManager;
+        _housingContentStore = housingContentStore;
+        _cacheFolders = cacheFolders;
         _configDirectory = pluginInterface.ConfigDirectory.FullName;
 
         Mediator.Subscribe<RgpdDataExportRequestMessage>(this, (msg) => _ = Task.Run(ExportLocalData));
@@ -114,10 +126,6 @@ public class RgpdDataService : DisposableMediatorSubscriberBase
         _configService.Save();
         Mediator.Publish(new RgpdConsentUpdatedMessage(false));
     }
-
-    private const string ProfileCachePattern = "profile_cache_*.json*";
-    private const string SyncshellProfilesDirectory = "syncshell_profiles";
-    private const string ProfileImagesPattern = "profile_cache_images_*";
 
     private string NetworkDiagnosticDirectory => Path.Combine(_configDirectory, "NetworkDiag");
 
@@ -181,6 +189,8 @@ public class RgpdDataService : DisposableMediatorSubscriberBase
                 ["chara_data"] = new Dictionary<string, object?>(StringComparer.Ordinal)
                 {
                     ["favorites"] = _charaDataConfigService.Current.FavoriteCodes,
+                    ["library_characters"] = _charaDataConfigService.Current.LibraryCharacters,
+                    ["library_names"] = _charaDataConfigService.Current.LibraryNames,
                     ["last_saved_location"] = _charaDataConfigService.Current.LastSavedCharaDataLocation,
                     ["mcdf_local_folder"] = _charaDataConfigService.Current.McdfLocalFolder,
                 },
@@ -191,16 +201,20 @@ public class RgpdDataService : DisposableMediatorSubscriberBase
                     ["performance"] = _playerPerformanceConfigService.Current.UIDsToOverride,
                     ["nearby_blocked"] = _configService.Current.AutoDetectBlockedUids,
                     ["delegated_scenarios"] = _configService.Current.KnownDelegatedScenarios,
+                    ["visit_switches"] = _configService.Current.VisitSwitches,
                 },
                 ["slots"] = new Dictionary<string, object?>(StringComparer.Ordinal)
                 {
                     ["last_joined"] = _transientConfigService.Current.LastJoinedSlotSyncshellPerUid,
                     ["pending_leave"] = _transientConfigService.Current.PendingSlotLeaveGidPerUid,
                 },
-                ["notifications"] = _notificationTracker.GetEntries(),
-                ["cached_profiles_of_others"] = DescribeFiles(_configDirectory, ProfileCachePattern),
-                ["cached_profile_images_of_others"] = DescribeProfileImages(),
-                ["cached_syncshell_profiles"] = DescribeFiles(Path.Combine(_configDirectory, SyncshellProfilesDirectory), "*"),
+                ["notifications"] = _notificationTracker.GetAllEntries(),
+                ["announced_shares"] = _shareLedger.GetAll(),
+                ["cached_profiles_of_others"] = DescribeFiles(_cacheFolders.Profiles, "*.json", SearchOption.AllDirectories),
+                ["cached_profile_images_of_others"] = DescribeFiles(_cacheFolders.Profiles, "*.img", SearchOption.AllDirectories),
+                ["cached_syncshell_profiles"] = DescribeFiles(_cacheFolders.Syncshells, "*"),
+                ["cached_housing_content"] = DescribeFiles(_cacheFolders.Housing, "*"),
+                ["cached_decor_previews"] = DescribeFiles(_cacheFolders.Previews, "*"),
                 ["event_logs"] = DescribeFiles(EventLogDirectory, "*"),
                 ["network_diagnostic_logs"] = DescribeFiles(NetworkDiagnosticDirectory, "*"),
                 ["file_cache"] = SummarizeFileCache(),
@@ -208,6 +222,7 @@ public class RgpdDataService : DisposableMediatorSubscriberBase
                 {
                     "server.json : clés secrètes de connexion, volontairement exclues de l'export",
                     "housing_npc_scenarios.json : scènes PNJ que vous avez créées, conservées sur place",
+                    "decor_npc_scenes.json et ses copies .bak : PNJ de vos décors, conservés sur place",
                 },
             };
 
@@ -227,13 +242,13 @@ public class RgpdDataService : DisposableMediatorSubscriberBase
         }
     }
 
-    private List<Dictionary<string, object?>> DescribeFiles(string directory, string pattern)
+    private List<Dictionary<string, object?>> DescribeFiles(string directory, string pattern, SearchOption option = SearchOption.TopDirectoryOnly)
     {
         var result = new List<Dictionary<string, object?>>();
         try
         {
             if (!Directory.Exists(directory)) return result;
-            foreach (var file in Directory.EnumerateFiles(directory, pattern))
+            foreach (var file in Directory.EnumerateFiles(directory, pattern, option))
             {
                 var info = new FileInfo(file);
                 result.Add(new Dictionary<string, object?>(StringComparer.Ordinal)
@@ -303,7 +318,14 @@ public class RgpdDataService : DisposableMediatorSubscriberBase
             _syncshellConfigService.Current.FavoriteSyncshells.Clear();
             _syncshellConfigService.Save();
 
+            _shareKeysConfigService.Current.Identities.Clear();
+            _shareKeysConfigService.Current.KnownPublicKeys.Clear();
+            _shareKeysConfigService.Current.TrustedSyncshells.Clear();
+            _shareKeysConfigService.Save();
+
             _charaDataConfigService.Current.FavoriteCodes.Clear();
+            _charaDataConfigService.Current.LibraryCharacters.Clear();
+            _charaDataConfigService.Current.LibraryNames.Clear();
             _charaDataConfigService.Current.LastSavedCharaDataLocation = string.Empty;
             _charaDataConfigService.Save();
 
@@ -318,11 +340,13 @@ public class RgpdDataService : DisposableMediatorSubscriberBase
             _configService.Current.PairTargetSoundOverrides.Clear();
             _configService.Current.AutoDetectBlockedUids.Clear();
             _configService.Current.KnownDelegatedScenarios.Clear();
+            _configService.Current.VisitSwitches = new(StringComparer.Ordinal);
 
-            _notificationTracker.Clear();
+            _notificationTracker.Reset();
+            _shareLedger.Reset();
             _umbraProfileManager.ClearPersistedProfileCache(stopWritesUntilReconnect: true);
 
-            DeleteCachedProfiles();
+            DeleteCaches();
             DeleteFiles(EventLogDirectory, "*");
             DeleteFiles(NetworkDiagnosticDirectory, "*");
             DeletePreviousExports();
@@ -336,7 +360,7 @@ public class RgpdDataService : DisposableMediatorSubscriberBase
                 {
                     await Task.Delay(BackupPurgeDelay).ConfigureAwait(false);
                     PurgeConfigBackups();
-                    DeleteCachedProfiles();
+                    DeleteCaches();
                     Logger.LogInformation("RGPD local data deleted");
                     Mediator.Publish(new RgpdLocalDataDeletionCompleteMessage());
                 }
@@ -354,45 +378,21 @@ public class RgpdDataService : DisposableMediatorSubscriberBase
         }
     }
 
-    private List<Dictionary<string, object?>> DescribeProfileImages()
+    private void DeleteCaches()
     {
-        try
-        {
-            if (!Directory.Exists(_configDirectory)) return [];
-            return Directory.EnumerateDirectories(_configDirectory, ProfileImagesPattern)
-                .SelectMany(directory => DescribeFiles(directory, "*"))
-                .ToList();
-        }
-        catch (Exception ex)
-        {
-            Logger.LogWarning(ex, "Could not enumerate profile images for RGPD export");
-            return [];
-        }
-    }
+        LegacyCacheMigration.Run(_configDirectory, _cacheFolders, Logger);
+        _housingContentStore.Clear();
 
-    private void DeleteCachedProfiles()
-    {
-        DeleteFiles(_configDirectory, ProfileCachePattern);
-        DeleteFiles(Path.Combine(_configDirectory, SyncshellProfilesDirectory), "*");
-
-        try
+        foreach (var directory in new[] { _cacheFolders.Profiles, _cacheFolders.Syncshells, _cacheFolders.Previews })
         {
-            if (!Directory.Exists(_configDirectory)) return;
-            foreach (var directory in Directory.GetDirectories(_configDirectory, ProfileImagesPattern))
+            try
             {
-                try
-                {
-                    Directory.Delete(directory, recursive: true);
-                }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-                {
-                    Logger.LogWarning(ex, "Could not delete a profile image directory");
-                }
+                if (Directory.Exists(directory)) Directory.Delete(directory, recursive: true);
             }
-        }
-        catch (Exception ex)
-        {
-            Logger.LogWarning(ex, "Could not delete profile images");
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Logger.LogWarning(ex, "Could not delete a cache directory");
+            }
         }
     }
 
@@ -443,6 +443,7 @@ public class RgpdDataService : DisposableMediatorSubscriberBase
             ServerBlockConfigService.ConfigName,
             EstablishmentConfigService.ConfigName,
             SyncshellConfigService.ConfigName,
+            ShareKeysConfigService.ConfigName,
             CharaDataConfigService.ConfigName,
             TransientConfigService.ConfigName,
             PlayerPerformanceConfigService.ConfigName,

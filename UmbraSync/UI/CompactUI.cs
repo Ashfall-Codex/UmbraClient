@@ -62,7 +62,7 @@ public partial class CompactUi : WindowMediatorSubscriberBase
     private Vector2 _lastPosition = Vector2.One;
     private Vector2 _lastSize = Vector2.One;
     private bool _wasOpen;
-    private List<Services.Mediator.NearbyEntry> _nearbyEntries = new();
+    private bool _isExpandRequested;
     private int _notificationCount;
     private CompactUiSection _activeSection = CompactUiSection.Social;
     private const float ContentFontScale = UiSharedService.ContentFontScale;
@@ -154,11 +154,11 @@ public partial class CompactUi : WindowMediatorSubscriberBase
             _settingsUi.ShowAutoDetectTab();
             _activeSection = CompactUiSection.Settings;
         });
+        Mediator.Subscribe<OpenInvitationsMessage>(this, (_) => OpenInvitations());
         Mediator.Subscribe<DiscoveryListUpdated>(this, (msg) =>
         {
-            _nearbyEntries = msg.Entries;
             // Update last-seen character names for matched entries
-            foreach (var e in _nearbyEntries.Where(x => x.IsMatch))
+            foreach (var e in msg.Entries.Where(x => x.IsMatch))
             {
                 var uid = e.Uid;
                 var lastSeen = e.DisplayName ?? e.Name;
@@ -168,7 +168,11 @@ public partial class CompactUi : WindowMediatorSubscriberBase
                 }
             }
         });
-        Mediator.Subscribe<NotificationStateChanged>(this, msg => _notificationCount = msg.TotalCount);
+        Mediator.Subscribe<NotificationStateChanged>(this, msg =>
+        {
+            _notificationCount = msg.UnreadCount;
+            _notificationsDirty = true;
+        });
         if (_uiSharedService.Modules.IsEnabled(ModuleId.Rp))
         {
             Mediator.Subscribe<EstablishmentChangedMessage>(this, (_) => AnnuaireRefreshAll());
@@ -190,7 +194,7 @@ public partial class CompactUi : WindowMediatorSubscriberBase
             _drawUserPairCache.Clear();
             _groupPanel.ClearCache();
         });
-        _notificationCount = _notificationTracker.Count;
+        _notificationCount = _notificationTracker.UnreadCount;
 
         Flags |= ImGuiWindowFlags.NoDocking;
 
@@ -207,6 +211,10 @@ public partial class CompactUi : WindowMediatorSubscriberBase
     {
         base.PreDraw();
         ImGui.PushStyleColor(ImGuiCol.Border, UiSharedService.ThemeTitleBar);
+        if (!_isExpandRequested) return;
+
+        _isExpandRequested = false;
+        ImGui.SetNextWindowCollapsed(false);
     }
 
     public override void PostDraw()
@@ -326,7 +334,6 @@ public partial class CompactUi : WindowMediatorSubscriberBase
         if (_activeSection is CompactUiSection.EditProfile)
         {
             _editProfileUi.DrawInline();
-            DrawNewUserNoteModal();
             return;
         }
 
@@ -337,7 +344,6 @@ public partial class CompactUi : WindowMediatorSubscriberBase
                 UiSharedService.ColorTextWrapped(Loc.Get("CompactUi.General.ConnectToServerNotice"), ImGuiColors.DalamudGrey3);
             else
                 DrawStatusPanel(GetStatusContent());
-            DrawNewUserNoteModal();
             return;
         }
 
@@ -362,8 +368,6 @@ public partial class CompactUi : WindowMediatorSubscriberBase
                 _settingsUi.DrawInline();
                 break;
         }
-
-        DrawNewUserNoteModal();
     }
 
     private void DrawPairSectionBody()
@@ -387,6 +391,7 @@ public partial class CompactUi : WindowMediatorSubscriberBase
     }
 
     private readonly SideRail _socialRail = new();
+    private SocialSubSection? _socialPageAtTop;
     private bool _syncshellDefaultsExpanded;
 
     private void DrawSocialSection()
@@ -422,6 +427,12 @@ public partial class CompactUi : WindowMediatorSubscriberBase
             false,
             selfScrolling ? ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse : ImGuiWindowFlags.None);
         if (!socialBody) return;
+
+        if (_socialPageAtTop != _socialSubSection)
+        {
+            _socialPageAtTop = _socialSubSection;
+            ImGui.SetScrollY(0f);
+        }
 
         // Les listes se dimensionnent sur WindowContentWidth : tant que le rail occupe la gauche,
         // elles doivent se caler sur la zone de contenu et non sur toute la fenêtre.
@@ -524,7 +535,7 @@ public partial class CompactUi : WindowMediatorSubscriberBase
             SideRailEntry.Group(Loc.Get("CompactUi.Social.Nav.Group.Contacts")),
         };
         if (discovery)
-            entries.Add(new((int)SocialSubSection.Invitations, invitationsLabel, FontAwesomeIcon.Envelope));
+            entries.Add(new((int)SocialSubSection.Invitations, invitationsLabel, FontAwesomeIcon.Envelope, NeedsAttention: invitations > 0));
         entries.Add(new((int)SocialSubSection.IndividualPairs, Loc.Get("CompactUi.Sidebar.IndividualPairs"), FontAwesomeIcon.User));
         entries.Add(new((int)SocialSubSection.Syncshells, Loc.Get("CompactUi.Sidebar.Syncshells"), FontAwesomeIcon.UserFriends));
         if (rp)
@@ -759,10 +770,19 @@ public partial class CompactUi : WindowMediatorSubscriberBase
         ImGui.TextColored(color, text);
     }
 
+    private void OpenInvitations()
+    {
+        _activeSection = CompactUiSection.Social;
+        _socialSubSection = SocialSubSection.Invitations;
+        _socialPageAtTop = null;
+        _isExpandRequested = true;
+        IsOpen = true;
+        BringToFront();
+    }
+
     private static bool RequiresServerConnection(CompactUiSection section)
     {
-        return section is CompactUiSection.Notifications
-            or CompactUiSection.Social
+        return section is CompactUiSection.Social
             or CompactUiSection.CharacterAnalysis
             or CompactUiSection.CharacterDataHub;
     }

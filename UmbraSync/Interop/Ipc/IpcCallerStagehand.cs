@@ -1,4 +1,5 @@
 using Dalamud.Plugin;
+using FFXIVClientStructs.FFXIV.Client.Game;
 using Microsoft.Extensions.Logging;
 using Stagehand.Api;
 using System.Numerics;
@@ -131,13 +132,24 @@ public sealed class IpcCallerStagehand : IIpcCaller
     private void OnLocalStageDefinitionEdited(string fullPath)
         => _mediator.Publish(new StagehandLocalStageEditedMessage(fullPath));
 
-    public string DescribeUnavailability()
+    public bool IsOutdated => Availability is StagehandApiAvailability.StagehandTooOld or StagehandApiAvailability.StagehandTooNew;
+
+    public string UnavailabilityKey => Availability switch
+    {
+        StagehandApiAvailability.StagehandTooOld => "Ipc.Stagehand.Unavailable.TooOld",
+        StagehandApiAvailability.StagehandTooNew => "Ipc.Stagehand.Unavailable.TooNew",
+        _ => "Ipc.Stagehand.Unavailable.NotLoaded",
+    };
+
+    public string DescribeUnavailability() => APIAvailable ? string.Empty : Loc.Get(UnavailabilityKey);
+
+    public string? DescribeRequirement()
         => Availability switch
         {
-            StagehandApiAvailability.Available => string.Empty,
-            StagehandApiAvailability.StagehandTooOld => Loc.Get("Ipc.Stagehand.Unavailable.TooOld"),
-            StagehandApiAvailability.StagehandTooNew => Loc.Get("Ipc.Stagehand.Unavailable.TooNew"),
-            _ => Loc.Get("Ipc.Stagehand.Unavailable.NotLoaded"),
+            StagehandApiAvailability.Available => null,
+            StagehandApiAvailability.StagehandTooOld => Loc.Get("Ipc.Stagehand.Required.TooOld"),
+            StagehandApiAvailability.StagehandTooNew => Loc.Get("Ipc.Stagehand.Required.TooNew"),
+            _ => Loc.Get("Ipc.Stagehand.Required"),
         };
 
     public async Task<StageLocationDto?> GetLocationAsync()
@@ -145,8 +157,7 @@ public sealed class IpcCallerStagehand : IIpcCaller
         if (!APIAvailable || _api == null) return null;
         try
         {
-            StageLocation location = await _dalamudUtil.RunOnFrameworkThread(() => _api.GetLocation()).ConfigureAwait(false);
-            return ToDto(location);
+            return await _dalamudUtil.RunOnFrameworkThread(() => ToDto(_api.GetLocation())).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -245,8 +256,12 @@ public sealed class IpcCallerStagehand : IIpcCaller
         }
     }
 
-    private static StageLocationDto ToDto(StageLocation location)
-        => new(location.WorldId, location.TerritoryId, location.WardId, location.DivisionId, location.HouseId, location.RoomId);
+    private static unsafe StageLocationDto ToDto(StageLocation location)
+    {
+        var housing = HousingManager.Instance();
+        int plotIndex = housing == null ? -1 : housing->GetCurrentPlot();
+        return StagehandPlot.Correct(new StageLocationDto(location.WorldId, location.TerritoryId, location.WardId, location.DivisionId, location.HouseId, location.RoomId), plotIndex);
+    }
 
     public void Dispose()
     {

@@ -326,7 +326,7 @@ public class FileDownloadManager : DisposableMediatorSubscriberBase
         _downloadStatus.Clear();
     }
     
-    public async Task DownloadFiles(string downloadId, List<FileReplacementData> fileReplacementDto, CancellationToken ct)
+    public async Task DownloadFiles(string downloadId, List<FileReplacementData> fileReplacementDto, CancellationToken ct, FileDownloadStatus? overall = null)
     {
         SemaphoreSlim? queueSemaphore = null;
         bool scanHalted = false;
@@ -342,7 +342,7 @@ public class FileDownloadManager : DisposableMediatorSubscriberBase
 
             Mediator.Publish(new HaltScanMessage(nameof(DownloadFiles)));
             scanHalted = true;
-            await DownloadFilesInternal(downloadId, fileReplacementDto, ct).ConfigureAwait(false);
+            await DownloadFilesInternal(downloadId, fileReplacementDto, overall, ct).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -1012,12 +1012,19 @@ public class FileDownloadManager : DisposableMediatorSubscriberBase
     }
 
     /// Version sans GameObjectHandler : ne publie pas DownloadStartedMessage.
-    private async Task DownloadFilesInternal(string downloadId, List<FileReplacementData> fileReplacement, CancellationToken ct)
+    private async Task DownloadFilesInternal(string downloadId, List<FileReplacementData> fileReplacement, FileDownloadStatus? overall, CancellationToken ct)
     {
         var directDownloads = CurrentDownloads.Where(f => f.HasDirectDownload).ToList();
         var fallbackFiles = new ConcurrentBag<DownloadFileTransfer>();
         var pendingFallbackHashes = new ConcurrentDictionary<string, byte>(StringComparer.OrdinalIgnoreCase);
         var decompressionTasks = new ConcurrentBag<Task>();
+
+        if (overall != null)
+        {
+            overall.TotalFiles = CurrentDownloads.Count;
+            overall.TotalBytes = CurrentDownloads.Sum(f => f.Total);
+            overall.DownloadStatus = DownloadStatus.Downloading;
+        }
 
         try
         {
@@ -1072,7 +1079,11 @@ public class FileDownloadManager : DisposableMediatorSubscriberBase
                 if (!claim.IsOwner)
                 {
                     // Pas de bascule vers le principal : le propriétaire l'a déjà tentée sur un 404 CDN.
-                    await WaitForOwnerAsync(claim, file.Hash, token).ConfigureAwait(false);
+                    if (await WaitForOwnerAsync(claim, file.Hash, token).ConfigureAwait(false))
+                    {
+                        overall?.AddTransferredBytes(file.Total);
+                        overall?.AddTransferredFile();
+                    }
                     return;
                 }
                 _ownedClaims[file.Hash] = (file.Hash, claim.Generation);
@@ -1083,7 +1094,7 @@ public class FileDownloadManager : DisposableMediatorSubscriberBase
                 var lz4TmpPath = NewTempPath(filePath, "lz4tmp");
                 var cdnTmpPath = NewTempPath(filePath, "cdntmp");
 
-                Progress<long> progress = new(_ => { });
+                Progress<long> progress = new(bytes => overall?.AddTransferredBytes(bytes));
 
                 var downloadSuccess = false;
                 var goesToFallback = false;
@@ -1112,6 +1123,7 @@ public class FileDownloadManager : DisposableMediatorSubscriberBase
                             try
                             {
                                 success = DecompressAndVerifyLz4(file, lz4TmpPath, cdnTmpPath, filePath, ct);
+                                if (success) overall?.AddTransferredFile();
                             }
                             finally
                             {
@@ -1227,6 +1239,7 @@ public class FileDownloadManager : DisposableMediatorSubscriberBase
                 {
                     if (_downloadStatus.TryGetValue(fileGroup.Key, out FileDownloadStatus? value))
                         value.AddTransferredBytes(bytesDownloaded);
+                    overall?.AddTransferredBytes(bytesDownloaded);
                 });
                 await DownloadAndMungeFileHttpClient(fileGroup.Key, requestId, [.. fileGroup], blockFile, progress, effectiveBaseUri, token).ConfigureAwait(false);
                 // Relâcher le slot global dès la fin du download réseau : la décompression (plus bas)
@@ -1365,6 +1378,7 @@ public class FileDownloadManager : DisposableMediatorSubscriberBase
 
                             PersistFileToStorage(capturedHash, capturedFilePath, capturedLength, calculatedBlake3);
                             hashSuccess = true;
+                            overall?.AddTransferredFile();
                         }
                         catch (OperationCanceledException) when (ct.IsCancellationRequested)
                         {

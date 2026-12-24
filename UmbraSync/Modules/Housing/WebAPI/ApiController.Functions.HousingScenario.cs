@@ -39,9 +39,9 @@ public sealed partial class ApiController
         }
     }
 
-    public async Task<List<HousingScenarioEntryDto>> HousingScenarioGetOwn()
+    public async Task<List<HousingScenarioEntryDto>?> HousingScenarioGetOwn()
     {
-        if (!IsConnected) return [];
+        if (!IsConnected) return null;
         try
         {
             return await _mareHub!.InvokeAsync<List<HousingScenarioEntryDto>>(nameof(HousingScenarioGetOwn)).ConfigureAwait(false);
@@ -49,7 +49,7 @@ public sealed partial class ApiController
         catch (Exception ex)
         {
             Logger.LogWarning(ex, "Error during {method}", nameof(HousingScenarioGetOwn));
-            return [];
+            return null;
         }
     }
 
@@ -67,9 +67,9 @@ public sealed partial class ApiController
         }
     }
 
-    public async Task<List<HousingScenarioEntryDto>> HousingScenarioGetForLocation(LocationInfo location)
+    public async Task<List<HousingScenarioEntryDto>?> HousingScenarioGetForLocation(LocationInfo location)
     {
-        if (!IsConnected) return [];
+        if (!IsConnected) return null;
         try
         {
             return await _mareHub!.InvokeAsync<List<HousingScenarioEntryDto>>(nameof(HousingScenarioGetForLocation), location).ConfigureAwait(false);
@@ -77,7 +77,7 @@ public sealed partial class ApiController
         catch (Exception ex)
         {
             Logger.LogWarning(ex, "Error during {method}", nameof(HousingScenarioGetForLocation));
-            return [];
+            return null;
         }
     }
 

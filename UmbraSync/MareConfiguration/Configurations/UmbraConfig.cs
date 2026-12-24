@@ -14,6 +14,7 @@ public class UmbraConfig : IMareConfiguration
     public bool AcceptedAgreement { get; set; }
     public string CacheFolder { get; set; } = string.Empty;
     public bool ClearCacheOnGameExit { get; set; }
+    public bool KeepHousingContent { get; set; } = true;
     public bool DisableOptionalPluginWarnings { get; set; }
     public bool ShareRpProfileWithPlugins { get; set; }
     public bool EnableDtrEntry { get; set; } = true;
@@ -115,6 +116,7 @@ public class UmbraConfig : IMareConfiguration
     public string LastTestBuildWarningVersionSeen { get; set; } = string.Empty;
     public Dictionary<string, string> LastSeenExternalPluginVersions { get; set; } = new(StringComparer.Ordinal);
     public HashSet<string> KnownDelegatedScenarios { get; set; } = new(StringComparer.Ordinal);
+    public Dictionary<string, List<string>> HousingShareDisabledMods { get; set; } = new(StringComparer.Ordinal);
     public bool DefaultDisableSounds { get; set; }
     public bool DefaultDisableAnimations { get; set; }
     public bool DefaultDisableVfx { get; set; }
@@ -123,6 +125,10 @@ public class UmbraConfig : IMareConfiguration
     public string? ArrScenariosPathOverride { get; set; }
     public bool DefaultDisableStages { get; set; }
     public bool StageClampShadowRanges { get; set; } = true;
+    public ArrivalOfferMode ArrivalOfferMode { get; set; } = ArrivalOfferMode.Ask;
+    public bool ArrivalOffersFromOthers { get; set; } = true;
+    public bool ArrivalOffersFromCatalog { get; set; } = true;
+    public Dictionary<string, Guid> VisitSwitches { get; set; } = new(StringComparer.Ordinal);
     public string? StagehandStagesPathOverride { get; set; }
     public Dictionary<string, string> StageShareSourceFiles { get; set; } = new(StringComparer.Ordinal);
     public Dictionary<string, string> DecorCatalogSourceFiles { get; set; } = new(StringComparer.Ordinal);
@@ -142,6 +148,7 @@ public class UmbraConfig : IMareConfiguration
     public bool AllowUidPairRequests { get; set; } = true;
     public bool UseInteractivePairRequestPopup { get; set; } = true;
     public bool AutoFetchMcdfOnConnect { get; set; } = false;
+    public bool EncryptMcdfShares { get; set; } = false;
     public bool EnableNetworkDiagnosticLog { get; set; } = false;
     public int TimeSpanBetweenScansInSeconds { get; set; } = 30;
     public int TransferBarsHeight { get; set; } = 12;

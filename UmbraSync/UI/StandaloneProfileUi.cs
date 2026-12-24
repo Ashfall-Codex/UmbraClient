@@ -168,7 +168,7 @@ public class StandaloneProfileUi : WindowMediatorSubscriberBase
         }
     }
 
-    public Pair Pair { get; init; }
+    public Pair Pair { get; set; }
 
     private UmbraProfileData ResolveProfile()
         => (_selectedAltCharName != null && _selectedAltWorldId != null)

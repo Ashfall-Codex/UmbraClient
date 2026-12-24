@@ -54,8 +54,10 @@ public sealed class UiService : DisposableMediatorSubscriberBase
                 _createdWindows.Add(window);
                 _windowSystem.AddWindow(window);
             }
-            else if (!string.IsNullOrEmpty(msg.CharName))
+            else
             {
+                existing.Pair = msg.Pair;
+                if (string.IsNullOrEmpty(msg.CharName)) return;
                 existing.SelectCharacter(msg.CharName, msg.WorldId);
                 existing.IsOpen = true;
             }
@@ -83,12 +85,17 @@ public sealed class UiService : DisposableMediatorSubscriberBase
 
         Mediator.Subscribe<OpenPermissionWindow>(this, (msg) =>
         {
-            if (!_createdWindows.Exists(p => p is PermissionWindowUI ui
-                && msg.Pair == ui.Pair))
+            var existing = _createdWindows.OfType<PermissionWindowUI>()
+                .FirstOrDefault(ui => string.Equals(ui.Pair.UserData.UID, msg.Pair.UserData.UID, StringComparison.Ordinal));
+            if (existing == null)
             {
                 var window = uiFactory.CreatePermissionPopupUi(msg.Pair);
                 _createdWindows.Add(window);
                 _windowSystem.AddWindow(window);
+            }
+            else
+            {
+                existing.Show(msg.Pair);
             }
         });
 

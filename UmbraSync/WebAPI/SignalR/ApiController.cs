@@ -42,6 +42,8 @@ public sealed partial class ApiController : DisposableMediatorSubscriberBase, IM
     private CancellationTokenSource _connectionCancellationTokenSource;
     private readonly IModuleRegistry _modules;
     private ConnectionDto? _connectionDto;
+    private string _connectedServerUri = string.Empty;
+    private Version? _announcedClientVersion;
     private bool _doNotNotifyOnNextInfo;
     private CancellationTokenSource? _healthCheckTokenSource = new();
     private bool _initialized;
@@ -113,6 +115,8 @@ public sealed partial class ApiController : DisposableMediatorSubscriberBase, IM
 
     public string UID => _connectionDto?.User.UID ?? string.Empty;
 
+    public string AccountScope => UID is { Length: > 0 } uid ? _connectedServerUri + "|" + uid.ToUpperInvariant() : string.Empty;
+
     public async Task<bool> CheckClientHealth()
     {
         return await _mareHub!.InvokeAsync<bool>(nameof(CheckClientHealth)).ConfigureAwait(false);
@@ -121,6 +125,7 @@ public sealed partial class ApiController : DisposableMediatorSubscriberBase, IM
     public async Task CreateConnections()
     {
         Logger.LogDebug("CreateConnections called");
+        _notificationTracker.OnConnecting();
 
         // Aucune donnée ne part vers le serveur tant que le consentement n'est pas valide.
         if (!_configService.Current.HasValidRgpdConsent())
@@ -202,6 +207,7 @@ public sealed partial class ApiController : DisposableMediatorSubscriberBase, IM
 
                 if (token.IsCancellationRequested) break;
 
+                _connectedServerUri = _serverManager.CurrentApiUrl;
                 _mareHub = await _hubFactory.GetOrCreate(token).ConfigureAwait(false);
 
                 BeginBootstrap();
@@ -236,16 +242,8 @@ public sealed partial class ApiController : DisposableMediatorSubscriberBase, IM
                 }
 
                 ServerState = ServerState.Connected;
-
-                if (_connectionDto.CurrentClientVersion > currentClientVer)
-                {
-                    var currentVer = currentClientVer.ToString();
-                    var latestVer = _connectionDto.CurrentClientVersion.ToString();
-                    Mediator.Publish(new DualNotificationMessage(Loc.Get("Notification.Toast.ClientOutdated.Title"),
-                        string.Format(CultureInfo.CurrentCulture, Loc.Get("Notification.Toast.ClientOutdated.Body"), currentVer, latestVer),
-                        NotificationType.Warning, TimeSpan.FromSeconds(15)));
-                    _notificationTracker.Upsert(NotificationEntry.ClientOutdated(currentVer, latestVer));
-                }
+                _notificationTracker.OnConnected(AccountScope);
+                ReportLatestVersion(currentClientVer, _connectionDto.CurrentClientVersion);
 
                 if (_dalamudUtil.HasModifiedGameFiles)
                 {
@@ -318,6 +316,23 @@ public sealed partial class ApiController : DisposableMediatorSubscriberBase, IM
         }
     }
 
+
+    private void ReportLatestVersion(Version current, Version latest)
+    {
+        if (latest <= current)
+        {
+            _announcedClientVersion = null;
+            _notificationTracker.Remove(NotificationCategory.System, NotificationEntry.ClientOutdatedId);
+            return;
+        }
+
+        if (latest == _announcedClientVersion) return;
+        _announcedClientVersion = latest;
+        Mediator.Publish(new DualNotificationMessage(Loc.Get("Notification.Toast.ClientOutdated.Title"),
+            string.Format(CultureInfo.CurrentCulture, Loc.Get("Notification.Toast.ClientOutdated.Body"), current, latest),
+            NotificationType.Warning, TimeSpan.FromSeconds(15)));
+        _notificationTracker.Upsert(NotificationEntry.ClientOutdated(current.ToString(), latest.ToString()));
+    }
 
     public Task<ConnectionDto> GetConnectionDto() => GetConnectionDtoInternal(true);
 
@@ -567,6 +582,7 @@ public sealed partial class ApiController : DisposableMediatorSubscriberBase, IM
                 return;
             }
             ServerState = ServerState.Connected;
+            _notificationTracker.OnConnected(AccountScope);
             await LoadBootstrapPairs().ConfigureAwait(false);
             _pairManager.ApplyPendingCharacterData();
             DrainBootstrapCallbacks();

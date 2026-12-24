@@ -2,6 +2,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using System.Globalization;
 using UmbraSync.API.Dto.Group;
+using UmbraSync.Localization;
 using UmbraSync.MareConfiguration.Models;
 using UmbraSync.PlayerData.Pairs;
 using UmbraSync.Services;
@@ -112,20 +113,11 @@ public sealed class TemporarySyncshellNotificationService : MediatorSubscriberBa
                 else if (state.ExpiresAtUtc != expiresAtUtc)
                 {
                     state.UpdateExpiresAt(expiresAtUtc);
+                    ForgetWarning(gid);
                 }
 
                 if (remaining <= TimeSpan.Zero)
                 {
-                    // Expiration reached: notify that the syncshell is no longer publicly visible
-                    try
-                    {
-                        Mediator.Publish(new SyncshellAutoDetectStateChanged(gid, false, false));
-                    }
-                    catch
-                    {
-                        // ignore publish failures
-                    }
-
                     _trackedGroups.Remove(gid);
                     expiredGroups.Add(group);
                     continue;
@@ -155,12 +147,14 @@ public sealed class TemporarySyncshellNotificationService : MediatorSubscriberBa
             foreach (var gid in toRemove)
             {
                 _trackedGroups.Remove(gid);
+                ForgetWarning(gid);
             }
         }
 
         foreach (var expiredGroup in expiredGroups)
         {
             Logger.LogInformation("Temporary syncshell {gid} expired locally; removing", expiredGroup.Group.GID);
+            PublishExpired(expiredGroup);
             _pairManager.RemoveGroup(expiredGroup.Group);
         }
 
@@ -172,14 +166,25 @@ public sealed class TemporarySyncshellNotificationService : MediatorSubscriberBa
 
     private void PublishNotification(GroupFullInfoDto group, int thresholdMinutes, DateTime expiresAtUtc)
     {
-        string displayName = string.IsNullOrWhiteSpace(group.GroupAlias) ? group.Group.GID : group.GroupAlias!;
-        string threshold = thresholdMinutes == 1 ? "1 minute" : $"{thresholdMinutes} minutes";
-        string expiresLocal = expiresAtUtc.ToLocalTime().ToString("t", CultureInfo.CurrentCulture);
-
-        string message = $"La Syncshell temporaire \"{displayName}\" sera supprimee dans {threshold} (a {expiresLocal}).";
-        Mediator.Publish(new NotificationMessage("Syncshell temporaire", message, NotificationType.Warning, TimeSpan.FromSeconds(6)));
-        _notificationTracker.Upsert(NotificationEntry.TemporarySyncshellExpiring(displayName, thresholdMinutes, expiresLocal));
+        string displayName = NameOf(group);
+        string expiresLocal = expiresAtUtc.ToLocalTime().ToString("t", Loc.CurrentCulture);
+        string message = string.Format(CultureInfo.CurrentCulture, Loc.Get("Notification.Syncshell.TempExpiring.ToastBody"), displayName, thresholdMinutes, expiresLocal);
+        Mediator.Publish(new NotificationMessage(Loc.Get("Notification.Syncshell.TempExpiring.Title"), message, NotificationType.Warning, TimeSpan.FromSeconds(6)));
+        _notificationTracker.Upsert(NotificationEntry.TemporarySyncshellExpiring(group.Group.GID, displayName, expiresLocal));
     }
+
+    private void PublishExpired(GroupFullInfoDto group)
+    {
+        ForgetWarning(group.Group.GID);
+        var entry = NotificationEntry.TemporarySyncshellExpired(group.Group.GID, NameOf(group));
+        Mediator.Publish(new NotificationMessage(entry.Title, entry.Description ?? string.Empty, NotificationType.Info, TimeSpan.FromSeconds(6)));
+        _notificationTracker.Upsert(entry);
+    }
+
+    private void ForgetWarning(string gid)
+        => _notificationTracker.Remove(NotificationCategory.Syncshell, NotificationEntry.TemporarySyncshellExpiringId(gid));
+
+    private static string NameOf(GroupFullInfoDto group) => string.IsNullOrWhiteSpace(group.GroupAlias) ? group.Group.GID : group.GroupAlias;
 
     private static DateTime NormalizeToUtc(DateTime expiresAt)
     {
@@ -195,6 +200,7 @@ public sealed class TemporarySyncshellNotificationService : MediatorSubscriberBa
     {
         using (var _ = _stateLock.EnterScope())
         {
+            foreach (var gid in _trackedGroups.Keys) ForgetWarning(gid);
             _trackedGroups.Clear();
         }
     }

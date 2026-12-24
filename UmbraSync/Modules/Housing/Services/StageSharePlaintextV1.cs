@@ -12,6 +12,7 @@ public class StageSharePlaintextV1
     [Key(4)] public float[] Rotation { get; set; } = [0f, 0f, 0f, 1f];
     [Key(5)] public float UniformScale { get; set; } = 1f;
     [Key(6)] public List<StageShareFileRef> Files { get; set; } = [];
+    [Key(7)] public byte[]? NpcBlock { get; set; }
 }
 
 [MessagePackObject]

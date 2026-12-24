@@ -19,4 +19,9 @@ public class CharaDataConfig : IMareConfiguration
     public bool NearbyShowAlways { get; set; } = false;
     public bool AbbreviateCharaNames { get; set; } = false;
     public string McdfLocalFolder { get; set; } = string.Empty;
+    public bool LibraryIconView { get; set; } = false;
+    public LibrarySortColumn LibrarySort { get; set; } = LibrarySortColumn.Date;
+    public bool LibrarySortAscending { get; set; } = false;
+    public Dictionary<string, string> LibraryCharacters { get; set; } = new(StringComparer.Ordinal);
+    public Dictionary<string, string> LibraryNames { get; set; } = new(StringComparer.Ordinal);
 }

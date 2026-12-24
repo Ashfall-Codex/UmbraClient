@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging;
 using UmbraSync.API.Data;
 using UmbraSync.Localization;
 using UmbraSync.Services.Mediator;
+using UmbraSync.UI.Components;
 
 namespace UmbraSync.UI;
 
@@ -48,15 +49,16 @@ public sealed partial class CharaDataHubUi
 
         if (string.IsNullOrEmpty(_questSessionCurrentId))
         {
-            if (_uiSharedService.IconTextButton(FontAwesomeIcon.Plus, Loc.Get("QuestSync.CreateSession")))
+            if (CapsuleButton.Draw(Loc.Get("QuestSync.CreateSession"), FontAwesomeIcon.Plus))
             {
                 _ = CreateQuestSession();
             }
 
             ImGuiHelpers.ScaledDummy(5);
-            ImGui.SetNextItemWidth(250);
+            ImGui.SetNextItemWidth(250f * ImGuiHelpers.GlobalScale);
             ImGui.InputTextWithHint("##questSessionId", Loc.Get("QuestSync.SessionCode"), ref _questSessionJoinId, 30);
-            if (_uiSharedService.IconTextButton(FontAwesomeIcon.ArrowRight, Loc.Get("QuestSync.JoinSession")))
+            ImGui.SameLine();
+            if (CapsuleButton.DrawInline(Loc.Get("QuestSync.JoinSession"), FontAwesomeIcon.ArrowRight))
             {
                 _ = JoinQuestSession();
             }
@@ -76,7 +78,7 @@ public sealed partial class CharaDataHubUi
 
             using (ImRaii.Disabled(!UiSharedService.CtrlPressed()))
             {
-                if (_uiSharedService.IconTextButton(FontAwesomeIcon.ArrowLeft, Loc.Get("QuestSync.LeaveSession")))
+                if (CapsuleButton.Draw(Loc.Get("QuestSync.LeaveSession"), FontAwesomeIcon.ArrowLeft))
                 {
                     _ = LeaveQuestSession();
                 }

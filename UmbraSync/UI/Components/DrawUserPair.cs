@@ -26,19 +26,12 @@ public class DrawUserPair : DrawPairBase
     private readonly ServerConfigurationManager _serverConfigurationManager;
     private readonly UmbraConfigService _mareConfig;
 
-    public void UpdateData()
-    {
-        // DrawUserPair uses _pair which is already updated in the PairManager
-    }
-
     public DrawUserPair(string id, Pair entry, UidDisplayHandler displayHandler, ApiController apiController,
         MareMediator mareMediator, SelectGroupForPairUi selectGroupForPairUi,
         UiSharedService uiSharedService, CharaDataManager charaDataManager,
         ServerConfigurationManager serverConfigurationManager, UmbraConfigService mareConfig)
         : base(id, entry, apiController, displayHandler, uiSharedService)
     {
-        if (_pair.UserPair == null) throw new ArgumentException("Pair must be UserPair", nameof(entry));
-        _pair = entry;
         _selectGroupForPairUi = selectGroupForPairUi;
         _mediator = mareMediator;
         _charaDataManager = charaDataManager;
@@ -48,7 +41,6 @@ public class DrawUserPair : DrawPairBase
 
     public bool IsOnline => _pair.IsOnline;
     public bool IsVisible => _pair.IsVisible;
-    public UserPairDto UserPair => _pair.UserPair!;
 
     protected override float GetRightSideExtraWidth()
     {
@@ -80,9 +72,9 @@ public class DrawUserPair : DrawPairBase
         float iconW = UiSharedService.GetIconSize(FontAwesomeIcon.Moon).X;
 
         int icons = 1;
-        if (!(_pair.UserPair!.OwnPermissions.IsPaired() && _pair.UserPair!.OtherPermissions.IsPaired()))
+        if (!(_pair.OwnPermissions.IsPaired() && _pair.OtherPermissions.IsPaired()))
             icons++;
-        else if (_pair.UserPair!.OwnPermissions.IsPaused() || _pair.UserPair!.OtherPermissions.IsPaused())
+        else if (_pair.OwnPermissions.IsPaused() || _pair.OtherPermissions.IsPaused())
             icons++;
         if (_pair.IsOnline && _pair.IsVisible)
             icons++;
@@ -106,7 +98,7 @@ public class DrawUserPair : DrawPairBase
         UiSharedService.AttachToolTip(online
             ? Loc.Get("DrawUserPair.Online")
             : Loc.Get("DrawUserPair.Offline"));
-        if (!(_pair.UserPair!.OwnPermissions.IsPaired() && _pair.UserPair!.OtherPermissions.IsPaired()))
+        if (!(_pair.OwnPermissions.IsPaired() && _pair.OtherPermissions.IsPaired()))
         {
             ImGui.SameLine();
             ImGui.SetCursorPosY(textPosY);
@@ -115,7 +107,7 @@ public class DrawUserPair : DrawPairBase
             ImGui.PopFont();
             UiSharedService.AttachToolTip(string.Format(CultureInfo.CurrentCulture, Loc.Get("DrawUserPair.NotMutual"), _pair.UserData.AliasOrUID));
         }
-        else if (_pair.UserPair!.OwnPermissions.IsPaused() || _pair.UserPair!.OtherPermissions.IsPaused())
+        else if (_pair.OwnPermissions.IsPaused() || _pair.OtherPermissions.IsPaused())
         {
             ImGui.SameLine();
             ImGui.SetCursorPosY(textPosY);
@@ -259,8 +251,8 @@ public class DrawUserPair : DrawPairBase
                     ImGui.TextUnformatted(string.Format(
                         CultureInfo.CurrentCulture,
                         Loc.Get("DrawUserPair.Permissions.StatusLine"),
-                        _pair.UserPair!.OwnPermissions.IsDisableSounds() ? Loc.Get("Common.Disabled") : Loc.Get("Common.Enabled"),
-                        _pair.UserPair!.OtherPermissions.IsDisableSounds() ? Loc.Get("Common.Disabled") : Loc.Get("Common.Enabled")));
+                        _pair.OwnPermissions.IsDisableSounds() ? Loc.Get("Common.Disabled") : Loc.Get("Common.Enabled"),
+                        _pair.OtherPermissions.IsDisableSounds() ? Loc.Get("Common.Disabled") : Loc.Get("Common.Enabled")));
                 }
 
                 if (individualAnimDisabled)
@@ -274,8 +266,8 @@ public class DrawUserPair : DrawPairBase
                     ImGui.TextUnformatted(string.Format(
                         CultureInfo.CurrentCulture,
                         Loc.Get("DrawUserPair.Permissions.StatusLine"),
-                        _pair.UserPair!.OwnPermissions.IsDisableAnimations() ? Loc.Get("Common.Disabled") : Loc.Get("Common.Enabled"),
-                        _pair.UserPair!.OtherPermissions.IsDisableAnimations() ? Loc.Get("Common.Disabled") : Loc.Get("Common.Enabled")));
+                        _pair.OwnPermissions.IsDisableAnimations() ? Loc.Get("Common.Disabled") : Loc.Get("Common.Enabled"),
+                        _pair.OtherPermissions.IsDisableAnimations() ? Loc.Get("Common.Disabled") : Loc.Get("Common.Enabled")));
                 }
 
                 if (individualVFXDisabled)
@@ -289,8 +281,8 @@ public class DrawUserPair : DrawPairBase
                     ImGui.TextUnformatted(string.Format(
                         CultureInfo.CurrentCulture,
                         Loc.Get("DrawUserPair.Permissions.StatusLine"),
-                        _pair.UserPair!.OwnPermissions.IsDisableVFX() ? Loc.Get("Common.Disabled") : Loc.Get("Common.Enabled"),
-                        _pair.UserPair!.OtherPermissions.IsDisableVFX() ? Loc.Get("Common.Disabled") : Loc.Get("Common.Enabled")));
+                        _pair.OwnPermissions.IsDisableVFX() ? Loc.Get("Common.Disabled") : Loc.Get("Common.Enabled"),
+                        _pair.OtherPermissions.IsDisableVFX() ? Loc.Get("Common.Disabled") : Loc.Get("Common.Enabled")));
                 }
 
                 if (individualHousingDisabled)
@@ -304,8 +296,8 @@ public class DrawUserPair : DrawPairBase
                     ImGui.TextUnformatted(string.Format(
                         CultureInfo.CurrentCulture,
                         Loc.Get("DrawUserPair.Permissions.StatusLine"),
-                        _pair.UserPair!.OwnPermissions.IsDisableHousing() ? Loc.Get("Common.Disabled") : Loc.Get("Common.Enabled"),
-                        _pair.UserPair!.OtherPermissions.IsDisableHousing() ? Loc.Get("Common.Disabled") : Loc.Get("Common.Enabled")));
+                        _pair.OwnPermissions.IsDisableHousing() ? Loc.Get("Common.Disabled") : Loc.Get("Common.Enabled"),
+                        _pair.OtherPermissions.IsDisableHousing() ? Loc.Get("Common.Disabled") : Loc.Get("Common.Enabled")));
                 }
 
                 ImGui.EndTooltip();
@@ -381,12 +373,12 @@ public class DrawUserPair : DrawPairBase
         UiSharedService.AttachToolTip(AppendSeenInfo(string.Format(CultureInfo.CurrentCulture, Loc.Get("DrawUserPair.Menu.PairGroupsTooltip"), entryUID)));
 
         PopupMenu.Section(Loc.Get("DrawUserPair.Menu.SyncHeader"));
-        var own = entry.UserPair!.OwnPermissions;
+        var own = entry.OwnPermissions;
 
         var isDisableSounds = own.IsDisableSounds();
         if (PopupMenu.ToggleRow(FontAwesomeIcon.VolumeUp, Loc.Get("Syncshell.Cards.Perm.Sound"), !isDisableSounds, "sounds"))
         {
-            var permissions = entry.UserPair.OwnPermissions;
+            var permissions = entry.OwnPermissions;
             permissions.SetDisableSounds(!isDisableSounds);
             _mediator.Publish(new PairSyncOverrideChanged(entry.UserData.UID, permissions.IsDisableSounds(), null, null));
             _ = _apiController.UserSetPairPermissions(new UserPermissionsDto(entry.UserData, permissions));
@@ -395,7 +387,7 @@ public class DrawUserPair : DrawPairBase
         var isDisableAnims = own.IsDisableAnimations();
         if (PopupMenu.ToggleRow(FontAwesomeIcon.Running, Loc.Get("Syncshell.Cards.Perm.Anim"), !isDisableAnims, "anims"))
         {
-            var permissions = entry.UserPair.OwnPermissions;
+            var permissions = entry.OwnPermissions;
             permissions.SetDisableAnimations(!isDisableAnims);
             _mediator.Publish(new PairSyncOverrideChanged(entry.UserData.UID, null, permissions.IsDisableAnimations(), null));
             _ = _apiController.UserSetPairPermissions(new UserPermissionsDto(entry.UserData, permissions));
@@ -404,7 +396,7 @@ public class DrawUserPair : DrawPairBase
         var isDisableVFX = own.IsDisableVFX();
         if (PopupMenu.ToggleRow(FontAwesomeIcon.Sun, Loc.Get("Syncshell.Cards.Perm.Vfx"), !isDisableVFX, "vfx"))
         {
-            var permissions = entry.UserPair.OwnPermissions;
+            var permissions = entry.OwnPermissions;
             permissions.SetDisableVFX(!isDisableVFX);
             _mediator.Publish(new PairSyncOverrideChanged(entry.UserData.UID, null, null, permissions.IsDisableVFX()));
             _ = _apiController.UserSetPairPermissions(new UserPermissionsDto(entry.UserData, permissions));
@@ -415,7 +407,7 @@ public class DrawUserPair : DrawPairBase
             var isDisableHousing = own.IsDisableHousing();
             if (PopupMenu.ToggleRow(FontAwesomeIcon.Home, Loc.Get("Syncshell.Cards.Perm.Housing"), !isDisableHousing, "housing"))
             {
-                var permissions = entry.UserPair.OwnPermissions;
+                var permissions = entry.OwnPermissions;
                 permissions.SetDisableHousing(!isDisableHousing);
                 _mediator.Publish(new PairSyncOverrideChanged(entry.UserData.UID, null, null, null, permissions.IsDisableHousing()));
                 _ = _apiController.UserSetPairPermissions(new UserPermissionsDto(entry.UserData, permissions));
@@ -435,11 +427,15 @@ public class DrawUserPair : DrawPairBase
                 ? stagesEntry.DisableStages
                 : null;
             var isDisableStages = stagesOverride ?? _mareConfig.Current.DefaultDisableStages;
-            if (PopupMenu.ToggleRow(FontAwesomeIcon.Cubes, Loc.Get("DrawUserPair.Menu.PermStages"), !isDisableStages, "stages"))
+            var stagesBlocked = _uiSharedService.StagehandRequirement;
+            using (ImRaii.Disabled(stagesBlocked != null))
             {
-                _mediator.Publish(new PairSyncOverrideChanged(entry.UserData.UID, null, null, null, null, null, !isDisableStages));
+                if (PopupMenu.ToggleRow(FontAwesomeIcon.Cubes, Loc.Get("DrawUserPair.Menu.PermStages"), !isDisableStages, "stages") && stagesBlocked == null)
+                {
+                    _mediator.Publish(new PairSyncOverrideChanged(entry.UserData.UID, null, null, null, null, null, !isDisableStages));
+                }
             }
-            UiSharedService.AttachToolTip(string.Format(CultureInfo.CurrentCulture, Loc.Get("DrawUserPair.Menu.StagesTooltip"), entryUID));
+            UiSharedService.AttachToolTip(stagesBlocked ?? string.Format(CultureInfo.CurrentCulture, Loc.Get("DrawUserPair.Menu.StagesTooltip"), entryUID));
         }
         if (_uiSharedService.Modules.IsEnabled(ModuleId.ChatPlus))
             UiSharedService.DrawTargetSoundOverrideCombo(_mareConfig, entry.UserData.UID, "##pair_sound_");

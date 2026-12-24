@@ -18,6 +18,8 @@ namespace UmbraSync.Services;
 
 public class NotificationService : DisposableMediatorSubscriberBase, IHostedService
 {
+    private const long HiddenByHandEchoMs = 60_000;
+
     private readonly DalamudUtilService _dalamudUtilService;
     private readonly INotificationManager _notificationManager;
     private readonly IChatGui _chatGui;
@@ -25,6 +27,7 @@ public class NotificationService : DisposableMediatorSubscriberBase, IHostedServ
     private readonly Services.Notification.NotificationTracker _notificationTracker;
     private readonly PlayerData.Pairs.PairManager _pairManager;
     private readonly IDalamudPluginInterface _pluginInterface;
+    private readonly Dictionary<string, long> _syncshellsHiddenByHand = new(StringComparer.Ordinal);
 
     public NotificationService(ILogger<NotificationService> logger, MareMediator mediator,
         DalamudUtilService dalamudUtilService,
@@ -183,31 +186,32 @@ public class NotificationService : DisposableMediatorSubscriberBase, IHostedServ
         try
         {
             var gid = msg.Gid;
+            if (msg is { IsAutomatic: false, Visible: false }) _syncshellsHiddenByHand[gid] = Environment.TickCount64;
+            else if (_syncshellsHiddenByHand.Remove(gid, out long hiddenAt) && msg.IsAutomatic && Environment.TickCount64 - hiddenAt < HiddenByHandEchoMs) return;
             // Try to resolve alias from PairManager snapshot; fallback to gid
             var alias = _pairManager.Groups.Values.FirstOrDefault(g => string.Equals(g.GID, gid, StringComparison.OrdinalIgnoreCase))?.GroupAliasOrGID ?? gid;
 
             string title;
             string message;
-            Services.Notification.NotificationEntry entry;
 
             if (msg.Visible)
             {
                 title = string.Format(CultureInfo.CurrentCulture, Loc.Get("AutoDetect.Syncshell.PublicTitle"), alias);
                 message = Loc.Get("AutoDetect.Syncshell.PublicBody");
-                entry = Services.Notification.NotificationEntry.SyncshellPublic(gid, alias);
             }
             else
             {
                 title = string.Format(CultureInfo.CurrentCulture, Loc.Get("AutoDetect.Syncshell.NotPublicTitle"), alias);
                 message = Loc.Get("AutoDetect.Syncshell.NotPublicBody");
-                entry = Services.Notification.NotificationEntry.SyncshellNotPublic(gid, alias);
             }
 
             // Show toast + chat
             ShowDualNotification(new DualNotificationMessage(title, message, NotificationType.Info, TimeSpan.FromSeconds(4)));
 
-            // Persist into notification center
-            _notificationTracker.Upsert(entry);
+            if (msg is { Visible: false, IsAutomatic: true })
+                _notificationTracker.Upsert(Services.Notification.NotificationEntry.SyncshellNotPublic(gid, alias));
+            else
+                _notificationTracker.Remove(Services.Notification.NotificationCategory.Syncshell, gid);
         }
         catch
         {

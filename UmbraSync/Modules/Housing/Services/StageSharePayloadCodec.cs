@@ -1,4 +1,5 @@
 using MessagePack;
+using System.Security.Cryptography;
 
 namespace UmbraSync.Modules.Housing.Services;
 
@@ -14,6 +15,8 @@ public static class StageSharePayloadCodec
         Buffer.BlockCopy(body, 0, data, 1, body.Length);
         return data;
     }
+
+    public static string Fingerprint(StageSharePlaintextV1 plaintext) => Convert.ToHexString(SHA256.HashData(Encode(plaintext)));
 
     public static StageSharePlaintextV1? TryDecode(ReadOnlyMemory<byte> data)
     {

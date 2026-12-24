@@ -118,48 +118,13 @@ public sealed partial class CharaDataHubUi
         return result;
     }
 
-    private void SetWindowSizeConstraints(bool? inGposeTab = null)
+    private void SetWindowSizeConstraints(bool compact = false)
     {
         SizeConstraints = new()
         {
-            MinimumSize = new((inGposeTab ?? false) ? 400 + SideRail.ExpandedWidth : 1000, 500),
-            MaximumSize = new((inGposeTab ?? false) ? 400 + SideRail.ExpandedWidth : 1000, 2000)
+            MinimumSize = new(compact ? 400 + SideRail.ExpandedWidth : 1000, 500),
+            MaximumSize = new(compact ? 400 + SideRail.ExpandedWidth : 1600, 2000)
         };
-    }
-
-    private void UpdateFilteredFavorites()
-    {
-        _ = Task.Run(async () =>
-        {
-            if (_charaDataManager.DownloadMetaInfoTask != null)
-            {
-                await _charaDataManager.DownloadMetaInfoTask.ConfigureAwait(false);
-            }
-            Dictionary<string, (CharaDataFavorite, CharaDataMetaInfoExtendedDto?, bool)> newFiltered = [];
-            foreach (var favorite in _configService.Current.FavoriteCodes)
-            {
-                var uid = favorite.Key.Split(":")[0];
-                var note = _serverConfigurationManager.GetNoteForUid(uid) ?? string.Empty;
-                bool hasMetaInfo = _charaDataManager.TryGetMetaInfo(favorite.Key, out var metaInfo);
-                bool addFavorite =
-                    (string.IsNullOrEmpty(_filterCodeNote)
-                        || (note.Contains(_filterCodeNote, StringComparison.OrdinalIgnoreCase)
-                        || uid.Contains(_filterCodeNote, StringComparison.OrdinalIgnoreCase)))
-                    && (string.IsNullOrEmpty(_filterDescription)
-                        || (favorite.Value.CustomDescription.Contains(_filterDescription, StringComparison.OrdinalIgnoreCase)
-                        || (metaInfo != null && metaInfo.Description.Contains(_filterDescription, StringComparison.OrdinalIgnoreCase))))
-                    && (!_filterPoseOnly
-                        || (metaInfo != null && metaInfo.HasPoses))
-                    && (!_filterWorldOnly
-                        || (metaInfo != null && metaInfo.HasWorldData));
-                if (addFavorite)
-                {
-                    newFiltered[favorite.Key] = (favorite.Value, metaInfo, hasMetaInfo);
-                }
-            }
-
-            _filteredFavorites = newFiltered;
-        });
     }
 
 }

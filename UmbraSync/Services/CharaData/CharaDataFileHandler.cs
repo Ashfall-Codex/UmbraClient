@@ -20,7 +20,8 @@ public sealed class CharaDataFileHandler(
     FileCacheManager fileCacheManager,
     DalamudUtilService dalamudUtilService,
     GameObjectHandlerFactory gameObjectHandlerFactory,
-    PlayerDataFactory playerDataFactory)
+    PlayerDataFactory playerDataFactory,
+    UfcTextureOptimizer textureOptimizer)
     : IDisposable
 {
     private readonly DalamudUtilService _dalamudUtilService = dalamudUtilService;
@@ -31,6 +32,8 @@ public sealed class CharaDataFileHandler(
     private readonly ILogger<CharaDataFileHandler> _logger = logger;
     private readonly MareCharaFileDataFactory _mareCharaFileDataFactory = new(fileCacheManager);
     private readonly PlayerDataFactory _playerDataFactory = playerDataFactory;
+    private readonly UfcTextureOptimizer _textureOptimizer = textureOptimizer;
+    private readonly string _extractionPrefix = "mare_" + Guid.NewGuid().ToString("N")[..12] + "_";
     private int _globalFileCounter = 0;
 
     public void ComputeMissingFiles(CharaDataDownloadDto charaDataDownloadDto, out Dictionary<string, string> modPaths, out List<FileReplacementData> missingFiles)
@@ -130,14 +133,28 @@ public sealed class CharaDataFileHandler(
         }
     }
 
+    public static Task<UfcBlock?> ReadUfcBlockAsync(string filePath)
+    {
+        return Task.Run(() =>
+        {
+            var header = ReadHeader(filePath) ?? throw new InvalidDataException("Unsupported MCDF version");
+            return header.CharaFileData.Ufc;
+        });
+    }
+
+    private static MareCharaFileHeader? ReadHeader(string filePath)
+    {
+        using var unwrapped = File.OpenRead(filePath);
+        using var lz4Stream = new LZ4Stream(unwrapped, LZ4StreamMode.Decompress, LZ4StreamFlags.HighCompression);
+        using var reader = new BinaryReader(lz4Stream);
+        return MareCharaFileHeader.FromBinaryReader(filePath, reader);
+    }
+
     public Task<(MareCharaFileHeader loadedCharaFile, long expectedLength)> LoadCharaFileHeader(string filePath)
     {
         try
         {
-            using var unwrapped = File.OpenRead(filePath);
-            using var lz4Stream = new LZ4Stream(unwrapped, LZ4StreamMode.Decompress, LZ4StreamFlags.HighCompression);
-            using var reader = new BinaryReader(lz4Stream);
-            var loadedCharaFile = MareCharaFileHeader.FromBinaryReader(filePath, reader);
+            var loadedCharaFile = ReadHeader(filePath);
 
             _logger.LogInformation("Read Mare Chara File");
             _logger.LogInformation("Version: {ver}", (loadedCharaFile?.Version ?? -1));
@@ -190,10 +207,11 @@ public sealed class CharaDataFileHandler(
         MareCharaFileHeader.AdvanceReaderToData(reader);
 
         long totalRead = 0;
+        var ufc = charaFileHeader.CharaFileData.Ufc;
         Dictionary<string, string> gamePathToFilePath = new(StringComparer.Ordinal);
         foreach (var fileData in charaFileHeader.CharaFileData.Files)
         {
-            var fileName = Path.Combine(_fileCacheManager.CacheFolder, "mare_" + _globalFileCounter++ + ".tmp");
+            var fileName = Path.Combine(_fileCacheManager.CacheFolder, _extractionPrefix + _globalFileCounter++ + ".tmp");
             extractedFiles.Add(fileName);
             var length = fileData.Length;
             var bufferSize = length;
@@ -205,6 +223,11 @@ public sealed class CharaDataFileHandler(
             wr.Flush();
             wr.Close();
             if (buffer.Length == 0) throw new EndOfStreamException("Unexpected EOF");
+            if (ufc?.GetExpectedBlake3(fileData.Hash) is { } expectedBlake3
+                && !string.Equals(Crypto.GetBlake3Hash(buffer), expectedBlake3, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidDataException($"UFC file {fileData.Hash} failed BLAKE3 verification");
+            }
             foreach (var path in fileData.GamePaths)
             {
                 gamePathToFilePath[path] = fileName;
@@ -247,62 +270,153 @@ public sealed class CharaDataFileHandler(
         }
     }
 
-    internal async Task SaveCharaFileAsync(string description, string filePath)
+    internal async Task<bool> SaveCharaFileAsync(string description, string filePath, UfcQuality quality,
+        Action<UfcProgress> progress, CancellationToken token)
     {
         var tempFilePath = filePath + ".tmp";
+        var workDir = Path.Combine(Path.GetTempPath(), "umbra_ufc_" + Guid.NewGuid().ToString("N"));
 
         try
         {
             var data = await CreatePlayerData().ConfigureAwait(false);
-            if (data == null) return;
+            if (data == null) return false;
 
             var mareCharaFileData = _mareCharaFileDataFactory.Create(description, data);
+            var entries = await BuildUfcEntriesAsync(mareCharaFileData.Files, quality, workDir, progress, token).ConfigureAwait(false);
+
+            mareCharaFileData.Files = [.. entries.Select(e => new MareCharaFileData.FileData(e.GamePaths, e.Length, e.Hash))];
+            mareCharaFileData.Ufc = new UfcBlock
+            {
+                Generator = "UmbraSync " + Constants.PluginVersion + "." + Constants.PluginBuild,
+                CreatedAt = DateTimeOffset.UtcNow,
+                Quality = quality.ToString(),
+                HeelsData = UfcHeels.KeepOffsetOnly(data.HeelsData),
+                Files = entries.ToDictionary(e => e.Hash, UfcFileInfo? (e) => new UfcFileInfo { Blake3 = e.Blake3, Source = e.Source }, StringComparer.OrdinalIgnoreCase),
+            };
+
             MareCharaFileHeader output = new(MareCharaFileHeader.CurrentVersion, mareCharaFileData);
 
-            using var fs = new FileStream(tempFilePath, FileMode.Create, FileAccess.ReadWrite, FileShare.None);
-            using var lz4 = new LZ4Stream(fs, LZ4StreamMode.Compress, LZ4StreamFlags.HighCompression);
-            using var writer = new BinaryWriter(lz4);
-            output.WriteToStream(writer);
-
-            foreach (var item in output.CharaFileData.Files)
+            progress(default);
+            var fs = new FileStream(tempFilePath, FileMode.Create, FileAccess.ReadWrite, FileShare.None);
+            await using (fs.ConfigureAwait(false))
             {
-                var file = _fileCacheManager.GetFileCacheByHash(item.Hash)!;
-                _logger.LogDebug("Saving to MCDF: {hash}:{file}", item.Hash, file.ResolvedFilepath);
-                _logger.LogDebug("\tAssociated GamePaths:");
-                foreach (var path in item.GamePaths)
+                using var lz4 = new LZ4Stream(fs, LZ4StreamMode.Compress, LZ4StreamFlags.HighCompression);
+                using var writer = new BinaryWriter(lz4);
+                output.WriteToStream(writer);
+
+                foreach (var entry in entries)
                 {
-                    _logger.LogDebug("\t{path}", path);
+                    token.ThrowIfCancellationRequested();
+                    var bytes = await File.ReadAllBytesAsync(entry.ContentPath, token).ConfigureAwait(false);
+                    if (bytes.Length != entry.Length)
+                        throw new InvalidDataException($"File {entry.Hash} changed while exporting");
+                    writer.Write(bytes);
                 }
 
-                var fsRead = File.OpenRead(file.ResolvedFilepath);
-                await using (fsRead.ConfigureAwait(false))
-                {
-                    using var br = new BinaryReader(fsRead);
-                    byte[] buffer = new byte[item.Length];
-                    br.ReadExactly(buffer);
-                    writer.Write(buffer);
-                }
+                writer.Flush();
+                await lz4.FlushAsync(token).ConfigureAwait(false);
+                await fs.FlushAsync(token).ConfigureAwait(false);
             }
-            writer.Flush();
-            await lz4.FlushAsync().ConfigureAwait(false);
-            await fs.FlushAsync().ConfigureAwait(false);
-            fs.Close();
+
             File.Move(tempFilePath, filePath, true);
+            _logger.LogInformation("Saved UFC ({quality}): {count} files, {size}", quality, entries.Count, new FileInfo(filePath).Length.ToByteString());
+            return true;
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failure Saving Mare Chara File, deleting output");
-            File.Delete(tempFilePath);
+            TryDeleteFile(tempFilePath);
+            return false;
+        }
+        finally
+        {
+            TryDeleteDirectory(workDir);
         }
     }
 
-    internal async Task<byte[]?> CreateCharaFileBytesAsync(string description, CancellationToken token = default)
+    private sealed record UfcEntry(string[] GamePaths, string Hash, int Length, string Blake3, string? Source, string ContentPath);
+
+    private async Task<List<UfcEntry>> BuildUfcEntriesAsync(List<MareCharaFileData.FileData> files, UfcQuality quality, string workDir,
+        Action<UfcProgress> progress, CancellationToken token)
+    {
+        Directory.CreateDirectory(workDir);
+        int textureCount = quality == UfcQuality.Original ? 0 : files.Count(f => UfcTexture.IsTexturePath(f.GamePaths));
+        int textureIndex = 0;
+        var entries = new List<UfcEntry>();
+        var indexByHash = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var file in files)
+        {
+            token.ThrowIfCancellationRequested();
+            var cachePath = _fileCacheManager.GetFileCacheByHash(file.Hash)?.ResolvedFilepath
+                ?? throw new FileNotFoundException("File missing from cache", file.Hash);
+            var gamePaths = file.GamePaths.ToArray();
+            var original = await File.ReadAllBytesAsync(cachePath, token).ConfigureAwait(false);
+            var content = original;
+
+            if (quality != UfcQuality.Original && UfcTexture.IsTexturePath(gamePaths))
+            {
+                progress(new UfcProgress(++textureIndex, textureCount));
+                content = (await _textureOptimizer.OptimizeAsync(original, gamePaths, quality, workDir, token).ConfigureAwait(false)).Content;
+            }
+
+            string hash = file.Hash;
+            string? source = null;
+            string contentPath = cachePath;
+            if (!ReferenceEquals(content, original))
+            {
+                hash = Crypto.GetHashes(content).Sha1;
+                source = file.Hash;
+                contentPath = Path.Combine(workDir, hash + ".tex");
+                await File.WriteAllBytesAsync(contentPath, content, token).ConfigureAwait(false);
+            }
+
+            if (content.Length == 0) continue;
+
+            if (indexByHash.TryGetValue(hash, out var existingIndex))
+            {
+                var existing = entries[existingIndex];
+                entries[existingIndex] = existing with { GamePaths = [.. existing.GamePaths.Union(gamePaths, StringComparer.OrdinalIgnoreCase)] };
+                continue;
+            }
+
+            indexByHash[hash] = entries.Count;
+            entries.Add(new UfcEntry(gamePaths, hash, content.Length, Crypto.GetBlake3Hash(content), source, contentPath));
+        }
+
+        return entries;
+    }
+
+    private void TryDeleteFile(string path)
+    {
+        try
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Could not delete {path}", path);
+        }
+    }
+
+    private void TryDeleteDirectory(string path)
+    {
+        try
+        {
+            if (Directory.Exists(path)) Directory.Delete(path, recursive: true);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Could not delete {path}", path);
+        }
+    }
+
+    internal async Task<byte[]?> CreateCharaFileBytesAsync(string description, UfcQuality quality, Action<UfcProgress> progress, CancellationToken token)
     {
         var tempFilePath = Path.Combine(Path.GetTempPath(), "umbra_mcdfshare_" + Guid.NewGuid().ToString("N") + ".mcdf");
         try
         {
-            await SaveCharaFileAsync(description, tempFilePath).ConfigureAwait(false);
-            if (!File.Exists(tempFilePath)) return null;
+            if (!await SaveCharaFileAsync(description, tempFilePath, quality, progress, token).ConfigureAwait(false)) return null;
             token.ThrowIfCancellationRequested();
             return await File.ReadAllBytesAsync(tempFilePath, token).ConfigureAwait(false);
         }

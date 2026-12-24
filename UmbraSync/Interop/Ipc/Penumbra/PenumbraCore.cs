@@ -162,11 +162,7 @@ public sealed class PenumbraCore : DisposableMediatorSubscriberBase, IPenumbraCo
         }
 
         // Même raison que côté Glamourer : une alerte de démarrage ne doit pas survivre au démarrage.
-        if (APIAvailable)
-        {
-            var stale = NotificationEntry.PenumbraInactive();
-            NotificationTracker.Remove(stale.Category, stale.Id);
-        }
+        if (APIAvailable) NotificationTracker.Remove(NotificationCategory.PluginIntegration, NotificationEntry.PenumbraInactiveId);
     }
     
     // Retourne le chemin brut du répertoire de mods Penumbra (sans transformation de casse).

@@ -22,6 +22,7 @@ using UmbraSync.Services.Rendering;
 using UmbraSync.Services.Notification;
 using UmbraSync.Services.ServerConfiguration;
 using UmbraSync.UI;
+using UmbraSync.UI.Components;
 using UmbraSync.UI.Components.Popup;
 using UmbraSync.UI.Handlers;
 using UmbraSync.WebAPI;
@@ -178,10 +179,12 @@ public sealed class Plugin : IDalamudPlugin
         collection.AddSingleton<PlayerPerformanceService>();
 
         collection.AddSingleton<CharaDataManager>();
+        collection.AddSingleton<UfcTextureOptimizer>();
         collection.AddSingleton<CharaDataFileHandler>();
         collection.AddSingleton<CharaDataCharacterHandler>();
         collection.AddSingleton<CharaDataNearbyManager>();
         collection.AddSingleton<CharaDataGposeTogetherManager>();
+        collection.AddSingleton<ShareKeyring>();
         collection.AddSingleton<McdfShareManager>();
 
         collection.AddSingleton<VfxSpawnManager>();
@@ -212,10 +215,21 @@ public sealed class Plugin : IDalamudPlugin
         collection.AddSingleton<NotificationService>();
         collection.AddSingleton<UmbraSync.Services.Network.NetworkDiagnosticService>();
         collection.AddSingleton<NotificationTracker>();
+        collection.AddSingleton<ReceivedShareLedger>();
+        collection.AddSingleton<BannerSlots>();
         collection.AddSingleton<PenumbraPrecacheService>();
         collection.AddSingleton<SlotService>();
         collection.AddSingleton<HousingMonitorService>();
         collection.AddSingleton<RgpdDataService>();
+        collection.AddSingleton((s) =>
+        {
+            var folders = new CacheFolders(pluginInterface.ConfigDirectory.FullName);
+            LegacyCacheMigration.Run(pluginInterface.ConfigDirectory.FullName, folders, s.GetRequiredService<ILogger<CacheFolders>>());
+            return folders;
+        });
+        collection.AddSingleton((s) => new HousingContentStore(s.GetRequiredService<ILogger<HousingContentStore>>(),
+            s.GetRequiredService<CacheFolders>().Housing,
+            () => s.GetRequiredService<UmbraConfigService>().Current is { KeepHousingContent: true, ClearCacheOnGameExit: false }));
         collection.AddSingleton<PictomancyService>();
 
         collection.AddSingleton((s) => new RpConfigService(pluginInterface.ConfigDirectory.FullName, s.GetRequiredService<DalamudUtilService>()));
@@ -226,6 +240,7 @@ public sealed class Plugin : IDalamudPlugin
         collection.AddSingleton((s) => new SyncshellConfigService(pluginInterface.ConfigDirectory.FullName));
         collection.AddSingleton((s) => new EstablishmentConfigService(pluginInterface.ConfigDirectory.FullName));
         collection.AddSingleton((s) => new RpJournalConfigService(pluginInterface.ConfigDirectory.FullName));
+        collection.AddSingleton((s) => new ShareKeysConfigService(pluginInterface.ConfigDirectory.FullName));
         collection.AddSingleton((s) => new TransientConfigService(pluginInterface.ConfigDirectory.FullName));
         collection.AddSingleton((s) => new XivDataStorageService(pluginInterface.ConfigDirectory.FullName));
         collection.AddSingleton((s) => new PlayerPerformanceConfigService(pluginInterface.ConfigDirectory.FullName));
@@ -240,6 +255,7 @@ public sealed class Plugin : IDalamudPlugin
         collection.AddSingleton<IConfigService<IMareConfiguration>>(s => s.GetRequiredService<SyncshellConfigService>());
         collection.AddSingleton<IConfigService<IMareConfiguration>>(s => s.GetRequiredService<EstablishmentConfigService>());
         collection.AddSingleton<IConfigService<IMareConfiguration>>(s => s.GetRequiredService<RpJournalConfigService>());
+        collection.AddSingleton<IConfigService<IMareConfiguration>>(s => s.GetRequiredService<ShareKeysConfigService>());
         collection.AddSingleton<IConfigService<IMareConfiguration>>(s => s.GetRequiredService<TransientConfigService>());
         collection.AddSingleton<IConfigService<IMareConfiguration>>(s => s.GetRequiredService<XivDataStorageService>());
         collection.AddSingleton<IConfigService<IMareConfiguration>>(s => s.GetRequiredService<PlayerPerformanceConfigService>());
@@ -270,6 +286,7 @@ public sealed class Plugin : IDalamudPlugin
         collection.AddScoped<WindowMediatorSubscriberBase, ChangelogUi>();
         collection.AddScoped<WindowMediatorSubscriberBase, TestBuildWarningUi>();
         collection.AddScoped<WindowMediatorSubscriberBase, PopoutProfileUi>();
+        collection.AddScoped<WindowMediatorSubscriberBase, PairNoteUi>();
         collection.AddScoped<WindowMediatorSubscriberBase>(sp => sp.GetRequiredService<DataAnalysisUi>());
         collection.AddScoped<WindowMediatorSubscriberBase, EventViewerUI>();
         collection.AddScoped<WindowMediatorSubscriberBase, CharaDataHubUi>();

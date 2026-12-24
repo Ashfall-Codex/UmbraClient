@@ -31,6 +31,7 @@ public class PluginWarningNotificationService
 
     public void NotifyForMissingPlugins(UserData user, string playerName, HashSet<PlayerChanges> changes)
     {
+        ForgetInstalledPlugins();
         if (!_cachedOptionalPluginWarnings.TryGetValue(user, out var warning))
         {
             _cachedOptionalPluginWarnings[user] = warning = new()
@@ -78,7 +79,21 @@ public class PluginWarningNotificationService
             _mediator.Publish(new NotificationMessage(Loc.Get("Notification.PluginIntegration.MissingPlugins.Title", playerName),
                 Loc.Get("Notification.PluginIntegration.MissingPlugins.Body", string.Join(", ", missingPluginsForData)),
                 NotificationType.Warning, TimeSpan.FromSeconds(10)));
-            _notificationTracker.Upsert(NotificationEntry.MissingPlugins(playerName, missingPluginsForData));
+            _notificationTracker.Upsert(missingPluginsForData.Select(NotificationEntry.MissingPlugin).ToList());
         }
+    }
+
+    private void ForgetInstalledPlugins()
+    {
+        ForgetIfInstalled("SimpleHeels", _ipcManager.Heels.APIAvailable);
+        ForgetIfInstalled("Customize+", _ipcManager.CustomizePlus.APIAvailable);
+        ForgetIfInstalled("Honorific", _ipcManager.Honorific.APIAvailable);
+        ForgetIfInstalled("PetNicknames", _ipcManager.PetNames.APIAvailable);
+        ForgetIfInstalled("Moodles", _ipcManager.Moodles.APIAvailable);
+    }
+
+    private void ForgetIfInstalled(string pluginName, bool isInstalled)
+    {
+        if (isInstalled) _notificationTracker.Remove(NotificationCategory.PluginIntegration, NotificationEntry.MissingPluginId(pluginName));
     }
 }

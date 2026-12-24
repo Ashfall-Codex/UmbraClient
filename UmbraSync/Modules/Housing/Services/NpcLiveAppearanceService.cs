@@ -111,22 +111,22 @@ public sealed class NpcLiveAppearanceService : DisposableMediatorSubscriberBase
         public static Preparation Unsafe { get; } = new(null, SafeToDraw: false);
     }
 
-    public async Task<Preparation> PrepareCollectionAsync(nint address, CharacterData data)
+    public async Task<Preparation> PrepareCollectionAsync(nint address, int idx, string name, CharacterData data,
+        IReadOnlyDictionary<string, string>? files, CancellationToken token)
     {
-        if (!_ipc.Initialized || address == nint.Zero) return Preparation.VanillaIsSafe;
-
-        int idx = await _dalamudUtil.RunOnFrameworkThread(() => _spawner.GetObjectTableIndex(address)).ConfigureAwait(false);
-        if (idx < 0) return Preparation.VanillaIsSafe;
+        if (!_ipc.Initialized) return Preparation.VanillaIsSafe;
+        if (await _dalamudUtil.RunOnFrameworkThread(() => _spawner.ResolveIfAlive(idx, address, name)).ConfigureAwait(false) == nint.Zero) return Preparation.VanillaIsSafe;
         if (idx == GPosePlayerIndex)
         {
             Logger.LogWarning("Live PNJ : acteur sur le slot {Index} (joueur GPose), l'apparence risque de ne pas s'appliquer", GPosePlayerIndex);
         }
         var handler = await _gameObjectHandlerFactory.Create(
-            ObjectKind.Player, () => _spawner.ResolveIfAlive(idx, address), isWatched: false).ConfigureAwait(false);
+            ObjectKind.Player, () => _spawner.ResolveIfAlive(idx, address, name), isWatched: false).ConfigureAwait(false);
+        var appId = Guid.NewGuid();
+        var binding = new PenumbraCollectionBinding();
         try
         {
-            var appId = Guid.NewGuid();
-            var modPaths = BuildModPaths(data);
+            var modPaths = BuildModPaths(data, files);
             
             int totalReplacements = data.FileReplacements.TryGetValue(ObjectKind.Player, out var reps) ? reps.Count : 0;
             Logger.LogInformation("Live PNJ : {Reps} remplacement(s) reçus, {Mods} résolus depuis le cache local",
@@ -140,7 +140,7 @@ public sealed class NpcLiveAppearanceService : DisposableMediatorSubscriberBase
             // Même chemin que les pairs : création, assignation et pose de l'état passent par le
             // binder, qui vérifie chaque réponse de Penumbra. Ici l'acteur est encore en deferDraw,
             // donc la collection est bien en place avant qu'il ne charge la moindre ressource.
-            var binding = new PenumbraCollectionBinding();
+            token.ThrowIfCancellationRequested();
             var result = await _collectionBinder.BindAndApplyAsync(Logger, appId, binding,
                 "UmbraNpc-" + appId.ToString("N"), () => Task.FromResult((ushort)idx),
                 modPaths, data.ManipulationData ?? string.Empty).ConfigureAwait(false);
@@ -155,7 +155,7 @@ public sealed class NpcLiveAppearanceService : DisposableMediatorSubscriberBase
 
             Logger.LogInformation("Live PNJ : collection {Collection} liée à l'index {Index}", binding.Collection, idx);
 
-            if (!await WaitForCollectionReadyAsync(idx, binding.Collection).ConfigureAwait(false))
+            if (!await WaitForCollectionReadyAsync(idx, binding.Collection, token).ConfigureAwait(false))
             {
                 await _collectionBinder.RemoveAsync(Logger, appId, binding).ConfigureAwait(false);
                 handler.Dispose();
@@ -170,15 +170,22 @@ public sealed class NpcLiveAppearanceService : DisposableMediatorSubscriberBase
                 Handler = handler,
             }, SafeToDraw: true);
         }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            await _collectionBinder.RemoveAsync(Logger, appId, binding).ConfigureAwait(false);
+            handler.Dispose();
+            throw;
+        }
         catch (Exception ex)
         {
             Logger.LogWarning(ex, "Préparation de la collection PNJ échouée");
+            await _collectionBinder.RemoveAsync(Logger, appId, binding).ConfigureAwait(false);
             handler.Dispose();
             return Preparation.Unsafe;
         }
     }
     
-    private async Task<bool> WaitForCollectionReadyAsync(int objectIndex, Guid expected)
+    private async Task<bool> WaitForCollectionReadyAsync(int objectIndex, Guid expected, CancellationToken token)
     {
         const int timeoutMs = 15000;
         const int stepMs = 25;
@@ -195,7 +202,7 @@ public sealed class NpcLiveAppearanceService : DisposableMediatorSubscriberBase
             {
                 Logger.LogDebug("Live PNJ : collection {Collection} effective sur l'index {Index} après {Elapsed} ms",
                     expected, objectIndex, sw.ElapsedMilliseconds);
-                await Task.Delay(settleMs).ConfigureAwait(false);
+                await Task.Delay(settleMs, token).ConfigureAwait(false);
                 return true;
             }
             
@@ -206,7 +213,7 @@ public sealed class NpcLiveAppearanceService : DisposableMediatorSubscriberBase
                     slowWarnMs, objectIndex);
             }
 
-            await Task.Delay(stepMs).ConfigureAwait(false);
+            await Task.Delay(stepMs, token).ConfigureAwait(false);
         }
 
         Logger.LogWarning("Live PNJ : collection {Collection} toujours pas effective sur l'index {Index} après {Timeout} ms, spawn abandonné "
@@ -242,8 +249,6 @@ public sealed class NpcLiveAppearanceService : DisposableMediatorSubscriberBase
 
             if (!string.IsNullOrEmpty(customizePlus))
                 handle.CustomizeProfile = await _ipc.CustomizePlus.SetBodyScaleAsync(handle.Handler.Address, customizePlus).ConfigureAwait(false);
-            if (!string.IsNullOrEmpty(data.HeelsData))
-                await _ipc.Heels.SetOffsetForPlayerAsync(handle.Handler.Address, data.HeelsData).ConfigureAwait(false);
             if (!string.IsNullOrEmpty(data.MoodlesData))
                 await _ipc.Moodles.SetStatusAsync(handle.Handler.Address, data.MoodlesData).ConfigureAwait(false);
             if (!string.IsNullOrEmpty(data.PetNamesData))
@@ -252,6 +257,10 @@ public sealed class NpcLiveAppearanceService : DisposableMediatorSubscriberBase
             var effective = await _ipc.Penumbra.GetCollectionForObjectAsync(handle.ObjectIndex).ConfigureAwait(false);
             Logger.LogInformation("Live PNJ : index {Index} → ObjectValid={Valid}, collection effective {EffId}, attendue {Expected}",
                 handle.ObjectIndex, effective.ObjectValid, effective.CollectionId, handle.Collection);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            throw;
         }
         catch (Exception ex)
         {
@@ -330,7 +339,7 @@ public sealed class NpcLiveAppearanceService : DisposableMediatorSubscriberBase
         }
     }
 
-    private Dictionary<string, string> BuildModPaths(CharacterData data)
+    private Dictionary<string, string> BuildModPaths(CharacterData data, IReadOnlyDictionary<string, string>? files)
     {
         var modPaths = new Dictionary<string, string>(StringComparer.Ordinal);
         if (!data.FileReplacements.TryGetValue(ObjectKind.Player, out var replacements)) return modPaths;
@@ -342,9 +351,11 @@ public sealed class NpcLiveAppearanceService : DisposableMediatorSubscriberBase
                 foreach (var gamePath in rep.GamePaths) modPaths[gamePath] = rep.FileSwapPath;
                 continue;
             }
-            var cacheFile = _fileCacheManager.GetFileCacheByHash(rep.Hash);
-            if (cacheFile == null) continue; // fichier absent du cache local (rare pour soi-même)
-            foreach (var gamePath in rep.GamePaths) modPaths[gamePath] = cacheFile.ResolvedFilepath;
+            string? path = null;
+            if (files?.TryGetValue(rep.Hash, out path) != true)
+                path = _fileCacheManager.GetFileCacheByHash(rep.Hash)?.ResolvedFilepath;
+            if (path == null) continue; // fichier absent du cache local (rare pour soi-même)
+            foreach (var gamePath in rep.GamePaths) modPaths[gamePath] = path;
         }
         return modPaths;
     }

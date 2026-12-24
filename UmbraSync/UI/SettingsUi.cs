@@ -57,6 +57,7 @@ public class SettingsUi : WindowMediatorSubscriberBase
     private readonly GuiHookService _guiHookService;
     private readonly AutoDetectSuppressionService? _autoDetectSuppressionService;
     private readonly NearbyDiscoveryService? _nearbyDiscoveryService;
+    private readonly NearbyPendingService? _nearbyPendingService;
     private readonly PerformanceCollectorService _performanceCollector;
     private readonly PlayerPerformanceConfigService _playerPerformanceConfigService;
     private readonly AccountRegistrationService _registerService;
@@ -71,6 +72,7 @@ public class SettingsUi : WindowMediatorSubscriberBase
     private readonly RgpdDataService _rgpdDataService;
     private readonly EstablishmentConfigService _establishmentConfigService;
     private readonly MareConfiguration.CharaDataConfigService _charaDataConfigService;
+    private readonly Services.CharaData.ShareKeyring _shareKeyring;
     private readonly NetworkDiagnosticService _networkDiagnostic;
     private bool _rgpdDeleteConfirmShown;
     private bool _rgpdServerDeleteConfirmShown;
@@ -92,7 +94,11 @@ public class SettingsUi : WindowMediatorSubscriberBase
     private bool? _notesSuccessfullyApplied = null;
     private bool _overwriteExistingLabels = false;
     private bool _readClearCache = false;
-    private bool _clearingCache;
+    private volatile StorageClearProgress? _clearProgress;
+    private readonly ActivityBanner _clearBanner = new();
+    private int _clearBannerFrame;
+
+    private sealed record StorageClearProgress(int Deleted, int Processed, int Total, long FreedBytes, bool Completed = false);
     private CancellationTokenSource? _validationCts;
     private Task<List<FileCacheEntity>>? _validationTask;
     private bool _wasOpen = false;
@@ -109,6 +115,7 @@ public class SettingsUi : WindowMediatorSubscriberBase
     private readonly PenumbraPrecacheService _precacheService;
     private readonly ModulesConfigService _modulesConfigService;
     private readonly IModuleRegistry _moduleRegistry;
+    private readonly HousingContentStore _housingContentStore;
     private const float SettingsSidebarWidth = 140f;
     private const int PrivacySettingsTab = 7;
     private readonly SideRail _settingsRail = new();
@@ -163,11 +170,14 @@ public class SettingsUi : WindowMediatorSubscriberBase
         PenumbraPrecacheService precacheService,
         RgpdDataService gdprDataService, EstablishmentConfigService establishmentConfigService,
         MareConfiguration.CharaDataConfigService charaDataConfigService,
+        Services.CharaData.ShareKeyring shareKeyring,
         NetworkDiagnosticService networkDiagnostic,
         ModulesConfigService modulesConfigService, IModuleRegistry moduleRegistry,
+        HousingContentStore housingContentStore,
         ChatTypingDetectionService? chatTypingDetectionService = null,
         AutoDetectSuppressionService? autoDetectSuppressionService = null,
         NearbyDiscoveryService? nearbyDiscoveryService = null,
+        NearbyPendingService? nearbyPendingService = null,
         AshfallConnectService? ashfallConnect = null) : base(logger, mediator, "Umbra Settings", performanceCollector)
     {
         _ashfallConnect = ashfallConnect;
@@ -189,15 +199,18 @@ public class SettingsUi : WindowMediatorSubscriberBase
         _registerService = registerService;
         _autoDetectSuppressionService = autoDetectSuppressionService;
         _nearbyDiscoveryService = nearbyDiscoveryService;
+        _nearbyPendingService = nearbyPendingService;
         _fileCompactor = fileCompactor;
         _uiShared = uiShared;
         _precacheService = precacheService;
         _modulesConfigService = modulesConfigService;
         _moduleRegistry = moduleRegistry;
+        _housingContentStore = housingContentStore;
         _chatTypingDetectionService = chatTypingDetectionService;
         _rgpdDataService = gdprDataService;
         _establishmentConfigService = establishmentConfigService;
         _charaDataConfigService = charaDataConfigService;
+        _shareKeyring = shareKeyring;
         _networkDiagnostic = networkDiagnostic;
         AllowClickthrough = false;
         AllowPinning = false;
@@ -225,7 +238,6 @@ public class SettingsUi : WindowMediatorSubscriberBase
     }
 
     public CharacterData? LastCreatedCharacterData { private get; set; }
-    private ApiController ApiController => _uiShared.ApiController;
 
     protected override void DrawInternal()
     {
@@ -259,12 +271,13 @@ public class SettingsUi : WindowMediatorSubscriberBase
 
         try
         {
-            foreach (var file in Directory.GetFiles(_configService.Current.CacheFolder))
+            var files = new DirectoryInfo(_configService.Current.CacheFolder).GetFiles();
+            for (int i = 0; i < files.Length; i++)
             {
                 try
                 {
-                    var size = new FileInfo(file).Length;
-                    File.Delete(file);
+                    var size = files[i].Length;
+                    files[i].Delete();
                     deleted++;
                     freedBytes += size;
                 }
@@ -272,6 +285,7 @@ public class SettingsUi : WindowMediatorSubscriberBase
                 {
                     _logger.LogDebug(ex, "Cache file could not be deleted, skipped");
                 }
+                _clearProgress = new StorageClearProgress(deleted, i + 1, files.Length, freedBytes);
             }
 
             try
@@ -283,17 +297,12 @@ public class SettingsUi : WindowMediatorSubscriberBase
                 _logger.LogDebug(ex, "Subst storage could not be cleared, skipped");
             }
 
+            _clearProgress = new StorageClearProgress(deleted, files.Length, files.Length, freedBytes, Completed: true);
             _logger.LogInformation("Local storage cleared: {count} file(s), {size} freed", deleted, UiSharedService.ByteToString(freedBytes));
-
-            Mediator.Publish(new NotificationMessage(
-                Loc.Get("Settings.Storage.ClearedTitle"),
-                string.Format(CultureInfo.CurrentCulture, Loc.Get("Settings.Storage.ClearedBody"),
-                    deleted, UiSharedService.ByteToString(freedBytes)),
-                UmbraSync.MareConfiguration.Models.NotificationType.Success,
-                TimeSpan.FromSeconds(8)));
         }
         catch (Exception ex)
         {
+            _clearProgress = null;
             _logger.LogWarning(ex, "Clearing local storage failed");
 
             Mediator.Publish(new NotificationMessage(
@@ -302,10 +311,41 @@ public class SettingsUi : WindowMediatorSubscriberBase
                 UmbraSync.MareConfiguration.Models.NotificationType.Error,
                 TimeSpan.FromSeconds(8)));
         }
-        finally
+    }
+
+    private void DrawClearProgress()
+    {
+        int frame = ImGui.GetFrameCount();
+        if (frame - _clearBannerFrame > 1) _clearBanner.Hide();
+        bool wasVisible = _clearBanner.Opacity > 0f;
+        _clearBannerFrame = frame;
+
+        var progress = _clearProgress;
+        ActivityBannerContent? content = null;
+        if (progress is { Completed: true })
         {
-            _clearingCache = false;
+            _clearProgress = null;
+            if (wasVisible)
+            {
+                content = new ActivityBannerContent(FontAwesomeIcon.Trash, Loc.Get("Settings.Storage.Clearing.Done"),
+                    Loc.Get("Settings.Storage.Clearing.Progress", progress.Deleted, progress.Total, UiSharedService.ByteToString(progress.FreedBytes)),
+                    1f, Completed: true);
+            }
         }
+        else if (progress != null)
+        {
+            content = new ActivityBannerContent(FontAwesomeIcon.Trash, Loc.Get("Settings.Storage.Clearing.Title"),
+                progress.Total == 0
+                    ? Loc.Get("Settings.Storage.Clearing.Listing")
+                    : Loc.Get("Settings.Storage.Clearing.Progress", progress.Deleted, progress.Total, UiSharedService.ByteToString(progress.FreedBytes)),
+                progress.Total == 0 ? null : (float)progress.Processed / progress.Total);
+        }
+
+        _clearBanner.Update(content, ImGui.GetIO().DeltaTime);
+        if (_clearBanner.Opacity <= 0f) return;
+
+        ImGuiHelpers.ScaledDummy(4f);
+        _clearBanner.DrawInline();
     }
 
     private async Task PushUidRequestsSettingAsync(bool allowed)
@@ -554,7 +594,7 @@ public class SettingsUi : WindowMediatorSubscriberBase
 
         if (ImGui.BeginTabBar("TransfersTabBar"))
         {
-            if (ApiController.ServerState is ServerState.Connected && ImGui.BeginTabItem(Loc.Get("Settings.Transfer.Current.Tab.Transfers") + "###transfersTabCurrent"))
+            if (_apiController.ServerState is ServerState.Connected && ImGui.BeginTabItem(Loc.Get("Settings.Transfer.Current.Tab.Transfers") + "###transfersTabCurrent"))
             {
                 ImGui.TextUnformatted(Loc.Get("Settings.Transfer.Current.Uploads"));
                 if (ImGui.BeginTable("UploadsTable", 3))
@@ -1372,7 +1412,7 @@ public class SettingsUi : WindowMediatorSubscriberBase
             _rgpdExportStatusMessage = Loc.Get("Settings.Privacy.Export.InProgress");
         }
 
-        if (ApiController.ServerAlive)
+        if (_apiController.ServerAlive)
         {
             ImGui.SameLine();
             if (_uiShared.IconTextButton(FontAwesomeIcon.CloudDownloadAlt, Loc.Get("Settings.Privacy.Export.ServerButton")))
@@ -1456,7 +1496,7 @@ public class SettingsUi : WindowMediatorSubscriberBase
         UiSharedService.ColorTextWrapped(Loc.Get("Rgpd.Consent.ConnectNotice"), ImGuiColors.DalamudGrey3);
         ImGuiHelpers.ScaledDummy(4f);
 
-        using (ImRaii.Disabled(!ApiController.ServerAlive))
+        using (ImRaii.Disabled(!_apiController.ServerAlive))
         {
             if (_uiShared.IconTextButton(FontAwesomeIcon.UserSlash, Loc.Get("Settings.Privacy.ServerDelete.Button")))
             {
@@ -1465,7 +1505,7 @@ public class SettingsUi : WindowMediatorSubscriberBase
                 ImGui.OpenPopup("###rgpdDeleteServerPopup");
             }
         }
-        if (!ApiController.ServerAlive)
+        if (!_apiController.ServerAlive)
         {
             ImGuiHelpers.ScaledDummy(2f);
             UiSharedService.ColorTextWrapped(Loc.Get("Settings.Privacy.ServerDelete.Offline"), ImGuiColors.DalamudYellow);
@@ -1674,6 +1714,24 @@ public class SettingsUi : WindowMediatorSubscriberBase
                 _configService.Save();
             }
             _uiShared.DrawHelpText(Loc.Get("Settings.Transfer.AutoFetchMcdfOnConnect.Help"));
+
+            bool encryptMcdfShares = _configService.Current.EncryptMcdfShares;
+            if (ToggleSwitch.Draw(Loc.Get("Settings.Transfer.EncryptMcdfShares"), ref encryptMcdfShares))
+            {
+                _configService.Current.EncryptMcdfShares = encryptMcdfShares;
+                _configService.Save();
+            }
+            _uiShared.DrawHelpText(Loc.Get("Settings.Transfer.EncryptMcdfShares.Help"));
+            UiSharedService.ColorTextWrapped(Loc.Get("Settings.Transfer.EncryptMcdfShares.Summary"), ImGuiColors.DalamudGrey);
+            if (encryptMcdfShares) UiSharedService.ColorTextWrapped(Loc.Get("Settings.Transfer.EncryptMcdfShares.KeepKey"), ImGuiColors.DalamudYellow);
+
+            int trustedSyncshells = _shareKeyring.CountTrustedSyncshells();
+            if (trustedSyncshells > 0)
+            {
+                if (_uiShared.IconTextButton(FontAwesomeIcon.UserLock, string.Format(CultureInfo.CurrentCulture, Loc.Get("Settings.Transfer.EncryptMcdfShares.ClearTrusted"), trustedSyncshells)))
+                    _shareKeyring.ClearTrustedSyncshells();
+                UiSharedService.AttachToolTip(Loc.Get("Settings.Transfer.EncryptMcdfShares.ClearTrusted.Help"));
+            }
 
             ImGuiHelpers.ScaledDummy(2f);
 
@@ -1953,6 +2011,36 @@ public class SettingsUi : WindowMediatorSubscriberBase
         ImGuiHelpers.ScaledDummy(new Vector2(5, 5));
     }
 
+    private void DrawHousingContentStorage()
+    {
+        UiSharedService.BeginSectionCard(Loc.Get("Settings.Storage.Housing.Title"), FontAwesomeIcon.Home);
+        UiSharedService.TextWrapped(Loc.Get("Settings.Storage.Housing.Intro"));
+
+        bool clearOnExit = _configService.Current.ClearCacheOnGameExit;
+        bool keep = _configService.Current.KeepHousingContent && !clearOnExit;
+        using (ImRaii.Disabled(clearOnExit))
+        {
+            if (ToggleSwitch.Draw(Loc.Get("Settings.Storage.Housing.Keep") + "##keepHousingContent", ref keep))
+            {
+                _configService.Current.KeepHousingContent = keep;
+                _configService.Save();
+                if (!keep) _ = Task.Run(_housingContentStore.Clear);
+            }
+        }
+        _uiShared.DrawHelpText(Loc.Get("Settings.Storage.Housing.Keep.Help", HousingContentStore.RetentionDays));
+
+        if (_housingContentStore.Usage is not { Count: > 0 } usage) return;
+
+        ImGui.AlignTextToFramePadding();
+        ImGui.TextUnformatted(Loc.Get("Settings.Storage.Housing.Used", usage.Count, UiSharedService.ByteToString(usage.Bytes)));
+        ImGui.SameLine();
+        if (_uiShared.IconTextButton(FontAwesomeIcon.Trash, Loc.Get("Settings.Storage.Housing.Clear")))
+        {
+            _ = Task.Run(_housingContentStore.Clear);
+        }
+        UiSharedService.AttachToolTip(Loc.Get("Settings.Storage.Housing.Clear.Tooltip"));
+    }
+
     private void DrawFileStorageSettings()
     {
         _lastTab = "FileCache";
@@ -2067,6 +2155,8 @@ public class SettingsUi : WindowMediatorSubscriberBase
             ImGui.TextUnformatted(Loc.Get("Settings.Storage.Compactor.WindowsOnly"));
         }
 
+        DrawHousingContentStorage();
+
         UiSharedService.BeginSectionCard(Loc.Get("Settings.Storage.Validation.Title"), FontAwesomeIcon.CheckDouble);
         UiSharedService.TextWrapped(Loc.Get("Settings.Storage.Validation.Intro"));
         using (ImRaii.Disabled(_validationTask != null && !_validationTask.IsCompleted))
@@ -2114,11 +2204,11 @@ public class SettingsUi : WindowMediatorSubscriberBase
         UiSharedService.TextWrapped(Loc.Get("Settings.Storage.ClearDisclaimer"));
         if (!_readClearCache)
             ImGui.BeginDisabled();
-        using (ImRaii.Disabled(_clearingCache))
+        using (ImRaii.Disabled(_clearProgress != null))
         {
             if (_uiShared.IconTextButton(FontAwesomeIcon.Trash, Loc.Get("Settings.Storage.ClearButton")) && _readClearCache)
             {
-                _clearingCache = true;
+                _clearProgress = new StorageClearProgress(0, 0, 0, 0);
                 _ = Task.Run(ClearLocalStorage);
             }
         }
@@ -2126,6 +2216,7 @@ public class SettingsUi : WindowMediatorSubscriberBase
         if (!_readClearCache)
             ImGui.EndDisabled();
         ImGui.Unindent();
+        DrawClearProgress();
 
         ImGuiHelpers.ScaledDummy(4f);
         bool clearOnExit = _configService.Current.ClearCacheOnGameExit;
@@ -2135,6 +2226,7 @@ public class SettingsUi : WindowMediatorSubscriberBase
             {
                 _configService.Current.ClearCacheOnGameExit = clearOnExit;
                 _configService.Save();
+                if (clearOnExit) _ = Task.Run(_housingContentStore.Clear);
             }
         }
         _uiShared.DrawHelpText(Loc.Get("Settings.Storage.ClearOnExit.Enable.Help"));
@@ -2176,11 +2268,11 @@ public class SettingsUi : WindowMediatorSubscriberBase
         DrawSectionHeader(0);
 
         UiSharedService.BeginSectionCard(Loc.Get("Settings.General.Notes.Title"), FontAwesomeIcon.StickyNote);
-        if (_uiShared.IconTextButton(FontAwesomeIcon.StickyNote, "Export all your user notes to clipboard"))
+        if (_uiShared.IconTextButton(FontAwesomeIcon.StickyNote, Loc.Get("Settings.General.Notes.Export")))
         {
             ImGui.SetClipboardText(UiSharedService.GetNotes(_pairManager.DirectPairs.UnionBy(_pairManager.GroupPairs.SelectMany(p => p.Value), p => p.UserData, UserDataComparer.Instance).ToList()));
         }
-        if (_uiShared.IconTextButton(FontAwesomeIcon.FileImport, "Import notes from clipboard"))
+        if (_uiShared.IconTextButton(FontAwesomeIcon.FileImport, Loc.Get("Settings.General.Notes.Import")))
         {
             _notesSuccessfullyApplied = null;
             var notes = ImGui.GetClipboardText();
@@ -2188,25 +2280,25 @@ public class SettingsUi : WindowMediatorSubscriberBase
         }
 
         ImGui.SameLine();
-        ToggleSwitch.Draw("Overwrite existing notes", ref _overwriteExistingLabels);
-        _uiShared.DrawHelpText("If this option is selected all already existing notes for UIDs will be overwritten by the imported notes.");
+        ToggleSwitch.Draw(Loc.Get("Settings.General.Notes.Overwrite"), ref _overwriteExistingLabels);
+        _uiShared.DrawHelpText(Loc.Get("Settings.General.Notes.Overwrite.Help"));
         if (_notesSuccessfullyApplied.HasValue && _notesSuccessfullyApplied.Value)
         {
-            UiSharedService.ColorTextWrapped("User Notes successfully imported", UiSharedService.AccentColor);
+            UiSharedService.ColorTextWrapped(Loc.Get("Settings.General.Notes.Imported"), UiSharedService.AccentColor);
         }
         else if (_notesSuccessfullyApplied.HasValue && !_notesSuccessfullyApplied.Value)
         {
-            UiSharedService.ColorTextWrapped("Attempt to import notes from clipboard failed. Check formatting and try again", UiSharedService.AccentColor);
+            UiSharedService.ColorTextWrapped(Loc.Get("Settings.General.Notes.ImportFailed"), UiSharedService.AccentColor);
         }
 
         var openPopupOnAddition = _configService.Current.OpenPopupOnAdd;
 
-        if (ToggleSwitch.Draw("Open Notes Popup on user addition", ref openPopupOnAddition))
+        if (ToggleSwitch.Draw(Loc.Get("Settings.General.Notes.AskOnAdd"), ref openPopupOnAddition))
         {
             _configService.Current.OpenPopupOnAdd = openPopupOnAddition;
             _configService.Save();
         }
-        _uiShared.DrawHelpText("This will open a popup that allows you to set the notes for a user after successfully adding them to your individual pairs.");
+        _uiShared.DrawHelpText(Loc.Get("Settings.General.Notes.AskOnAdd.Help"));
 
         UiSharedService.BeginSectionCard(Loc.Get("Settings.General.Language.Title"), FontAwesomeIcon.Language);
         var selectedLanguage = _configService.Current.UiLanguage;
@@ -3513,7 +3605,7 @@ public class SettingsUi : WindowMediatorSubscriberBase
                     ImGui.EndPopup();
                 }
 
-                if (ApiController.ServerAlive)
+                if (_apiController.ServerAlive)
                 {
                     ImGuiHelpers.ScaledDummy(new Vector2(5, 5));
                     ImGui.Separator();
@@ -3540,7 +3632,7 @@ public class SettingsUi : WindowMediatorSubscriberBase
 
                         if (ImGui.Button(Loc.Get("Settings.Account.DeleteAccount"), new Vector2(buttonSize, 0)))
                         {
-                            _ = Task.Run(ApiController.UserDelete);
+                            _ = Task.Run(_apiController.UserDelete);
                             _deleteAccountPopupModalShown = false;
                             Mediator.Publish(new SwitchToIntroUiMessage());
                         }
@@ -4486,11 +4578,10 @@ public class SettingsUi : WindowMediatorSubscriberBase
                 }
             }
 
-            // Tout le reste est grisé quand AutoDetect est OFF
+            var subgroupIndent = 14f * ImGuiHelpers.GlobalScale;
             using (ImRaii.Disabled(isAutoDetectSuppressed || !enableDiscovery))
             {
                 DrawSettingsSubgroupLabel(FontAwesomeIcon.Eye, Loc.Get("Settings.AutoDetect.Group.Visibility"));
-                var subgroupIndent = 14f * ImGuiHelpers.GlobalScale;
                 ImGui.Indent(subgroupIndent);
                 bool publishWhenAfk = _configService.Current.AutoDetectPublishWhenAfk;
                 if (ToggleSwitch.Draw(Loc.Get("Settings.AutoDetect.PublishWhenAfk"), ref publishWhenAfk))
@@ -4532,35 +4623,37 @@ public class SettingsUi : WindowMediatorSubscriberBase
                 {
                     UiSharedService.AttachToolTip(Loc.Get("Settings.AutoDetect.SuppressedTooltip"));
                 }
-
-                // La popup n'a de sens que si les invitations sont acceptées : sous-option en retrait.
-                using (ImRaii.Disabled(!_configService.Current.AllowAutoDetectPairRequests))
-                using (ImRaii.PushIndent(18f * ImGuiHelpers.GlobalScale, false))
-                {
-                    bool useInteractivePopup = _configService.Current.UseInteractivePairRequestPopup;
-                    if (ToggleSwitch.Draw(Loc.Get("Settings.AutoDetect.UseInteractivePopup"), ref useInteractivePopup))
-                    {
-                        _configService.Current.UseInteractivePairRequestPopup = useInteractivePopup;
-                        _configService.Save();
-                    }
-                    _uiShared.DrawHelpText(Loc.Get("Settings.AutoDetect.UseInteractivePopupHelp"));
-                }
-
-                bool allowUidRequests = _configService.Current.AllowUidPairRequests;
-                if (ToggleSwitch.Draw(Loc.Get("Settings.AutoDetect.AllowUidInvites"), ref allowUidRequests))
-                {
-                    _configService.Current.AllowUidPairRequests = allowUidRequests;
-                    _configService.Save();
-                    _ = PushUidRequestsSettingAsync(allowUidRequests);
-                }
-                _uiShared.DrawHelpText(Loc.Get("Settings.AutoDetect.AllowUidInvitesHelp"));
                 ImGui.Unindent(subgroupIndent);
+            }
 
-                // --- Section Anti-spam ---
-                UiSharedService.BeginSectionCard(Loc.Get("Settings.AutoDetect.AntiSpam.Header"), FontAwesomeIcon.ShieldAlt);
+            ImGui.Indent(subgroupIndent);
+            bool allowUidRequests = _configService.Current.AllowUidPairRequests;
+            if (ToggleSwitch.Draw(Loc.Get("Settings.AutoDetect.AllowUidInvites"), ref allowUidRequests))
+            {
+                _configService.Current.AllowUidPairRequests = allowUidRequests;
+                _configService.Save();
+                _ = PushUidRequestsSettingAsync(allowUidRequests);
+            }
+            _uiShared.DrawHelpText(Loc.Get("Settings.AutoDetect.AllowUidInvitesHelp"));
 
-                using (ImRaii.Disabled(!_configService.Current.AllowAutoDetectPairRequests))
+            bool canReceiveRequests = allowUidRequests || enableDiscovery && _configService.Current.AllowAutoDetectPairRequests;
+            using (ImRaii.Disabled(!canReceiveRequests))
+            {
+                bool useInteractivePopup = _configService.Current.UseInteractivePairRequestPopup;
+                if (ToggleSwitch.Draw(Loc.Get("Settings.AutoDetect.UseInteractivePopup"), ref useInteractivePopup))
                 {
+                    _configService.Current.UseInteractivePairRequestPopup = useInteractivePopup;
+                    _configService.Save();
+                }
+                _uiShared.DrawHelpText(Loc.Get("Settings.AutoDetect.UseInteractivePopupHelp"));
+            }
+            ImGui.Unindent(subgroupIndent);
+
+            // --- Section Anti-spam ---
+            UiSharedService.BeginSectionCard(Loc.Get("Settings.AutoDetect.AntiSpam.Header"), FontAwesomeIcon.ShieldAlt);
+
+            using (ImRaii.Disabled(!canReceiveRequests))
+            {
                 int[] cooldownOptions = [0, 1, 5, 10, 20, 30, 60];
                 string[] cooldownLabels =
                 [
@@ -4584,7 +4677,7 @@ public class SettingsUi : WindowMediatorSubscriberBase
 
             // Blacklist — joueurs bloqués
             var blockedUids = _configService.Current.AutoDetectBlockedUids;
-            if (ImGui.TreeNode(string.Format(CultureInfo.CurrentCulture, Loc.Get("Settings.AutoDetect.BlockedPlayers"), blockedUids.Count)))
+            if (ImGui.TreeNode(string.Format(CultureInfo.CurrentCulture, Loc.Get("Settings.AutoDetect.BlockedPlayers"), blockedUids.Count) + "###blockedPlayers"))
             {
                 if (blockedUids.Count == 0)
                 {
@@ -4596,27 +4689,15 @@ public class SettingsUi : WindowMediatorSubscriberBase
                     foreach (var blockedUid in blockedUids)
                     {
                         using var id = ImRaii.PushId(blockedUid);
-                        using (ImRaii.PushColor(ImGuiCol.Button, ImGuiColors.DalamudRed))
-                        using (ImRaii.PushColor(ImGuiCol.ButtonHovered, new Vector4(0.8f, 0.2f, 0.2f, 1f)))
-                        {
-                            if (ImGui.SmallButton(Loc.Get("Settings.AutoDetect.BlockedPlayers.Unblock")))
-                            {
-                                uidToRemove = blockedUid;
-                            }
-                        }
+                        if (CapsuleButton.DrawInline(Loc.Get("Settings.AutoDetect.BlockedPlayers.Unblock"), FontAwesomeIcon.Undo)) uidToRemove = blockedUid;
                         ImGui.SameLine();
+                        ImGui.AlignTextToFramePadding();
                         ImGui.TextUnformatted(blockedUid);
                     }
-                    if (uidToRemove != null)
-                    {
-                        blockedUids.RemoveAll(u => string.Equals(u, uidToRemove, StringComparison.Ordinal));
-                        _configService.Save();
-                    }
+                    if (uidToRemove != null) _nearbyPendingService?.Unblock(uidToRemove);
                 }
                 ImGui.TreePop();
             }
-
-            } // fin du using Disabled(!enableDiscovery)
         }
 
         UiSharedService.BeginSectionCard(Loc.Get("Settings.AutoDetect.Slots.Title"), FontAwesomeIcon.MapMarkerAlt);

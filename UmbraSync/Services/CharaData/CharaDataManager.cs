@@ -98,7 +98,8 @@ public sealed class CharaDataManager : DisposableMediatorSubscriberBase
     public CharaDataMetaInfoExtendedDto? LastDownloadedMetaInfo { get; private set; }
     public Task<(MareCharaFileHeader LoadedFile, long ExpectedLength)>? LoadedMcdfHeader { get; private set; }
     public int MaxCreatableCharaData { get; private set; }
-    public Task? McdfApplicationTask { get; private set; }
+    public Task<bool>? McdfApplicationTask { get; private set; }
+    public AppearanceApplyStep ApplyStep { get; private set; }
     public List<CharaDataMetaInfoExtendedDto> NearbyData => _nearbyData;
     public IDictionary<string, CharaDataFullExtendedDto> OwnCharaData => _ownCharaData;
     public IDictionary<UserData, List<CharaDataMetaInfoExtendedDto>> SharedWithYouData => _sharedWithYouData;
@@ -472,25 +473,26 @@ public sealed class CharaDataManager : DisposableMediatorSubscriberBase
         return tempFilePath;
     }
 
-    public void McdfApplyToTarget(string charaName)
+    public Task<bool> McdfApplyToTarget(string charaName)
     {
-        if (LoadedMcdfHeader == null || !LoadedMcdfHeader.IsCompletedSuccessfully) return;
+        if (LoadedMcdfHeader == null || !LoadedMcdfHeader.IsCompletedSuccessfully) return Task.FromResult(false);
 
         List<string> actuallyExtractedFiles = [];
 
-        UiBlockingComputation = McdfApplicationTask = Task.Run(async () =>
+        var application = Task.Run(async () =>
         {
             Guid applicationId = Guid.NewGuid();
             try
             {
                 using GameObjectHandler? tempHandler = await _characterHandler.TryCreateGameObjectHandler(charaName, true).ConfigureAwait(false);
-                if (tempHandler == null) return;
+                if (tempHandler == null) return false;
                 var playerName = await _dalamudUtilService.RunOnFrameworkThread(() => _dalamudUtilService.GetPlayerCharacter()?.Name.TextValue).ConfigureAwait(false);
                 bool isSelf = playerName != null && string.Equals(playerName, tempHandler.Name, StringComparison.Ordinal);
 
                 long expectedExtractedSize = LoadedMcdfHeader.Result.ExpectedLength;
                 var charaFile = LoadedMcdfHeader.Result.LoadedFile;
                 DataApplicationProgress = "Extracting MCDF data";
+                ApplyStep = AppearanceApplyStep.Extracting;
 
                 var extractedFiles = _fileHandler.McdfExtractFiles(charaFile, expectedExtractedSize, actuallyExtractedFiles);
 
@@ -505,7 +507,9 @@ public sealed class CharaDataManager : DisposableMediatorSubscriberBase
                     .ConfigureAwait(false);
                 await ApplyDataAsync(applicationId, tempHandler, isSelf, autoRevert: false, extended,
                     extractedFiles, charaFile.CharaFileData.ManipulationData, charaFile.CharaFileData.GlamourerData,
-                    charaFile.CharaFileData.CustomizePlusData, CancellationToken.None).ConfigureAwait(false);
+                    charaFile.CharaFileData.CustomizePlusData, CancellationToken.None,
+                    charaFile.CharaFileData.Ufc is { IsValid: true } ufc ? UfcHeels.ReadOffset(ufc.HeelsData) : null).ConfigureAwait(false);
+                return true;
             }
             catch (Exception ex)
             {
@@ -514,6 +518,7 @@ public sealed class CharaDataManager : DisposableMediatorSubscriberBase
             }
             finally
             {
+                ApplyStep = AppearanceApplyStep.None;
                 // delete extracted files
                 foreach (var file in actuallyExtractedFiles)
                 {
@@ -521,24 +526,14 @@ public sealed class CharaDataManager : DisposableMediatorSubscriberBase
                 }
             }
         });
+        UiBlockingComputation = McdfApplicationTask = application;
+        return application;
     }
 
-    public async Task McdfApplyToGposeTarget()
+    public async Task<bool> McdfApplyToGposeTarget()
     {
         var apply = await CanApplyInGpose().ConfigureAwait(false);
-        if (apply.CanApply)
-        {
-            McdfApplyToTarget(apply.TargetName);
-            if (McdfApplicationTask != null)
-            {
-                await McdfApplicationTask.ConfigureAwait(false);
-            }
-        }
-    }
-
-    public void SaveMareCharaFile(string description, string filePath)
-    {
-        UiBlockingComputation = Task.Run(async () => await _fileHandler.SaveCharaFileAsync(description, filePath).ConfigureAwait(false));
+        return apply.CanApply && await McdfApplyToTarget(apply.TargetName).ConfigureAwait(false);
     }
 
     public void SetAppearanceData(string dtoId)
@@ -747,11 +742,7 @@ public sealed class CharaDataManager : DisposableMediatorSubscriberBase
                 _dalamudUtilService.GposeTarget = (FFXIVClientStructs.FFXIV.Client.Game.Object.GameObject*)newActor.Address;
             }
             
-            McdfApplyToTarget(newActor.Name.TextValue);
-            if (McdfApplicationTask != null)
-            {
-                await McdfApplicationTask.ConfigureAwait(false);
-            }
+            await McdfApplyToTarget(newActor.Name.TextValue).ConfigureAwait(false);
         });
     }
 
@@ -819,13 +810,15 @@ public sealed class CharaDataManager : DisposableMediatorSubscriberBase
     }
 
     private async Task ApplyDataAsync(Guid applicationId, GameObjectHandler tempHandler, bool isSelf, bool autoRevert,
-        CharaDataMetaInfoExtendedDto metaInfo, Dictionary<string, string> modPaths, string? manipData, string? glamourerData, string? customizeData, CancellationToken token)
+        CharaDataMetaInfoExtendedDto metaInfo, Dictionary<string, string> modPaths, string? manipData, string? glamourerData, string? customizeData, CancellationToken token,
+        float? heelsOffset = null)
     {
         Guid? cPlusId = null;
         Guid penumbraCollection;
         try
         {
             DataApplicationProgress = "Reverting previous Application";
+            ApplyStep = AppearanceApplyStep.Reverting;
 
             Logger.LogTrace("[{appId}] Reverting chara {chara}", applicationId, tempHandler.Name);
             bool reverted = await _characterHandler.RevertHandledChara(tempHandler.Name).ConfigureAwait(false);
@@ -835,6 +828,7 @@ public sealed class CharaDataManager : DisposableMediatorSubscriberBase
             Logger.LogTrace("[{appId}] Applying data in Penumbra", applicationId);
 
             DataApplicationProgress = "Applying Penumbra information";
+            ApplyStep = AppearanceApplyStep.Mods;
             penumbraCollection = await _ipcManager.Penumbra.CreateTemporaryCollectionAsync(Logger, metaInfo.Uploader.UID + metaInfo.Id).ConfigureAwait(false);
             var idx = await _dalamudUtilService.RunOnFrameworkThread(() => tempHandler.GetGameObject()?.ObjectIndex).ConfigureAwait(false) ?? 0;
             await _ipcManager.Penumbra.AssignTemporaryCollectionAsync(Logger, penumbraCollection, idx).ConfigureAwait(false);
@@ -843,6 +837,7 @@ public sealed class CharaDataManager : DisposableMediatorSubscriberBase
 
             Logger.LogTrace("[{appId}] Applying Glamourer data and Redrawing", applicationId);
             DataApplicationProgress = "Applying Glamourer and redrawing Character";
+            ApplyStep = AppearanceApplyStep.Appearance;
             await _ipcManager.Glamourer.ApplyAllAsync(Logger, tempHandler, glamourerData, applicationId, token).ConfigureAwait(false);
             await _ipcManager.Penumbra.RedrawAsync(Logger, tempHandler, applicationId, token).ConfigureAwait(false);
             await _dalamudUtilService.WaitWhileCharacterIsDrawing(Logger, tempHandler, applicationId, ct: token).ConfigureAwait(false);
@@ -850,6 +845,7 @@ public sealed class CharaDataManager : DisposableMediatorSubscriberBase
             await _ipcManager.Penumbra.RemoveTemporaryCollectionAsync(Logger, applicationId, penumbraCollection).ConfigureAwait(false);
 
             DataApplicationProgress = "Applying Customize+ data";
+            ApplyStep = AppearanceApplyStep.Body;
             Logger.LogTrace("[{appId}] Appplying C+ data", applicationId);
 
             if (!string.IsNullOrEmpty(customizeData))
@@ -859,6 +855,13 @@ public sealed class CharaDataManager : DisposableMediatorSubscriberBase
             else
             {
                 cPlusId = await _ipcManager.CustomizePlus.SetBodyScaleAsync(tempHandler.Address, Convert.ToBase64String(Encoding.UTF8.GetBytes("{}"))).ConfigureAwait(false);
+            }
+
+            float? originalHeight = null;
+            if (heelsOffset is { } offset)
+            {
+                originalHeight = await _dalamudUtilService.RunOnFrameworkThread(() => _dalamudUtilService.SetGposeActorHeight(tempHandler.Address, offset)).ConfigureAwait(false);
+                Logger.LogInformation("[{appId}] Heels offset {offset}: {result}", applicationId, offset, originalHeight != null ? "applied" : "no GPose actor");
             }
 
             if (autoRevert)
@@ -877,7 +880,7 @@ public sealed class CharaDataManager : DisposableMediatorSubscriberBase
             {
                 Logger.LogTrace("[{appId}] Adding {name} to handled objects", applicationId, tempHandler.Name);
 
-                _characterHandler.AddHandledChara(new HandledCharaDataEntry(tempHandler.Name, isSelf, cPlusId, metaInfo));
+                _characterHandler.AddHandledChara(new HandledCharaDataEntry(tempHandler.Name, isSelf, cPlusId, metaInfo) { OriginalHeight = originalHeight });
             }
         }
         finally
@@ -902,6 +905,7 @@ public sealed class CharaDataManager : DisposableMediatorSubscriberBase
 
             DataApplicationTask = null;
             DataApplicationProgress = string.Empty;
+            ApplyStep = AppearanceApplyStep.None;
         }
     }
 

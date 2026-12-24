@@ -13,13 +13,9 @@ namespace UmbraSync.UI.Components;
 
 public sealed class ChatIconPicker
 {
-    private ushort _savedRaw;
     private string _searchText = string.Empty;
 
     public ushort SelectedIcon { get; set; }
-
-    public bool HasUnsavedChanges => SelectedIcon != _savedRaw;
-    public void SnapshotSaved() => _savedRaw = SelectedIcon;
 
     public void Draw()
     {

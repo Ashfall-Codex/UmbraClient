@@ -38,9 +38,11 @@ public sealed partial class ApiController
         }
     }
 
-    public async Task<List<StageShareEntryDto>> StageShareGetOwn()
+    public async Task<List<StageShareEntryDto>> StageShareGetOwn() => await StageShareReadOwn().ConfigureAwait(false) ?? [];
+
+    public async Task<List<StageShareEntryDto>?> StageShareReadOwn()
     {
-        if (!IsConnected) return [];
+        if (!IsConnected) return null;
         try
         {
             return await _mareHub!.InvokeAsync<List<StageShareEntryDto>>(nameof(StageShareGetOwn)).ConfigureAwait(false);
@@ -48,13 +50,15 @@ public sealed partial class ApiController
         catch (Exception ex)
         {
             Logger.LogWarning(ex, "Error during {method}", nameof(StageShareGetOwn));
-            return [];
+            return null;
         }
     }
 
-    public async Task<List<StageShareEntryDto>> StageShareGetForLocation(StageLocationDto location)
+    public async Task<List<StageShareEntryDto>> StageShareGetForLocation(StageLocationDto location) => await StageShareReadForLocation(location).ConfigureAwait(false) ?? [];
+
+    public async Task<List<StageShareEntryDto>?> StageShareReadForLocation(StageLocationDto location)
     {
-        if (!IsConnected) return [];
+        if (!IsConnected) return null;
         try
         {
             return await _mareHub!.InvokeAsync<List<StageShareEntryDto>>(nameof(StageShareGetForLocation), location).ConfigureAwait(false);
@@ -62,7 +66,7 @@ public sealed partial class ApiController
         catch (Exception ex)
         {
             Logger.LogWarning(ex, "Error during {method}", nameof(StageShareGetForLocation));
-            return [];
+            return null;
         }
     }
 

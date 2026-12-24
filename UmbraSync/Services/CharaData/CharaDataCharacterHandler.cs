@@ -46,7 +46,7 @@ public sealed class CharaDataCharacterHandler : DisposableMediatorSubscriberBase
             if (chara is null)
             {
                 _handledCharaData.Remove(entry.Name);
-                _ = _dalamudUtilService.RunOnFrameworkThread(() => RevertChara(entry.Name, entry.CustomizePlus));
+                _ = _dalamudUtilService.RunOnFrameworkThread(() => RevertChara(entry.Name, entry.CustomizePlus, entry.OriginalHeight));
             }
         }
     }
@@ -65,7 +65,7 @@ public sealed class CharaDataCharacterHandler : DisposableMediatorSubscriberBase
         return _handledCharaData.GetValueOrDefault(name);
     }
 
-    public async Task RevertChara(string name, Guid? cPlusId)
+    public async Task RevertChara(string name, Guid? cPlusId, float? originalHeight = null)
     {
         Guid applicationId = Guid.NewGuid();
         await _ipcManager.Glamourer.RevertByNameAsync(Logger, name, applicationId).ConfigureAwait(false);
@@ -76,6 +76,8 @@ public sealed class CharaDataCharacterHandler : DisposableMediatorSubscriberBase
         using var handler = await _gameObjectHandlerFactory.Create(ObjectKind.Player,
             () => _dalamudUtilService.GetGposeCharacterFromObjectTableByName(name, _dalamudUtilService.IsInGpose)?.Address ?? IntPtr.Zero, false)
             .ConfigureAwait(false);
+        if (handler.Address != nint.Zero && originalHeight is { } height)
+            await _dalamudUtilService.RunOnFrameworkThread(() => _dalamudUtilService.SetGposeActorHeight(handler.Address, height)).ConfigureAwait(false);
         if (handler.Address != nint.Zero)
             await _ipcManager.Penumbra.RedrawAsync(Logger, handler, applicationId, CancellationToken.None).ConfigureAwait(false);
     }
@@ -92,7 +94,7 @@ public sealed class CharaDataCharacterHandler : DisposableMediatorSubscriberBase
         _handledCharaData.Remove(handled.Name);
         await _dalamudUtilService.RunOnFrameworkThread(async () =>
         {
-            await RevertChara(handled.Name, handled.CustomizePlus).ConfigureAwait(false);
+            await RevertChara(handled.Name, handled.CustomizePlus, handled.OriginalHeight).ConfigureAwait(false);
         }).ConfigureAwait(false);
         return true;
     }

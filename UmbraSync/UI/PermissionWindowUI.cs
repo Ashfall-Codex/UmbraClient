@@ -17,7 +17,7 @@ namespace UmbraSync.UI;
 
 public class PermissionWindowUI : WindowMediatorSubscriberBase
 {
-    public Pair Pair { get; init; }
+    public Pair Pair { get; private set; }
 
     private readonly UiSharedService _uiSharedService;
     private readonly ApiController _apiController;
@@ -40,6 +40,14 @@ public class PermissionWindowUI : WindowMediatorSubscriberBase
         IsOpen = true;
     }
 
+    public void Show(Pair pair)
+    {
+        if (ReferenceEquals(pair, Pair)) return;
+
+        Pair = pair;
+        _ownPermissions = pair.UserPair?.OwnPermissions.DeepClone() ?? default;
+    }
+
     protected override void DrawInternal()
     {
         var paused = _ownPermissions.IsPaused();
@@ -52,7 +60,7 @@ public class PermissionWindowUI : WindowMediatorSubscriberBase
         _uiSharedService.BigText(string.Format(System.Globalization.CultureInfo.CurrentCulture, Loc.Get("Permissions.Header"), Pair.UserData.AliasOrUID));
         ImGuiHelpers.ScaledDummy(1f);
 
-        if (Pair.UserPair == null)
+        if (Pair.UserPair is not { } userPair)
             return;
 
         if (ToggleSwitch.Draw(Loc.Get("Permissions.Pause"), ref paused))
@@ -61,7 +69,7 @@ public class PermissionWindowUI : WindowMediatorSubscriberBase
         }
         _uiSharedService.DrawHelpText(Loc.Get("Permissions.Pause.Help") + UiSharedService.TooltipSeparator
             + Loc.Get("Permissions.Pause.Note"));
-        var otherPerms = Pair.UserPair.OtherPermissions;
+        var otherPerms = userPair.OtherPermissions;
 
         var otherIsPaused = otherPerms.IsPaused();
         var otherDisableSounds = otherPerms.IsDisableSounds();
@@ -129,7 +137,7 @@ public class PermissionWindowUI : WindowMediatorSubscriberBase
         ImGui.Separator();
         ImGuiHelpers.ScaledDummy(0.5f);
 
-        bool hasChanges = _ownPermissions != Pair.UserPair.OwnPermissions;
+        bool hasChanges = _ownPermissions != userPair.OwnPermissions;
 
         using (ImRaii.Disabled(!hasChanges))
             if (_uiSharedService.IconTextButton(Dalamud.Interface.FontAwesomeIcon.Save, Loc.Get("Permissions.Save")))
@@ -151,7 +159,7 @@ public class PermissionWindowUI : WindowMediatorSubscriberBase
         using (ImRaii.Disabled(!hasChanges))
             if (_uiSharedService.IconTextButton(Dalamud.Interface.FontAwesomeIcon.Undo, Loc.Get("Permissions.Revert")))
             {
-                _ownPermissions = Pair.UserPair.OwnPermissions.DeepClone();
+                _ownPermissions = userPair.OwnPermissions.DeepClone();
             }
         UiSharedService.AttachToolTip(Loc.Get("Permissions.RevertTooltip"));
 

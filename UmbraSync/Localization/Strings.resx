@@ -117,9 +117,6 @@
   <data name="CompactUi.AddPair.PairWithFormat" xml:space="preserve">
     <value>Pair with {0}</value>
   </data>
-  <data name="CompactUi.AutoDetect.PendingInvitation" xml:space="preserve">
-    <value>Pending AutoDetect invitation. Open the AutoDetect interface to manage your requests.</value>
-  </data>
   <data name="CompactUi.Connection.ConnectTooltip" xml:space="preserve">
     <value>Connect to {0}</value>
   </data>
@@ -259,10 +256,19 @@
     <value>New invitation</value>
   </data>
   <data name="AutoDetect.Notification.IncomingBody" xml:space="preserve">
-    <value>{0} ({1}) sent you a pairing invite.</value>
+    <value>{0} sent you a pairing invite.</value>
   </data>
-  <data name="AutoDetect.Notification.IncomingBodyIdFirst" xml:space="preserve">
-    <value>{0} requested pairing with you.</value>
+  <data name="AutoDetect.Notification.WantsToPair" xml:space="preserve">
+    <value>Wants to pair with you</value>
+  </data>
+  <data name="AutoDetect.Requests.Title" xml:space="preserve">
+    <value>{0} pairing requests</value>
+  </data>
+  <data name="AutoDetect.Requests.Body" xml:space="preserve">
+    <value>Waiting for your approval</value>
+  </data>
+  <data name="AutoDetect.Requests.Open" xml:space="preserve">
+    <value>View invitations</value>
   </data>
   <data name="AutoDetect.Notification.AcceptedTitle" xml:space="preserve">
     <value>Invitation accepted</value>
@@ -528,41 +534,44 @@ Please keep a copy of your secret key in case you need to reset your plugins, or
   <data name="CompactUi.Nearby.Table.Name" xml:space="preserve">
     <value>Name</value>
   </data>
-  <data name="CompactUi.NewUserModal.Description" xml:space="preserve">
-    <value>You have successfully added {0}. Set a local note for the user below:</value>
-  </data>
-  <data name="CompactUi.NewUserModal.NotePlaceholder" xml:space="preserve">
-    <value>Note for {0}</value>
-  </data>
-  <data name="CompactUi.NewUserModal.SaveButton" xml:space="preserve">
-    <value>Save Note</value>
-  </data>
-  <data name="CompactUi.NewUserModal.Title" xml:space="preserve">
-    <value>Set Notes for New User</value>
-  </data>
   <data name="CompactUi.Notifications.Accept" xml:space="preserve">
     <value>Accept</value>
   </data>
-  <data name="CompactUi.Notifications.AcceptFailed" xml:space="preserve">
-    <value>Unable to accept invitation {0}.</value>
-  </data>
-  <data name="CompactUi.Notifications.AutoDetectTitle" xml:space="preserve">
-    <value>AutoDetect</value>
-  </data>
   <data name="CompactUi.Notifications.Clear" xml:space="preserve">
-    <value>Ok</value>
+    <value>Clear</value>
   </data>
   <data name="CompactUi.Notifications.ClearAll" xml:space="preserve">
-    <value>Clear All</value>
+    <value>Clear all</value>
+  </data>
+  <data name="CompactUi.Notifications.Date.Hours" xml:space="preserve">
+    <value>{0} h</value>
+  </data>
+  <data name="CompactUi.Notifications.Date.Minutes" xml:space="preserve">
+    <value>{0} min</value>
+  </data>
+  <data name="CompactUi.Notifications.Date.Now" xml:space="preserve">
+    <value>Now</value>
+  </data>
+  <data name="CompactUi.Notifications.Date.Yesterday" xml:space="preserve">
+    <value>Yesterday</value>
   </data>
   <data name="CompactUi.Notifications.Decline" xml:space="preserve">
     <value>Decline</value>
   </data>
-  <data name="CompactUi.Notifications.Empty" xml:space="preserve">
-    <value>No pending notifications.</value>
+  <data name="CompactUi.Notifications.OpenEstablishment" xml:space="preserve">
+    <value>View the venue</value>
   </data>
-  <data name="CompactUi.Notifications.EmptyTooltip" xml:space="preserve">
-    <value>No notifications</value>
+  <data name="CompactUi.Notifications.Recent" xml:space="preserve">
+    <value>Recent</value>
+  </data>
+  <data name="CompactUi.Notifications.Requests" xml:space="preserve">
+    <value>Requests</value>
+  </data>
+  <data name="CompactUi.Notifications.Shares" xml:space="preserve">
+    <value>{0} MCDF shares received</value>
+  </data>
+  <data name="CompactUi.Notifications.Times" xml:space="preserve">
+    <value>{0} times</value>
   </data>
   <data name="CompactUi.Pairs.MultiToggleTooltip" xml:space="preserve">
     <value>Hold Control to {0} pairing with {1} out of {2} displayed users.</value>
@@ -756,9 +765,6 @@ Please keep a copy of your secret key in case you need to reset your plugins, or
   <data name="CompactUi.Sidebar.Notifications" xml:space="preserve">
     <value>Notifications</value>
   </data>
-  <data name="CompactUi.Sidebar.NotificationsEmpty" xml:space="preserve">
-    <value>No notifications</value>
-  </data>
   <data name="CompactUi.Sidebar.Settings" xml:space="preserve">
     <value>Settings</value>
   </data>
@@ -946,13 +952,13 @@ Please keep a copy of your secret key in case you need to reset your plugins, or
     <value>Hide their NPC scenarios</value>
   </data>
   <data name="DrawUserPair.Menu.HousingScenariosTooltip" xml:space="preserve">
-    <value>Shows or hides the NPCs {0} placed in their house.&amp;#x0A;This setting stays on your client: {0} is not notified.</value>
+    <value>Shows or hides the NPCs {0} placed indoors, outdoors or in their decors.&amp;#x0A;This setting stays on your client: {0} is not notified.</value>
   </data>
   <data name="DrawUserPair.Menu.PermStages" xml:space="preserve">
     <value>Shared Stages</value>
   </data>
   <data name="DrawUserPair.Menu.StagesTooltip" xml:space="preserve">
-    <value>Shows or hides the Stages published by {0}. This setting stays on your client: {0} is not informed.</value>
+    <value>Shows or hides the Stages published by {0}, including their NPCs. This setting stays on your client: {0} is not informed.</value>
   </data>
   <data name="DrawUserPair.Menu.Unpair" xml:space="preserve">
     <value>Unpair Permanently</value>
@@ -1119,9 +1125,6 @@ Please keep a copy of your secret key in case you need to reset your plugins, or
   <data name="CompactUi.SyncDefaults.AudioSubject" xml:space="preserve">
     <value>audio</value>
   </data>
-  <data name="CompactUi.SyncDefaults.AutoDetectPending" xml:space="preserve">
-    <value>AutoDetect: {0} pending invitation(s). Use the AutoDetect icon in the sidebar to respond.</value>
-  </data>
   <data name="CompactUi.SyncDefaults.State.Disabled" xml:space="preserve">
     <value>disabled</value>
   </data>
@@ -1148,7 +1151,7 @@ Click to change.</value>
     <value>NPCs</value>
   </data>
   <data name="CompactUi.SyncDefaults.ScenarioSubject" xml:space="preserve">
-    <value>NPC scenario</value>
+    <value>NPCs (places and decors)</value>
   </data>
   <data name="CompactUi.SyncDefaults.StagesLabel" xml:space="preserve">
     <value>Stages</value>
@@ -1411,12 +1414,6 @@ Click to change.</value>
   <data name="AutoDetectUi.Duration.Second.Single" xml:space="preserve">
     <value>1 second</value>
   </data>
-  <data name="AutoDetectUi.Invitations.Accept" xml:space="preserve">
-    <value>Accept</value>
-  </data>
-  <data name="AutoDetectUi.Invitations.Decline" xml:space="preserve">
-    <value>Decline</value>
-  </data>
   <data name="AutoDetectUi.Invitations.EmptyAll" xml:space="preserve">
     <value>No pending invitations. This page will group the requests you receive and the ones you send.</value>
   </data>
@@ -1512,12 +1509,6 @@ Click to change.</value>
   </data>
   <data name="AutoDetectUi.Nearby.Table.World" xml:space="preserve">
     <value>World</value>
-  </data>
-  <data name="AutoDetectUi.Notification.AcceptFailed" xml:space="preserve">
-    <value>Unable to accept invitation {0}.</value>
-  </data>
-  <data name="AutoDetectUi.Notification.AcceptTitle" xml:space="preserve">
-    <value>AutoDetect</value>
   </data>
   <data name="AutoDetectUi.Syncshell.Description" xml:space="preserve">
     <value>The syncshells shown here temporarily disabled their password to allow direct access via AutoDetect. Join only if you trust the administrators.</value>
@@ -1775,7 +1766,7 @@ Click to change.</value>
     <value>To utilize any features related to posing or spawning characters you require to have Brio installed.</value>
   </data>
   <data name="CharaDataHub.CancelApplication" xml:space="preserve">
-    <value>Cancel Application</value>
+    <value>Cancel</value>
   </data>
   <data name="CharaDataHub.CreationDisabledTooltip" xml:space="preserve">
     <value>Cannot use creation tools while having Character Data applied to self.</value>
@@ -2008,9 +1999,6 @@ Click to change.</value>
   <data name="CharaDataHub.Mcd.Edit.SelectEntry" xml:space="preserve">
     <value>Select an entry above to edit its data.</value>
   </data>
-  <data name="CharaDataHub.Mcd.Edit.Close" xml:space="preserve">
-    <value>Close editor</value>
-  </data>
   <data name="CharaDataHub.Mcd.Edit.UndoAll" xml:space="preserve">
     <value>Undo all changes</value>
   </data>
@@ -2158,25 +2146,8 @@ Click to change.</value>
   <data name="CharaDataHub.Mcd.Online.McdfEntryCount" xml:space="preserve">
     <value>MCDF Files on Server: {0}/&#x221E;</value>
   </data>
-  <data name="CharaDataHub.Mcd.Online.Help" xml:space="preserve">
-    <value>This tab centralizes your character data, whether stored on the server or locally on your machine.
-There are two types of server entries:
-- Live: editable entry (appearance, poses, access settings). You can update it at any time.
-- MCDF: frozen snapshot of your character, uploaded from a local file. Cannot be edited after upload.
-The bottom section lists MCDF files from your local folder. You can upload them to the server or delete them.
-Sharing with other players is managed in the "Shares" tab.</value>
-  </data>
-  <data name="CharaDataHub.Mcd.Online.InitNotice" xml:space="preserve">
-    <value>Please use the button "Get Own Chara Data" once before you can add new data entries.</value>
-  </data>
-  <data name="CharaDataHub.Mcd.Online.NewEntry" xml:space="preserve">
-    <value>Generate a Live file</value>
-  </data>
   <data name="CharaDataHub.Mcd.Online.NewEntryCooldown" xml:space="preserve">
     <value>You can only create new character data every few seconds. Please wait.</value>
-  </data>
-  <data name="CharaDataHub.Mcd.Online.NewEntryTooltip" xml:space="preserve">
-    <value>Creates an online entry linked to your account. It updates in real time with your current appearance while you are online, and your friends can apply it to a GPose target.</value>
   </data>
   <data name="CharaDataHub.Mcd.Online.Table.Code" xml:space="preserve">
     <value>Code</value>
@@ -2189,12 +2160,6 @@ Sharing with other players is managed in the "Shares" tab.</value>
   </data>
   <data name="CharaDataHub.Mcd.Online.Table.Type" xml:space="preserve">
     <value>Type</value>
-  </data>
-  <data name="CharaDataHub.Mcd.Online.TypeCharaData" xml:space="preserve">
-    <value>Live</value>
-  </data>
-  <data name="CharaDataHub.Mcd.Online.TypeMcdf" xml:space="preserve">
-    <value>MCDF</value>
   </data>
   <data name="CharaDataHub.Mcd.Online.Table.Description" xml:space="preserve">
     <value>Description</value>
@@ -2217,14 +2182,8 @@ Sharing with other players is managed in the "Shares" tab.</value>
   <data name="CharaDataHub.Mcd.Online.Table.Title" xml:space="preserve">
     <value>Own Character Data</value>
   </data>
-  <data name="CharaDataHub.Mcd.Online.Table.Updated" xml:space="preserve">
-    <value>Updated</value>
-  </data>
   <data name="CharaDataHub.Mcd.Online.TabLive" xml:space="preserve">
     <value>Live</value>
-  </data>
-  <data name="CharaDataHub.Mcd.Online.TabMcdf" xml:space="preserve">
-    <value>MCDF</value>
   </data>
   <data name="CharaDataHub.Partages.Sub.Mcdf" xml:space="preserve">
     <value>MCDF</value>
@@ -2240,9 +2199,6 @@ Sharing with other players is managed in the "Shares" tab.</value>
   </data>
   <data name="CharaDataHub.Partages.Live.SelectEntry" xml:space="preserve">
     <value>Select a Live file to configure its access settings.</value>
-  </data>
-  <data name="CharaDataHub.Mcd.Online.Title" xml:space="preserve">
-    <value>Online Character Data</value>
   </data>
   <data name="CharaDataHub.Mcd.Online.UnsavedEntry" xml:space="preserve">
     <value>This entry has unsaved changes</value>
@@ -2313,47 +2269,17 @@ Sharing with other players is managed in the "Shares" tab.</value>
   <data name="CharaDataHub.Mcd.Specific.UserLabel" xml:space="preserve">
     <value>UID/Vanity UID to Add</value>
   </data>
-  <data name="CharaDataHub.Apply.Favorites.MetaDescription" xml:space="preserve">
-    <value>Description: {0}</value>
-  </data>
-  <data name="CharaDataHub.Apply.Favorites.MetaInfoPresent" xml:space="preserve">
-    <value>Metainfo present</value>
-  </data>
-  <data name="CharaDataHub.Apply.Favorites.MetaNotAccessible" xml:space="preserve">
-    <value>The data associated with the code is either not present on the server anymore or you have no access to it</value>
-  </data>
-  <data name="CharaDataHub.Apply.Favorites.MetaNotDownloaded" xml:space="preserve">
-    <value>Metainfo could not be downloaded.</value>
-  </data>
-  <data name="CharaDataHub.Apply.Favorites.MetaPoses" xml:space="preserve">
-    <value>Poses: {0}</value>
-  </data>
-  <data name="CharaDataHub.Apply.Favorites.MetaUnknown" xml:space="preserve">
-    <value>Unknown accessibility state. Click the button on the right to refresh.</value>
-  </data>
-  <data name="CharaDataHub.Apply.Favorites.MetaUpdated" xml:space="preserve">
-    <value>Last Updated: {0}</value>
-  </data>
   <data name="CharaDataHub.Apply.Favorites.RefreshTimeout" xml:space="preserve">
     <value>Timeout for refreshing active, please wait before refreshing again.</value>
   </data>
   <data name="CharaDataHub.Apply.Favorites.RefreshTooltip" xml:space="preserve">
     <value>Refresh data for this entry from the Server.</value>
   </data>
-  <data name="CharaDataHub.Apply.Filters.CodeOwner" xml:space="preserve">
-    <value>Code/Owner Filter</value>
-  </data>
-  <data name="CharaDataHub.Apply.Filters.Description" xml:space="preserve">
-    <value>Custom Description Filter</value>
-  </data>
   <data name="CharaDataHub.Apply.Filters.OnlyPose" xml:space="preserve">
     <value>Only show entries with pose data</value>
   </data>
   <data name="CharaDataHub.Apply.Filters.OnlyWorld" xml:space="preserve">
     <value>Only show entries with world data</value>
-  </data>
-  <data name="CharaDataHub.Apply.Filters.Reset" xml:space="preserve">
-    <value>Reset Filter</value>
   </data>
   <data name="CharaDataHub.Apply.Filters.Title" xml:space="preserve">
     <value>Filters</value>
@@ -2382,9 +2308,6 @@ Sharing with other players is managed in the "Shares" tab.</value>
   <data name="CharaDataHub.Apply.TargetLabel" xml:space="preserve">
     <value>GPose Target</value>
   </data>
-  <data name="CharaDataHub.Apply.TargetWarning" xml:space="preserve">
-    <value>Applying data is only available in GPose with a valid selected GPose target.</value>
-  </data>
   <data name="CharaDataHub.Apply.Tabs.Favorites" xml:space="preserve">
     <value>Favorites</value>
   </data>
@@ -2394,29 +2317,14 @@ Sharing with other players is managed in the "Shares" tab.</value>
   <data name="CharaDataHub.Apply.Tabs.YourOwn" xml:space="preserve">
     <value>Your Own</value>
   </data>
-  <data name="CharaDataHub.Apply.Tabs.SharedWithYou" xml:space="preserve">
-    <value>Shared With You</value>
-  </data>
   <data name="CharaDataHub.Apply.Tabs.FromMcdf" xml:space="preserve">
     <value>From MCDF</value>
-  </data>
-  <data name="CharaDataHub.Apply.LastUse" xml:space="preserve">
-    <value>Last Use: </value>
   </data>
   <data name="CharaDataHub.Apply.Never" xml:space="preserve">
     <value>Never</value>
   </data>
   <data name="CharaDataHub.Apply.FavoriteDescPlaceholder" xml:space="preserve">
     <value>Custom Description for Favorite</value>
-  </data>
-  <data name="CharaDataHub.Apply.NoFavorites" xml:space="preserve">
-    <value>You have no favorites added. Add Favorites through the other tabs before you can use this tab.</value>
-  </data>
-  <data name="CharaDataHub.Apply.Favorites.ApplyTooltip" xml:space="preserve">
-    <value>Apply Character Data to GPose Target</value>
-  </data>
-  <data name="CharaDataHub.Apply.Favorites.SpawnTooltip" xml:space="preserve">
-    <value>Spawn Actor with Brio and apply Character Data</value>
   </data>
   <data name="CharaDataHub.Apply.Code.Help" xml:space="preserve">
     <value>You can apply character data you have a code for in this tab. Provide the code in it's given format "OwnerUID:DataId" into the field below and click on "Get Info from Code". This will provide you basic information about the data behind the code. Afterwards select an actor in GPose and press on "Download and apply to &lt;actor&gt;".
@@ -2460,15 +2368,8 @@ To download a code the code requires correct access permissions to be set by the
   <data name="CharaDataHub.Apply.Poses" xml:space="preserve">
     <value>Poses</value>
   </data>
-  <data name="CharaDataHub.Apply.YourOwn.Help" xml:space="preserve">
-    <value>This tab lists your character data (Live and MCDF) stored on the server. Click "Refresh" to update the list.
-To create or manage your data, go to "Data Creation" &gt; "MCDF" &gt; "My Data".</value>
-  </data>
   <data name="CharaDataHub.Apply.YourOwn.Download" xml:space="preserve">
     <value>Download your Character Data</value>
-  </data>
-  <data name="CharaDataHub.Apply.YourOwn.Cooldown" xml:space="preserve">
-    <value>You can only refresh all character data from server every minute. Please wait.</value>
   </data>
   <data name="CharaDataHub.Apply.SharedWithYou.Help" xml:space="preserve">
     <value>You can apply character data shared with you implicitly in this tab. Shared Character Data are Character Data entries that have "Sharing" set to "Shared" and you have access through those by meeting the access restrictions, i.e. you were specified by your UID to gain access or are paired with the other user according to the Access Restrictions setting.
@@ -2530,17 +2431,11 @@ MCDF to share with others can be generated using the "MCDF Export" tab at the to
   <data name="CharaDataHub.Apply.Mcdf.PickFile" xml:space="preserve">
     <value>Pick MCDF file</value>
   </data>
-  <data name="CharaDataHub.Apply.Title" xml:space="preserve">
-    <value>Apply Character Appearance</value>
-  </data>
   <data name="CharaDataHub.Mcdf.Import.Title" xml:space="preserve">
     <value>Import MCDF File</value>
   </data>
   <data name="CharaDataHub.Mcdf.Import.Help" xml:space="preserve">
-    <value>You can apply character data shared with you using a MCDF file in this section.
-
-Load the MCDF first via the "Load MCDF" button which will give you the basic description that the owner has set during export.
-You can then apply it to any handled GPose actor.</value>
+    <value>Load an MCDF file someone sent you, then copy it to your Import folder to find it in the library.</value>
   </data>
   <data name="CharaDataHub.Mcdf.Import.Load" xml:space="preserve">
     <value>Load MCDF</value>
@@ -2584,23 +2479,14 @@ You can then apply it to any handled GPose actor.</value>
   <data name="CharaDataHub.Apply.Meta.Incomplete" xml:space="preserve">
     <value>This data is incomplete on the server and cannot be downloaded. Contact the owner so they can fix it. If you are the owner, review the data in the Online Data tab.</value>
   </data>
-  <data name="CharaDataHub.Apply.Meta.LastUpdate" xml:space="preserve">
-    <value>Last Update: {0}</value>
-  </data>
   <data name="CharaDataHub.Apply.Meta.ApplyToTarget" xml:space="preserve">
     <value>Apply Character data to {0}</value>
   </data>
   <data name="CharaDataHub.Apply.Meta.SpawnAndApply" xml:space="preserve">
     <value>Spawn and Apply Character data</value>
   </data>
-  <data name="CharaDataHub.Apply.Meta.OpenEditor" xml:space="preserve">
-    <value>Open in Online Data Editor</value>
-  </data>
   <data name="CharaDataHub.Apply.Meta.CannotWhileApplied" xml:space="preserve">
     <value>Cannot use Online Data while having Character Data applied to self.</value>
-  </data>
-  <data name="CharaDataHub.Apply.Meta.NoDescription" xml:space="preserve">
-    <value>No description set</value>
   </data>
   <data name="CharaDataHub.Apply.Pose.NoDescription" xml:space="preserve">
     <value>No description set</value>
@@ -2626,26 +2512,11 @@ You can then apply it to any handled GPose actor.</value>
   <data name="CharaDataHub.Apply.SharedWithYou.Refresh" xml:space="preserve">
     <value>Refresh shares</value>
   </data>
-  <data name="CharaDataHub.Apply.SharedWithYou.None" xml:space="preserve">
-    <value>No MCDF shares received.</value>
-  </data>
   <data name="CharaDataHub.Apply.SharedWithYou.Owner" xml:space="preserve">
     <value>Owner</value>
   </data>
-  <data name="CharaDataHub.Apply.SharedWithYou.Expires" xml:space="preserve">
-    <value>Expires</value>
-  </data>
-  <data name="CharaDataHub.Apply.SharedWithYou.ApplyTarget" xml:space="preserve">
-    <value>Apply to target</value>
-  </data>
-  <data name="CharaDataHub.Apply.SharedWithYou.Save" xml:space="preserve">
-    <value>Save</value>
-  </data>
   <data name="CharaDataHub.Apply.SharedWithYou.SaveDialog" xml:space="preserve">
     <value>Save MCDF share</value>
-  </data>
-  <data name="CharaDataHub.Apply.SharedWithYou.OwnerUid" xml:space="preserve">
-    <value>Owner UID: {0}</value>
   </data>
   <data name="CharaDataHub.Edit.Appearance" xml:space="preserve">
     <value>Appearance</value>
@@ -2696,14 +2567,8 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
   <data name="CharaDataHub.Mcdf.Upload.Button" xml:space="preserve">
     <value>Upload from MCDF</value>
   </data>
-  <data name="CharaDataHub.Mcdf.NewSnapshot" xml:space="preserve">
-    <value>Generate a MCDF</value>
-  </data>
   <data name="CharaDataHub.Mcdf.NewSnapshot.Placeholder" xml:space="preserve">
     <value>MCDF name</value>
-  </data>
-  <data name="CharaDataHub.Mcdf.NewSnapshot.Tooltip" xml:space="preserve">
-    <value>Capture your current character appearance and upload it as a MCDF on the server.</value>
   </data>
   <data name="CharaDataHub.Mcdf.Upload.Tooltip" xml:space="preserve">
     <value>Upload a MCDF file as a share on the server. The file will be available in your shares.</value>
@@ -2735,26 +2600,8 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
   <data name="CharaDataHub.Mcdf.Local.PickFolder" xml:space="preserve">
     <value>Select MCDF folder</value>
   </data>
-  <data name="CharaDataHub.Mcdf.Local.Refresh" xml:space="preserve">
-    <value>Refresh file list</value>
-  </data>
   <data name="CharaDataHub.Mcdf.Local.NoFolder" xml:space="preserve">
     <value>Configure a local folder to list your MCDF files.</value>
-  </data>
-  <data name="CharaDataHub.Mcdf.Local.FolderNotFound" xml:space="preserve">
-    <value>The configured folder does not exist.</value>
-  </data>
-  <data name="CharaDataHub.Mcdf.Local.NoFiles" xml:space="preserve">
-    <value>No MCDF files found in this folder.</value>
-  </data>
-  <data name="CharaDataHub.Mcdf.Local.ColName" xml:space="preserve">
-    <value>Name</value>
-  </data>
-  <data name="CharaDataHub.Mcdf.Local.ColSize" xml:space="preserve">
-    <value>Size</value>
-  </data>
-  <data name="CharaDataHub.Mcdf.Local.ColDate" xml:space="preserve">
-    <value>Modified</value>
   </data>
   <data name="CharaDataHub.Mcdf.Local.Upload" xml:space="preserve">
     <value>Upload</value>
@@ -2762,38 +2609,11 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
   <data name="CharaDataHub.Mcdf.Local.UploadTooltip" xml:space="preserve">
     <value>Upload this MCDF to the server</value>
   </data>
-  <data name="CharaDataHub.Mcdf.Local.DeleteTooltip" xml:space="preserve">
-    <value>Delete this local MCDF file</value>
-  </data>
-  <data name="CharaDataHub.Mcdf.Local.Uploading" xml:space="preserve">
-    <value>Uploading MCDF to server, please wait...</value>
-  </data>
   <data name="CharaDataHub.Mcdf.OwnShares.Title" xml:space="preserve">
     <value>Server MCDF Files</value>
   </data>
-  <data name="CharaDataHub.Mcdf.OwnShares.None" xml:space="preserve">
-    <value>No MCDF files on server. Upload a local file to get started.</value>
-  </data>
-  <data name="CharaDataHub.Mcdf.OwnShares.Downloads" xml:space="preserve">
-    <value>DL</value>
-  </data>
   <data name="CharaDataHub.Mcdf.Local.Delete" xml:space="preserve">
     <value>Delete</value>
-  </data>
-  <data name="CharaDataHub.Mcdf.Local.Search" xml:space="preserve">
-    <value>Search...</value>
-  </data>
-  <data name="CharaDataHub.Mcdf.Local.FolderSettingsHint" xml:space="preserve">
-    <value>To change the folder, go to Settings &gt; Storage</value>
-  </data>
-  <data name="CharaDataHub.Apply.Tabs.Imported" xml:space="preserve">
-    <value>Imported</value>
-  </data>
-  <data name="CharaDataHub.Apply.Imported.Empty" xml:space="preserve">
-    <value>No imported files. Use the Import tab in Data Creation to import MCDF files.</value>
-  </data>
-  <data name="CharaDataHub.Apply.Imported.ApplyTooltip" xml:space="preserve">
-    <value>Apply this character to the GPose target</value>
   </data>
   <data name="CharaDataHub.Mcdf.Import.SaveToImport" xml:space="preserve">
     <value>Save to Import folder</value>
@@ -2808,16 +2628,10 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
     <value>No MCDF folder configured. Set one in Settings &gt; Storage.</value>
   </data>
   <data name="CharaDataHub.Mcdf.Import.ApplyHint" xml:space="preserve">
-    <value>To apply an imported file, go to Data Application &gt; Imported.</value>
+    <value>Once copied, it appears in the Files tab. You can apply it in GPose.</value>
   </data>
   <data name="Settings.Storage.McdfFolderDesc" xml:space="preserve">
     <value>Local storage folder for MCDF files (exported characters). Files downloaded from the server will be saved to this folder.</value>
-  </data>
-  <data name="CharaDataHub.Mcd.Online.Search" xml:space="preserve">
-    <value>Search...</value>
-  </data>
-  <data name="CharaDataHub.Mcd.Online.NoLiveEntries" xml:space="preserve">
-    <value>No Live entries. Use the "Create a Live file" button to create one.</value>
   </data>
   <data name="CharaDataHub.Mcdf.Local.NewFolder" xml:space="preserve">
     <value>Create a folder</value>
@@ -2843,23 +2657,11 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
   <data name="CharaDataHub.Mcdf.Download.Start" xml:space="preserve">
     <value>Download</value>
   </data>
-  <data name="CharaDataHub.Mcdf.Download.InProgress" xml:space="preserve">
-    <value>Downloading...</value>
-  </data>
-  <data name="CharaDataHub.Mcdf.Download.Done" xml:space="preserve">
-    <value>Download complete!</value>
-  </data>
-  <data name="CharaDataHub.Mcdf.Download.Failed" xml:space="preserve">
-    <value>Download failed.</value>
-  </data>
   <data name="CharaDataHub.Mcdf.Download.Close" xml:space="preserve">
     <value>Close</value>
   </data>
   <data name="CharaDataHub.Mcdf.Online.DownloadTooltip" xml:space="preserve">
     <value>Download this MCDF to the local folder</value>
-  </data>
-  <data name="CharaDataHub.Mcdf.Online.DeleteTooltip" xml:space="preserve">
-    <value>Delete this MCDF from the server</value>
   </data>
   <data name="DataAnalysis.AndMore" xml:space="preserve">
     <value>and {0} more</value>
@@ -3090,10 +2892,10 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
     <value>Allow incoming invitations</value>
   </data>
   <data name="Settings.AutoDetect.UseInteractivePopup" xml:space="preserve">
-    <value>Use interactive popup for invitations</value>
+    <value>Answer invitations from a banner</value>
   </data>
   <data name="Settings.AutoDetect.UseInteractivePopupHelp" xml:space="preserve">
-    <value>Displays an interactive popup in the bottom right corner with buttons to accept or decline invitations. If disabled, shows a classic toast notification.</value>
+    <value>Shows a banner in the middle of the screen with buttons to accept or decline. When this is off, a simple notification lets you know.</value>
   </data>
   <data name="Settings.AutoDetect.Enable" xml:space="preserve">
     <value>Enable AutoDetect</value>
@@ -3785,12 +3587,6 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
   <data name="SyncshellAdmin.AutoDetect.WeekdaysHelp" xml:space="preserve">
     <value>Select the days when the display is allowed (e.g., Thu and Sun).</value>
   </data>
-  <data name="SyncshellAdmin.AutoDetect.NotificationTitle" xml:space="preserve">
-    <value>Public Syncshell: {0}</value>
-  </data>
-  <data name="SyncshellAdmin.AutoDetect.NotificationMessage" xml:space="preserve">
-    <value>The Syncshell is now visible via AutoDetect.</value>
-  </data>
   <data name="SyncshellAdmin.Bans.ColActions" xml:space="preserve">
     <value>Actions</value>
   </data>
@@ -4055,6 +3851,9 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
   <data name="SyncshellAdmin.WindowTitle" xml:space="preserve">
     <value>Syncshell Admin Panel ({0})</value>
   </data>
+  <data name="SyncshellAdmin.Unavailable" xml:space="preserve">
+    <value>This syncshell is unavailable. You no longer manage it, or the connection to the server was interrupted.</value>
+  </data>
   <data name="UidDisplay.EditPlaceholder" xml:space="preserve">
     <value>Nick/Notes</value>
   </data>
@@ -4190,20 +3989,11 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
   <data name="CharaDataHub.GposeOnlyTooltip" xml:space="preserve">
     <value>GPose Actors are only available while in GPose.</value>
   </data>
-  <data name="CharaDataHub.Tab.GposeActors" xml:space="preserve">
-    <value>GPose Actors</value>
-  </data>
   <data name="CharaDataHub.Tab.GposeTogether" xml:space="preserve">
     <value>GPose Together</value>
   </data>
   <data name="CharaDataHub.Tab.Lobby" xml:space="preserve">
     <value>Lobby</value>
-  </data>
-  <data name="CharaDataHub.Lobby.GposeTogether" xml:space="preserve">
-    <value>GPose Together</value>
-  </data>
-  <data name="CharaDataHub.Lobby.QuestSync" xml:space="preserve">
-    <value>Quest Sync</value>
   </data>
   <data name="CharaDataHub.Tab.Mcdf" xml:space="preserve">
     <value>Character</value>
@@ -4282,9 +4072,6 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
   </data>
   <data name="CharaDataHub.Mcdf.Share.ShareSuccess" xml:space="preserve">
     <value>MCDF shared successfully.</value>
-  </data>
-  <data name="CharaDataHub.Mcdf.Share.SaveSuccess" xml:space="preserve">
-    <value>MCDF saved to server.</value>
   </data>
   <data name="CharaDataHub.Mcdf.Delete.Success" xml:space="preserve">
     <value>MCDF deleted.</value>
@@ -4412,9 +4199,6 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
   <data name="GroupPair.VisibleTris" xml:space="preserve">
     <value>Triangles: {0}</value>
   </data>
-  <data name="Notification.McdfShare.Created.Title" xml:space="preserve">
-    <value>MCDF share created: {0}</value>
-  </data>
   <data name="Notification.McdfShare.Created.Summary" xml:space="preserve">
     <value>UID: {0}, Syncshells: {1}</value>
   </data>
@@ -4424,25 +4208,34 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
   <data name="Notification.McdfShare.Created.ToastBody" xml:space="preserve">
     <value>"{0}" sent ({1})</value>
   </data>
-  <data name="Notification.McdfShare.Received.Title" xml:space="preserve">
-    <value>MCDF share received: {0}</value>
-  </data>
   <data name="Notification.McdfShare.Received.Body" xml:space="preserve">
-    <value>From: {0}</value>
+    <value>MCDF shared by {0}</value>
+  </data>
+  <data name="Notification.McdfShare.Received.NoOwner" xml:space="preserve">
+    <value>MCDF share received</value>
+  </data>
+  <data name="Notification.McdfShare.ReceivedMany.ToastTitle" xml:space="preserve">
+    <value>New MCDF shares</value>
+  </data>
+  <data name="Notification.McdfShare.ReceivedMany.ToastBody" xml:space="preserve">
+    <value>{0} MCDF shares are waiting for you in the Library.</value>
+  </data>
+  <data name="Notification.McdfShare.Unnamed" xml:space="preserve">
+    <value>Unnamed share</value>
+  </data>
+  <data name="Notification.McdfShare.Updated.ToastTitle" xml:space="preserve">
+    <value>MCDF share updated</value>
+  </data>
+  <data name="Notification.McdfShare.Updated.ToastBody" xml:space="preserve">
+    <value>Your changes to "{0}" are saved.</value>
   </data>
   <data name="Notification.McdfShare.Received.ToastTitle" xml:space="preserve">
     <value>New MCDF share</value>
   </data>
   <data name="Notification.McdfShare.Received.ToastBody" xml:space="preserve">
-    <value>"{0}" received from {1}</value>
+    <value>MCDF "{0}" received from {1}</value>
   </data>
   <!-- Syncshell state notifications (public / not public) -->
-  <data name="Notification.Syncshell.Public.Title" xml:space="preserve">
-    <value>{0} is now public</value>
-  </data>
-  <data name="Notification.Syncshell.Public.Body" xml:space="preserve">
-    <value>Anyone can join your syncshell.</value>
-  </data>
   <data name="Notification.Syncshell.NotPublic.Title" xml:space="preserve">
     <value>{0} is no longer public</value>
   </data>
@@ -4456,6 +4249,9 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
   </data>
   <data name="Notification.AutoDetect.RequestBody" xml:space="preserve">
     <value>{0} requested pairing with you. UID: {1}</value>
+  </data>
+  <data name="Notification.AutoDetect.Expired" xml:space="preserve">
+    <value>Pair request expired</value>
   </data>
 
   <!-- Performance Notifications -->
@@ -4506,11 +4302,26 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
   <data name="Ipc.Stagehand.Unavailable.TooNew" xml:space="preserve">
     <value>Your Stagehand version is newer than the one UmbraSync supports. Please update UmbraSync.</value>
   </data>
+  <data name="Ipc.Stagehand.Required" xml:space="preserve">
+    <value>Requires the "Stagehand" plugin</value>
+  </data>
+  <data name="Ipc.Stagehand.Required.TooOld" xml:space="preserve">
+    <value>Stagehand is too old: please update it</value>
+  </data>
+  <data name="Ipc.Stagehand.Required.TooNew" xml:space="preserve">
+    <value>Stagehand is too recent: please update UmbraSync</value>
+  </data>
   <data name="Notification.PluginIntegration.MissingPlugins.Title" xml:space="preserve">
     <value>Missing Plugins for {0}</value>
   </data>
   <data name="Notification.PluginIntegration.MissingPlugins.Body" xml:space="preserve">
     <value>Received data requiring: {0}. Install these plugins to experience their character fully.</value>
+  </data>
+  <data name="Notification.PluginIntegration.MissingPlugin.Title" xml:space="preserve">
+    <value>{0} is not available</value>
+  </data>
+  <data name="Notification.PluginIntegration.MissingPlugin.Body" xml:space="preserve">
+    <value>Some appearances you receive need it. Install it or turn it on in Dalamud.</value>
   </data>
 
   <!-- Connection Notifications -->
@@ -4569,27 +4380,27 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
     <value>Connection Lost</value>
   </data>
   <data name="Notification.Connection.Lost.Body" xml:space="preserve">
-    <value>Lost connection to server. Reconnection will be attempted automatically.</value>
+    <value>UmbraSync is trying to reconnect.</value>
   </data>
   <data name="Notification.Connection.AuthFailed.Title" xml:space="preserve">
-    <value>Authentication Failed</value>
+    <value>Connection interrupted</value>
   </data>
   <data name="Notification.Connection.AuthFailed.Body" xml:space="preserve">
-    <value>Your authentication token could not be renewed. Try reconnecting manually.</value>
+    <value>UmbraSync could not renew your connection. Reconnect to continue.</value>
   </data>
 
   <!-- System Notifications -->
   <data name="Notification.System.ClientIncompatible.Title" xml:space="preserve">
-    <value>Client Incompatible</value>
+    <value>Update required</value>
   </data>
   <data name="Notification.System.ClientIncompatible.Body" xml:space="preserve">
-    <value>Your client ({0}) is incompatible. Required version: {1}. Please update Umbra immediately.</value>
+    <value>Version {0} can no longer connect. Install version {1}.</value>
   </data>
   <data name="Notification.System.ClientOutdated.Title" xml:space="preserve">
-    <value>Client Outdated</value>
+    <value>Update available</value>
   </data>
   <data name="Notification.System.ClientOutdated.Body" xml:space="preserve">
-    <value>Your client ({0}) is outdated. Latest version: {1}. Please update Umbra.</value>
+    <value>UmbraSync {1} is available. You have version {0}.</value>
   </data>
   <data name="Notification.Toast.ClientIncompatible.Title" xml:space="preserve">
     <value>Client incompatible</value>
@@ -4620,39 +4431,45 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
 
   <!-- UserStatus Notifications -->
   <data name="Notification.UserStatus.SyncshellJoinFailed.Title" xml:space="preserve">
-    <value>Failed to Join Syncshell</value>
+    <value>Syncshell not joined</value>
   </data>
   <data name="Notification.UserStatus.SyncshellJoinFailed.Body" xml:space="preserve">
-    <value>Could not join "{0}". Reason: {1}</value>
+    <value>"{0}" could not be joined. Try again in a moment.</value>
   </data>
   <data name="Notification.UserStatus.AcceptFailed.Title" xml:space="preserve">
-    <value>Accept Request Failed</value>
+    <value>Invitation not accepted</value>
   </data>
   <data name="Notification.UserStatus.AcceptFailed.Body" xml:space="preserve">
-    <value>Failed to accept pair request from {0}. Please try again.</value>
+    <value>The invitation from {0} could not be accepted. Try again in a moment.</value>
   </data>
   <data name="Notification.UserStatus.NearbyRequestFailed.Title" xml:space="preserve">
-    <value>Nearby Request Failed</value>
+    <value>Request not sent</value>
   </data>
-  <data name="Notification.UserStatus.SlotConflict.Title" xml:space="preserve">
-    <value>Slot Conflict Warning</value>
+  <data name="Notification.UserStatus.SlotLeaving.Title" xml:space="preserve">
+    <value>You left the plot</value>
   </data>
-  <data name="Notification.UserStatus.SlotConflict.Body" xml:space="preserve">
-    <value>Starting auto-leave timer for syncshell "{0}" (5 minutes). Return to housing plot to cancel.</value>
+  <data name="Notification.UserStatus.SlotLeaving.Body" xml:space="preserve">
+    <value>You will leave "{0}" at {1} unless you come back.</value>
   </data>
 
   <!-- Syncshell - Temp Expiring -->
   <data name="Notification.Syncshell.TempExpiring.Title" xml:space="preserve">
-    <value>Temporary Syncshell Expiring</value>
+    <value>Temporary syncshell ending soon</value>
   </data>
   <data name="Notification.Syncshell.TempExpiring.Body" xml:space="preserve">
-    <value>Syncshell "{0}" will be deleted in {1} minutes (at {2}).</value>
+    <value>"{0}" will be deleted at {1}.</value>
+  </data>
+  <data name="Notification.Syncshell.TempExpiring.ToastBody" xml:space="preserve">
+    <value>"{0}" will be deleted in {1} min, at {2}.</value>
+  </data>
+  <data name="Notification.Syncshell.TempExpired.Title" xml:space="preserve">
+    <value>Temporary syncshell ended</value>
+  </data>
+  <data name="Notification.Syncshell.TempExpired.Body" xml:space="preserve">
+    <value>"{0}" has reached its end and was deleted.</value>
   </data>
 
   <!-- CompactUI Optional Button -->
-  <data name="CompactUi.Notifications.Reconnect" xml:space="preserve">
-    <value>Reconnect</value>
-  </data>
 
   <data name="UserProfile.RpFirstName" xml:space="preserve">
     <value>First Name</value>
@@ -5152,7 +4969,7 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
     <value>Nearby request blocked</value>
   </data>
   <data name="Notification.Nearby.Blocked.Body" xml:space="preserve">
-    <value>Enable 'Allow pair requests' in Settings to send requests.</value>
+    <value>In Settings › AutoDetect, turn on "Enable AutoDetect" and "Allow incoming invitations" to send requests.</value>
   </data>
   <data name="Notification.Nearby.Hidden.Body" xml:space="preserve">
     <value>You are hidden from nearby discovery. Become visible to send requests.</value>
@@ -5520,6 +5337,39 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
   <data name="Settings.Advanced.Debug.NetworkDiag.Enable.Help" xml:space="preserve">
     <value>Records every SignalR message (sent/received), Hub lifecycle events and low-level .NET socket events to a dedicated file. Useful to diagnose disconnection issues. A reconnect is required for the message-level logging to take effect (the file is created immediately for hub events).</value>
   </data>
+  <data name="Settings.Storage.Housing.Title" xml:space="preserve">
+    <value>NPC scenarios and shared furniture</value>
+  </data>
+  <data name="Settings.Storage.Housing.Intro" xml:space="preserve">
+    <value>Scenarios and furniture from the places you visit are kept on your computer. If the author has changed their share since, the new version replaces the kept one on your next visit.</value>
+  </data>
+  <data name="Settings.Storage.Housing.Keep" xml:space="preserve">
+    <value>Keep visited scenarios and furniture</value>
+  </data>
+  <data name="Settings.Storage.Housing.Keep.Help" xml:space="preserve">
+    <value>They remain available after reloading the plugin or restarting the game, then are deleted {0} days after your last visit.&#xD;&#xA;Turning this off deletes what is kept right away.&#xD;&#xA;Unavailable when storage is cleared every time the game closes.</value>
+  </data>
+  <data name="Settings.Storage.Housing.Used" xml:space="preserve">
+    <value>Shares kept: {0} ({1})</value>
+  </data>
+  <data name="Settings.Storage.Housing.Clear" xml:space="preserve">
+    <value>Delete kept shares</value>
+  </data>
+  <data name="Settings.Storage.Housing.Clear.Tooltip" xml:space="preserve">
+    <value>They will be fetched again on your next visit.</value>
+  </data>
+  <data name="Settings.Storage.Clearing.Title" xml:space="preserve">
+    <value>Clearing storage</value>
+  </data>
+  <data name="Settings.Storage.Clearing.Listing" xml:space="preserve">
+    <value>Looking for files to delete</value>
+  </data>
+  <data name="Settings.Storage.Clearing.Progress" xml:space="preserve">
+    <value>Files deleted: {0:N0} of {1:N0} ({2} freed)</value>
+  </data>
+  <data name="Settings.Storage.Clearing.Done" xml:space="preserve">
+    <value>Storage cleared</value>
+  </data>
   <data name="Settings.Storage.ClearIntro" xml:space="preserve">
     <value>To clear the local storage, accept the following disclaimer</value>
   </data>
@@ -5540,9 +5390,6 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
   </data>
   <data name="Settings.Storage.ClearedTitle" xml:space="preserve">
     <value>Local storage</value>
-  </data>
-  <data name="Settings.Storage.ClearedBody" xml:space="preserve">
-    <value>Local storage cleared: {0} file(s) deleted, {1} freed.</value>
   </data>
   <data name="Settings.Storage.ClearFailed" xml:space="preserve">
     <value>Local storage could not be cleared. See the log for details.</value>
@@ -5589,35 +5436,14 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
   <data name="Settings.Advanced.Debug.ActiveBlocks" xml:space="preserve">
     <value>Active Character Blocks</value>
   </data>
-  <data name="CharaDataHub.Tab.HousingShare" xml:space="preserve">
-    <value>Housing</value>
-  </data>
-  <data name="HousingShare.Title" xml:space="preserve">
-    <value>Housing Furniture Mod Sync</value>
-  </data>
-  <data name="HousingShare.NotInHousing" xml:space="preserve">
-    <value>You are not currently in a housing you own. Please enter Housing mode.</value>
-  </data>
   <data name="HousingShare.InOwnHouse" xml:space="preserve">
     <value>You are in your house. You can scan and publish your furniture mods.</value>
   </data>
   <data name="HousingShare.Visiting" xml:space="preserve">
     <value>You are visiting a house.</value>
   </data>
-  <data name="HousingShare.ScanButton" xml:space="preserve">
-    <value>Scan modded furniture</value>
-  </data>
   <data name="HousingShare.Scanning" xml:space="preserve">
     <value>Scanning...</value>
-  </data>
-  <data name="HousingShare.ScanResult" xml:space="preserve">
-    <value>{0} modded furniture items detected.</value>
-  </data>
-  <data name="HousingShare.PublishButton" xml:space="preserve">
-    <value>Publish</value>
-  </data>
-  <data name="HousingShare.Description" xml:space="preserve">
-    <value>Description</value>
   </data>
   <data name="HousingShare.ModsApplied" xml:space="preserve">
     <value>Housing mods applied ({0} furniture items).</value>
@@ -5625,47 +5451,11 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
   <data name="HousingShare.NoModsAvailable" xml:space="preserve">
     <value>No housing mods available for this location.</value>
   </data>
-  <data name="HousingShare.OwnShares" xml:space="preserve">
-    <value>My housing shares</value>
-  </data>
-  <data name="HousingShare.NoOwnShares" xml:space="preserve">
-    <value>No housing shares published.</value>
-  </data>
-  <data name="HousingShare.Location" xml:space="preserve">
-    <value>Location</value>
-  </data>
-  <data name="HousingShare.CreatedAt" xml:space="preserve">
-    <value>Created</value>
-  </data>
-  <data name="HousingShare.Delete" xml:space="preserve">
-    <value>Delete</value>
-  </data>
-  <data name="HousingShare.Refresh" xml:space="preserve">
-    <value>Refresh shares</value>
-  </data>
   <data name="HousingShare.StopScan" xml:space="preserve">
     <value>Stop scan</value>
   </data>
-  <data name="HousingShare.RemoveMods" xml:space="preserve">
-    <value>Remove applied mods</value>
-  </data>
-  <data name="HousingShare.ModsCurrentlyApplied" xml:space="preserve">
-    <value>Housing mods currently applied.</value>
-  </data>
-  <data name="HousingShare.ServerInfo" xml:space="preserve">
-    <value>Server: {0} | District: {1} | Ward: {2} | House: {3}</value>
-  </data>
-  <data name="HousingShare.Scanner" xml:space="preserve">
-    <value>Scanner</value>
-  </data>
   <data name="HousingShare.ServerRequired" xml:space="preserve">
     <value>Server connection required.</value>
-  </data>
-  <data name="HousingShare.Processing" xml:space="preserve">
-    <value>Processing...</value>
-  </data>
-  <data name="HousingShare.Actions" xml:space="preserve">
-    <value>Actions</value>
   </data>
   <data name="HousingShare.Error.NoModsDetected" xml:space="preserve">
     <value>No modded furniture detected. Run a scan first.</value>
@@ -5674,7 +5464,7 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
     <value>Share unavailable.</value>
   </data>
   <data name="HousingShare.Error.DecryptFailed" xml:space="preserve">
-    <value>Failed to decrypt the housing mod share.</value>
+    <value>This modded furniture share could not be decrypted.</value>
   </data>
   <data name="HousingShare.Error.EmptyShare" xml:space="preserve">
     <value>The share contains no mods.</value>
@@ -5683,19 +5473,19 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
     <value>The server refused to delete the share.</value>
   </data>
   <data name="HousingShare.Success.Published" xml:space="preserve">
-    <value>Housing mods published ({0} furniture items).</value>
+    <value>Modded furniture published ({0}).</value>
   </data>
   <data name="HousingShare.Success.Applied" xml:space="preserve">
-    <value>Housing mods applied ({0} furniture items).</value>
+    <value>Modded furniture shown ({0}).</value>
   </data>
   <data name="HousingShare.Success.Removed" xml:space="preserve">
-    <value>Housing mods removed.</value>
+    <value>Modded furniture removed.</value>
   </data>
   <data name="HousingShare.Success.Deleted" xml:space="preserve">
-    <value>Housing mod share deleted.</value>
+    <value>Modded furniture share deleted.</value>
   </data>
   <data name="HousingShare.Success.Refreshed" xml:space="preserve">
-    <value>Housing mod shares refreshed.</value>
+    <value>Modded furniture shares refreshed.</value>
   </data>
   <data name="HousingShare.Success.Updated" xml:space="preserve">
     <value>Share visibility updated.</value>
@@ -5704,28 +5494,31 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
     <value>Failed to update share.</value>
   </data>
   <data name="HousingShare.Notification.ShareTitle" xml:space="preserve">
-    <value>Housing Share</value>
+    <value>Modded furniture</value>
   </data>
   <data name="HousingShare.Notification.SyncTitle" xml:space="preserve">
-    <value>Housing Sync</value>
+    <value>Modded furniture</value>
   </data>
   <data name="HousingShare.Notification.Applied" xml:space="preserve">
-    <value>Housing mods applied ({0})</value>
+    <value>Modded furniture shown ({0})</value>
   </data>
   <data name="HousingShare.Notification.ReloadForDecor" xml:space="preserve">
     <value>This house shares wall, floor or ceiling coverings. Step outside and come back in to see them.</value>
   </data>
+  <data name="HousingShare.Notification.NeedDistrict" xml:space="preserve">
+    <value>Modded furniture can be shared in a house or a residential district.</value>
+  </data>
+  <data name="HousingShare.Notification.ReturnToDistrict" xml:space="preserve">
+    <value>Mods registered. Leave the district and come back to see them.</value>
+  </data>
   <data name="HousingShare.Notification.ReenterForEffect" xml:space="preserve">
     <value>Mods registered. Re-enter the house for them to take effect.</value>
   </data>
-  <data name="HousingShare.Notification.FurnitureApplied" xml:space="preserve">
-    <value>Furniture mods applied successfully!</value>
+  <data name="HousingShare.Overlay.Installing" xml:space="preserve">
+    <value>Files installed: {0} of {1}</value>
   </data>
   <data name="HousingShare.Overlay.Title" xml:space="preserve">
-    <value>Modded housing detection</value>
-  </data>
-  <data name="HousingShare.MustBeInHousingEditMode" xml:space="preserve">
-    <value>You must be in Housing Edit Mode to scan and publish furniture mods. This proves ownership of the housing.</value>
+    <value>Modded furniture</value>
   </data>
   <data name="HousingShare.Error.NotInHousingMode" xml:space="preserve">
     <value>You must be in Housing Edit Mode to publish.</value>
@@ -6017,7 +5810,7 @@ The server is ready, awaiting integration with A Quest Reborn.</value>
     <value>Data collected:</value>
   </data>
   <data name="Rgpd.Consent.DataCollected.Details" xml:space="preserve">
-    <value>• Account: unique identifier (UID), custom ID, last login date, and your Discord account if you linked one&#x0A;• Character identification: a technical fingerprint derived from its name and world, sent on every connection and visible to your pairs&#x0A;• Appearance data: Penumbra mods, Glamourer states, Customize+, Heels, Honorific, Moodles, pet names, and mod files uploaded for synchronization&#x0A;• Visible players: each time your appearance is sent, the list of your pairs present around you&#x0A;• Profiles: description and picture, and for each character its RP sheet (name, world, first name, last name, title, description, picture, custom fields)&#x0A;• Viewed sheets: the name and world of the character whose profile you open&#x0A;• Pairing list, permissions, notes you write and syncshell memberships&#x0A;• Shares you publish: MCDF, housing layouts and NPC scenarios, with the housing address and the list of allowed people&#x0A;• RP establishments you create: name, logo, banner, location, events, and if you choose so the name of their manager&#x0A;• "Wild RP" announcements: character name, world, zone and residential ward, visible in the directory for two hours&#x0A;• GPose sessions and shared quests, when you join one: pose, position and progress, relayed to participants&#x0A;• Server technical logs: IP address, UID and connection time, kept 30 days for security purposes&#x0A;• Ashfall Connect, only if you link your account: name and world of your characters, and the Discord or XIVAuth identity you associate with it</value>
+    <value>• Account: unique identifier (UID), custom ID, last login date, and your Discord account if you linked one&#x0A;• Character identification: a technical fingerprint derived from its name and world, sent on every connection and visible to your pairs&#x0A;• Appearance data: Penumbra mods, Glamourer states, Customize+, Heels, Honorific, Moodles, pet names, and mod files uploaded for synchronization&#x0A;• Visible players: each time your appearance is sent, the list of your pairs present around you&#x0A;• Profiles: description and picture, and for each character its RP sheet (name, world, first name, last name, title, description, picture, custom fields)&#x0A;• Viewed sheets: the name and world of the character whose profile you open&#x0A;• Pairing list, permissions, notes you write and syncshell memberships&#x0A;• Shares you publish: MCDF, housing layouts and NPC scenarios, with the housing address, the name you give the place (visible to your visitors) and the list of allowed people&#x0A;• RP establishments you create: name, logo, banner, location, events, and if you choose so the name of their manager&#x0A;• "Wild RP" announcements: character name, world, zone and residential ward, visible in the directory for two hours&#x0A;• GPose sessions and shared quests, when you join one: pose, position and progress, relayed to participants&#x0A;• Server technical logs: IP address, UID and connection time, kept 30 days for security purposes&#x0A;• Ashfall Connect, only if you link your account: name and world of your characters, and the Discord or XIVAuth identity you associate with it</value>
   </data>
   <data name="Rgpd.Consent.Outdated" xml:space="preserve">
     <value>The scope of the data being processed has changed since you last gave consent. Please read this page again and confirm your agreement.</value>
@@ -6077,7 +5870,7 @@ The server is ready, awaiting integration with A Quest Reborn.</value>
     <value>I accept the processing of my data required for synchronization</value>
   </data>
   <data name="Rgpd.Consent.ThirdParties" xml:space="preserve">
-    <value>Hosting: server at OVH (Germany), mod files at Scaleway (European Union). Profile reports are forwarded to the moderation team on Discord, profile picture included. Share contents are stored encrypted, but the server is technically able to decrypt them.</value>
+    <value>Hosting: server at OVH (Germany), mod files at Scaleway (European Union). Profile reports are forwarded to the moderation team on Discord, profile picture included. Share contents are stored encrypted, but the server is technically able to decrypt them, except for MCDF files uploaded with the "Encrypt shared MCDF files" option.</value>
   </data>
   <data name="Rgpd.Consent.ConnectNotice" xml:space="preserve">
     <value>Ashfall Connect is a separate service. Deleting your UmbraSync account does not erase what is hosted on Connect: deletion there is requested separately, from the Ashfall Codex team.</value>
@@ -6095,28 +5888,28 @@ The server is ready, awaiting integration with A Quest Reborn.</value>
     <value>Tick the box above to continue: it is required to use the service. Optional processing remains your choice.</value>
   </data>
   <data name="HousingShare.Progress.Hashing" xml:space="preserve">
-    <value>Hashing files...</value>
+    <value>Hashing files</value>
   </data>
   <data name="HousingShare.Progress.Uploading" xml:space="preserve">
-    <value>Uploading files...</value>
-  </data>
-  <data name="HousingShare.Progress.Downloading" xml:space="preserve">
-    <value>Downloading files... ({0}/{1})</value>
+    <value>Uploading files</value>
   </data>
   <data name="HousingShare.Progress.Applying" xml:space="preserve">
-    <value>Applying mods...</value>
+    <value>Saving the share</value>
   </data>
   <data name="HousingShare.Progress.CreatingMod" xml:space="preserve">
-    <value>Creating Penumbra mod...</value>
+    <value>Creating the Penumbra mod</value>
   </data>
   <data name="HousingShare.Progress.RegisteringMod" xml:space="preserve">
-    <value>Registering mod in Penumbra...</value>
+    <value>Registering the mod in Penumbra</value>
   </data>
   <data name="HousingShare.Progress.RedrawFurniture" xml:space="preserve">
-    <value>Reloading furniture...</value>
+    <value>Reloading furniture</value>
+  </data>
+  <data name="HousingShare.Progress.Fetching" xml:space="preserve">
+    <value>Fetching the share</value>
   </data>
   <data name="HousingShare.Progress.Searching" xml:space="preserve">
-    <value>Searching for housing mods...</value>
+    <value>Looking for modded furniture</value>
   </data>
   <data name="HousingShare.Error.HashingFailed" xml:space="preserve">
     <value>Failed to hash mod files. Make sure Penumbra is configured properly.</value>
@@ -6753,92 +6546,23 @@ The server is ready, awaiting integration with A Quest Reborn.</value>
   <data name="WildRp.Ward" xml:space="preserve">
     <value>Ward {0}</value>
   </data>
-  <data name="HousingScenario.Title" xml:space="preserve">
-    <value>NPC scenario synchronization</value>
-  </data>
   <data name="HousingScenario.ArrNotDetected" xml:space="preserve">
     <value>A Realm Repopulated plugin not detected. Install it and restart the plugin to enable this section.</value>
   </data>
   <data name="HousingScenario.ArrDetected" xml:space="preserve">
     <value>A Realm Repopulated detected</value>
   </data>
-  <data name="HousingScenario.OperationInProgress" xml:space="preserve">
-    <value>Scenario operation in progress...</value>
-  </data>
-  <data name="HousingScenario.NotInHousing" xml:space="preserve">
-    <value>You are not in a housing area. Enter yours to publish a scenario.</value>
-  </data>
-  <data name="HousingScenario.CurrentLocation" xml:space="preserve">
-    <value>Current location: S{0} W{1} H{2}</value>
-  </data>
-  <data name="HousingScenario.AppliedNotice" xml:space="preserve">
-    <value>A shared scenario is currently applied.</value>
-  </data>
-  <data name="HousingScenario.RemoveManually" xml:space="preserve">
-    <value>Remove manually</value>
-  </data>
-  <data name="HousingScenario.OwnSharesTitle" xml:space="preserve">
-    <value>My shared scenarios</value>
-  </data>
-  <data name="HousingScenario.Refresh" xml:space="preserve">
-    <value>Refresh</value>
-  </data>
-  <data name="HousingScenario.NoneMatching" xml:space="preserve">
-    <value>No scene for this house. Create one with "Create / edit NPC scenes".</value>
-  </data>
-  <data name="HousingScenario.DescriptionHint" xml:space="preserve">
-    <value>Description (visible to pairs)</value>
-  </data>
-  <data name="HousingScenario.ShareToAll" xml:space="preserve">
-    <value>Share with all my pairs and syncshells</value>
-  </data>
-  <data name="HousingScenario.UidHint" xml:space="preserve">
-    <value>UID or vanity</value>
-  </data>
-  <data name="HousingScenario.UidToAdd" xml:space="preserve">
-    <value>Synced UID to add</value>
-  </data>
   <data name="HousingScenario.SyncshellHint" xml:space="preserve">
     <value>GID or alias</value>
   </data>
-  <data name="HousingScenario.SyncshellToAdd" xml:space="preserve">
-    <value>Syncshell to add</value>
-  </data>
-  <data name="HousingScenario.Publish" xml:space="preserve">
-    <value>Publish scenario</value>
-  </data>
-  <data name="HousingScenario.NoOwnShares" xml:space="preserve">
-    <value>No shared scenario published.</value>
-  </data>
-  <data name="HousingScenario.ColDescription" xml:space="preserve">
-    <value>Description</value>
-  </data>
-  <data name="HousingScenario.ColLocation" xml:space="preserve">
-    <value>Location</value>
-  </data>
-  <data name="HousingScenario.ColOwner" xml:space="preserve">
-    <value>Owner</value>
-  </data>
-  <data name="HousingScenario.ColUpdated" xml:space="preserve">
-    <value>Updated</value>
-  </data>
-  <data name="HousingScenario.DelegatedTitle" xml:space="preserve">
-    <value>Shared with me</value>
-  </data>
-  <data name="HousingScenario.DelegatedHelp" xml:space="preserve">
-    <value>Scenes owned by other players who have granted you edit rights. To edit one, travel to the listed plot and open "Create / edit NPC scenes": NPCs are placed in a specific room, so they cannot be edited remotely.</value>
-  </data>
-  <data name="HousingScenario.NoDelegated" xml:space="preserve">
-    <value>Nobody has granted you edit rights on a scene yet.</value>
-  </data>
   <data name="HousingScenario.DelegatedGoThereTip" xml:space="preserve">
-    <value>Travel to this plot to fetch and edit the scene.</value>
+    <value>Go there to fetch and edit the scene.</value>
   </data>
   <data name="HousingScenario.Delegated.NotifTitle" xml:space="preserve">
     <value>NPC scenario entrusted to you</value>
   </data>
   <data name="HousingScenario.Delegated.NotifBody" xml:space="preserve">
-    <value>{0} lets you edit their scene "{1}". Find it under Data Creation &gt; Housing &gt; NPC, in the "Shared with me" section.</value>
+    <value>{0} lets you edit their scene "{1}". Find it in Data hub ▸ Places, "Scenes entrusted to you".</value>
   </data>
   <data name="HousingScenario.Delegated.RevokedTitle" xml:space="preserve">
     <value>Access revoked</value>
@@ -6849,42 +6573,6 @@ The server is ready, awaiting integration with A Quest Reborn.</value>
   <data name="HousingScenario.Delegated.Untitled" xml:space="preserve">
     <value>untitled</value>
   </data>
-  <data name="HousingScenario.DelegateHere" xml:space="preserve">
-    <value>The owner has entrusted you with editing their scene here. Open the editor to fetch it.</value>
-  </data>
-  <data name="HousingScenario.ColCreated" xml:space="preserve">
-    <value>Created</value>
-  </data>
-  <data name="HousingScenario.ColAccess" xml:space="preserve">
-    <value>Access</value>
-  </data>
-  <data name="HousingScenario.ColActions" xml:space="preserve">
-    <value>Actions</value>
-  </data>
-  <data name="HousingScenario.AccessSummary" xml:space="preserve">
-    <value>UIDs: {0}, Syncshells: {1}</value>
-  </data>
-  <data name="HousingScenario.AllowedUids" xml:space="preserve">
-    <value>Allowed UIDs:</value>
-  </data>
-  <data name="HousingScenario.NoAllowedUid" xml:space="preserve">
-    <value>No allowed UID</value>
-  </data>
-  <data name="HousingScenario.AllowedSyncshells" xml:space="preserve">
-    <value>Allowed syncshells:</value>
-  </data>
-  <data name="HousingScenario.NoAllowedSyncshell" xml:space="preserve">
-    <value>No allowed syncshell</value>
-  </data>
-  <data name="HousingScenario.Edit" xml:space="preserve">
-    <value>Edit</value>
-  </data>
-  <data name="HousingScenario.Delete" xml:space="preserve">
-    <value>Delete</value>
-  </data>
-  <data name="HousingScenario.Save" xml:space="preserve">
-    <value>Save</value>
-  </data>
   <data name="HousingScenario.SelectPair" xml:space="preserve">
     <value>Select a synced pair...</value>
   </data>
@@ -6894,26 +6582,17 @@ The server is ready, awaiting integration with A Quest Reborn.</value>
   <data name="HousingScenario.Notification.Title" xml:space="preserve">
     <value>NPC scenario</value>
   </data>
-  <data name="HousingScenario.Notification.Applying" xml:space="preserve">
-    <value>Applying an NPC scenario... Please wait a few seconds.</value>
-  </data>
-  <data name="HousingScenario.Notification.Applied" xml:space="preserve">
-    <value>A shared NPC scenario is applied in this housing.</value>
-  </data>
-  <data name="HousingScenario.Notification.AppliedWithDescription" xml:space="preserve">
-    <value>A shared NPC scenario is applied in this housing: "{0}"</value>
-  </data>
   <data name="HousingScenario.Notification.OwnerReminder" xml:space="preserve">
-    <value>Reminder: your shared NPC scenario is active in this housing.</value>
+    <value>Your shared scenario is active here.</value>
   </data>
   <data name="HousingScenario.Notification.OwnerReminderWithDescription" xml:space="preserve">
-    <value>Reminder: your shared NPC scenario "{0}" is active in this housing.</value>
+    <value>Your shared scenario "{0}" is active here.</value>
   </data>
   <data name="HousingNpc.Editor.Title" xml:space="preserve">
-    <value>Housing NPC Editor</value>
+    <value>NPC editor</value>
   </data>
   <data name="HousingNpc.Editor.EnterHousing" xml:space="preserve">
-    <value>Enter a house to edit its NPC scenes.</value>
+    <value>Editor unavailable during a duty or a zone change.</value>
   </data>
   <data name="HousingNpc.Editor.RoomInfo" xml:space="preserve">
     <value>Room - Server {0}, Ward {1}, Plot {2}, Division {3}, Room {4}</value>
@@ -6958,13 +6637,13 @@ The server is ready, awaiting integration with A Quest Reborn.</value>
     <value>How long the NPC stays on this emote before moving on.&#x0A;0: wait for it to end by itself — fine for short emotes.&#x0A;Needed for emotes that never end (wait for orders, explain plan, sitting down):&#x0A;without a duration, the sequence still moves on after 20 seconds.</value>
   </data>
   <data name="HousingNpc.Editor.NoScenes" xml:space="preserve">
-    <value>No scene in this room. Create one to start.</value>
+    <value>No scene here. Create one to start.</value>
   </data>
   <data name="HousingNpc.Editor.SceneToggleTip" xml:space="preserve">
     <value>Enable/disable this scene (spawn or not).</value>
   </data>
   <data name="HousingNpc.Editor.NoneSpawned" xml:space="preserve">
-    <value>UmbraSync is not showing any NPC in this room.</value>
+    <value>UmbraSync is not showing any NPC here.</value>
   </data>
   <data name="HousingNpc.Editor.NoneSpawnedTip" xml:space="preserve">
     <value>If you still see NPCs here, another plugin placed them&amp;#x0A;(A Realm Repopulated, Brio...): they can only be removed from that plugin.</value>
@@ -6976,19 +6655,19 @@ The server is ready, awaiting integration with A Quest Reborn.</value>
     <value>{0} NPC(s) shown here by UmbraSync, {1} of them from a shared scene.</value>
   </data>
   <data name="HousingNpc.Editor.SpawnedSummaryTip" xml:space="preserve">
-    <value>Your enabled scenes place their NPCs again every time you enter the house,&amp;#x0A;whether the scenario is shared or not. Turning sharing off does not remove them from your own place.</value>
+    <value>Your enabled scenes place their NPCs again every time you come here,&amp;#x0A;whether the scenario is shared or not. Turning sharing off does not remove them from your own place.</value>
   </data>
   <data name="HousingNpc.Editor.DespawnVisible" xml:space="preserve">
     <value>Remove displayed NPCs</value>
   </data>
   <data name="HousingNpc.Editor.DespawnVisibleTip" xml:space="preserve">
-    <value>Makes the NPCs disappear now, without deleting anything.&amp;#x0A;They will come back next time you enter the house if their scene stays enabled.</value>
+    <value>Makes the NPCs disappear now, without deleting anything.&amp;#x0A;They will come back next time you come here if their scene stays enabled.</value>
   </data>
   <data name="HousingNpc.Editor.DisableAllScenes" xml:space="preserve">
     <value>Disable every scene</value>
   </data>
   <data name="HousingNpc.Editor.DisableAllScenesTip" xml:space="preserve">
-    <value>Disables the {0} scene(s) in this room: their NPCs disappear and will not come back.&amp;#x0A;Nothing is deleted, just re-enable them to get everything back.</value>
+    <value>Disables the {0} scene(s) here: their NPCs disappear and will not come back.&amp;#x0A;Nothing is deleted, just re-enable them to get everything back.</value>
   </data>
   <data name="HousingNpc.Editor.DeleteSceneTip" xml:space="preserve">
     <value>Ctrl+click to delete the scene.</value>
@@ -7122,11 +6801,26 @@ The server is ready, awaiting integration with A Quest Reborn.</value>
   <data name="HousingNpc.Notif.Title" xml:space="preserve">
     <value>NPC scene</value>
   </data>
-  <data name="HousingNpc.ApplyOverlay.Title" xml:space="preserve">
-    <value>Placing NPCs</value>
+  <data name="HousingLoading.Completed" xml:space="preserve">
+    <value>All set</value>
+  </data>
+  <data name="HousingNpc.ApplyOverlay.Fetching" xml:space="preserve">
+    <value>Fetching the scenario</value>
+  </data>
+  <data name="HousingLoading.Checking" xml:space="preserve">
+    <value>Files checked: {0} of {1}</value>
+  </data>
+  <data name="HousingLoading.Downloading" xml:space="preserve">
+    <value>Files downloaded: {0} of {1}</value>
+  </data>
+  <data name="HousingLoading.DownloadingBytes" xml:space="preserve">
+    <value>Files downloaded: {0} of {1} ({2} of {3})</value>
+  </data>
+  <data name="DecorNpc.ApplyOverlay.Title" xml:space="preserve">
+    <value>Animated decor</value>
   </data>
   <data name="HousingNpc.ApplyOverlay.Progress" xml:space="preserve">
-    <value>{0} / {1} character(s) placed</value>
+    <value>Characters in place: {0} of {1}</value>
   </data>
   <data name="HousingNpc.Notif.NeedHousing" xml:space="preserve">
     <value>You must be in a house.</value>
@@ -7146,11 +6840,23 @@ The server is ready, awaiting integration with A Quest Reborn.</value>
   <data name="HousingNpc.Notif.DesignFailed" xml:space="preserve">
     <value>Glamourer design not found or unreadable.</value>
   </data>
+  <data name="HousingNpc.Notif.NoPlace" xml:space="preserve">
+    <value>Place not recognised. Wait a moment, then try again.</value>
+  </data>
+  <data name="HousingNpc.Notif.InDuty" xml:space="preserve">
+    <value>NPCs are not available during a duty.</value>
+  </data>
+  <data name="HousingNpc.Notif.Elsewhere" xml:space="preserve">
+    <value>Go to the place of this scene to add NPCs to it.</value>
+  </data>
+  <data name="HousingNpc.Notif.AreaCleared" xml:space="preserve">
+    <value>Area cleared ({0} scene(s) removed).</value>
+  </data>
   <data name="HousingNpc.Notif.RoomCleared" xml:space="preserve">
     <value>Room cleared ({0} scene(s) removed).</value>
   </data>
   <data name="HousingNpc.Notif.NothingToClear" xml:space="preserve">
-    <value>Not in housing: nothing to clear.</value>
+    <value>Nothing to clear here.</value>
   </data>
   <data name="HousingNpc.Editor.ImportChara" xml:space="preserve">
     <value>Import a .chara</value>
@@ -7255,7 +6961,7 @@ The server is ready, awaiting integration with A Quest Reborn.</value>
     <value>Import ARR scenario</value>
   </data>
   <data name="HousingNpc.Editor.ImportArrTip" xml:space="preserve">
-    <value>Imports an ARealmRepopulated scenario (.json) as a new scene, scoped to the current room.</value>
+    <value>Imports an A Realm Repopulated scenario (.json) into a new scene, attached to where you are.</value>
   </data>
   <data name="HousingNpc.Editor.ImportArrPickFile" xml:space="preserve">
     <value>Pick an ARR scenario (.json)</value>
@@ -7282,7 +6988,31 @@ The server is ready, awaiting integration with A Quest Reborn.</value>
     <value>This scene is not linked to a share: nothing to send back.</value>
   </data>
   <data name="HousingScenario.Success.ImportedForEditing" xml:space="preserve">
-    <value>Scene pulled for editing. You will find it in the scene editor.</value>
+    <value>Scene pulled for editing.</value>
+  </data>
+  <data name="HousingShare.Success.Refreshed.Count" xml:space="preserve">
+    <value>Your shares: {0}</value>
+  </data>
+  <data name="HousingScenario.Success.ImportedForEditing.Detail" xml:space="preserve">
+    <value>It now appears in the scene editor.</value>
+  </data>
+  <data name="HousingScenario.Success.Updated" xml:space="preserve">
+    <value>Scenario updated.</value>
+  </data>
+  <data name="HousingScenario.Success.Deleted" xml:space="preserve">
+    <value>Scenario deleted.</value>
+  </data>
+  <data name="HousingScenario.Success.Refreshed" xml:space="preserve">
+    <value>List refreshed.</value>
+  </data>
+  <data name="HousingScenario.Error.UpdateRefused" xml:space="preserve">
+    <value>The server refused the scenario update.</value>
+  </data>
+  <data name="HousingScenario.Error.DeleteRefused" xml:space="preserve">
+    <value>The server refused to delete the scenario.</value>
+  </data>
+  <data name="HousingScenario.Error.Unexpected" xml:space="preserve">
+    <value>An unexpected error occurred during the operation.</value>
   </data>
   <data name="HousingNpc.Editor.DelegatedSceneTitle" xml:space="preserve">
     <value>Delegated scene</value>
@@ -7308,20 +7038,8 @@ The server is ready, awaiting integration with A Quest Reborn.</value>
   <data name="HousingNpc.Editor.DelegatedBadgeTip" xml:space="preserve">
     <value>Working copy of a scene shared by someone else.&#x0A;It does not spawn NPCs at your place: the NPCs you see come from the share itself.</value>
   </data>
-  <data name="HousingScenario.Editors.Header" xml:space="preserve">
-    <value>Delegated editing</value>
-  </data>
   <data name="HousingScenario.Editors.Help" xml:space="preserve">
     <value>These players can change the scene's content and republish it. They cannot delete it, move it, or change who sees it.</value>
-  </data>
-  <data name="HousingScenario.Editors.Hint" xml:space="preserve">
-    <value>Player UID</value>
-  </data>
-  <data name="HousingScenario.Editors.Add" xml:space="preserve">
-    <value>Allow to edit</value>
-  </data>
-  <data name="HousingScenario.Editors.Remove" xml:space="preserve">
-    <value>Revoke</value>
   </data>
   <data name="HousingScenario.Editors.None" xml:space="preserve">
     <value>Nobody else can edit this scene.</value>
@@ -7377,11 +7095,8 @@ The server is ready, awaiting integration with A Quest Reborn.</value>
   <data name="HousingScenario.RepublishHere" xml:space="preserve">
     <value>Republish here</value>
   </data>
-  <data name="HousingScenario.RepublishHereTip" xml:space="preserve">
-    <value>Moves this share to the house you are currently in: the content is republished at the new address, then the old share is deleted. Hold CTRL to confirm.</value>
-  </data>
   <data name="HousingScenario.OrphanShareTip" xml:space="preserve">
-    <value>This share points to a house that is not among the ones you own. If you moved out, republish it from your new house: otherwise it will keep applying for whoever buys that plot next.</value>
+    <value>This share points to a house that is not among the ones you own. If you moved out, republish it from your new house: otherwise it will still be offered to authorized players who enter that house.</value>
   </data>
   <data name="HousingNpc.Notif.SceneReassigned" xml:space="preserve">
     <value>Scene reassigned to this house.</value>
@@ -7460,15 +7175,6 @@ The server is ready, awaiting integration with A Quest Reborn.</value>
   </data>
   <data name="HousingNpc.Editor.GizmoRotateTip" xml:space="preserve">
     <value>Switches the in-world manipulator between move and rotate. Expand a card to choose which NPC it targets.</value>
-  </data>
-  <data name="HousingScenario.OpenEditor" xml:space="preserve">
-    <value>Create / edit NPC scenes</value>
-  </data>
-  <data name="HousingScenario.NotOwner" xml:space="preserve">
-    <value>You must own this house to create and publish NPC scenarios. No need to be in Housing Layout mode.</value>
-  </data>
-  <data name="HousingScenario.RefreshList" xml:space="preserve">
-    <value>Refresh list</value>
   </data>
   <data name="HousingNpc.Editor.SelectTip" xml:space="preserve">
     <value>Select the NPC to edit its position</value>
@@ -7866,6 +7572,30 @@ The server is ready, awaiting integration with A Quest Reborn.</value>
   <data name="Settings.General.Notes.Title" xml:space="preserve">
     <value>Notes</value>
   </data>
+  <data name="Settings.General.Notes.Export" xml:space="preserve">
+    <value>Copy your notes to the clipboard</value>
+  </data>
+  <data name="Settings.General.Notes.Import" xml:space="preserve">
+    <value>Import notes from the clipboard</value>
+  </data>
+  <data name="Settings.General.Notes.Imported" xml:space="preserve">
+    <value>Notes imported.</value>
+  </data>
+  <data name="Settings.General.Notes.ImportFailed" xml:space="preserve">
+    <value>Couldn't import notes from the clipboard. Check their format, then try again.</value>
+  </data>
+  <data name="Settings.General.Notes.Overwrite" xml:space="preserve">
+    <value>Replace existing notes</value>
+  </data>
+  <data name="Settings.General.Notes.Overwrite.Help" xml:space="preserve">
+    <value>Imported notes replace the ones you already have for the same UIDs.</value>
+  </data>
+  <data name="Settings.General.Notes.AskOnAdd" xml:space="preserve">
+    <value>Suggest a name for each new pair</value>
+  </data>
+  <data name="Settings.General.Notes.AskOnAdd.Help" xml:space="preserve">
+    <value>A banner suggests the RP name or the character name. You can change it before saving it as a note.</value>
+  </data>
   <data name="Settings.General.Language.Help" xml:space="preserve">
     <value>Language used for Umbra's interface. Missing text falls back to English.</value>
   </data>
@@ -8072,34 +7802,13 @@ Experimental: these hooks are low level; if anything goes wrong, turn this off (
     <value>Slots</value>
   </data>
   <data name="CharaDataHub.Nav.Group.Together" xml:space="preserve">
-    <value>Play together</value>
-  </data>
-  <data name="CharaDataHub.Nav.Group.Apply" xml:space="preserve">
-    <value>Apply</value>
-  </data>
-  <data name="CharaDataHub.Nav.Group.Data" xml:space="preserve">
-    <value>My data</value>
+    <value>Together</value>
   </data>
   <data name="CharaDataHub.Nav.Group.Community" xml:space="preserve">
     <value>Community</value>
   </data>
-  <data name="CharaDataHub.Nav.Group.Stages" xml:space="preserve">
-    <value>Stages</value>
-  </data>
   <data name="CharaDataHub.Nav.Library" xml:space="preserve">
     <value>Library</value>
-  </data>
-  <data name="CharaDataHub.Nav.LiveData" xml:space="preserve">
-    <value>Live data</value>
-  </data>
-  <data name="CharaDataHub.Nav.Furniture" xml:space="preserve">
-    <value>Furniture</value>
-  </data>
-  <data name="CharaDataHub.Nav.Npc" xml:space="preserve">
-    <value>NPCs</value>
-  </data>
-  <data name="CharaDataHub.Nav.Stages" xml:space="preserve">
-    <value>On site</value>
   </data>
   <data name="CharaDataHub.Nav.DecorCatalog" xml:space="preserve">
     <value>Catalogue</value>
@@ -8117,7 +7826,7 @@ Experimental: these hooks are low level; if anything goes wrong, turn this off (
     <value>Browse the decors published by the community. Each one is displayed where its author placed it.</value>
   </data>
   <data name="DecorCatalog.StagehandMissing" xml:space="preserve">
-    <value>Stagehand is required to display a decor. You can still browse the catalogue.</value>
+    <value>{0}. You can still browse the catalog.</value>
   </data>
   <data name="DecorCatalog.Processing" xml:space="preserve">
     <value>Processing...</value>
@@ -8200,9 +7909,6 @@ Experimental: these hooks are low level; if anything goes wrong, turn this off (
   <data name="EmptyState.DecorCatalog.NoLocalStage.Hint" xml:space="preserve">
     <value>Create a decor in Stagehand: it will appear here, ready to publish.</value>
   </data>
-  <data name="DecorCatalog.Publish.Blocked.Stagehand" xml:space="preserve">
-    <value>Stagehand is required to publish a decor.</value>
-  </data>
   <data name="DecorCatalog.Publish.Blocked.SelectStage" xml:space="preserve">
     <value>Pick the decor to publish.</value>
   </data>
@@ -8278,6 +7984,9 @@ Experimental: these hooks are low level; if anything goes wrong, turn this off (
   <data name="DecorCatalog.UpdateContent.Tooltip" xml:space="preserve">
     <value>Sends the decor again from your local file, without changing the card.</value>
   </data>
+  <data name="DecorCatalog.EditedLocally" xml:space="preserve">
+    <value>The decor or its NPCs changed since publication: update the content to share the new version.</value>
+  </data>
   <data name="DecorCatalog.Publish.Title" xml:space="preserve">
     <value>Publish to the catalogue</value>
   </data>
@@ -8288,7 +7997,7 @@ Experimental: these hooks are low level; if anything goes wrong, turn this off (
     <value>Publish a decor</value>
   </data>
   <data name="DecorCatalog.Publish.Tooltip" xml:space="preserve">
-    <value>The decor will be visible to every user, anchored at your current position.</value>
+    <value>The decor will be visible to every user, in the exact spot where you built it.</value>
   </data>
   <data name="DecorCatalog.Name" xml:space="preserve">
     <value>Name</value>
@@ -8357,7 +8066,7 @@ Experimental: these hooks are low level; if anything goes wrong, turn this off (
     <value>This decor is too large for the catalogue.</value>
   </data>
   <data name="DecorCatalog.Error.PublishRefused" xml:space="preserve">
-    <value>The server refused the publication (20 decors quota reached, empty name or decor too large).</value>
+    <value>The server refused the publication (20 decors quota reached, empty name, too many NPCs or decor too large).</value>
   </data>
   <data name="DecorCatalog.Error.UpdateFailed" xml:space="preserve">
     <value>The update failed.</value>
@@ -8392,15 +8101,6 @@ Experimental: these hooks are low level; if anything goes wrong, turn this off (
   <data name="DecorCatalog.Notification.Title" xml:space="preserve">
     <value>Decor catalogue</value>
   </data>
-  <data name="Stages.Title" xml:space="preserve">
-    <value>Shared Stages</value>
-  </data>
-  <data name="Stages.Intro" xml:space="preserve">
-    <value>Display the Stages your pairs have shared where you are, or publish your own.</value>
-  </data>
-  <data name="Stages.StagehandMissing" xml:space="preserve">
-    <value>The Stagehand plugin is required to share and display Stages.</value>
-  </data>
   <data name="Stages.StagehandRepo" xml:space="preserve">
     <value>Copy the Stagehand repository link</value>
   </data>
@@ -8409,33 +8109,6 @@ Experimental: these hooks are low level; if anything goes wrong, turn this off (
   </data>
   <data name="Stages.StagehandRepo.Copied" xml:space="preserve">
     <value>Link copied to clipboard</value>
-  </data>
-  <data name="Stages.Processing" xml:space="preserve">
-    <value>Processing...</value>
-  </data>
-  <data name="Stages.CurrentLocation" xml:space="preserve">
-    <value>Current location:</value>
-  </data>
-  <data name="Stages.LocationUnknown" xml:space="preserve">
-    <value>unknown</value>
-  </data>
-  <data name="Stages.LocationFormat" xml:space="preserve">
-    <value>World {0}, territory {1}, ward {2}, plot {3}, room {4}</value>
-  </data>
-  <data name="Stages.Location.Ward" xml:space="preserve">
-    <value>ward {0}</value>
-  </data>
-  <data name="Stages.Location.Plot" xml:space="preserve">
-    <value>plot {0}</value>
-  </data>
-  <data name="Stages.Location.Room" xml:space="preserve">
-    <value>room {0}</value>
-  </data>
-  <data name="Stages.Publish.Title" xml:space="preserve">
-    <value>Publish at this place</value>
-  </data>
-  <data name="Stages.Publish.Open" xml:space="preserve">
-    <value>Publish a Stage here</value>
   </data>
   <data name="Stages.NoLocalStage" xml:space="preserve">
     <value>No Stage in your Stagehand library.</value>
@@ -8455,62 +8128,20 @@ Experimental: these hooks are low level; if anything goes wrong, turn this off (
   <data name="Stages.Folder.Help" xml:space="preserve">
     <value>Fill this in only if UmbraSync cannot find your Stage files. By default, Stagehand stores them in Documents\Stages.</value>
   </data>
-  <data name="Stages.Folder.Pointer" xml:space="preserve">
-    <value>If your Stage files are stored elsewhere, set their folder in the "Options" card at the bottom of the page.</value>
-  </data>
   <data name="Stages.Description" xml:space="preserve">
     <value>Description</value>
   </data>
   <data name="Stages.Description.Hint" xml:space="preserve">
     <value>Optional description, visible to allowed players</value>
   </data>
-  <data name="Stages.Publish" xml:space="preserve">
-    <value>Publish here</value>
-  </data>
-  <data name="Stages.Publish.Tooltip" xml:space="preserve">
-    <value>Uploads the Stage's mod files and publishes it at your current location.</value>
-  </data>
   <data name="Stages.Publish.Blocked.Location" xml:space="preserve">
     <value>Your current location is unknown.</value>
-  </data>
-  <data name="Stages.Republish" xml:space="preserve">
-    <value>Republish</value>
   </data>
   <data name="Stages.Republish.Tooltip" xml:space="preserve">
     <value>Sends the current content of the local file while keeping the share identifier.</value>
   </data>
   <data name="Stages.EditedLocally" xml:space="preserve">
-    <value>The local file changed since publication: republish to update the share.</value>
-  </data>
-  <data name="Stages.OwnShares" xml:space="preserve">
-    <value>My published Stages</value>
-  </data>
-  <data name="Stages.NoOwnShares" xml:space="preserve">
-    <value>You have not published any Stage yet. The "Publish a Stage here" button shares the one you pick with your pairs, where you are.</value>
-  </data>
-  <data name="Stages.Column.Name" xml:space="preserve">
-    <value>Stage</value>
-  </data>
-  <data name="Stages.Column.Location" xml:space="preserve">
-    <value>Location</value>
-  </data>
-  <data name="Stages.Column.Created" xml:space="preserve">
-    <value>Published on</value>
-  </data>
-  <data name="Stages.Column.Access" xml:space="preserve">
-    <value>Access</value>
-  </data>
-  <data name="Stages.Column.Actions" xml:space="preserve">
-    <value>Actions</value>
-  </data>
-  <data name="Stages.Delete.Tooltip" xml:space="preserve">
-    <value>Hold Ctrl to delete this share.</value>
-  </data>
-  <data name="Stages.Edit.Title" xml:space="preserve">
-    <value>Edit share “{0}”</value>
-  </data>
-  <data name="Stages.Edit.Save" xml:space="preserve">
-    <value>Save</value>
+    <value>The decor or its NPCs changed since publication: republish to update the share.</value>
   </data>
   <data name="Stages.Edit.Cancel" xml:space="preserve">
     <value>Cancel</value>
@@ -8518,29 +8149,11 @@ Experimental: these hooks are low level; if anything goes wrong, turn this off (
   <data name="Stages.AppliedHere" xml:space="preserve">
     <value>Stages at this place</value>
   </data>
-  <data name="Stages.Here.Help.Outdoor" xml:space="preserve">
-    <value>Outdoors, nothing is displayed on its own: pick the Stage to display. Only one Stage is displayed at a time.</value>
-  </data>
-  <data name="Stages.Here.Help.Indoor" xml:space="preserve">
-    <value>In housing, the most recent Stage is displayed when you arrive. Only one Stage is displayed at a time.</value>
-  </data>
   <data name="Stages.Origin.Share" xml:space="preserve">
     <value>Share</value>
   </data>
   <data name="Stages.Row.Displayed" xml:space="preserve">
     <value>Displayed</value>
-  </data>
-  <data name="Stages.BrowseCatalog" xml:space="preserve">
-    <value>Browse the catalogue</value>
-  </data>
-  <data name="Stages.RefreshHere" xml:space="preserve">
-    <value>Refresh</value>
-  </data>
-  <data name="Stages.RefreshHere.Tooltip" xml:space="preserve">
-    <value>Reloads the Stages shared at this place and the list of your published Stages.</value>
-  </data>
-  <data name="Stages.NoneApplied" xml:space="preserve">
-    <value>None of your pairs has shared a Stage at this place.</value>
   </data>
   <data name="Stages.Show" xml:space="preserve">
     <value>Display this Stage (the one currently displayed will be hidden)</value>
@@ -8563,18 +8176,6 @@ Experimental: these hooks are low level; if anything goes wrong, turn this off (
   <data name="Stages.Options" xml:space="preserve">
     <value>Options</value>
   </data>
-  <data name="Stages.Access.All" xml:space="preserve">
-    <value>All my current pairs and syncshells</value>
-  </data>
-  <data name="Stages.Access.Restricted" xml:space="preserve">
-    <value>Only chosen pairs and syncshells</value>
-  </data>
-  <data name="Stages.Access.Label" xml:space="preserve">
-    <value>Visible to</value>
-  </data>
-  <data name="Stages.Access.Summary" xml:space="preserve">
-    <value>Pairs: {0} · Syncshells: {1}</value>
-  </data>
   <data name="Stages.Access.Pairs" xml:space="preserve">
     <value>Allowed pairs</value>
   </data>
@@ -8583,9 +8184,6 @@ Experimental: these hooks are low level; if anything goes wrong, turn this off (
   </data>
   <data name="Stages.Access.PickSyncshell" xml:space="preserve">
     <value>Add a syncshell</value>
-  </data>
-  <data name="Stages.Access.Public" xml:space="preserve">
-    <value>Visible to everyone</value>
   </data>
   <data name="Stages.Progress.Reading" xml:space="preserve">
     <value>Reading the Stage...</value>
@@ -8632,6 +8230,9 @@ Experimental: these hooks are low level; if anything goes wrong, turn this off (
   <data name="Stages.Error.DeleteFailed" xml:space="preserve">
     <value>Deleting the share failed.</value>
   </data>
+  <data name="Stages.Error.Unavailable" xml:space="preserve">
+    <value>This Stage is no longer available: its author may have removed it.</value>
+  </data>
   <data name="Stages.Error.DecryptFailed" xml:space="preserve">
     <value>The shared Stage could not be decrypted.</value>
   </data>
@@ -8650,17 +8251,11 @@ Experimental: these hooks are low level; if anything goes wrong, turn this off (
   <data name="Stages.Success.Deleted" xml:space="preserve">
     <value>Share deleted.</value>
   </data>
-  <data name="Stages.Success.Refreshed" xml:space="preserve">
-    <value>List refreshed.</value>
-  </data>
   <data name="Stages.Notification.Title" xml:space="preserve">
     <value>Shared Stages</value>
   </data>
   <data name="CharaDataHub.Library.All" xml:space="preserve">
     <value>All</value>
-  </data>
-  <data name="CharaDataHub.Library.Empty" xml:space="preserve">
-    <value>Nothing to show.</value>
   </data>
   <data name="CharaDataHub.Mcdf.Share.TitleFor" xml:space="preserve">
     <value>Share: {0}</value>
@@ -8737,6 +8332,12 @@ Experimental: these hooks are low level; if anything goes wrong, turn this off (
   <data name="EmptyState.Invitations.Hint" xml:space="preserve">
     <value>Requests you receive and the ones you send show up here.</value>
   </data>
+  <data name="EmptyState.Notifications.Title" xml:space="preserve">
+    <value>No notifications</value>
+  </data>
+  <data name="EmptyState.Notifications.Hint" xml:space="preserve">
+    <value>Requests and received shares will show up here.</value>
+  </data>
   <data name="EmptyState.Nearby.Disabled.Title" xml:space="preserve">
     <value>Detection disabled</value>
   </data>
@@ -8763,12 +8364,6 @@ Experimental: these hooks are low level; if anything goes wrong, turn this off (
   </data>
   <data name="EmptyState.Favorites.Button" xml:space="preserve">
     <value>Browse the directory</value>
-  </data>
-  <data name="EmptyState.GposeActors.Title" xml:space="preserve">
-    <value>Available in GPose</value>
-  </data>
-  <data name="EmptyState.GposeActors.Hint" xml:space="preserve">
-    <value>Enter GPose to see the actors in the scene and apply an appearance to them.</value>
   </data>
   <data name="EmptyState.ServerRequired.Title" xml:space="preserve">
     <value>Connection required</value>
@@ -8861,7 +8456,7 @@ Experimental: these hooks are low level; if anything goes wrong, turn this off (
     <value>Sync with this person</value>
   </data>
   <data name="DrawUserPair.Menu.PermScenarios" xml:space="preserve">
-    <value>NPC scenarios</value>
+    <value>NPCs</value>
   </data>
   <data name="Syncshell.Cards.BorderColor" xml:space="preserve">
     <value>Border color</value>
@@ -8982,51 +8577,14 @@ Moderators can kick, ban and pin members and clean up the Syncshell.</value>
     <value>Hold CTRL+SHIFT and click to transfer ownership of the Syncshell to {0}.
 WARNING: this cannot be undone.</value>
   </data>
-  <data name="CharaDataHub.Mcdf.Server.Title" xml:space="preserve">
-    <value>On the server</value>
-  </data>
-  <data name="CharaDataHub.Mcdf.Server.Summary" xml:space="preserve">
-    <value>{0} MCDF · {1}</value>
-  </data>
-  <data name="CharaDataHub.Mcdf.Server.Help" xml:space="preserve">
-    <value>MCDF files uploaded to the server. Those with the group icon are shared with pairs or Syncshells; the others are only visible to you.
-"Generate MCDF" captures your current appearance and uploads it straight to the server.</value>
-  </data>
-  <data name="CharaDataHub.Mcdf.NoResults" xml:space="preserve">
-    <value>No results for this search.</value>
-  </data>
-  <data name="CharaDataHub.Mcdf.Row.Downloads" xml:space="preserve">
-    <value>{0} DL</value>
-  </data>
-  <data name="CharaDataHub.Mcdf.Row.Expires" xml:space="preserve">
-    <value>expires {0}</value>
-  </data>
-  <data name="CharaDataHub.Mcdf.Local.CardTitle" xml:space="preserve">
-    <value>On my computer</value>
-  </data>
-  <data name="CharaDataHub.Mcdf.Local.Summary" xml:space="preserve">
-    <value>{0} file(s) · {1}</value>
-  </data>
-  <data name="CharaDataHub.Mcdf.Export.Tooltip" xml:space="preserve">
-    <value>Save your current appearance to a .mcdf file</value>
-  </data>
-  <data name="CharaDataHub.Mcdf.Import.Tooltip" xml:space="preserve">
-    <value>Load a .mcdf file you received from someone</value>
-  </data>
-  <data name="CharaDataHub.Mcdf.Export.Title" xml:space="preserve">
-    <value>Export my appearance</value>
-  </data>
   <data name="CharaDataHub.Mcdf.Export.Help" xml:space="preserve">
-    <value>Packs your character into an MCDF file that you can send to other people yourself. MCDF files are imported during GPose. Unofficial exporters may be able to extract the data it contains.</value>
+    <value>This file is imported in GPose. Unofficial exporters may be able to extract the data it contains.</value>
   </data>
   <data name="CharaDataHub.Mcdf.Export.Consent" xml:space="preserve">
     <value>I understand that by exporting my character data to a file and sending it to other people, I irrevocably give away my character's current appearance. The people I share my data with can share it further without any limitation.</value>
   </data>
   <data name="CharaDataHub.Mcdf.Export.DescriptionHint" xml:space="preserve">
     <value>Description shown when the file is loaded</value>
-  </data>
-  <data name="CharaDataHub.Mcdf.Export.Button" xml:space="preserve">
-    <value>Export as MCDF</value>
   </data>
   <data name="CharaDataHub.Mcdf.Export.DialogTitle" xml:space="preserve">
     <value>Export character to file</value>
@@ -9051,12 +8609,6 @@ WARNING: this cannot be undone.</value>
   </data>
   <data name="CharaDataHub.Mcdf.Share.RevokeAllTooltip" xml:space="preserve">
     <value>The MCDF stays on the server, but no pair or Syncshell can access it anymore.</value>
-  </data>
-  <data name="CharaDataHub.Mcdf.Action.Export" xml:space="preserve">
-    <value>Export my appearance</value>
-  </data>
-  <data name="CharaDataHub.Mcdf.Action.Import" xml:space="preserve">
-    <value>Import an MCDF file</value>
   </data>
   <data name="Settings.AutoDetect.Group.Visibility" xml:space="preserve">
     <value>Visibility</value>
@@ -9478,6 +9030,9 @@ WARNING: this cannot be undone.</value>
   <data name="EditProfile.ProfileUnavailable" xml:space="preserve">
     <value>Your profile could not be retrieved from the server. Your data was not changed. Click the reload button to try again.</value>
   </data>
+  <data name="EditProfile.ReloadTab.Tooltip" xml:space="preserve">
+    <value>Reload this tab from the server. Anything you have not saved here will be lost.</value>
+  </data>
   <data name="EditProfile.ProfileNotReady" xml:space="preserve">
     <value>Your profile is not loaded yet. Please try again in a moment.</value>
   </data>
@@ -9885,5 +9440,1387 @@ WARNING: this cannot be undone.</value>
   </data>
   <data name="Journal.Card.InJournal" xml:space="preserve">
     <value>In your journal: your trust and relationship.</value>
+  </data>
+  <data name="Settings.Transfer.EncryptMcdfShares" xml:space="preserve">
+    <value>Encrypt shared MCDF files</value>
+  </data>
+  <data name="Settings.Transfer.EncryptMcdfShares.KeepKey" xml:space="preserve">
+    <value>Keep a copy of your secret key. If you lose or regenerate it, only a PC where UmbraSync has already used it can still open your own encrypted MCDF files.</value>
+  </data>
+  <data name="Settings.Transfer.EncryptMcdfShares.Summary" xml:space="preserve">
+    <value>Only you and your recipients will be able to read your next MCDF files, not the server.</value>
+  </data>
+  <data name="Settings.Transfer.EncryptMcdfShares.Help" xml:space="preserve">
+    <value>• Encrypted: only you and your recipients can read the MCDF. The server stores it without being able to open it.
+• Not encrypted: the server can read it too, and your recipients can always save it.
+
+Keep a copy of your secret key: without it, you may no longer be able to open your encrypted MCDF files.</value>
+  </data>
+  <data name="Settings.Transfer.EncryptMcdfShares.ClearTrusted" xml:space="preserve">
+    <value>Stop automatic approval ({0} Syncshell(s))</value>
+  </data>
+  <data name="Settings.Transfer.EncryptMcdfShares.ClearTrusted.Help" xml:space="preserve">
+    <value>New members of these Syncshells will need your approval again to open your encrypted MCDF files. Access already given is kept.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Encryption.Toggle" xml:space="preserve">
+    <value>End-to-end encryption</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Encryption.Toggle.Unsupported" xml:space="preserve">
+    <value>This server does not support encryption yet: it will be able to read this MCDF.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Encryption.Toggle.Blocked" xml:space="preserve">
+    <value>This server does not support encryption yet. Turn it off to upload this MCDF unprotected.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Save.Toggle" xml:space="preserve">
+    <value>Allow saving</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Save.Toggle.Help" xml:space="preserve">
+    <value>Choose whether your recipients can keep this MCDF as a file.
+Without this permission they can only apply it in GPose, and access ends as soon as you remove it.
+
+UmbraSync enforces this limit: a modified plugin could bypass it. Only share with people you trust.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Save.Toggle.On" xml:space="preserve">
+    <value>Warning: your recipients will be able to keep a copy of this MCDF. It will still work even if you remove their access.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Save.Toggle.Off" xml:space="preserve">
+    <value>Your recipients will be able to apply it in GPose without keeping a copy. If you remove their access, they can no longer use it.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Save.Toggle.OffLate" xml:space="preserve">
+    <value>Your recipients will no longer be able to save it. Copies they have already saved will still work.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Save.Toggle.NotEncrypted" xml:space="preserve">
+    <value>Without end-to-end encryption, your recipients can always save this MCDF.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Save.Blocked" xml:space="preserve">
+    <value>The author does not allow this MCDF to be saved. You can apply it in GPose.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Save.BlockIgnored" xml:space="preserve">
+    <value>The MCDF is shared, but this server cannot prevent saving yet: your recipients can keep a copy.</value>
+  </data>
+  <data name="CharaDataHub.Library.Fact.Saving" xml:space="preserve">
+    <value>Saving</value>
+  </data>
+  <data name="CharaDataHub.Library.Saving.Allowed" xml:space="preserve">
+    <value>Allowed</value>
+  </data>
+  <data name="CharaDataHub.Library.Saving.Blocked" xml:space="preserve">
+    <value>Not allowed</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Encryption.ServerUnsupported" xml:space="preserve">
+    <value>This server does not support MCDF encryption yet. Nothing was uploaded. Turn off "Encrypt shared MCDF files" in the settings to upload this MCDF without encryption.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Encryption.NoKey" xml:space="preserve">
+    <value>Encryption could not be set up. Nothing was uploaded, please try again in a moment.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Encryption.SharedWithPending" xml:space="preserve">
+    <value>MCDF shared. {0} recipient(s) have not received the key yet: outdated UmbraSync version or changed key.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Encryption.WaitingForAuthor" xml:space="preserve">
+    <value>Waiting for the author: you have not been given the key to this MCDF yet.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Encryption.OwnKeyLost" xml:space="preserve">
+    <value>You encrypted this MCDF with an earlier secret key that is not on this PC. Open the Library on a PC that has already used it, with your current key, to regain access.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Encryption.KeyLost" xml:space="preserve">
+    <value>This MCDF was encrypted for a different secret key than yours. Ask the author to give you access again.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Encryption.Approved" xml:space="preserve">
+    <value>Access granted.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Encryption.ApproveFailed" xml:space="preserve">
+    <value>Access could not be granted, please try again in a moment.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Encryption.Pending.Title" xml:space="preserve">
+    <value>Access to approve</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Encryption.Pending.Intro" xml:space="preserve">
+    <value>These people are recipients of your encrypted MCDF files but do not have the key yet.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Encryption.Pending.ApproveAll" xml:space="preserve">
+    <value>Approve all ({0})</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Encryption.Pending.ApproveAll.Tooltip" xml:space="preserve">
+    <value>People whose key has changed are not included: approve them one by one.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Encryption.Pending.Trust" xml:space="preserve">
+    <value>Always allow {0}</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Encryption.Pending.Trust.Tooltip" xml:space="preserve">
+    <value>Current and future members of this Syncshell will receive the key without asking you. The server is the one that says who its members are.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Encryption.Pending.Approve" xml:space="preserve">
+    <value>Give access</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Encryption.Pending.KeyChanged" xml:space="preserve">
+    <value>This person's key has changed since you last shared with them. That is expected if they regenerated their secret key; if in doubt, ask them before approving.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Encryption.Pending.ShareCount" xml:space="preserve">
+    <value>{0} MCDF</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Encryption.Pending.More" xml:space="preserve">
+    <value>And {0} more.</value>
+  </data>
+  <data name="CharaDataHub.Nav.Group.Characters" xml:space="preserve">
+    <value>Characters</value>
+  </data>
+  <data name="CharaDataHub.Nav.Group.Places" xml:space="preserve">
+    <value>Places</value>
+  </data>
+  <data name="CharaDataHub.Nav.Actors" xml:space="preserve">
+    <value>Actors</value>
+  </data>
+  <data name="CharaDataHub.Nav.GposeTogether" xml:space="preserve">
+    <value>Group GPose</value>
+  </data>
+  <data name="CharaDataHub.Nav.Quests" xml:space="preserve">
+    <value>Quests</value>
+  </data>
+  <data name="CharaDataHub.HelpFoldout" xml:space="preserve">
+    <value>What is this?</value>
+  </data>
+  <data name="CharaDataHub.Target.Change" xml:space="preserve">
+    <value>Change</value>
+  </data>
+  <data name="CharaDataHub.Target.Change.Tooltip" xml:space="preserve">
+    <value>Choose the GPose actor that will receive the appearance</value>
+  </data>
+  <data name="CharaDataHub.Target.Revert" xml:space="preserve">
+    <value>Revert</value>
+  </data>
+  <data name="CharaDataHub.Target.Revert.Tooltip" xml:space="preserve">
+    <value>Remove the data applied to this actor</value>
+  </data>
+  <data name="CharaDataHub.Target.None" xml:space="preserve">
+    <value>No target</value>
+  </data>
+  <data name="CharaDataHub.Target.None.Tooltip" xml:space="preserve">
+    <value>Choose a GPose target first.</value>
+  </data>
+  <data name="CharaDataHub.Target.NoActors" xml:space="preserve">
+    <value>No actor in the scene.</value>
+  </data>
+  <data name="CharaDataHub.Library.Intro" xml:space="preserve">
+    <value>Your appearances and those shared with you, online or on your computer.</value>
+  </data>
+  <data name="CharaDataHub.Library.View.List" xml:space="preserve">
+    <value>Show as list</value>
+  </data>
+  <data name="CharaDataHub.Library.View.Icons" xml:space="preserve">
+    <value>Show as icons</value>
+  </data>
+  <data name="CharaDataHub.Library.Undated" xml:space="preserve">
+    <value>No date</value>
+  </data>
+  <data name="CharaDataHub.Library.Options" xml:space="preserve">
+    <value>Sort and filter</value>
+  </data>
+  <data name="CharaDataHub.Library.Sort.Title" xml:space="preserve">
+    <value>Sort by</value>
+  </data>
+  <data name="CharaDataHub.Library.Sort.Newest" xml:space="preserve">
+    <value>Newest first</value>
+  </data>
+  <data name="CharaDataHub.Library.Sort.Oldest" xml:space="preserve">
+    <value>Oldest first</value>
+  </data>
+  <data name="CharaDataHub.Library.Sort.Name" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="CharaDataHub.Library.Sort.Size" xml:space="preserve">
+    <value>Size</value>
+  </data>
+  <data name="CharaDataHub.Library.Sort.Character" xml:space="preserve">
+    <value>Character</value>
+  </data>
+  <data name="CharaDataHub.Library.Character.None" xml:space="preserve">
+    <value>No character</value>
+  </data>
+  <data name="CharaDataHub.Library.Character.Choose" xml:space="preserve">
+    <value>Choose character</value>
+  </data>
+  <data name="CharaDataHub.Library.Character.Title" xml:space="preserve">
+    <value>Character for this appearance</value>
+  </data>
+  <data name="CharaDataHub.Library.Character.Hint" xml:space="preserve">
+    <value>Character name</value>
+  </data>
+  <data name="CharaDataHub.Library.Character.Confirm" xml:space="preserve">
+    <value>Confirm</value>
+  </data>
+  <data name="CharaDataHub.Library.Character.Reset" xml:space="preserve">
+    <value>Detect from the name</value>
+  </data>
+  <data name="CharaDataHub.Library.Fetch.Title" xml:space="preserve">
+    <value>Refreshing the Library</value>
+  </data>
+  <data name="CharaDataHub.Library.Fetch.Detail" xml:space="preserve">
+    <value>Fetching your appearances and those shared with you</value>
+  </data>
+  <data name="CharaDataHub.Library.Fetch.Done" xml:space="preserve">
+    <value>Library up to date</value>
+  </data>
+  <data name="CharaDataHub.Library.Fetch.Count" xml:space="preserve">
+    <value>Yours: {0} · Received: {1}</value>
+  </data>
+  <data name="CharaDataHub.Library.Fetch.Failed" xml:space="preserve">
+    <value>Could not fetch appearances from the server. Try again in a moment.</value>
+  </data>
+  <data name="CharaDataHub.Library.Transfer.Upload" xml:space="preserve">
+    <value>Uploading {0}</value>
+  </data>
+  <data name="CharaDataHub.Library.Transfer.Upload.Preparing" xml:space="preserve">
+    <value>Preparing the MCDF</value>
+  </data>
+  <data name="CharaDataHub.Library.Transfer.Upload.Finishing" xml:space="preserve">
+    <value>Saving on the server</value>
+  </data>
+  <data name="CharaDataHub.Library.Transfer.Upload.Done" xml:space="preserve">
+    <value>Appearance online</value>
+  </data>
+  <data name="CharaDataHub.Library.Transfer.Download" xml:space="preserve">
+    <value>Downloading {0}</value>
+  </data>
+  <data name="CharaDataHub.Library.Transfer.Download.Preparing" xml:space="preserve">
+    <value>Contacting the server</value>
+  </data>
+  <data name="CharaDataHub.Library.Transfer.Download.Finishing" xml:space="preserve">
+    <value>Decrypting and saving the file</value>
+  </data>
+  <data name="CharaDataHub.Library.Transfer.Download.Done" xml:space="preserve">
+    <value>Download complete</value>
+  </data>
+  <data name="CharaDataHub.Library.Transfer.Apply" xml:space="preserve">
+    <value>Applying {0}</value>
+  </data>
+  <data name="CharaDataHub.Library.Transfer.Apply.Preparing" xml:space="preserve">
+    <value>Contacting the server</value>
+  </data>
+  <data name="CharaDataHub.Library.Transfer.Apply.Finishing" xml:space="preserve">
+    <value>Applying to the target</value>
+  </data>
+  <data name="CharaDataHub.Library.Transfer.Apply.Done" xml:space="preserve">
+    <value>Appearance applied</value>
+  </data>
+  <data name="CharaDataHub.Ufc.Quality.Label" xml:space="preserve">
+    <value>Quality</value>
+  </data>
+  <data name="CharaDataHub.Ufc.Quality.Standard" xml:space="preserve">
+    <value>Standard</value>
+  </data>
+  <data name="CharaDataHub.Ufc.Quality.Light" xml:space="preserve">
+    <value>Light</value>
+  </data>
+  <data name="CharaDataHub.Ufc.Quality.Original" xml:space="preserve">
+    <value>Original</value>
+  </data>
+  <data name="CharaDataHub.Ufc.Quality.Help" xml:space="preserve">
+    <value>• Standard: lighter textures, same resolution.
+• Light: large textures are also halved. Best for sharing.
+• Original: nothing changes, but the file is larger.</value>
+  </data>
+  <data name="CharaDataHub.Ufc.Progress.Textures" xml:space="preserve">
+    <value>Optimizing textures: {0} of {1}</value>
+  </data>
+  <data name="CharaDataHub.Ufc.Failed" xml:space="preserve">
+    <value>The file could not be created. Redraw your character, then try again.</value>
+  </data>
+  <data name="CharaDataHub.Ufc.Import.Format" xml:space="preserve">
+    <value>Type</value>
+  </data>
+  <data name="CharaDataHub.Ufc.Import.Unreadable" xml:space="preserve">
+    <value>Unreadable file</value>
+  </data>
+  <data name="CharaDataHub.Ufc.Import.FormatUfc" xml:space="preserve">
+    <value>UFC ({0})</value>
+  </data>
+  <data name="CharaDataHub.Ufc.Import.FormatMcdf" xml:space="preserve">
+    <value>Classic MCDF</value>
+  </data>
+  <data name="CharaDataHub.Library.Transfer.Generate" xml:space="preserve">
+    <value>Creating {0}</value>
+  </data>
+  <data name="CharaDataHub.Library.Transfer.Generate.Preparing" xml:space="preserve">
+    <value>Reading the appearance</value>
+  </data>
+  <data name="CharaDataHub.Library.Transfer.Generate.Finishing" xml:space="preserve">
+    <value>Writing the file</value>
+  </data>
+  <data name="CharaDataHub.Library.Transfer.Generate.Done" xml:space="preserve">
+    <value>File created</value>
+  </data>
+  <data name="CharaDataHub.Library.Transfer.Apply.Step.Extracting" xml:space="preserve">
+    <value>Reading the files</value>
+  </data>
+  <data name="CharaDataHub.Library.Transfer.Apply.Step.Reverting" xml:space="preserve">
+    <value>Removing the previous appearance</value>
+  </data>
+  <data name="CharaDataHub.Library.Transfer.Apply.Step.Mods" xml:space="preserve">
+    <value>Loading the mods</value>
+  </data>
+  <data name="CharaDataHub.Library.Transfer.Apply.Step.Appearance" xml:space="preserve">
+    <value>Drawing the character</value>
+  </data>
+  <data name="CharaDataHub.Library.Transfer.Apply.Step.Body" xml:space="preserve">
+    <value>Adjusting the body</value>
+  </data>
+  <data name="CharaDataHub.Library.Transfer.Apply.Failed" xml:space="preserve">
+    <value>The appearance could not be applied. Check the target, then try again.</value>
+  </data>
+  <data name="CharaDataHub.Library.Transfer.Progress" xml:space="preserve">
+    <value>{0} of {1}</value>
+  </data>
+  <data name="CharaDataHub.Library.Rename" xml:space="preserve">
+    <value>Rename for you</value>
+  </data>
+  <data name="CharaDataHub.Library.Rename.Title" xml:space="preserve">
+    <value>Name shown to you</value>
+  </data>
+  <data name="CharaDataHub.Library.Rename.Hint" xml:space="preserve">
+    <value>Displayed name</value>
+  </data>
+  <data name="CharaDataHub.Library.Rename.Help" xml:space="preserve">
+    <value>Only visible to you. The file and the share keep their original name.</value>
+  </data>
+  <data name="CharaDataHub.Library.Rename.Reset" xml:space="preserve">
+    <value>Restore the original name</value>
+  </data>
+  <data name="CharaDataHub.Library.Fact.OriginalName" xml:space="preserve">
+    <value>Original name</value>
+  </data>
+  <data name="CharaDataHub.Library.Search" xml:space="preserve">
+    <value>Search for an appearance</value>
+  </data>
+  <data name="CharaDataHub.Library.Tab.Received" xml:space="preserve">
+    <value>Received</value>
+  </data>
+  <data name="CharaDataHub.Library.Tab.Files" xml:space="preserve">
+    <value>Files</value>
+  </data>
+  <data name="CharaDataHub.Library.Back" xml:space="preserve">
+    <value>Library</value>
+  </data>
+  <data name="CharaDataHub.Library.More" xml:space="preserve">
+    <value>More actions</value>
+  </data>
+  <data name="CharaDataHub.Library.Apply" xml:space="preserve">
+    <value>Apply</value>
+  </data>
+  <data name="CharaDataHub.Library.Spawn" xml:space="preserve">
+    <value>Create an actor</value>
+  </data>
+  <data name="CharaDataHub.Library.Edit" xml:space="preserve">
+    <value>Edit</value>
+  </data>
+  <data name="CharaDataHub.Library.CopyCode" xml:space="preserve">
+    <value>Copy code</value>
+  </data>
+  <data name="CharaDataHub.Library.Upload" xml:space="preserve">
+    <value>Upload</value>
+  </data>
+  <data name="CharaDataHub.Library.SaveAsFile" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="CharaDataHub.Library.DeleteOnline" xml:space="preserve">
+    <value>Delete from the server</value>
+  </data>
+  <data name="CharaDataHub.Library.DeleteFile" xml:space="preserve">
+    <value>Delete the file</value>
+  </data>
+  <data name="CharaDataHub.Library.DeleteLiveConfirm" xml:space="preserve">
+    <value>Delete the live data “{0}” from the server? Its appearance and poses will be lost.</value>
+  </data>
+  <data name="CharaDataHub.Library.RemoveFavorite" xml:space="preserve">
+    <value>Remove from favorites</value>
+  </data>
+  <data name="CharaDataHub.Library.Import.Open" xml:space="preserve">
+    <value>Import</value>
+  </data>
+  <data name="CharaDataHub.Library.Save.Open" xml:space="preserve">
+    <value>Save my appearance</value>
+  </data>
+  <data name="CharaDataHub.Library.Save.Title" xml:space="preserve">
+    <value>Save my appearance</value>
+  </data>
+  <data name="CharaDataHub.Library.Save.Online" xml:space="preserve">
+    <value>Online</value>
+  </data>
+  <data name="CharaDataHub.Library.Save.File" xml:space="preserve">
+    <value>Generate</value>
+  </data>
+  <data name="CharaDataHub.Library.Save.Live" xml:space="preserve">
+    <value>Live data</value>
+  </data>
+  <data name="CharaDataHub.Library.Save.Online.Help" xml:space="preserve">
+    <value>Keeps the appearance you are wearing on the server, mods included. Under a new name, only you can access it until you share it.</value>
+  </data>
+  <data name="CharaDataHub.Library.Save.Online.Confirm" xml:space="preserve">
+    <value>Save online</value>
+  </data>
+  <data name="CharaDataHub.Library.Save.File.Help" xml:space="preserve">
+    <value>Creates a UFC file of the appearance you are wearing, for you to send yourself. Brio and Ktisis can read it like an MCDF.</value>
+  </data>
+  <data name="CharaDataHub.Library.Save.File.Confirm" xml:space="preserve">
+    <value>Choose file</value>
+  </data>
+  <data name="CharaDataHub.Library.Save.Live.Help" xml:space="preserve">
+    <value>An online entry you can edit at any time: appearance, poses and access. The editor opens once it is created.</value>
+  </data>
+  <data name="CharaDataHub.Library.Save.Live.Confirm" xml:space="preserve">
+    <value>Create</value>
+  </data>
+  <data name="CharaDataHub.Library.Origin.Online" xml:space="preserve">
+    <value>Online</value>
+  </data>
+  <data name="CharaDataHub.Library.Origin.File" xml:space="preserve">
+    <value>File</value>
+  </data>
+  <data name="CharaDataHub.Library.Origin.Live" xml:space="preserve">
+    <value>Live data</value>
+  </data>
+  <data name="CharaDataHub.Library.Origin.Received" xml:space="preserve">
+    <value>From {0}</value>
+  </data>
+  <data name="CharaDataHub.Library.Origin.ReceivedLive" xml:space="preserve">
+    <value>Live data from {0}</value>
+  </data>
+  <data name="CharaDataHub.Library.Origin.Pending" xml:space="preserve">
+    <value>Waiting for the server</value>
+  </data>
+  <data name="CharaDataHub.Library.Replace.Notice" xml:space="preserve">
+    <value>An online appearance already has this name: it will be replaced.</value>
+  </data>
+  <data name="CharaDataHub.Library.Replace.Recipients" xml:space="preserve">
+    <value>An online appearance already has this name: it will be replaced, and its recipients ({0}) will see the new version.</value>
+  </data>
+  <data name="CharaDataHub.Library.Replace.Confirm" xml:space="preserve">
+    <value>Replace</value>
+  </data>
+  <data name="CharaDataHub.Library.Origin.Lost" xml:space="preserve">
+    <value>This share is no longer available</value>
+  </data>
+  <data name="CharaDataHub.Library.Poses" xml:space="preserve">
+    <value>{0} pose(s)</value>
+  </data>
+  <data name="CharaDataHub.Library.Blocked.NoInfo" xml:space="preserve">
+    <value>No information yet: refresh this entry. If nothing changes, it was deleted or you no longer have access.</value>
+  </data>
+  <data name="CharaDataHub.Library.Blocked.Gpose" xml:space="preserve">
+    <value>Enter GPose to apply an appearance.</value>
+  </data>
+  <data name="CharaDataHub.Library.Pending.Review" xml:space="preserve">
+    <value>Review</value>
+  </data>
+  <data name="CharaDataHub.Library.Pending.Hide" xml:space="preserve">
+    <value>Hide</value>
+  </data>
+  <data name="CharaDataHub.Library.Fact.From" xml:space="preserve">
+    <value>From</value>
+  </data>
+  <data name="CharaDataHub.Library.Fact.Encryption" xml:space="preserve">
+    <value>Encryption</value>
+  </data>
+  <data name="CharaDataHub.Library.Fact.Expires" xml:space="preserve">
+    <value>Expires</value>
+  </data>
+  <data name="CharaDataHub.Library.Fact.Downloads" xml:space="preserve">
+    <value>Downloaded</value>
+  </data>
+  <data name="CharaDataHub.Library.Fact.Folder" xml:space="preserve">
+    <value>Folder</value>
+  </data>
+  <data name="CharaDataHub.Library.Fact.Modified" xml:space="preserve">
+    <value>Modified</value>
+  </data>
+  <data name="CharaDataHub.Library.Fact.LastUse" xml:space="preserve">
+    <value>Last used</value>
+  </data>
+  <data name="CharaDataHub.Library.RootFolder" xml:space="preserve">
+    <value>Root</value>
+  </data>
+  <data name="CharaDataHub.Library.Encryption.EndToEnd" xml:space="preserve">
+    <value>End to end</value>
+  </data>
+  <data name="CharaDataHub.Library.Encryption.Legacy" xml:space="preserve">
+    <value>Old format, readable by the server</value>
+  </data>
+  <data name="CharaDataHub.Library.Access.OnlyYou" xml:space="preserve">
+    <value>Only you</value>
+  </data>
+  <data name="CharaDataHub.Library.Access.More" xml:space="preserve">
+    <value>and {0} more</value>
+  </data>
+  <data name="CharaDataHub.Library.Note" xml:space="preserve">
+    <value>Personal note</value>
+  </data>
+  <data name="CharaDataHub.Library.Empty.Search.Title" xml:space="preserve">
+    <value>No results</value>
+  </data>
+  <data name="CharaDataHub.Library.Empty.Search.Hint" xml:space="preserve">
+    <value>Try another name, or clear the filters.</value>
+  </data>
+  <data name="CharaDataHub.Library.Empty.Favorites.Title" xml:space="preserve">
+    <value>No favorites</value>
+  </data>
+  <data name="CharaDataHub.Library.Empty.Favorites.Hint" xml:space="preserve">
+    <value>Click the star of an appearance to find it here.</value>
+  </data>
+  <data name="CharaDataHub.Library.Empty.Received.Title" xml:space="preserve">
+    <value>Nothing received yet</value>
+  </data>
+  <data name="CharaDataHub.Library.Empty.Received.Hint" xml:space="preserve">
+    <value>Appearances other players share with you appear here.</value>
+  </data>
+  <data name="CharaDataHub.Library.Empty.Files.Title" xml:space="preserve">
+    <value>No MCDF files</value>
+  </data>
+  <data name="CharaDataHub.Library.Empty.Files.Hint" xml:space="preserve">
+    <value>The .mcdf files in your local folder appear here.</value>
+  </data>
+  <data name="CharaDataHub.Library.Empty.Folder.Title" xml:space="preserve">
+    <value>MCDF folder not found</value>
+  </data>
+  <data name="CharaDataHub.Library.Empty.Folder.Hint" xml:space="preserve">
+    <value>Choose a folder in Settings &gt; Storage to find your MCDF files here.</value>
+  </data>
+  <data name="CharaDataHub.Library.Empty.All.Title" xml:space="preserve">
+    <value>Your library is empty</value>
+  </data>
+  <data name="CharaDataHub.Library.Empty.All.Hint" xml:space="preserve">
+    <value>Save your appearance or import an MCDF file to get started.</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Share.PickPair" xml:space="preserve">
+    <value>Choose a pair</value>
+  </data>
+  <data name="CharaDataHub.Mcdf.Share.PickSyncshell" xml:space="preserve">
+    <value>Choose a syncshell</value>
+  </data>
+  <data name="DecorNpc.Notif.Elsewhere" xml:space="preserve">
+    <value>Go to this decor's location to place its NPCs.</value>
+  </data>
+  <data name="DecorNpc.Notif.InDuty" xml:space="preserve">
+    <value>Decor NPCs are not available during a duty.</value>
+  </data>
+  <data name="DecorNpc.Notif.LimitReached" xml:space="preserve">
+    <value>Too many NPCs are already shown here (limit: {0}). Hide some, then click “Refresh” in this decor's editor.</value>
+  </data>
+  <data name="DecorNpc.Editor.Title" xml:space="preserve">
+    <value>Decor NPCs</value>
+  </data>
+  <data name="DecorNpc.Editor.Count" xml:space="preserve">
+    <value>{0} of {1} NPCs</value>
+  </data>
+  <data name="DecorNpc.Editor.LimitReached" xml:space="preserve">
+    <value>A decor can hold up to {0} NPCs.</value>
+  </data>
+  <data name="DecorNpc.Editor.Elsewhere" xml:space="preserve">
+    <value>You are not where this decor is set. Go there to add or move its NPCs.</value>
+  </data>
+  <data name="DecorNpc.Editor.Empty" xml:space="preserve">
+    <value>No NPCs in this decor yet. Stand where you want one, then import an appearance.</value>
+  </data>
+  <data name="DecorNpc.Editor.Opening" xml:space="preserve">
+    <value>Opening the decor</value>
+  </data>
+  <data name="DecorNpc.Editor.Unavailable" xml:space="preserve">
+    <value>These NPCs could not be opened. Open them again from the hub.</value>
+  </data>
+  <data name="DecorNpc.Editor.Adding" xml:space="preserve">
+    <value>An NPC is already being added.</value>
+  </data>
+  <data name="DecorNpc.Editor.StagehandHint" xml:space="preserve">
+    <value>NPCs do not follow objects moved in Stagehand.</value>
+  </data>
+  <data name="DecorNpc.Editor.MoveAll" xml:space="preserve">
+    <value>Move all NPCs</value>
+  </data>
+  <data name="DecorNpc.Editor.MoveAll.Done" xml:space="preserve">
+    <value>Finish moving</value>
+  </data>
+  <data name="DecorNpc.Editor.MoveAll.Tooltip" xml:space="preserve">
+    <value>Shows a handle at the center of the group to move or turn all the NPCs together.</value>
+  </data>
+  <data name="DecorNpc.Editor.MoveAll.Empty" xml:space="preserve">
+    <value>Add an NPC first.</value>
+  </data>
+  <data name="DecorNpc.Editor.BackToHousing" xml:space="preserve">
+    <value>Back to the scenes here</value>
+  </data>
+  <data name="DecorNpc.Editor.BackToHousing.Tooltip" xml:space="preserve">
+    <value>Leaves this decor and shows your NPC scenes at this spot. Your changes are saved. If this decor is already published, republish it to share them.</value>
+  </data>
+  <data name="DecorNpc.None" xml:space="preserve">
+    <value>No NPCs</value>
+  </data>
+  <data name="DecorNpc.Count.One" xml:space="preserve">
+    <value>{0} NPC</value>
+  </data>
+  <data name="DecorNpc.Count.Many" xml:space="preserve">
+    <value>{0} NPCs</value>
+  </data>
+  <data name="DecorNpc.Add" xml:space="preserve">
+    <value>Add NPCs</value>
+  </data>
+  <data name="DecorNpc.Field.Tooltip" xml:space="preserve">
+    <value>NPCs are published with the decor. They do not follow objects you move in Stagehand.</value>
+  </data>
+  <data name="DecorNpc.Field.Where" xml:space="preserve">
+    <value>NPCs are placed from "NPCs", on the page of a place (Indoor or Outdoor).</value>
+  </data>
+  <data name="DecorNpc.Show" xml:space="preserve">
+    <value>Show NPCs</value>
+  </data>
+  <data name="DecorNpc.Hide" xml:space="preserve">
+    <value>Hide NPCs</value>
+  </data>
+  <data name="DecorNpc.State.Loading" xml:space="preserve">
+    <value>Loading NPCs</value>
+  </data>
+  <data name="DecorNpc.State.Shown" xml:space="preserve">
+    <value>NPCs shown: {0}</value>
+  </data>
+  <data name="DecorNpc.State.Crowded" xml:space="preserve">
+    <value>may slow your game</value>
+  </data>
+  <data name="DecorNpc.State.Crowded.Tooltip" xml:space="preserve">
+    <value>If your game slows down, hide these NPCs.</value>
+  </data>
+  <data name="DecorNpc.State.PartialCount" xml:space="preserve">
+    <value>NPCs shown: {0} of {1}</value>
+  </data>
+  <data name="DecorNpc.State.PartialLook" xml:space="preserve">
+    <value>NPCs shown: {0}, incomplete appearances</value>
+  </data>
+  <data name="DecorNpc.State.MissingFiles" xml:space="preserve">
+    <value>Missing mod files: {0}. Some appearances may be incomplete.</value>
+  </data>
+  <data name="DecorNpc.State.Hidden" xml:space="preserve">
+    <value>NPCs hidden</value>
+  </data>
+  <data name="DecorNpc.State.Disabled" xml:space="preserve">
+    <value>NPCs turned off in your settings</value>
+  </data>
+  <data name="DecorNpc.State.Disabled.Tooltip" xml:space="preserve">
+    <value>You turned off NPCs or decors, either for everyone or for this author. Turn them back on in your sync settings to see these NPCs.</value>
+  </data>
+  <data name="DecorNpc.State.InDuty" xml:space="preserve">
+    <value>NPCs are not shown during a duty</value>
+  </data>
+  <data name="DecorNpc.State.OutOfReach" xml:space="preserve">
+    <value>NPCs will appear as you get closer</value>
+  </data>
+  <data name="DecorNpc.State.LimitReached" xml:space="preserve">
+    <value>Too many NPCs already shown</value>
+  </data>
+  <data name="DecorNpc.State.LimitReached.Tooltip" xml:space="preserve">
+    <value>The decor stays visible. Its NPCs will appear once other NPCs are removed.</value>
+  </data>
+  <data name="DecorNpc.State.Failed" xml:space="preserve">
+    <value>The NPCs could not be shown</value>
+  </data>
+  <data name="DecorNpc.State.Failed.Tooltip" xml:space="preserve">
+    <value>The decor stays visible. To try again, hide the NPCs and show them again.</value>
+  </data>
+  <data name="DecorNpc.State.TooLarge" xml:space="preserve">
+    <value>NPC mods are too large</value>
+  </data>
+  <data name="DecorNpc.State.TooLarge.Tooltip" xml:space="preserve">
+    <value>The mods of these NPCs exceed the {0} MiB limit, so nothing was downloaded. The decor stays visible.</value>
+  </data>
+  <data name="DecorNpc.Consent" xml:space="preserve">
+    <value>The appearances and mods of these NPCs will be public</value>
+  </data>
+  <data name="DecorNpc.Consent.Tooltip" xml:space="preserve">
+    <value>Any UmbraSync user will be able to show these NPCs and download their mods.</value>
+  </data>
+  <data name="DecorNpc.Consent.Required" xml:space="preserve">
+    <value>Confirm that the NPCs will be public.</value>
+  </data>
+  <data name="DecorNpc.Republish.Loss" xml:space="preserve">
+    <value>The published version of "{0}" contains NPCs, but your local decor has none. Publishing again will remove them.</value>
+  </data>
+  <data name="DecorNpc.Republish.WithoutNpcs" xml:space="preserve">
+    <value>Publish without NPCs</value>
+  </data>
+  <data name="DecorNpc.Publish.Included" xml:space="preserve">
+    <value>NPCs included: {0}, mods: {1}.</value>
+  </data>
+  <data name="DecorNpc.Publish.Heavy" xml:space="preserve">
+    <value>These mods are large: the NPCs will take a while to appear for visitors.</value>
+  </data>
+  <data name="DecorNpc.Crowded" xml:space="preserve">
+    <value>With {0} or more NPCs, the game may slow down for some players.</value>
+  </data>
+  <data name="DecorNpc.Progress.Preparing" xml:space="preserve">
+    <value>Preparing NPCs</value>
+  </data>
+  <data name="DecorNpc.Progress.Uploading" xml:space="preserve">
+    <value>Uploading NPC mods</value>
+  </data>
+  <data name="DecorNpc.Progress.Textures" xml:space="preserve">
+    <value>Lightening textures: {0} of {1}</value>
+  </data>
+  <data name="DecorNpc.Error.OtherPlace" xml:space="preserve">
+    <value>The NPCs of this decor were placed somewhere else. Go there to publish it.</value>
+  </data>
+  <data name="DecorNpc.Error.MissingFiles" xml:space="preserve">
+    <value>Nothing was published: {0} mod file(s) used by your NPCs cannot be found on your computer. Reinstall those mods or update the NPCs' appearance.</value>
+  </data>
+  <data name="DecorNpc.Error.UploadFailed" xml:space="preserve">
+    <value>Nothing was published: {0} mod file(s) used by your NPCs could not be uploaded.</value>
+  </data>
+  <data name="DecorNpc.Error.TooMany" xml:space="preserve">
+    <value>A decor can have at most {0} NPCs.</value>
+  </data>
+  <data name="DecorNpc.Error.TooManyActions" xml:space="preserve">
+    <value>One NPC has too many actions: at most {0} actions, and {1} points per patrol.</value>
+  </data>
+  <data name="DecorNpc.Error.TooManyFiles" xml:space="preserve">
+    <value>Your NPCs use too many different mod files ({0} at most).</value>
+  </data>
+  <data name="DecorNpc.Error.ModsTooLarge" xml:space="preserve">
+    <value>The mods of your NPCs are larger than {0} MiB. Use lighter appearances.</value>
+  </data>
+  <data name="DecorNpc.Error.TooLarge" xml:space="preserve">
+    <value>Your NPCs hold too much data to be published. Remove some NPCs or actions.</value>
+  </data>
+  <data name="DecorNpc.Error.TooSpread" xml:space="preserve">
+    <value>Your NPCs are too far apart. Keep them, and their patrols, within {0} yalms of the center of the group.</value>
+  </data>
+  <data name="DecorNpc.Error.InvalidPosition" xml:space="preserve">
+    <value>One of your NPCs has an invalid position. Place it again, then publish.</value>
+  </data>
+  <data name="Places.Error.NeedIndoor" xml:space="preserve">
+    <value>Enter your home to create an interior.</value>
+  </data>
+  <data name="Places.Error.NeedOutdoor" xml:space="preserve">
+    <value>Go outside to create an outdoor place.</value>
+  </data>
+  <data name="Places.Error.SaveFailed" xml:space="preserve">
+    <value>Saving failed. Try again.</value>
+  </data>
+  <data name="Places.Error.DeleteFailed" xml:space="preserve">
+    <value>Deleting failed. Try again.</value>
+  </data>
+  <data name="Places.Success.Created" xml:space="preserve">
+    <value>Place created</value>
+  </data>
+  <data name="Places.Success.Updated" xml:space="preserve">
+    <value>Access updated</value>
+  </data>
+  <data name="Places.Success.Deleted" xml:space="preserve">
+    <value>Place deleted</value>
+  </data>
+  <data name="Places.DefaultName.Outdoor" xml:space="preserve">
+    <value>Outdoors</value>
+  </data>
+  <data name="Places.DefaultName.Ward" xml:space="preserve">
+    <value>Ward {0}</value>
+  </data>
+  <data name="Places.DefaultName.House" xml:space="preserve">
+    <value>Ward {0}, plot {1}</value>
+  </data>
+  <data name="Places.DefaultName.Room" xml:space="preserve">
+    <value>Ward {0}, plot {1}, room {2}</value>
+  </data>
+  <data name="Places.DefaultName.Apartment" xml:space="preserve">
+    <value>Ward {0}, apartment {1}</value>
+  </data>
+  <data name="CharaDataHub.Nav.Indoor" xml:space="preserve">
+    <value>Indoor</value>
+  </data>
+  <data name="CharaDataHub.Nav.Outdoor" xml:space="preserve">
+    <value>Outdoor</value>
+  </data>
+  <data name="Places.Ui.Unsupported" xml:space="preserve">
+    <value>The server does not offer indoor places yet.</value>
+  </data>
+  <data name="Places.Ui.Unsupported.Outdoor" xml:space="preserve">
+    <value>The server does not offer outdoor places yet.</value>
+  </data>
+  <data name="Places.Ui.Unsupported.Hint" xml:space="preserve">
+    <value>Your existing shares stay online.</value>
+  </data>
+  <data name="Places.Ui.Busy" xml:space="preserve">
+    <value>Updating</value>
+  </data>
+  <data name="Places.Ui.Loading" xml:space="preserve">
+    <value>Loading</value>
+  </data>
+  <data name="Places.Ui.Untitled" xml:space="preserve">
+    <value>Untitled</value>
+  </data>
+  <data name="Places.Ui.UnknownAddress" xml:space="preserve">
+    <value>Unknown place</value>
+  </data>
+  <data name="Places.Ui.Indoor.Intro" xml:space="preserve">
+    <value>Furnish, populate and decorate your homes for your visitors.</value>
+  </data>
+  <data name="Places.Ui.Outdoor.Intro" xml:space="preserve">
+    <value>Populate and decorate open-air places for your visitors.</value>
+  </data>
+  <data name="Places.Ui.Indoor.New" xml:space="preserve">
+    <value>New indoor place</value>
+  </data>
+  <data name="Places.Ui.Outdoor.New" xml:space="preserve">
+    <value>New outdoor place</value>
+  </data>
+  <data name="Places.Ui.Indoor.New.Blocked" xml:space="preserve">
+    <value>Enter a house first.</value>
+  </data>
+  <data name="Places.Ui.Outdoor.New.Blocked" xml:space="preserve">
+    <value>Go outdoors first.</value>
+  </data>
+  <data name="Places.Ui.Outdoor.InDuty" xml:space="preserve">
+    <value>Unavailable during a duty.</value>
+  </data>
+  <data name="Places.Ui.Refresh" xml:space="preserve">
+    <value>Refresh</value>
+  </data>
+  <data name="Places.Ui.Indoor.Empty" xml:space="preserve">
+    <value>No indoor place</value>
+  </data>
+  <data name="Places.Ui.Outdoor.Empty" xml:space="preserve">
+    <value>No outdoor place</value>
+  </data>
+  <data name="Places.Ui.Indoor.Empty.Hint" xml:space="preserve">
+    <value>Create an indoor place to bring together your modded furniture, NPCs and decors.</value>
+  </data>
+  <data name="Places.Ui.Outdoor.Empty.Hint" xml:space="preserve">
+    <value>Create an outdoor place to bring together your NPCs, decors and, in a residential district, your modded furniture.</value>
+  </data>
+  <data name="Places.Ui.YouAreHere" xml:space="preserve">
+    <value>You are here</value>
+  </data>
+  <data name="Places.Ui.Shown" xml:space="preserve">
+    <value>Shown</value>
+  </data>
+  <data name="Places.Ui.Show" xml:space="preserve">
+    <value>Show</value>
+  </data>
+  <data name="Places.Ui.Hide" xml:space="preserve">
+    <value>Hide</value>
+  </data>
+  <data name="Places.Ui.Show.Tooltip" xml:space="preserve">
+    <value>Only one indoor place is shown at a time in a given home.</value>
+  </data>
+  <data name="Places.Ui.NotShown" xml:space="preserve">
+    <value>Not shown</value>
+  </data>
+  <data name="Places.Ui.AllOff" xml:space="preserve">
+    <value>Everything is off</value>
+  </data>
+  <data name="Places.Ui.Nothing" xml:space="preserve">
+    <value>Nothing yet</value>
+  </data>
+  <data name="Places.Ui.Furniture" xml:space="preserve">
+    <value>Modded furniture</value>
+  </data>
+  <data name="Places.Ui.Furniture.Short" xml:space="preserve">
+    <value>Furniture</value>
+  </data>
+  <data name="Places.Ui.Npc" xml:space="preserve">
+    <value>NPCs</value>
+  </data>
+  <data name="Places.Ui.Npc.Short" xml:space="preserve">
+    <value>NPCs</value>
+  </data>
+  <data name="Places.Ui.Decor" xml:space="preserve">
+    <value>Stagehand decors</value>
+  </data>
+  <data name="Places.Ui.Decor.Short" xml:space="preserve">
+    <value>Decors</value>
+  </data>
+  <data name="Places.Ui.Name" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="Places.Ui.Name.Required" xml:space="preserve">
+    <value>Enter a name.</value>
+  </data>
+  <data name="Places.Ui.Name.Visible" xml:space="preserve">
+    <value>Your visitors will see this name.</value>
+  </data>
+  <data name="Places.Ui.Name.Hint" xml:space="preserve">
+    <value>Enter a name</value>
+  </data>
+  <data name="Places.Ui.CurrentPlace" xml:space="preserve">
+    <value>Current place: {0}</value>
+  </data>
+  <data name="Places.Ui.Create" xml:space="preserve">
+    <value>Create</value>
+  </data>
+  <data name="Places.Ui.Rename" xml:space="preserve">
+    <value>Rename</value>
+  </data>
+  <data name="Places.Ui.More" xml:space="preserve">
+    <value>More actions</value>
+  </data>
+  <data name="Places.Ui.Edit" xml:space="preserve">
+    <value>Edit</value>
+  </data>
+  <data name="Places.Ui.Delete" xml:space="preserve">
+    <value>Delete</value>
+  </data>
+  <data name="Places.Ui.Publish" xml:space="preserve">
+    <value>Publish</value>
+  </data>
+  <data name="Places.Ui.Update" xml:space="preserve">
+    <value>Update</value>
+  </data>
+  <data name="Places.Ui.Unpublish" xml:space="preserve">
+    <value>Unpublish</value>
+  </data>
+  <data name="Places.Ui.NotPublished" xml:space="preserve">
+    <value>not published</value>
+  </data>
+  <data name="Places.Ui.PublishedOn" xml:space="preserve">
+    <value>Last published: {0}</value>
+  </data>
+  <data name="Places.Ui.UpdatedOn" xml:space="preserve">
+    <value>Last edited: {0}</value>
+  </data>
+  <data name="Places.Ui.RemoveFromMyScreen" xml:space="preserve">
+    <value>Remove from my screen</value>
+  </data>
+  <data name="Places.Ui.Indoor.Active" xml:space="preserve">
+    <value>Show this indoor place</value>
+  </data>
+  <data name="Places.Ui.Outdoor.Active" xml:space="preserve">
+    <value>Show this outdoor place</value>
+  </data>
+  <data name="Places.Ui.Active.Subtitle" xml:space="preserve">
+    <value>Nothing is deleted when it is hidden</value>
+  </data>
+  <data name="Places.Ui.Strays.One" xml:space="preserve">
+    <value>{0} item to add</value>
+  </data>
+  <data name="Places.Ui.Strays.Many" xml:space="preserve">
+    <value>{0} items to add</value>
+  </data>
+  <data name="Places.Ui.Strays.Subtitle" xml:space="preserve">
+    <value>Already created at this address</value>
+  </data>
+  <data name="Places.Ui.Strays.Add" xml:space="preserve">
+    <value>Add</value>
+  </data>
+  <data name="Places.Ui.Indoor.Delete" xml:space="preserve">
+    <value>Delete indoor place</value>
+  </data>
+  <data name="Places.Ui.Outdoor.Delete" xml:space="preserve">
+    <value>Delete outdoor place</value>
+  </data>
+  <data name="Places.Ui.Indoor.Delete.Confirm" xml:space="preserve">
+    <value>Delete "{0}"? Its online shares and NPC scenes will be permanently erased. Your mods and Stagehand decors stay on your computer.</value>
+  </data>
+  <data name="Places.Ui.Outdoor.Delete.Confirm" xml:space="preserve">
+    <value>Delete "{0}"? Its online shares and NPC scenes will be permanently erased. Your mods and Stagehand decors stay on your computer.</value>
+  </data>
+  <data name="Places.Ui.Furniture.Intro" xml:space="preserve">
+    <value>Scan the modded furniture in this home, then publish it.</value>
+  </data>
+  <data name="Places.Ui.Furniture.Intro.Outdoor" xml:space="preserve">
+    <value>Scan your modded garden furniture, then publish it.</value>
+  </data>
+  <data name="Places.Ui.Furniture.Published" xml:space="preserve">
+    <value>Published furniture</value>
+  </data>
+  <data name="Places.Ui.Furniture.Publish" xml:space="preserve">
+    <value>Publish your furniture</value>
+  </data>
+  <data name="Places.Ui.Furniture.Update" xml:space="preserve">
+    <value>Update your furniture</value>
+  </data>
+  <data name="Places.Ui.Furniture.Unpublish.Confirm" xml:space="preserve">
+    <value>Your visitors will no longer see this furniture. Your mods stay on your computer.</value>
+  </data>
+  <data name="Places.Ui.Furniture.NotHere" xml:space="preserve">
+    <value>Go there to scan the furniture.</value>
+  </data>
+  <data name="Places.Ui.Furniture.NeedHousingMode" xml:space="preserve">
+    <value>Switch to furnishing mode to scan and publish your furniture.</value>
+  </data>
+  <data name="Places.Ui.Furniture.DefaultCollection" xml:space="preserve">
+    <value>Your furniture mods must be active in Penumbra's default collection.</value>
+  </data>
+  <data name="Places.Ui.Furniture.Scan" xml:space="preserve">
+    <value>Scan furniture</value>
+  </data>
+  <data name="Places.Ui.Furniture.ScanAgain" xml:space="preserve">
+    <value>Scan again</value>
+  </data>
+  <data name="Places.Ui.Furniture.Scanning" xml:space="preserve">
+    <value>Scanning</value>
+  </data>
+  <data name="Places.Ui.Furniture.Scanned.One" xml:space="preserve">
+    <value>{0} item scanned</value>
+  </data>
+  <data name="Places.Ui.Furniture.Scanned.Many" xml:space="preserve">
+    <value>{0} items scanned</value>
+  </data>
+  <data name="Places.Ui.Npc.Intro" xml:space="preserve">
+    <value>Place your NPCs in a scene or in a Stagehand decor, then publish.</value>
+  </data>
+  <data name="Places.Ui.Npc.InPlace" xml:space="preserve">
+    <value>In this place</value>
+  </data>
+  <data name="Places.Ui.Npc.InDecors" xml:space="preserve">
+    <value>In your Stagehand decors</value>
+  </data>
+  <data name="Places.Ui.Npc.InDecors.Hint" xml:space="preserve">
+    <value>A decor appears here as soon as it is shown in Stagehand.</value>
+  </data>
+  <data name="Places.Ui.Npc.InDecors.NotPublished" xml:space="preserve">
+    <value>decor not published here</value>
+  </data>
+  <data name="Places.Ui.Npc.InDecors.Publish.Tooltip" xml:space="preserve">
+    <value>Opens "Stagehand decors" to publish this decor with its NPCs.</value>
+  </data>
+  <data name="Places.Ui.Npc.Create" xml:space="preserve">
+    <value>New scene</value>
+  </data>
+  <data name="Places.Ui.Npc.NotHere" xml:space="preserve">
+    <value>Go there to edit and publish these scenes.</value>
+  </data>
+  <data name="Places.Ui.Npc.NotOwner" xml:space="preserve">
+    <value>Only the owner of the home can place NPCs in it.</value>
+  </data>
+  <data name="Places.Ui.Npc.OnlyLatest" xml:space="preserve">
+    <value>Your visitors see a single scene: the one marked "Visible".</value>
+  </data>
+  <data name="Places.Ui.Npc.OnlyLatest.Outdoor" xml:space="preserve">
+    <value>Within the same area, your visitors see only one of your scenes: the most recent.</value>
+  </data>
+  <data name="Places.Ui.Npc.PublishedElsewhere" xml:space="preserve">
+    <value>Published, no copy on this computer</value>
+  </data>
+  <data name="Places.Ui.Npc.PublishedElsewhere.Tooltip" xml:space="preserve">
+    <value>This scene was created on another computer, or its local copy was deleted.</value>
+  </data>
+  <data name="Places.Ui.Npc.UntitledShare" xml:space="preserve">
+    <value>Untitled scene</value>
+  </data>
+  <data name="Places.Ui.Npc.Editors" xml:space="preserve">
+    <value>Who can edit</value>
+  </data>
+  <data name="Places.Ui.Npc.Delete" xml:space="preserve">
+    <value>Delete scene</value>
+  </data>
+  <data name="Places.Ui.Npc.Delete.Confirm" xml:space="preserve">
+    <value>Delete "{0}"? Its NPCs will be permanently erased.</value>
+  </data>
+  <data name="Places.Ui.Npc.Delete.ConfirmPublished" xml:space="preserve">
+    <value>Delete "{0}"? The scene and its online version will be permanently erased.</value>
+  </data>
+  <data name="Places.Ui.Npc.Unpublish.Confirm" xml:space="preserve">
+    <value>Your visitors will no longer see this scene.</value>
+  </data>
+  <data name="Places.Ui.Npc.Force.Confirm" xml:space="preserve">
+    <value>Your version will replace the one published by another editor.</value>
+  </data>
+  <data name="Places.Ui.Npc.Elsewhere" xml:space="preserve">
+    <value>Recover scenes</value>
+  </data>
+  <data name="Places.Ui.Npc.Elsewhere.Count.One" xml:space="preserve">
+    <value>{0} scene in another home</value>
+  </data>
+  <data name="Places.Ui.Npc.Elsewhere.Count.Many" xml:space="preserve">
+    <value>{0} scenes in other homes</value>
+  </data>
+  <data name="Places.Ui.Npc.Elsewhere.Intro" xml:space="preserve">
+    <value>After moving, bring your previous scenes here.</value>
+  </data>
+  <data name="Places.Ui.Npc.Elsewhere.Scenes" xml:space="preserve">
+    <value>On your computer</value>
+  </data>
+  <data name="Places.Ui.Npc.Elsewhere.Shares" xml:space="preserve">
+    <value>Published at another address</value>
+  </data>
+  <data name="Places.Ui.Npc.Move.OtherLayout" xml:space="preserve">
+    <value>Different interior layout: your NPCs will need to be placed again.</value>
+  </data>
+  <data name="Places.Ui.Npc.Move.UnknownLayout" xml:space="preserve">
+    <value>Unknown original layout: your NPCs may need to be placed again.</value>
+  </data>
+  <data name="Places.Ui.Npc.RepublishHere.Confirm" xml:space="preserve">
+    <value>The scene will be published here, then removed from the previous address.</value>
+  </data>
+  <data name="Places.Ui.Npc.HiddenInEditor" xml:space="preserve">
+    <value>These NPCs are hidden. Turn them on in the hub, on the Indoor page.</value>
+  </data>
+  <data name="Places.Ui.Npc.HiddenInEditor.Outdoor" xml:space="preserve">
+    <value>These NPCs are hidden. Turn them on in the hub, on the Outdoor page.</value>
+  </data>
+  <data name="Places.Ui.Shared" xml:space="preserve">
+    <value>Scenes entrusted to you</value>
+  </data>
+  <data name="Places.Ui.Shared.Count" xml:space="preserve">
+    <value>That others let you edit: {0}</value>
+  </data>
+  <data name="Places.Ui.Shared.Intro" xml:space="preserve">
+    <value>Go to the address shown to edit the scene.</value>
+  </data>
+  <data name="Places.Ui.Loose" xml:space="preserve">
+    <value>Published without an indoor place</value>
+  </data>
+  <data name="Places.Ui.Loose.Tooltip" xml:space="preserve">
+    <value>Create an indoor place at this address to add the scene to it.</value>
+  </data>
+  <data name="Places.Ui.Loose.Outdoor" xml:space="preserve">
+    <value>Published without an outdoor place</value>
+  </data>
+  <data name="Places.Ui.Loose.Outdoor.Tooltip" xml:space="preserve">
+    <value>Create an outdoor place at this address to add the scene to it.</value>
+  </data>
+  <data name="Places.Ui.Audience" xml:space="preserve">
+    <value>Visible to</value>
+  </data>
+  <data name="Places.Ui.Audience.Intro.Indoor" xml:space="preserve">
+    <value>This choice applies to the whole indoor place.</value>
+  </data>
+  <data name="Places.Ui.Audience.Intro.Outdoor" xml:space="preserve">
+    <value>This choice applies to the whole outdoor place. People outside your pairs and syncshells will have to click to show your NPCs and furniture.</value>
+  </data>
+  <data name="Places.Ui.Audience.AsPublished" xml:space="preserve">
+    <value>As published</value>
+  </data>
+  <data name="Places.Ui.Audience.AsPublished.Subtitle" xml:space="preserve">
+    <value>Each share keeps its own access</value>
+  </data>
+  <data name="Places.Ui.Audience.Pairs" xml:space="preserve">
+    <value>Your pairs and syncshells</value>
+  </data>
+  <data name="Places.Ui.Audience.Pairs.Subtitle" xml:space="preserve">
+    <value>Updated when your pairs change</value>
+  </data>
+  <data name="Places.Ui.Audience.Chosen" xml:space="preserve">
+    <value>A selection</value>
+  </data>
+  <data name="Places.Ui.Audience.Chosen.Subtitle" xml:space="preserve">
+    <value>The pairs and syncshells you choose</value>
+  </data>
+  <data name="Places.Ui.Audience.Chosen.Summary" xml:space="preserve">
+    <value>Pairs: {0}, syncshells: {1}</value>
+  </data>
+  <data name="Places.Ui.Audience.Chosen.Empty" xml:space="preserve">
+    <value>Choose at least one pair or syncshell.</value>
+  </data>
+  <data name="Places.Ui.Audience.Everyone" xml:space="preserve">
+    <value>Everyone</value>
+  </data>
+  <data name="Places.Ui.Audience.Everyone.Subtitle" xml:space="preserve">
+    <value>Every UmbraSync user who comes here</value>
+  </data>
+  <data name="Places.Ui.Audience.AddTyped" xml:space="preserve">
+    <value>Add "{0}"</value>
+  </data>
+  <data name="Places.Ui.Decor.Intro" xml:space="preserve">
+    <value>Turning this off hides your decors from your visitors. Stagehand keeps showing your own local decor.</value>
+  </data>
+  <data name="Places.Ui.Decor.Untitled" xml:space="preserve">
+    <value>Untitled decor</value>
+  </data>
+  <data name="Places.Ui.Decor.Pending" xml:space="preserve">
+    <value>Edited since publication</value>
+  </data>
+  <data name="Places.Ui.Decor.NoSource" xml:space="preserve">
+    <value>The original file cannot be found in your Stagehand library.</value>
+  </data>
+  <data name="Places.Ui.Decor.EditDescription" xml:space="preserve">
+    <value>Edit description</value>
+  </data>
+  <data name="Places.Ui.Decor.Unpublish.Confirm" xml:space="preserve">
+    <value>Your visitors will no longer see this decor. Your Stagehand file is kept.</value>
+  </data>
+  <data name="Places.Ui.Decor.Add" xml:space="preserve">
+    <value>Add a decor</value>
+  </data>
+  <data name="Places.Ui.Decor.NotHere" xml:space="preserve">
+    <value>Go there to add a decor.</value>
+  </data>
+  <data name="Places.Ui.Decor.NotInStreet" xml:space="preserve">
+    <value>Return to the street to add a decor: a garden has its own address.</value>
+  </data>
+  <data name="Places.Ui.Decor.NotInGarden" xml:space="preserve">
+    <value>Enter the garden shown to add a decor.</value>
+  </data>
+  <data name="Places.Ui.Decor.FolderPointer" xml:space="preserve">
+    <value>Are your decors stored elsewhere? Set their folder in the Stagehand options.</value>
+  </data>
+  <data name="Places.Ui.Decor.Count.One" xml:space="preserve">
+    <value>{0} decor</value>
+  </data>
+  <data name="Places.Ui.Decor.Count.Many" xml:space="preserve">
+    <value>{0} decors</value>
+  </data>
+  <data name="Places.Ui.StagehandOptions" xml:space="preserve">
+    <value>Stagehand options</value>
+  </data>
+  <data name="Places.Ui.StagehandOptions.Subtitle" xml:space="preserve">
+    <value>Shadows and decor folder</value>
+  </data>
+  <data name="Places.Ui.Visit" xml:space="preserve">
+    <value>Near you</value>
+  </data>
+  <data name="Places.Ui.Visit.Away" xml:space="preserve">
+    <value>Further away</value>
+  </data>
+  <data name="Places.Ui.Visit.Off" xml:space="preserve">
+    <value>Hidden on your screen</value>
+  </data>
+  <data name="Places.Ui.Visit.Applied" xml:space="preserve">
+    <value>Shown on your screen</value>
+  </data>
+  <data name="Places.Ui.Visit.Npc.More" xml:space="preserve">
+    <value>NPCs shown: {0}, more available</value>
+  </data>
+  <data name="Places.Ui.Visit.Npc.More.Tooltip" xml:space="preserve">
+    <value>Turn the switch off, then on again, to show them all.</value>
+  </data>
+  <data name="Places.Ui.Visit.Offer" xml:space="preserve">
+    <value>Outside your pairs and syncshells</value>
+  </data>
+  <data name="Places.Ui.Visit.Offer.Tooltip" xml:space="preserve">
+    <value>This person is in neither your pairs nor your syncshells: nothing is shown without your consent.</value>
+  </data>
+  <data name="Places.Ui.Visit.Show.Tooltip" xml:space="preserve">
+    <value>Only one share is shown at a time: this one will replace the previous one.</value>
+  </data>
+  <data name="Places.Ui.Visit.Switch.Tooltip" xml:space="preserve">
+    <value>Only changes your own display, in this place.</value>
+  </data>
+  <data name="Places.Ui.Visit.Delegated" xml:space="preserve">
+    <value>Edit the NPCs here</value>
+  </data>
+  <data name="Places.Ui.Visit.Delegated.Subtitle" xml:space="preserve">
+    <value>A scene here was entrusted to you</value>
+  </data>
+  <data name="Common.Save" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="HousingScenario.Error.NoLongerPublished" xml:space="preserve">
+    <value>This scene is no longer published. Publish it from your places in the hub.</value>
+  </data>
+  <data name="Places.Error.LoadFailed" xml:space="preserve">
+    <value>Your places cannot be read right now. Try again.</value>
+  </data>
+  <data name="Places.Error.Publishing" xml:space="preserve">
+    <value>An operation is in progress. Try again in a moment.</value>
+  </data>
+  <data name="Places.DefaultName.Plot" xml:space="preserve">
+    <value>Ward {0}, plot {1}</value>
+  </data>
+  <data name="Places.DefaultName.Subdivision" xml:space="preserve">
+    <value>{0} (subdivision)</value>
+  </data>
+  <data name="Places.Ui.Switch.Furniture" xml:space="preserve">
+    <value>Hides or shows it for your visitors. Mods active in your Penumbra stay visible to you.</value>
+  </data>
+  <data name="Places.Ui.Switch.Npc" xml:space="preserve">
+    <value>Hides or shows them for everyone, including you. Nothing is deleted.</value>
+  </data>
+  <data name="Places.Ui.Switch.Npc.WithDecors" xml:space="preserve">
+    <value>Hides or shows the NPCs of your scenes for everyone, including you. Those in your decors follow the "Stagehand decors" switch.</value>
+  </data>
+  <data name="Places.Ui.Switch.Decor" xml:space="preserve">
+    <value>Hides or shows them for your visitors. Stagehand keeps showing your own local decor.</value>
+  </data>
+  <data name="Places.Ui.Access" xml:space="preserve">
+    <value>Visible to: {0}</value>
+  </data>
+  <data name="Places.Ui.Furniture.Superseded" xml:space="preserve">
+    <value>Replaced by a more recent publication</value>
+  </data>
+  <data name="Places.Ui.Npc.Seen" xml:space="preserve">
+    <value>Visible</value>
+  </data>
+  <data name="Places.Ui.Npc.Move.From" xml:space="preserve">
+    <value>The scene will leave "{0}".</value>
+  </data>
+  <data name="Places.Ui.Npc.Move.Published" xml:space="preserve">
+    <value>Its published version stays online at the previous address.</value>
+  </data>
+  <data name="Arrival.Place" xml:space="preserve">
+    <value>{0}, near you</value>
+  </data>
+  <data name="Arrival.Places" xml:space="preserve">
+    <value>{0} places near you</value>
+  </data>
+  <data name="Arrival.Decor" xml:space="preserve">
+    <value>Catalog decor</value>
+  </data>
+  <data name="Arrival.Decors" xml:space="preserve">
+    <value>Catalog decors near you</value>
+  </data>
+  <data name="Arrival.See" xml:space="preserve">
+    <value>View</value>
+  </data>
+  <data name="Arrival.Later" xml:space="preserve">
+    <value>Not now</value>
+  </data>
+  <data name="PairNote.Added" xml:space="preserve">
+    <value>Pair added. What name should your list show?</value>
+  </data>
+  <data name="PairNote.Requested" xml:space="preserve">
+    <value>Request sent. What name should your list show?</value>
+  </data>
+  <data name="PairNote.Private" xml:space="preserve">
+    <value>Private note</value>
+  </data>
+  <data name="PairNote.Hint" xml:space="preserve">
+    <value>Name or note</value>
+  </data>
+  <data name="PairNote.Suggestion.Note" xml:space="preserve">
+    <value>Current note: {0}</value>
+  </data>
+  <data name="PairNote.Suggestion.Roleplay" xml:space="preserve">
+    <value>RP name: {0}</value>
+  </data>
+  <data name="PairNote.Suggestion.Character" xml:space="preserve">
+    <value>Character name: {0}</value>
+  </data>
+  <data name="Arrival.Failed.Title" xml:space="preserve">
+    <value>Could not be shown</value>
+  </data>
+  <data name="Arrival.Options" xml:space="preserve">
+    <value>On arrival</value>
+  </data>
+  <data name="Arrival.Options.Subtitle" xml:space="preserve">
+    <value>Pairs and syncshells: {0}</value>
+  </data>
+  <data name="Arrival.Options.Help" xml:space="preserve">
+    <value>What UmbraSync does when you come close to a shared place.</value>
+  </data>
+  <data name="Arrival.Trusted" xml:space="preserve">
+    <value>Your pairs and syncshells</value>
+  </data>
+  <data name="Arrival.Mode.Ask" xml:space="preserve">
+    <value>Ask</value>
+  </data>
+  <data name="Arrival.Mode.Automatic" xml:space="preserve">
+    <value>Show automatically</value>
+  </data>
+  <data name="Arrival.Mode.Never" xml:space="preserve">
+    <value>Do not offer</value>
+  </data>
+  <data name="Arrival.Others" xml:space="preserve">
+    <value>Other players</value>
+  </data>
+  <data name="Arrival.Others.Places" xml:space="preserve">
+    <value>Offer their places</value>
+  </data>
+  <data name="Arrival.Others.Catalog" xml:space="preserve">
+    <value>Offer decors from the catalog</value>
+  </data>
+  <data name="Arrival.Others.Help" xml:space="preserve">
+    <value>Nothing is shown without your consent.</value>
+  </data>
+  <data name="DecorCatalog.Tab.Here" xml:space="preserve">
+    <value>Here</value>
+  </data>
+  <data name="EmptyState.DecorCatalog.Here.Title" xml:space="preserve">
+    <value>No decor here</value>
+  </data>
+  <data name="EmptyState.DecorCatalog.Here.Hint" xml:space="preserve">
+    <value>Nobody has published a decor for this area yet.</value>
   </data>
 </root>

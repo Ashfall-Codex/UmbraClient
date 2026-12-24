@@ -19,6 +19,7 @@ public sealed partial class CharaDataHubUi
 {
     private const int DecorTabFavorites = 1;
     private const int DecorTabMine = 2;
+    private const int DecorTabHere = 3;
     private const int DecorCardTextLines = 4;
     private const int DecorCardMaxColumns = 4;
     private const float DecorCardMinWidth = 260f;
@@ -35,6 +36,7 @@ public sealed partial class CharaDataHubUi
     private int _decorSort;
     private int _decorSubTab;
     private int _decorPage;
+    private int _decorTerritory;
     private Guid? _decorEditingId;
     private string _decorEditName = string.Empty;
     private string _decorEditDescription = string.Empty;
@@ -47,6 +49,10 @@ public sealed partial class CharaDataHubUi
     private Task<IDalamudTextureWrap>? _decorPublishPreviewTask;
     private IDalamudTextureWrap? _decorPublishPreviewTexture;
     private bool _decorPublishPreviewError;
+    private bool _decorNpcConsent;
+    private string? _decorNpcConsentSource;
+    private int _decorNpcConsentCount;
+    private bool _decorEditNpcLoss;
 
     private readonly record struct DecorCardText(string Name, bool NameTruncated, string Description, bool DescriptionTruncated);
 
@@ -66,26 +72,38 @@ public sealed partial class CharaDataHubUi
         _decorCropEditor ??= new ProfileImageCropEditor(_logger, _uiSharedService);
         _decorCropEditor.Draw();
 
+        if (_decorSubTab == DecorTabHere && _decorTerritory != DecorTerritoryHere())
+        {
+            _decorPage = 0;
+            _decorInitialized = false;
+        }
         if (!_decorInitialized && !manager.IsBusy)
         {
             _decorInitialized = true;
             DecorSearch();
         }
 
-        if (DrawStagePageHeader(Loc.Get("DecorCatalog.Intro"), Loc.Get("DecorCatalog.Publish.Open"), FontAwesomeIcon.Upload))
+        string? missing = MissingPluginFor(PlaceElement.Decor);
+        if (DrawHubPageHeader(Loc.Get("DecorCatalog.Intro"), Loc.Get("DecorCatalog.Publish.Open"), FontAwesomeIcon.Upload, null, null, out _, missing))
         {
             _decorPublishOpen = !_decorPublishOpen;
+            ResetDecorNpcConsent();
             if (_decorPublishOpen) _decorEditingId = null;
         }
-        DrawStagePageStatus(
+        UpdateHubBanner(FontAwesomeIcon.Store, Loc.Get("DecorCatalog.Title"),
             manager.IsBusy || stages.IsBusy ? stages.ProgressStatus ?? Loc.Get("DecorCatalog.Processing") : null,
-            manager.LastError, manager.LastSuccess,
-            manager.IsStagehandAvailable ? null : Loc.Get("DecorCatalog.StagehandMissing"));
+            stages.ProgressPercent, manager.LastSuccess);
+        if (missing != null)
+        {
+            using var indent = ImRaii.PushIndent(HubPagePadding * ImGuiHelpers.GlobalScale, false);
+            UiSharedService.ColorTextWrapped(Loc.Get("DecorCatalog.StagehandMissing", missing), ImGuiColors.DalamudGrey);
+        }
+        DrawHubPageStatus(null, manager.LastError, null);
 
-        if (_decorPublishOpen)
+        if (_decorPublishOpen && missing == null)
             DrawDecorPublish(manager, stages);
         else if (_decorEditingId != null)
-            DrawDecorEdit(manager, stages);
+            DrawDecorEdit(manager, stages, missing);
 
         DrawCatalogAppliedCard(stages);
 
@@ -98,12 +116,14 @@ public sealed partial class CharaDataHubUi
         DrawDecorGrid(manager, stages);
         DrawDecorPagination(manager);
         UiSharedService.EndSectionCard();
+        DrawHubBanner();
     }
 
     private void DecorSearch()
     {
         var manager = _decorCatalogManager;
         if (manager == null) return;
+        _decorTerritory = _decorSubTab == DecorTabHere ? DecorTerritoryHere() : 0;
         _ = manager.SearchAsync(new DecorCatalogListRequestDto
         {
             SearchText = string.IsNullOrWhiteSpace(_decorSearch) ? null : _decorSearch.Trim(),
@@ -111,14 +131,46 @@ public sealed partial class CharaDataHubUi
             OnlyFavorites = _decorSubTab == DecorTabFavorites,
             OnlyMine = _decorSubTab == DecorTabMine,
             Page = Math.Max(0, _decorPage),
+            Territory = _decorTerritory,
         });
+    }
+
+    private int DecorTerritoryHere()
+    {
+        uint territory = CurrentStageLocation()?.TerritoryId ?? _arrivalOffers?.OutdoorTerritory ?? 0;
+        if (territory == 0 && _uiSharedService.StagehandRequirement != null) territory = _housingLocationPoll.Poll(_logger).TerritoryId;
+        return territory == 0 ? int.MaxValue : (int)territory;
     }
 
     private void OpenDecorPublish()
     {
         _decorPublishOpen = true;
+        ResetDecorNpcConsent();
         _decorEditingId = null;
         ImGui.SetScrollY(0f);
+    }
+
+    private void ResetDecorNpcConsent()
+    {
+        _decorNpcConsent = false;
+        _decorNpcConsentSource = null;
+        _decorNpcConsentCount = 0;
+        _decorEditNpcLoss = false;
+    }
+
+    private bool DrawDecorNpcConsent(string sourcePath, int count)
+    {
+        if (_decorNpcConsentCount != count || !string.Equals(_decorNpcConsentSource, sourcePath, StringComparison.OrdinalIgnoreCase))
+        {
+            _decorNpcConsent = false;
+            _decorNpcConsentSource = sourcePath;
+            _decorNpcConsentCount = count;
+        }
+        if (count == 0) return true;
+
+        ImGui.Checkbox(Loc.Get("DecorNpc.Consent"), ref _decorNpcConsent);
+        UiSharedService.AttachToolTip(Loc.Get("DecorNpc.Consent.Tooltip"));
+        return _decorNpcConsent;
     }
 
     private void DrawDecorToolbar(DecorCatalogManager manager)
@@ -151,8 +203,8 @@ public sealed partial class CharaDataHubUi
         using var id = ImRaii.PushId("decorTabs");
         int previousTab = _decorSubTab;
         DrawSubTabButtons(
-            [Loc.Get("DecorCatalog.Tab.All"), Loc.Get("DecorCatalog.Tab.Favorites"), Loc.Get("DecorCatalog.Tab.Mine")],
-            [FontAwesomeIcon.LayerGroup, FontAwesomeIcon.Star, FontAwesomeIcon.User],
+            [Loc.Get("DecorCatalog.Tab.All"), Loc.Get("DecorCatalog.Tab.Favorites"), Loc.Get("DecorCatalog.Tab.Mine"), Loc.Get("DecorCatalog.Tab.Here")],
+            [FontAwesomeIcon.LayerGroup, FontAwesomeIcon.Star, FontAwesomeIcon.User, FontAwesomeIcon.MapMarkerAlt],
             ref _decorSubTab, UiSharedService.AccentColor, reservedWidth);
         if (previousTab != _decorSubTab)
         {
@@ -283,12 +335,18 @@ public sealed partial class CharaDataHubUi
         }
         else if (_decorSubTab == DecorTabMine)
         {
+            string? missing = MissingPluginFor(PlaceElement.Decor);
             if (_uiSharedService.DrawEmptyState(FontAwesomeIcon.User,
-                    Loc.Get("EmptyState.DecorCatalog.Mine.Title"), Loc.Get("EmptyState.DecorCatalog.Mine.Hint"),
-                    Loc.Get("DecorCatalog.Publish.Open"), FontAwesomeIcon.Upload, topPadding: pad))
+                    Loc.Get("EmptyState.DecorCatalog.Mine.Title"), missing ?? Loc.Get("EmptyState.DecorCatalog.Mine.Hint"),
+                    missing == null ? Loc.Get("DecorCatalog.Publish.Open") : null, FontAwesomeIcon.Upload, topPadding: pad))
             {
                 OpenDecorPublish();
             }
+        }
+        else if (_decorSubTab == DecorTabHere)
+        {
+            _uiSharedService.DrawEmptyState(FontAwesomeIcon.MapMarkerAlt,
+                Loc.Get("EmptyState.DecorCatalog.Here.Title"), Loc.Get("EmptyState.DecorCatalog.Here.Hint"), topPadding: pad);
         }
         else if (_decorSubTab == DecorTabFavorites)
         {
@@ -398,19 +456,21 @@ public sealed partial class CharaDataHubUi
                 UiSharedService.AttachToolTip(entry.Description);
         }
 
-        if (entry.DisplayCount > 0 || entry.FileCount > 0)
+        if (entry.DisplayCount > 0 || entry.FileCount > 0 || entry.NpcCount > 0)
         {
             string size = UiSharedService.ByteToString(entry.TotalBytes);
             string meta = size;
             if (entry.DisplayCount == 1) meta = Loc.Get("DecorCatalog.Displays.One", entry.DisplayCount) + " · " + size;
             else if (entry.DisplayCount > 1) meta = Loc.Get("DecorCatalog.Displays.Many", entry.DisplayCount) + " · " + size;
+            if (entry.NpcCount > 0) meta = FormatNpcCount(entry.NpcCount) + " · " + meta;
             using (UiSharedService.PushFontScale(UiSharedService.ContentFontScale))
             {
                 UiSharedService.ColorText(UiSharedService.TruncateToWidth(meta, inner), ImGuiColors.DalamudGrey3);
             }
-            UiSharedService.AttachToolTip(entry.FileCount == 1
+            string files = entry.FileCount == 1
                 ? Loc.Get("DecorCatalog.Files.One", entry.FileCount, size)
-                : Loc.Get("DecorCatalog.Files.Many", entry.FileCount, size));
+                : Loc.Get("DecorCatalog.Files.Many", entry.FileCount, size);
+            UiSharedService.AttachToolTip(entry.NpcCount > 0 ? FormatNpcCount(entry.NpcCount) + "\n" + files : files);
         }
 
         ImGui.SetCursorPosY(textTop + DecorCardTextLines * ImGui.GetTextLineHeightWithSpacing());
@@ -428,12 +488,16 @@ public sealed partial class CharaDataHubUi
         }
         else
         {
-            using (ImRaii.Disabled(busy || !manager.IsStagehandAvailable))
+            string? missing = MissingPluginFor(PlaceElement.Decor);
+            using (ImRaii.Disabled(busy || missing != null))
             {
                 if (CapsuleButton.Draw(Loc.Get("DecorCatalog.DisplayHere")))
-                    _ = manager.DisplayHereAsync(entry);
+                {
+                    if (_arrivalOffers != null) _arrivalOffers.ShowDecor(entry);
+                    else _ = manager.DisplayHereAsync(entry);
+                }
             }
-            UiSharedService.AttachToolTip(Loc.Get("DecorCatalog.DisplayHere.Tooltip"));
+            UiSharedService.AttachToolTip(missing ?? Loc.Get("DecorCatalog.DisplayHere.Tooltip"));
         }
 
         string favoriteCount = entry.FavoriteCount > 0 ? entry.FavoriteCount.ToString(CultureInfo.CurrentCulture) : string.Empty;
@@ -467,9 +531,15 @@ public sealed partial class CharaDataHubUi
         {
             ImGui.SameLine();
             ImGui.SetCursorPosY(iconY);
-            if (_uiSharedService.IconButton(FontAwesomeIcon.Edit))
-                ToggleDecorEdit(entry);
-            UiSharedService.AttachToolTip(Loc.Get("DecorCatalog.Edit"));
+            bool edited = stages.IsRepublishPending(entry.Id);
+            using (ImRaii.PushColor(ImGuiCol.Text, ImGuiColors.DalamudYellow, edited))
+            {
+                if (_uiSharedService.IconButton(FontAwesomeIcon.Edit))
+                    ToggleDecorEdit(entry);
+            }
+            UiSharedService.AttachToolTip(edited
+                ? Loc.Get("DecorCatalog.Edit") + "\n" + Loc.Get("DecorCatalog.EditedLocally")
+                : Loc.Get("DecorCatalog.Edit"));
             ImGui.SameLine();
             ImGui.SetCursorPosY(iconY);
             using (ImRaii.Disabled(!UiSharedService.CtrlPressed() || busy))
@@ -509,6 +579,7 @@ public sealed partial class CharaDataHubUi
         _decorEditPreview = null;
         _decorEditPreviewError = false;
         _decorPublishOpen = false;
+        ResetDecorNpcConsent();
         ImGui.SetScrollY(0f);
     }
 
@@ -551,7 +622,7 @@ public sealed partial class CharaDataHubUi
         UiSharedService.AttachToolTip(Loc.Get("DecorCatalog.Next"));
     }
 
-    private void DrawDecorEdit(DecorCatalogManager manager, StageShareManager stages)
+    private void DrawDecorEdit(DecorCatalogManager manager, StageShareManager stages, string? missing)
     {
         var entry = manager.Entries.FirstOrDefault(e => e.Id == _decorEditingId);
         if (entry == null)
@@ -600,25 +671,63 @@ public sealed partial class CharaDataHubUi
                 _decorEditPreview = string.Empty;
         }
 
+        string? sourcePath = manager.GetSourceFile(entry.Id);
+        LocalStageDefinition? source = FindLocalStage(stages, sourcePath);
+        bool npcConsent = true;
+        bool losesNpcs = false;
+        if (source != null && sourcePath != null)
+        {
+            int npcCount = DrawDecorNpcCount(sourcePath, fieldWidth);
+            npcConsent = DrawDecorNpcConsent(sourcePath, npcCount);
+            losesNpcs = npcCount == 0 && entry.NpcCount > 0;
+            if (!losesNpcs) _decorEditNpcLoss = false;
+            if (_decorEditNpcLoss)
+            {
+                if (DrawNpcLossPrompt(entry.Name, !manager.IsBusy && !stages.IsBusy, out bool lossCancelled))
+                {
+                    _ = manager.PublishAsync(source.Value, entry.Name, entry.Description, null, entry.Id, allowNpcLoss: true);
+                    _decorEditingId = null;
+                }
+                if (lossCancelled) _decorEditNpcLoss = false;
+            }
+        }
+
         ImGuiHelpers.ScaledDummy(6f);
         string cancelLabel = Loc.Get("DecorCatalog.Edit.Cancel");
         string saveLabel = Loc.Get("DecorCatalog.Edit.Save");
         float trailing = CapsuleButton.MeasureWidth(cancelLabel) + ImGui.GetStyle().ItemSpacing.X + CapsuleButton.MeasureWidth(saveLabel, FontAwesomeIcon.Save);
         var pos = BeginTrailingRow(ImGui.GetContentRegionAvail().X, trailing, out _);
 
-        LocalStageDefinition? source = FindLocalStage(stages, manager.GetSourceFile(entry.Id));
-        if (source != null)
+        if (missing != null)
         {
             ImGui.SetCursorPosY(pos.Y);
-            using (ImRaii.Disabled(manager.IsBusy || stages.IsBusy))
+            using (ImRaii.Disabled())
+                CapsuleButton.Draw(Loc.Get("DecorCatalog.UpdateContent"), FontAwesomeIcon.Upload);
+            UiSharedService.AttachToolTip(missing);
+            ImGui.SameLine();
+        }
+        else if (source != null)
+        {
+            bool edited = stages.IsRepublishPending(entry.Id);
+            ImGui.SetCursorPosY(pos.Y);
+            using (ImRaii.Disabled(manager.IsBusy || stages.IsBusy || !npcConsent || _decorEditNpcLoss))
             {
-                if (CapsuleButton.Draw(Loc.Get("DecorCatalog.UpdateContent"), FontAwesomeIcon.Upload))
+                if (CapsuleButton.Draw(Loc.Get("DecorCatalog.UpdateContent"), FontAwesomeIcon.Upload,
+                        role: edited ? CapsuleButtonRole.Warning : CapsuleButtonRole.Normal))
                 {
-                    _ = manager.PublishAsync(source.Value, entry.Name, entry.Description, null, entry.Id);
-                    _decorEditingId = null;
+                    if (losesNpcs)
+                    {
+                        _decorEditNpcLoss = true;
+                    }
+                    else
+                    {
+                        _ = manager.PublishAsync(source.Value, entry.Name, entry.Description, null, entry.Id, npcConsent: _decorNpcConsent);
+                        _decorEditingId = null;
+                    }
                 }
             }
-            UiSharedService.AttachToolTip(Loc.Get("DecorCatalog.UpdateContent.Tooltip"));
+            string updateTooltip = Loc.Get(edited ? "DecorCatalog.EditedLocally" : "DecorCatalog.UpdateContent.Tooltip");
+            UiSharedService.AttachToolTip(npcConsent ? updateTooltip : Loc.Get("DecorNpc.Consent.Required"));
             ImGui.SameLine();
         }
 
@@ -640,10 +749,9 @@ public sealed partial class CharaDataHubUi
     private LocalStageDefinition? FindLocalStage(StageShareManager stages, string? sourcePath)
     {
         if (sourcePath == null) return null;
-        _localStagesPoll ??= new PolledUiValue<LocalStageDefinition[]>(stages.GetLocalStagesAsync, LocalStagesPollInterval, []);
-        foreach (var local in _localStagesPoll.Poll(_logger))
+        foreach (var local in PollLocalStages(stages))
         {
-            if (string.Equals(stages.ResolveLocalStagePath(local), sourcePath, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(LocalStagePathOf(local).Path, sourcePath, StringComparison.OrdinalIgnoreCase))
                 return local;
         }
         return null;
@@ -655,8 +763,7 @@ public sealed partial class CharaDataHubUi
         using var pushId = ImRaii.PushId("decorPublish");
         float scale = ImGuiHelpers.GlobalScale;
 
-        _localStagesPoll ??= new PolledUiValue<LocalStageDefinition[]>(stages.GetLocalStagesAsync, LocalStagesPollInterval, []);
-        LocalStageDefinition[] localStages = _localStagesPoll.Poll(_logger);
+        LocalStageDefinition[] localStages = PollLocalStages(stages);
         if (localStages.Length == 0)
         {
             _uiSharedService.DrawEmptyState(FontAwesomeIcon.Cubes,
@@ -673,6 +780,7 @@ public sealed partial class CharaDataHubUi
         float fieldWidth = MathF.Min(StageFieldWidth * scale, sideBySide ? avail - previewWidth - columnGap : avail);
         int selectedIndex = Array.FindIndex(localStages, s => string.Equals(s.Filename, _decorPublishSelectedFilename, StringComparison.Ordinal));
         bool selectedMissing = false;
+        bool npcConsent = true;
 
         using (ImRaii.Group())
         {
@@ -689,6 +797,7 @@ public sealed partial class CharaDataHubUi
                         if (ImGui.Selectable(StageLabel(localStages[i]), i == selectedIndex))
                         {
                             _decorPublishSelectedFilename = localStages[i].Filename;
+                            ResetDecorNpcConsent();
                             if (string.IsNullOrWhiteSpace(_decorPublishName))
                                 _decorPublishName = StageLabel(localStages[i]);
                         }
@@ -698,10 +807,12 @@ public sealed partial class CharaDataHubUi
 
             if (selectedIndex >= 0)
             {
-                string? path = stages.ResolveLocalStagePath(localStages[selectedIndex]);
-                selectedMissing = path == null || !File.Exists(path);
+                var (path, exists) = LocalStagePathOf(localStages[selectedIndex]);
+                selectedMissing = !exists;
                 if (selectedMissing)
                     UiSharedService.ColorTextWrapped(Loc.Get("Stages.Error.FileNotFound"), ImGuiColors.DalamudRed, ImGui.GetCursorPosX() + fieldWidth);
+                else if (path != null)
+                    npcConsent = DrawDecorNpcConsent(path, DrawDecorNpcCount(path, fieldWidth));
             }
 
             ImGuiHelpers.ScaledDummy(4f);
@@ -766,16 +877,18 @@ public sealed partial class CharaDataHubUi
         ImGuiHelpers.ScaledDummy(6f);
         bool busy = manager.IsBusy || stages.IsBusy;
         string? blockedHint = null;
-        if (!manager.IsStagehandAvailable) blockedHint = Loc.Get("DecorCatalog.Publish.Blocked.Stagehand");
-        else if (selectedIndex < 0) blockedHint = Loc.Get("DecorCatalog.Publish.Blocked.SelectStage");
+        if (selectedIndex < 0) blockedHint = Loc.Get("DecorCatalog.Publish.Blocked.SelectStage");
         else if (selectedMissing) blockedHint = Loc.Get("DecorCatalog.Publish.Blocked.FileMissing");
         else if (string.IsNullOrWhiteSpace(_decorPublishName)) blockedHint = Loc.Get("DecorCatalog.Publish.Blocked.Name");
+        else if (!npcConsent) blockedHint = Loc.Get("DecorNpc.Consent.Required");
         bool canPublish = blockedHint == null && !busy;
 
-        if (DrawStageFormFooter(blockedHint, Loc.Get("DecorCatalog.Edit.Cancel"), Loc.Get("DecorCatalog.Publish"), FontAwesomeIcon.Upload,
+        if (DrawHubFormFooter(blockedHint, Loc.Get("DecorCatalog.Edit.Cancel"), Loc.Get("DecorCatalog.Publish"), FontAwesomeIcon.Upload,
                 canPublish, Loc.Get("DecorCatalog.Publish.Tooltip"), out bool cancelled))
         {
-            _ = manager.PublishAsync(localStages[selectedIndex], _decorPublishName, _decorPublishDescription, _decorPublishPreview);
+            _ = manager.PublishAsync(localStages[selectedIndex], _decorPublishName, _decorPublishDescription, _decorPublishPreview,
+                npcConsent: _decorNpcConsent);
+            ResetDecorNpcConsent();
             _decorPublishName = string.Empty;
             _decorPublishDescription = string.Empty;
             ClearDecorPublishPreview();
@@ -797,13 +910,9 @@ public sealed partial class CharaDataHubUi
     {
         if (stages.AppliedStages.Count == 0) return;
 
-        UiSharedService.BeginSectionCard(Loc.Get("Stages.AppliedHere"), FontAwesomeIcon.Eye);
+        if (BeginSectionCardWithAction(Loc.Get("Stages.AppliedHere"), FontAwesomeIcon.Eye,
+                Loc.Get("Stages.HideAll"), Loc.Get("Stages.HideAll.Tooltip"), stages.IsBusy))
+            _ = stages.HideAllAsync();
         DrawAppliedStageRows(stages, catalogOnly: false);
-        using (ImRaii.Disabled(stages.IsBusy))
-        {
-            if (CapsuleButton.Draw(Loc.Get("Stages.HideAll")))
-                _ = stages.RemoveAllAppliedAsync("demande manuelle");
-        }
-        UiSharedService.AttachToolTip(Loc.Get("Stages.HideAll.Tooltip"));
     }
 }

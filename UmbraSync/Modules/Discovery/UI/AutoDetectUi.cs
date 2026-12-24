@@ -38,7 +38,7 @@ public class AutoDetectUi : WindowMediatorSubscriberBase
     private readonly UmbraProfileManager _profileManager;
     private readonly UiSharedService _uiSharedService;
     private List<UmbraSync.Services.Mediator.NearbyEntry> _entries;
-    private readonly HashSet<string> _acceptInFlight = new(StringComparer.Ordinal);
+    private readonly SettledList _receivedInvites = new();
     private readonly SyncshellDiscoveryService _syncshellDiscoveryService;
     private readonly NotificationTracker _notificationTracker;
     private List<SyncshellDiscoveryEntryDto> _syncshellEntries = [];
@@ -155,6 +155,9 @@ public class AutoDetectUi : WindowMediatorSubscriberBase
 
     private void DrawInvitationsTab(List<KeyValuePair<string, PendingEntry>> incomingInvites, IReadOnlyCollection<AutoDetectRequestService.PendingRequestInfo> outgoingInvites)
     {
+        _pendingService.MarkListShown(ImGui.GetFrameCount());
+        var received = incomingInvites.OrderByDescending(invite => invite.Value.ReceivedAtUtc).ToList();
+        bool isSettled = _receivedInvites.IsSettled(received.ConvertAll(invite => invite.Key), Environment.TickCount64);
         ImGuiHelpers.ScaledDummy(4);
 
         if (incomingInvites.Count == 0 && outgoingInvites.Count == 0)
@@ -172,14 +175,14 @@ public class AutoDetectUi : WindowMediatorSubscriberBase
             UiSharedService.ColorTextWrapped(Loc.Get("AutoDetectUi.Invitations.ReceivedEmpty"), ImGuiColors.DalamudGrey3);
         }
 
-        foreach (var (uid, entry) in incomingInvites.OrderByDescending(k => k.Value.ReceivedAtUtc))
+        foreach (var (uid, entry) in received)
         {
-            bool processing = _acceptInFlight.Contains(uid);
+            bool processing = _pendingService.IsAccepting(uid);
             string ago = string.Format(CultureInfo.CurrentCulture, Loc.Get("AutoDetectUi.Invitations.ReceivedAgo"), FormatDuration(DateTime.UtcNow - entry.ReceivedAtUtc));
 
             UiSharedService.DrawCard("incoming-" + uid, () =>
             {
-                DrawInvitationIdentity(entry.DisplayName, uid, ago);
+                DrawInvitationIdentity(_pendingService.LabelOf(uid), ago);
 
                 if (processing)
                 {
@@ -187,25 +190,22 @@ public class AutoDetectUi : WindowMediatorSubscriberBase
                     return;
                 }
 
-                using (ImRaii.PushColor(ImGuiCol.Button, UiSharedService.AccentColor))
-                using (ImRaii.PushColor(ImGuiCol.ButtonHovered, UiSharedService.ThemeSliderGrabActive))
+                float available = InvitationRightEdge() - ImGui.GetCursorPosX();
+                var buttons = PromptButtons.ForRequest();
+                AlignInvitationRight(PromptButtons.Measure(buttons, available));
+                var answer = PromptButtons.Draw(buttons, available);
+                switch (isSettled ? answer : PromptAnswer.None)
                 {
-                    if (ImGui.Button(Loc.Get("AutoDetectUi.Invitations.Accept")))
-                    {
+                    case PromptAnswer.Accept:
                         TriggerAccept(uid);
-                    }
+                        break;
+                    case PromptAnswer.Decline:
+                        _pendingService.Decline(uid);
+                        break;
+                    case PromptAnswer.Block:
+                        _pendingService.Block(uid);
+                        break;
                 }
-                ImGui.SameLine();
-                if (ImGui.Button(Loc.Get("AutoDetectUi.Invitations.Decline")))
-                {
-                    _pendingService.Decline(uid);
-                }
-                ImGui.SameLine();
-                if (ImGui.Button(Loc.Get("AutoDetect.Block")))
-                {
-                    _pendingService.Block(uid);
-                }
-                UiSharedService.AttachToolTip(Loc.Get("AutoDetect.Block.Tooltip"));
             }, stretchWidth: true);
             ImGuiHelpers.ScaledDummy(4);
         }
@@ -226,12 +226,11 @@ public class AutoDetectUi : WindowMediatorSubscriberBase
 
             UiSharedService.DrawCard("outgoing-" + info.Key, () =>
             {
-                DrawInvitationIdentity(info.TargetDisplayName, info.Uid, ago);
+                DrawInvitationIdentity(string.IsNullOrEmpty(info.Uid) ? info.TargetDisplayName : PlayerLabel.Of(info.TargetDisplayName, info.Uid), ago);
 
-                if (ImGui.Button(Loc.Get("AutoDetectUi.Invitations.Remove")))
-                {
-                    _requestService.RemovePendingRequestByKey(info.Key);
-                }
+                string remove = Loc.Get("AutoDetectUi.Invitations.Remove");
+                AlignInvitationRight(CapsuleButton.MeasureWidth(remove));
+                if (CapsuleButton.DrawInline(remove)) _requestService.RemovePendingRequestByKey(info.Key);
                 UiSharedService.AttachToolTip(Loc.Get("AutoDetectUi.Invitations.RemoveTooltip"));
             }, stretchWidth: true);
             ImGuiHelpers.ScaledDummy(4);
@@ -247,20 +246,19 @@ public class AutoDetectUi : WindowMediatorSubscriberBase
         ImGuiHelpers.ScaledDummy(2);
     }
 
-    private static void DrawInvitationIdentity(string? displayName, string? uid, string ago)
+    private static void DrawInvitationIdentity(string label, string ago)
     {
-        float rightEdge = ImGui.GetWindowContentRegionMax().X - UiSharedService.GetCardContentPaddingX();
-
-        UiSharedService.ColorText(string.IsNullOrEmpty(displayName) ? uid ?? string.Empty : displayName, UiSharedService.ThemeNavTextActive);
+        UiSharedService.ColorText(label, UiSharedService.ThemeNavTextActive);
         ImGui.SameLine();
-        ImGui.SetCursorPosX(MathF.Max(ImGui.GetCursorPosX(), rightEdge - ImGui.CalcTextSize(ago).X));
+        float dateWidth = ImGui.CalcTextSize(ago).X;
+        if (InvitationRightEdge() - dateWidth < ImGui.GetCursorPosX()) ImGui.NewLine();
+        else AlignInvitationRight(dateWidth);
         UiSharedService.ColorText(ago, ImGuiColors.DalamudGrey3);
-
-        if (!string.IsNullOrEmpty(uid) && !string.IsNullOrEmpty(displayName))
-        {
-            UiSharedService.ColorText(uid, ImGuiColors.DalamudGrey);
-        }
     }
+
+    private static float InvitationRightEdge() => ImGui.GetWindowContentRegionMax().X - UiSharedService.GetCardContentPaddingX();
+
+    private static void AlignInvitationRight(float width) => ImGui.SetCursorPosX(MathF.Max(ImGui.GetCursorPosX(), InvitationRightEdge() - width));
 
     private void DrawNearbyTab()
     {
@@ -503,14 +501,14 @@ public class AutoDetectUi : WindowMediatorSubscriberBase
             {
                 _syncshellLastError = string.Format(CultureInfo.CurrentCulture, Loc.Get("AutoDetectUi.Syncshell.JoinFailed"), entry.Alias ?? entry.GID);
                 Mediator.Publish(new NotificationMessage(Loc.Get("AutoDetectUi.Syncshell.NotificationTitle"), _syncshellLastError, NotificationType.Warning, TimeSpan.FromSeconds(5)));
-                _notificationTracker.Upsert(NotificationEntry.SyncshellJoinFailed(entry.Alias ?? entry.GID, "join returned false"));
+                _notificationTracker.Upsert(NotificationEntry.SyncshellJoinFailed(entry.Alias ?? entry.GID));
             }
         }
         catch (Exception ex)
         {
             _syncshellLastError = string.Format(CultureInfo.CurrentCulture, Loc.Get("AutoDetectUi.Syncshell.JoinError"), ex.Message);
             Mediator.Publish(new NotificationMessage(Loc.Get("AutoDetectUi.Syncshell.NotificationTitle"), _syncshellLastError, NotificationType.Error, TimeSpan.FromSeconds(5)));
-            _notificationTracker.Upsert(NotificationEntry.SyncshellJoinFailed(entry.Alias ?? entry.GID, ex.Message));
+            _notificationTracker.Upsert(NotificationEntry.SyncshellJoinFailed(entry.Alias ?? entry.GID));
         }
         finally
         {
@@ -978,22 +976,15 @@ public class AutoDetectUi : WindowMediatorSubscriberBase
 
     private void TriggerAccept(string uid)
     {
-        if (!_acceptInFlight.Add(uid)) return;
-
         _ = Task.Run(async () =>
         {
             try
             {
-                bool ok = await _pendingService.AcceptAsync(uid).ConfigureAwait(false);
-                if (!ok)
-                {
-                    Mediator.Publish(new NotificationMessage(Loc.Get("AutoDetectUi.Notification.AcceptTitle"), string.Format(CultureInfo.CurrentCulture, Loc.Get("AutoDetectUi.Notification.AcceptFailed"), uid), NotificationType.Warning, TimeSpan.FromSeconds(5)));
-                    _notificationTracker.Upsert(NotificationEntry.AcceptPairRequestFailed(uid));
-                }
+                await _pendingService.AcceptOrReportAsync(uid).ConfigureAwait(false);
             }
-            finally
+            catch (Exception ex)
             {
-                _acceptInFlight.Remove(uid);
+                _logger.LogWarning(ex, "Failed to accept a pair request");
             }
         });
     }

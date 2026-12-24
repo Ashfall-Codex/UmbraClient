@@ -26,8 +26,8 @@ public static class SettingsCatalog
     public static readonly SettingsEntry[] Entries =
     [
         new(General, "Settings.General.Notes.Title"),
-        new(General, "Overwrite existing notes"),
-        new(General, "Open Notes Popup on user addition"),
+        new(General, "Settings.General.Notes.Overwrite", "Settings.General.Notes.Overwrite.Help"),
+        new(General, "Settings.General.Notes.AskOnAdd", "Settings.General.Notes.AskOnAdd.Help"),
         new(General, "Settings.General.Language.Title"),
         new(General, "Settings.General.Appearance"),
         new(General, "Settings.General.UiGlass", "Settings.General.UiGlass.Tooltip"),
@@ -80,6 +80,8 @@ public static class SettingsCatalog
 
         new(Storage, "Settings.Storage.Cache.Title"),
         new(Storage, "Settings.Storage.Compactor.Enable"),
+        new(Storage, "Settings.Storage.Housing.Title"),
+        new(Storage, "Settings.Storage.Housing.Keep", "Settings.Storage.Housing.Keep.Help"),
         new(Storage, "Settings.Storage.Validation.Title"),
         new(Storage, "Settings.Storage.Clear.Title"),
         new(Storage, "Settings.Storage.ClearOnExit.Enable"),
@@ -171,6 +173,7 @@ public static class SettingsCatalog
         new(Advanced, "Settings.Advanced.Experimental.SoftRedraw", "Settings.Advanced.Experimental.SoftRedraw.Help"),
         new(Advanced, "Settings.Advanced.Experimental.EventVisibility", "Settings.Advanced.Experimental.EventVisibility.Help"),
         new(Advanced, "Settings.Transfer.AutoFetchMcdfOnConnect"),
+        new(Advanced, "Settings.Transfer.EncryptMcdfShares", "Settings.Transfer.EncryptMcdfShares.Help"),
         new(Advanced, "Settings.Advanced.Debug"),
         new(Advanced, "Settings.Advanced.Debug.CopyCharaData", "Settings.Advanced.Debug.CopyCharaData.Help"),
         new(Advanced, "Settings.Advanced.Debug.LogLevel"),

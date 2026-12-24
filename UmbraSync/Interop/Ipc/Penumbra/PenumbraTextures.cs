@@ -16,6 +16,22 @@ public sealed class PenumbraTextures
         _penumbraConvertTextureFile = new PenumbraIpc.ConvertTextureFile(_core.PluginInterface);
     }
     
+    public async Task<bool> ConvertToBc7Async(ILogger logger, string inputPath, string outputPath)
+    {
+        if (!_core.APIAvailable) return false;
+
+        try
+        {
+            await _penumbraConvertTextureFile.Invoke(inputPath, outputPath, PenumbraEnum.TextureType.Bc7Tex, mipMaps: true).ConfigureAwait(false);
+            return File.Exists(outputPath);
+        }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Penumbra could not convert {path} to BC7", inputPath);
+            return false;
+        }
+    }
+
     public async Task ConvertTextureFiles(ILogger logger, Dictionary<string, string[]> textures, IProgress<(string, int)> progress, CancellationToken token)
     {
         if (!_core.APIAvailable) return;

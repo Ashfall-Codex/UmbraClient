@@ -22,11 +22,14 @@ public class SlotService : MediatorSubscriberBase, IDisposable
     private readonly NotificationTracker _notificationTracker;
     private SlotSyncshellDto? _currentSlotSyncshell;
     private bool _joinedViaSlot = false;
-    public string? ActiveSlotGid => _joinedViaSlot ? _currentSlotSyncshell?.Gid : null;
-    public string? ActiveSlotName => _joinedViaSlot ? _currentSlotSyncshell?.Name : null;
+    public string? ActiveSlotGid => _joinedViaSlot && !IsRestoredSlotUnconfirmed ? _currentSlotSyncshell?.Gid : null;
+    public string? ActiveSlotName => _joinedViaSlot && !IsRestoredSlotUnconfirmed ? _currentSlotSyncshell?.Name : null;
     public bool IsLeaveTimerRunning => _leaveTimerCts is { IsCancellationRequested: false };
     private CancellationTokenSource? _leaveTimerCts;
     private readonly HashSet<Guid> _declinedSlots = [];
+    private CancellationTokenSource? _restoreCts;
+    private bool _restoredSlotUnconfirmed;
+    private bool IsRestoredSlotUnconfirmed => _restoredSlotUnconfirmed && _configService.Current.EnableSlotNotifications;
 
     public SlotService(ILogger<SlotService> logger, MareMediator mediator, ApiController apiController,
         UmbraConfigService configService, TransientConfigService transientConfigService,
@@ -69,6 +72,10 @@ public class SlotService : MediatorSubscriberBase, IDisposable
 
                 _currentSlotSyncshell = lastJoined;
                 _joinedViaSlot = true;
+                _restoredSlotUnconfirmed = true;
+                _restoreCts?.Cancel();
+                _restoreCts = new CancellationTokenSource();
+                if (_currentPlot is { } plot) _ = ConfirmRestoredPlotAsync(plot, _restoreCts.Token);
                 Logger.LogInformation("Loaded last joined slot syncshell {name} for UID {uid}", lastJoined.Name, uid);
             }
             else
@@ -131,6 +138,8 @@ public class SlotService : MediatorSubscriberBase, IDisposable
     private SlotInfoResponseDto? _lastNotifiedSlot;
     private Vector3 _lastQueryPosition = Vector3.Zero;
     private LocationInfo? _currentPlot;
+    private (string Gid, uint ServerId, uint WardId)? _nearbySlot;
+    private LocationInfo? _nearbySlotKeptIn;
     private float? _slotReferenceY;
     private int _consecutiveSlotMisses;
     private const int SlotMissThreshold = 3;
@@ -196,6 +205,7 @@ public class SlotService : MediatorSubscriberBase, IDisposable
                 + $"plot={(_currentPlot == null ? "null" : "non-null")}, timerEnCours={IsLeaveTimerRunning})");
             _currentPlot = null;
             _lastQueryPosition = Vector3.Zero;
+            _nearbySlot = null;
             HandleSlotOutOfRange("hors zone résidentielle");
             return;
         }
@@ -203,7 +213,7 @@ public class SlotService : MediatorSubscriberBase, IDisposable
         _slotTransitionLog = null;
         var dx = position.X - _lastQueryPosition.X;
         var dz = position.Z - _lastQueryPosition.Z;
-        if (dx * dx + dz * dz < 4.0f) return;
+        if (dx * dx + dz * dz < 4.0f && !IsRestoredSlotUnconfirmed) return;
         if (!_apiController.IsConnected)
         {
             Logger.LogTrace("Slot: non connecté au serveur");
@@ -232,6 +242,9 @@ public class SlotService : MediatorSubscriberBase, IDisposable
             if (slotInfo != null)
             {
                 Logger.LogDebug("SlotGetNearby result: {name} (ID: {id})", slotInfo.SlotName, slotInfo.SlotId);
+                _nearbySlot = slotInfo.AssociatedSyncshell is { } nearby ? (nearby.Gid, serverId, wardId) : null;
+                _nearbySlotKeptIn = null;
+                _restoredSlotUnconfirmed = false;
             }
 
             // Si on détecte un slot à proximité
@@ -263,12 +276,11 @@ public class SlotService : MediatorSubscriberBase, IDisposable
                 _slotReferenceY ??= position.Y;
 
                 // Si un timer de sortie était en cours, on l'annule puisqu'on est de nouveau à proximité
-                if (_leaveTimerCts != null)
+                if (Interlocked.Exchange(ref _leaveTimerCts, null) is { } runningTimer)
                 {
                     Logger.LogInformation("Player back in range of a Slot, canceling leave timer");
-                    await _leaveTimerCts.CancelAsync().ConfigureAwait(false);
-                    _leaveTimerCts.Dispose();
-                    _leaveTimerCts = null;
+                    await runningTimer.CancelAsync().ConfigureAwait(false);
+                    runningTimer.Dispose();
 
                     if (_currentSlotSyncshell != null)
                     {
@@ -347,6 +359,9 @@ public class SlotService : MediatorSubscriberBase, IDisposable
             return;
         }
 
+        _nearbySlot = null;
+        _restoredSlotUnconfirmed = false;
+
         // Si on était dans un slot via le système de Slot, on lance le timer de 5 minutes si on s'éloigne
         if (_joinedViaSlot && _currentSlotSyncshell != null && _leaveTimerCts == null)
         {
@@ -376,17 +391,20 @@ public class SlotService : MediatorSubscriberBase, IDisposable
 
     private async Task ClearState()
     {
-        if (_leaveTimerCts != null)
+        var restoreCts = Interlocked.Exchange(ref _restoreCts, null);
+        _restoredSlotUnconfirmed = false;
+        if (restoreCts != null) await restoreCts.CancelAsync().ConfigureAwait(false);
+        if (Interlocked.Exchange(ref _leaveTimerCts, null) is { } runningTimer)
         {
-            await _leaveTimerCts.CancelAsync().ConfigureAwait(false);
-            _leaveTimerCts.Dispose();
-            _leaveTimerCts = null;
+            await runningTimer.CancelAsync().ConfigureAwait(false);
+            runningTimer.Dispose();
         }
         _declinedSlots.Clear();
         _detectedSlotByDistance = null;
         _lastNotifiedSlot = null;
         _lastQueryPosition = Vector3.Zero;
-        _currentPlot = null;
+        if (_currentPlot == null) _nearbySlot = null;
+        _nearbySlotKeptIn = _nearbySlot == null ? null : _nearbySlotKeptIn ?? _currentPlot;
         _slotReferenceY = null;
         _consecutiveSlotMisses = 0;
         _currentSlotSyncshell = null;
@@ -397,6 +415,7 @@ public class SlotService : MediatorSubscriberBase, IDisposable
     {
         _currentSlotSyncshell = syncshell;
         _joinedViaSlot = true;
+        _restoredSlotUnconfirmed = false;
         var uid = _apiController.UID;
         if (!string.IsNullOrEmpty(uid))
         {
@@ -408,6 +427,62 @@ public class SlotService : MediatorSubscriberBase, IDisposable
 
     private async Task OnHousingPlotEntered(LocationInfo location)
     {
+        try
+        {
+            await OnHousingPlotEnteredAsync(location).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Slot: échec du traitement de l'entrée dans un logement");
+        }
+    }
+
+    private async Task ConfirmRestoredPlotAsync(LocationInfo plot, CancellationToken token)
+    {
+        try
+        {
+            await Task.Delay(Random.Shared.Next(2000, 8000), token).ConfigureAwait(false);
+            if (!_restoredSlotUnconfirmed || !_apiController.IsConnected || _currentPlot != plot) return;
+            await OnHousingPlotEnteredAsync(plot).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            Logger.LogDebug("Slot: vérification du slot restauré annulée");
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Slot: échec de la vérification du slot restauré");
+        }
+    }
+
+    private async Task<SlotInfoResponseDto?> FindPlotSlotAsync(LocationInfo location)
+    {
+        var slotLocation = new SlotLocationDto
+        {
+            ServerId = location.ServerId,
+            TerritoryId = HousingDistricts.OutdoorTerritoryOf(location.TerritoryId),
+            DivisionId = location.DivisionId,
+            WardId = location.WardId,
+            PlotId = location.HouseId
+        };
+
+        var slotInfo = await _apiController.SlotGetInfo(slotLocation).ConfigureAwait(false);
+        if (slotInfo != null || slotLocation.TerritoryId == location.TerritoryId) return slotInfo;
+
+        return await _apiController.SlotGetInfo(slotLocation with { TerritoryId = location.TerritoryId }).ConfigureAwait(false);
+    }
+
+    private bool WasNearJoinedSlot(LocationInfo location)
+        => _nearbySlot is { } nearby && nearby.ServerId == location.ServerId && nearby.WardId == location.WardId
+            && string.Equals(nearby.Gid, _currentSlotSyncshell?.Gid, StringComparison.Ordinal)
+            && (_nearbySlotKeptIn is not { } plot || IsSamePlot(plot, location));
+
+    private static bool IsSamePlot(LocationInfo a, LocationInfo b)
+        => a.ServerId == b.ServerId && a.WardId == b.WardId && a.DivisionId == b.DivisionId && a.HouseId == b.HouseId
+            && HousingDistricts.OutdoorTerritoryOf(a.TerritoryId) == HousingDistricts.OutdoorTerritoryOf(b.TerritoryId);
+
+    private async Task OnHousingPlotEnteredAsync(LocationInfo location)
+    {
         if (!_configService.Current.EnableSlotNotifications) return;
         // Utiliser WardId > 0 pour couvrir toutes les zones résidentielles
         if (location.WardId == 0) return;
@@ -415,29 +490,22 @@ public class SlotService : MediatorSubscriberBase, IDisposable
         Logger.LogInformation("Entered housing plot: {location}", location);
         _currentPlot = location;
 
-        var slotLocation = new SlotLocationDto
-        {
-            ServerId = location.ServerId,
-            TerritoryId = location.TerritoryId,
-            DivisionId = location.DivisionId,
-            WardId = location.WardId,
-            PlotId = location.HouseId
-        };
-
-        var slotInfo = await _apiController.SlotGetInfo(slotLocation).ConfigureAwait(false);
+        var slotInfo = await FindPlotSlotAsync(location).ConfigureAwait(false);
+        _restoredSlotUnconfirmed = false;
         if (slotInfo != null)
         {
             Logger.LogDebug("SlotGetInfo (plot) result: {name} (ID: {id})", slotInfo.SlotName, slotInfo.SlotId);
         }
         else
         {
-            Logger.LogTrace("SlotGetInfo (plot): No slot found for plot {id}", slotLocation.PlotId);
+            Logger.LogTrace("SlotGetInfo (plot): No slot found for plot {id}", location.HouseId);
         }
 
         // Entrer dans une parcelle ne ramène pas dans le slot rejoint : ce peut être sa propre maison,
         // sur un autre monde. Annuler le timer ici sans regarder laquelle le relançait à chaque sortie,
         // et la syncshell du slot rejoint n'était jamais quittée.
         if (_joinedViaSlot && _currentSlotSyncshell != null
+            && !(slotInfo == null && WasNearJoinedSlot(location))
             && !string.Equals(slotInfo?.AssociatedSyncshell?.Gid, _currentSlotSyncshell.Gid, StringComparison.Ordinal))
         {
             LogSlotTransitionOnce($"Slot: entrée dans une parcelle ({slotInfo?.SlotName ?? "sans slot"}) qui n'est pas celle du slot rejoint "
@@ -446,11 +514,10 @@ public class SlotService : MediatorSubscriberBase, IDisposable
             return;
         }
 
-        if (_leaveTimerCts != null)
+        if (Interlocked.Exchange(ref _leaveTimerCts, null) is { } runningTimer)
         {
-            await _leaveTimerCts.CancelAsync().ConfigureAwait(false);
-            _leaveTimerCts.Dispose();
-            _leaveTimerCts = null;
+            await runningTimer.CancelAsync().ConfigureAwait(false);
+            runningTimer.Dispose();
         }
 
         if (slotInfo != null)
@@ -462,6 +529,8 @@ public class SlotService : MediatorSubscriberBase, IDisposable
             }
 
             Logger.LogInformation("Slot detected: {name}", slotInfo.SlotName);
+            if (_joinedViaSlot || _lastNotifiedSlot?.SlotId == slotInfo.SlotId) return;
+
             if (slotInfo.AssociatedSyncshell != null)
             {
                 _currentSlotSyncshell = slotInfo.AssociatedSyncshell;
@@ -540,22 +609,34 @@ public class SlotService : MediatorSubscriberBase, IDisposable
             Logger.LogDebug("Publishing leave notification: {title} - {message}", title, message);
 
             Mediator.Publish(new DualNotificationMessage(title, message, MareConfiguration.Models.NotificationType.Warning));
-            _notificationTracker.Upsert(NotificationEntry.SlotConflict(_currentSlotSyncshell.Name));
+            _notificationTracker.Upsert(NotificationEntry.SlotLeaving(_currentSlotSyncshell.Name, DateTime.Now + LeaveTimerDuration));
 
             _leaveTimerStartUtc = DateTime.UtcNow;
-            _leaveTimerCts = new CancellationTokenSource();
+            var timerCts = new CancellationTokenSource();
+            var token = timerCts.Token;
+            _leaveTimerCts = timerCts;
             _ = Task.Run(async () =>
             {
                 try
                 {
-                    await Task.Delay(LeaveTimerDuration, _leaveTimerCts.Token).ConfigureAwait(false);
+                    await Task.Delay(LeaveTimerDuration, token).ConfigureAwait(false);
                     await LeaveSlotSyncshell().ConfigureAwait(false);
                 }
                 catch (OperationCanceledException)
                 {
                     Logger.LogInformation("Leave timer canceled");
                 }
-            }, _leaveTimerCts.Token);
+                catch (Exception ex)
+                {
+                    Logger.LogWarning(ex, "Slot: échec de la sortie automatique de la syncshell");
+                }
+                finally
+                {
+                    var running = Interlocked.CompareExchange(ref _leaveTimerCts, null, timerCts);
+                    if (running == null || running == timerCts)
+                        _notificationTracker.Remove(NotificationCategory.UserStatus, NotificationEntry.SlotLeavingId);
+                }
+            }, token);
         }
     }
 
@@ -611,12 +692,21 @@ public class SlotService : MediatorSubscriberBase, IDisposable
     {
         if (disposing)
         {
-            if (_leaveTimerCts != null)
-            {
-                _ = _leaveTimerCts.CancelAsync().ConfigureAwait(false);
-                _leaveTimerCts.Dispose();
-            }
             UnsubscribeAll();
+            CancelQuietly(Interlocked.Exchange(ref _leaveTimerCts, null));
+            CancelQuietly(Interlocked.Exchange(ref _restoreCts, null));
+        }
+    }
+
+    private void CancelQuietly(CancellationTokenSource? cts)
+    {
+        try
+        {
+            cts?.Cancel();
+        }
+        catch (Exception ex)
+        {
+            Logger.LogDebug(ex, "Slot: annulation ignorée à la fermeture");
         }
     }
 }

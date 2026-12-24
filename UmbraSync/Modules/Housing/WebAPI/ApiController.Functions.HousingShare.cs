@@ -39,9 +39,11 @@ public sealed partial class ApiController
         }
     }
 
-    public async Task<List<HousingShareEntryDto>> HousingShareGetOwn()
+    public async Task<List<HousingShareEntryDto>> HousingShareGetOwn() => await HousingShareReadOwn().ConfigureAwait(false) ?? [];
+
+    public async Task<List<HousingShareEntryDto>?> HousingShareReadOwn()
     {
-        if (!IsConnected) return [];
+        if (!IsConnected) return null;
         try
         {
             return await _mareHub!.InvokeAsync<List<HousingShareEntryDto>>(nameof(HousingShareGetOwn)).ConfigureAwait(false);
@@ -49,13 +51,15 @@ public sealed partial class ApiController
         catch (Exception ex)
         {
             Logger.LogWarning(ex, "Error during {method}", nameof(HousingShareGetOwn));
-            return [];
+            return null;
         }
     }
 
-    public async Task<List<HousingShareEntryDto>> HousingShareGetForLocation(LocationInfo location)
+    public async Task<List<HousingShareEntryDto>> HousingShareGetForLocation(LocationInfo location) => await HousingShareReadForLocation(location).ConfigureAwait(false) ?? [];
+
+    public async Task<List<HousingShareEntryDto>?> HousingShareReadForLocation(LocationInfo location)
     {
-        if (!IsConnected) return [];
+        if (!IsConnected) return null;
         try
         {
             return await _mareHub!.InvokeAsync<List<HousingShareEntryDto>>(nameof(HousingShareGetForLocation), location).ConfigureAwait(false);
@@ -63,7 +67,7 @@ public sealed partial class ApiController
         catch (Exception ex)
         {
             Logger.LogWarning(ex, "Error during {method}", nameof(HousingShareGetForLocation));
-            return [];
+            return null;
         }
     }
 

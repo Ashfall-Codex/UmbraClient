@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using System.Text.Json;
 using UmbraSync.API.Dto.CharaData;
 using UmbraSync.Interop.Ipc;
+using UmbraSync.MareConfiguration;
 using UmbraSync.Services;
 using UmbraSync.Services.Mediator;
 
@@ -13,25 +14,30 @@ public sealed class HousingFurnitureScanner : IMediatorSubscriber
     private static readonly string[] HousingPathRoots = ["bgcommon/hou/", "bg/ffxiv/"];
     private static readonly string[] GamePathPrefixes = ["bgcommon/", "bg/", "common/", "chara/", "vfx/", "shader/"];
     private const int StabilizationDelayMs = 5000;
+    private const int BehindSourcesPriority = -1_000_000;
 
     private readonly ILogger<HousingFurnitureScanner> _logger;
     private readonly MareMediator _mediator;
     private readonly IpcCallerPenumbra _penumbra;
     private readonly DalamudUtilService _dalamudUtil;
+    private readonly UmbraConfigService _configService;
     private readonly Lock _lock = new();
     private readonly Dictionary<string, string> _collectedPaths = new(StringComparer.Ordinal);
     private readonly HashSet<string> _collectedFurnitureKeys = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _sourceHousingModDirs = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _indoorModDirs = new(StringComparer.OrdinalIgnoreCase);
     private CancellationTokenSource? _stabilizationCts;
     private bool _isScanning;
     private LocationInfo _scanLocation;
 
-    public HousingFurnitureScanner(ILogger<HousingFurnitureScanner> logger, MareMediator mediator, IpcCallerPenumbra penumbra, DalamudUtilService dalamudUtil)
+    public HousingFurnitureScanner(ILogger<HousingFurnitureScanner> logger, MareMediator mediator, IpcCallerPenumbra penumbra, DalamudUtilService dalamudUtil,
+        UmbraConfigService configService)
     {
         _logger = logger;
         _mediator = mediator;
         _penumbra = penumbra;
         _dalamudUtil = dalamudUtil;
+        _configService = configService;
 
         _mediator.Subscribe<PenumbraResourceLoadMessage>(this, OnResourceLoad);
     }
@@ -43,20 +49,25 @@ public sealed class HousingFurnitureScanner : IMediatorSubscriber
     // Noms des répertoires de mods housing sources détectés (hors UmbraHousing_*).
     public IReadOnlyList<string> GetSourceHousingModDirectories() { lock (_lock) return _sourceHousingModDirs.ToList(); }
 
-    public void StartScan(LocationInfo location)
+    public IReadOnlyList<string> GetIndoorModDirectories() { lock (_lock) return _indoorModDirs.ToList(); }
+
+    public void StartScan(LocationInfo location, IReadOnlySet<Guid> ownShares)
     {
-        if (!_dalamudUtil.IsInHousingMode || location.HouseId == 0)
+        if (!_dalamudUtil.IsInHousingMode || LocalSharePolicy.PublishAddress(location) is not { } address || !LocalSharePolicy.CanHoldFurniture(address))
         {
-            _logger.LogWarning("StartScan rejected: IsInHousingMode={HousingMode}, HouseId={HouseId}",
-                _dalamudUtil.IsInHousingMode, location.HouseId);
+            _logger.LogWarning("StartScan rejected: IsInHousingMode={HousingMode}, HouseId={HouseId}, WardId={WardId}",
+                _dalamudUtil.IsInHousingMode, location.HouseId, location.WardId);
             return;
         }
+
+        location = address;
 
         lock (_lock)
         {
             _collectedPaths.Clear();
             _collectedFurnitureKeys.Clear();
             _sourceHousingModDirs.Clear();
+            _indoorModDirs.Clear();
             _isScanning = true;
             _scanLocation = location;
             _stabilizationCts?.Cancel();
@@ -67,7 +78,7 @@ public sealed class HousingFurnitureScanner : IMediatorSubscriber
             location.ServerId, location.TerritoryId, location.WardId, location.HouseId);
 
         // Scan des ressources déjà chargées en mémoire via Penumbra IPC
-        _ = ScanExistingResourcesAsync();
+        _ = ScanExistingResourcesAsync(ownShares);
     }
 
     public void StopScan()
@@ -90,12 +101,12 @@ public sealed class HousingFurnitureScanner : IMediatorSubscriber
         }
     }
 
-    private async Task ScanExistingResourcesAsync()
+    private async Task ScanExistingResourcesAsync(IReadOnlySet<Guid> ownShares)
     {
         try
         {
             // 1. Récupérer les chemins des mods activés dans la collection Default
-            var modPaths = await _penumbra.GetEnabledModPathsForDefaultCollectionAsync().ConfigureAwait(false);
+            var modPaths = await _penumbra.GetEnabledModPathsForDefaultCollectionAsync().ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
             if (modPaths.Count == 0)
             {
                 _logger.LogInformation("Aucun mod activé dans la collection Default");
@@ -108,7 +119,17 @@ public sealed class HousingFurnitureScanner : IMediatorSubscriber
 
             // 2. Scanner les fichiers housing dans chaque répertoire de mod
             var candidatePaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var modPath in modPaths)
+            var generatedMods = modPaths.Where(p => HousingScanPolicy.IsGenerated(Path.GetFileName(p))).ToList();
+            foreach (var modPath in modPaths.Except(generatedMods, StringComparer.Ordinal))
+            {
+                ScanModDirectoryForHousingFiles(modPath, candidatePaths);
+            }
+
+            var enabledMods = modPaths.Select(p => Path.GetFileName(p)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            bool hasSource = candidatePaths.Count > 0;
+            var complements = generatedMods.Where(p => HousingScanPolicy.CanComplete(Path.GetFileName(p), ownShares,
+                _configService.Current.HousingShareDisabledMods, enabledMods, hasSource)).ToList();
+            foreach (var modPath in complements)
             {
                 ScanModDirectoryForHousingFiles(modPath, candidatePaths);
             }
@@ -122,7 +143,7 @@ public sealed class HousingFurnitureScanner : IMediatorSubscriber
             _logger.LogInformation("{Count} chemins housing candidats trouvés dans les mods", candidatePaths.Count);
 
             // 3. Vérifier les redirections actives via ResolveDefaultPath
-            var resolvedPaths = await _penumbra.ResolveDefaultCollectionPathsAsync(_logger, [.. candidatePaths]).ConfigureAwait(false);
+            var resolvedPaths = await ResolveSourcesFirstAsync([.. candidatePaths], generatedMods.ConvertAll(p => Path.GetFileName(p))).ConfigureAwait(false);
 
             // 4. Stocker les redirections confirmées
             lock (_lock)
@@ -131,6 +152,9 @@ public sealed class HousingFurnitureScanner : IMediatorSubscriber
 
                 foreach (var (gamePath, resolvedPath) in resolvedPaths)
                 {
+                    if (HousingShareManager.IsInsideGeneratedHousingMod(resolvedPath)
+                        && !complements.Exists(p => resolvedPath.Contains(Path.GetFileName(p), StringComparison.OrdinalIgnoreCase)))
+                        continue;
                     TrackCollectedPath(gamePath, resolvedPath);
                 }
 
@@ -151,6 +175,25 @@ public sealed class HousingFurnitureScanner : IMediatorSubscriber
         }
     }
     
+    private async Task<Dictionary<string, string>> ResolveSourcesFirstAsync(string[] gamePaths, List<string> generatedMods)
+    {
+        var collection = generatedMods.Count == 0 ? null : await _penumbra.GetDefaultCollectionIdAsync().ConfigureAwait(false);
+        if (collection is not { } collectionId || collectionId == Guid.Empty)
+            return await _penumbra.ResolveDefaultCollectionPathsAsync(_logger, gamePaths).ConfigureAwait(false);
+
+        try
+        {
+            foreach (string mod in generatedMods)
+                await _penumbra.TrySetModPriorityAsync(_logger, collectionId, mod, BehindSourcesPriority).ConfigureAwait(false);
+            return await _penumbra.ResolveDefaultCollectionPathsAsync(_logger, gamePaths).ConfigureAwait(false);
+        }
+        finally
+        {
+            foreach (string mod in generatedMods)
+                await _penumbra.TrySetModPriorityAsync(_logger, collectionId, mod, HousingShareManager.HousingModPriority).ConfigureAwait(false);
+        }
+    }
+
     private void ScanModDirectoryForHousingFiles(string modBasePath, HashSet<string> candidatePaths)
     {
         if (!Directory.Exists(modBasePath))
@@ -204,7 +247,7 @@ public sealed class HousingFurnitureScanner : IMediatorSubscriber
 
         // Tracker le répertoire source (hors mods générés par UmbraSync)
         var modDirName = Path.GetFileName(modBasePath);
-        if (!modDirName.StartsWith(HousingShareManager.HousingModPrefix, StringComparison.Ordinal))
+        if (!HousingScanPolicy.IsGenerated(modDirName))
         {
             lock (_lock) _sourceHousingModDirs.Add(modDirName);
         }
@@ -212,6 +255,7 @@ public sealed class HousingFurnitureScanner : IMediatorSubscriber
         // Passe 2 : extraire TOUS les chemins de jeu du mod housing (y compris textures/matériaux partagés)
         int housingFound = 0;
         int sharedFound = 0;
+        bool hasIndoorFiles = jsonHousingPaths.Any(HousingSharePathPolicy.ServesIndoors);
 
         foreach (var filePath in allFiles)
         {
@@ -222,6 +266,7 @@ public sealed class HousingFurnitureScanner : IMediatorSubscriber
             if (gamePath != null)
             {
                 candidatePaths.Add(gamePath);
+                hasIndoorFiles |= HousingSharePathPolicy.ServesIndoors(gamePath);
                 housingFound++;
                 continue;
             }
@@ -231,9 +276,15 @@ public sealed class HousingFurnitureScanner : IMediatorSubscriber
             if (gamePath != null)
             {
                 candidatePaths.Add(gamePath);
+                hasIndoorFiles |= HousingSharePathPolicy.ServesIndoors(gamePath);
                 sharedFound++;
                 _logger.LogDebug("[HousingScan] Chemin partagé extrait : {RelPath} → {GamePath}", relativePath, gamePath);
             }
+        }
+
+        if (hasIndoorFiles)
+        {
+            lock (_lock) _indoorModDirs.Add(modDirName);
         }
 
         _logger.LogDebug("[HousingScan] Mod {Path} : {Scanned} fichiers scannés, {Housing} housing + {Shared} partagés",
@@ -357,6 +408,7 @@ public sealed class HousingFurnitureScanner : IMediatorSubscriber
         if (string.Equals(gamePath, filePath, StringComparison.Ordinal)) return;
         if (!IsHousingPath(gamePath)) return;
         if (!HasValidExtension(gamePath)) return;
+        if (HousingShareManager.IsInsideGeneratedHousingMod(filePath)) return;
 
         lock (_lock)
         {
@@ -386,6 +438,7 @@ public sealed class HousingFurnitureScanner : IMediatorSubscriber
     // Ajoute un chemin collecté et met à jour le compteur de meubles distincts.
     private void TrackCollectedPath(string gamePath, string resolvedPath)
     {
+        if (!HousingSharePathPolicy.BelongsTo(gamePath, OutdoorAreas.IsOutdoor(_scanLocation))) return;
         _collectedPaths[gamePath] = resolvedPath;
         var key = ExtractFurnitureKey(gamePath);
         if (key != null)
@@ -395,20 +448,7 @@ public sealed class HousingFurnitureScanner : IMediatorSubscriber
     // Extrait l'identification du meuble depuis un chemin de jeu.
     // Sert aussi de clé de regroupement pour garantir la cohérence d'un meuble à l'application
     // (un .mtrl appliqué sans sa .tex donne une surface noire).
-    public static string? ExtractFurnitureKey(string gamePath)
-    {
-        var segments = gamePath.Split('/');
-        for (int i = 0; i < segments.Length; i++)
-        {
-            // L'identifiant de meuble est un segment numérique
-            if (segments[i].Length >= 3 && segments[i].Length <= 5
-                && int.TryParse(segments[i], System.Globalization.NumberStyles.None, null, out _))
-            {
-                return string.Join('/', segments[..(i + 1)]);
-            }
-        }
-        return null;
-    }
+    public static string? ExtractFurnitureKey(string gamePath) => HousingSharePathPolicy.ExtractFurnitureKey(gamePath);
 
     private static bool IsHousingPath(string gamePath)
         => HousingSharePathPolicy.IsHousingPath(gamePath);

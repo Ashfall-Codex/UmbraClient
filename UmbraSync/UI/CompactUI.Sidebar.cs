@@ -1,6 +1,5 @@
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
-using Dalamud.Interface.Colors;
 using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
 using System.Globalization;
@@ -21,17 +20,14 @@ public partial class CompactUi
     private void DrawSidebar()
     {
         bool isConnected = _apiController.ServerState is ServerState.Connected;
-        bool hasNotifications = _notificationCount > 0;
 
         ImGuiHelpers.ScaledDummy(6f);
         DrawConnectionIcon();
         ImGuiHelpers.ScaledDummy(4f);
         DrawSidebarUid();
         ImGuiHelpers.ScaledDummy(8f);
-        string notificationsTooltip = hasNotifications
-            ? Loc.Get("CompactUi.Sidebar.Notifications")
-            : Loc.Get("CompactUi.Sidebar.NotificationsEmpty");
-        DrawSidebarButton(FontAwesomeIcon.Bell, notificationsTooltip, CompactUiSection.Notifications, hasNotifications, hasNotifications, _notificationCount, null, ImGuiColors.DalamudOrange);
+        DrawSidebarButton(FontAwesomeIcon.Bell, Loc.Get("CompactUi.Sidebar.Notifications"), CompactUiSection.Notifications,
+            badgeCount: _activeSection == CompactUiSection.Notifications ? 0 : _notificationCount);
         int pendingInvites = _nearbyPending?.Pending.Count ?? 0;
         bool highlightSocial = pendingInvites > 0;
         string socialTooltip = highlightSocial
@@ -64,7 +60,7 @@ public partial class CompactUi
                 _activeSection = section;
                 if (section == CompactUiSection.EditProfile && previousSection != CompactUiSection.EditProfile)
                 {
-                    _editProfileUi.RefreshFromServer();
+                    _editProfileUi.RefreshUnlessEdited();
                 }
             }
 
