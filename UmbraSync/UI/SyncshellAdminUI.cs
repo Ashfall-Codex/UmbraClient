@@ -18,7 +18,6 @@ using UmbraSync.Modules.Discovery.Services;
 using UmbraSync.PlayerData.Pairs;
 using UmbraSync.Services;
 using UmbraSync.Services.Mediator;
-using UmbraSync.Services.Notification;
 using NotificationType = UmbraSync.MareConfiguration.Models.NotificationType;
 using UmbraSync.UI.Components;
 
@@ -33,7 +32,6 @@ public class SyncshellAdminUI : WindowMediatorSubscriberBase
     private readonly PairManager _pairManager;
     private readonly UiSharedService _uiSharedService;
     private readonly SyncshellDiscoveryService? _syncshellDiscoveryService;
-    private readonly NotificationTracker _notificationTracker;
     private List<BannedGroupUserDto> _bannedUsers = [];
     private int _multiInvites;
     private string _newPassword;
@@ -112,7 +110,7 @@ public class SyncshellAdminUI : WindowMediatorSubscriberBase
 
     public SyncshellAdminUI(ILogger<SyncshellAdminUI> logger, MareMediator mediator, ApiController apiController,
         UiSharedService uiSharedService, PairManager pairManager, SyncshellDiscoveryService? syncshellDiscoveryService,
-        GroupFullInfoDto groupFullInfo, PerformanceCollectorService performanceCollectorService, NotificationTracker notificationTracker,
+        GroupFullInfoDto groupFullInfo, PerformanceCollectorService performanceCollectorService,
         DalamudUtilService dalamudUtilService, FileDialogManager fileDialogManager, UmbraProfileManager profileManager)
         : base(logger, mediator, string.Format(CultureInfo.CurrentCulture, Loc.Get("SyncshellAdmin.WindowTitle"), groupFullInfo.GroupAliasOrGID) + "###UmbraSyncSyncshellAdmin" + groupFullInfo.GID, performanceCollectorService)
     {
@@ -121,7 +119,6 @@ public class SyncshellAdminUI : WindowMediatorSubscriberBase
         _uiSharedService = uiSharedService;
         _pairManager = pairManager;
         _syncshellDiscoveryService = syncshellDiscoveryService;
-        _notificationTracker = notificationTracker;
         _dalamudUtilService = dalamudUtilService;
         _fileDialogManager = fileDialogManager;
         _profileManager = profileManager;
@@ -202,7 +199,12 @@ public class SyncshellAdminUI : WindowMediatorSubscriberBase
     {
         if (!_isModerator && !_isOwner) return;
 
-        GroupFullInfo = _pairManager.Groups[GroupFullInfo.Group];
+        if (!_pairManager.Groups.TryGetValue(GroupFullInfo.Group, out var groupFullInfo))
+        {
+            UiSharedService.TextWrapped(Loc.Get("SyncshellAdmin.Unavailable"));
+            return;
+        }
+        GroupFullInfo = groupFullInfo;
         if (!_autoDetectToggleInFlight && !_autoDetectStateLoading)
         {
             _autoDetectVisible = GroupFullInfo.AutoDetectVisible;
@@ -1557,11 +1559,6 @@ public class SyncshellAdminUI : WindowMediatorSubscriberBase
             _autoDetectMessage = _autoDetectDesiredVisibility
                 ? Loc.Get("SyncshellAdmin.AutoDetect.VisibleOn")
                 : Loc.Get("SyncshellAdmin.AutoDetect.VisibleOff");
-
-            if (_autoDetectDesiredVisibility)
-            {
-                PublishSyncshellPublicNotification();
-            }
         }
         catch (Exception ex)
         {
@@ -1800,20 +1797,5 @@ public class SyncshellAdminUI : WindowMediatorSubscriberBase
         _profileTexture?.Dispose();
         _bannerTexture?.Dispose();
         Mediator.Publish(new RemoveWindowMessage(this));
-    }
-
-    private void PublishSyncshellPublicNotification()
-    {
-        try
-        {
-            var title = string.Format(CultureInfo.CurrentCulture, Loc.Get("SyncshellAdmin.AutoDetect.NotificationTitle"), GroupFullInfo.GroupAliasOrGID);
-            var message = Loc.Get("SyncshellAdmin.AutoDetect.NotificationMessage");
-            Mediator.Publish(new DualNotificationMessage(title, message, NotificationType.Success, TimeSpan.FromSeconds(4)));
-            _notificationTracker.Upsert(NotificationEntry.SyncshellPublic(GroupFullInfo.GID, GroupFullInfo.GroupAliasOrGID));
-        }
-        catch
-        {
-            // swallow any notification errors to not break UI flow
-        }
     }
 }

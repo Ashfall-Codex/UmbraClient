@@ -30,6 +30,8 @@ public sealed class PairManager : DisposableMediatorSubscriberBase
     private readonly ConcurrentDictionary<GroupData, GroupFullInfoDto> _allGroups = new(GroupDataComparer.Instance);
     private readonly ConcurrentDictionary<string, CancellationTokenSource> _pendingOffline = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, OnlineUserCharaDataDto> _pendingCharacterData = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, (UserPermissions Permissions, long UntilMs)> _permissionsToRestore = new(StringComparer.Ordinal);
+    private const long PermissionsRestoreWindowMs = 15_000;
     private static readonly TimeSpan OfflineDebounce = TimeSpan.FromSeconds(2);
     private readonly ConcurrentQueue<DateTime> _offlineBurstEvents = new();
     private static readonly TimeSpan OfflineBurstWindow = TimeSpan.FromSeconds(1);
@@ -85,7 +87,6 @@ public sealed class PairManager : DisposableMediatorSubscriberBase
     // l'égalité du record GroupData (qui inclut l'Alias) et casse les lookups Groups[group] alors
     // que l'entrée existe toujours sous le même GID.
     public Dictionary<GroupData, GroupFullInfoDto> Groups => _allGroups.ToDictionary(k => k.Key, k => k.Value, GroupDataComparer.Instance);
-    public Pair? LastAddedUser { get; internal set; }
 
     public void AddGroup(GroupFullInfoDto dto)
     {
@@ -169,24 +170,28 @@ public sealed class PairManager : DisposableMediatorSubscriberBase
 
     public bool IsAlreadyDirectPaired(string uid) => GetPairByUID(uid)?.UserPair != null;
 
-    public void AddUserPair(UserPairDto dto, bool addToLastAddedUser = true)
+    public void RestorePermissionsOnReturn(string uid, UserPermissions permissions)
+        => _permissionsToRestore[uid] = (permissions, Environment.TickCount64 + PermissionsRestoreWindowMs);
+
+    public void ForgetPermissionsToRestore(string uid) => _permissionsToRestore.TryRemove(uid, out _);
+
+    public void AddUserPair(UserPairDto dto)
     {
-        if (!_allClientPairs.ContainsKey(dto.User))
+        if (_permissionsToRestore.TryRemove(dto.User.UID, out var kept) && Environment.TickCount64 < kept.UntilMs)
+            dto.OwnPermissions = kept.Permissions;
+
+        bool isNewUser = !_allClientPairs.ContainsKey(dto.User);
+        if (isNewUser)
         {
             var newPair = _pairFactory.Create(dto.User);
             _allClientPairs[dto.User] = newPair;
             _pairsByUid[dto.User.UID] = newPair;
         }
-        else
-        {
-            addToLastAddedUser = false;
-        }
 
         var pair = _allClientPairs[dto.User];
         var prevPaused = pair.IsPaused;
+        bool isNewDirectPair = pair.UserPair == null;
         pair.UserPair = dto;
-        if (addToLastAddedUser)
-            LastAddedUser = pair;
 
         if (!pair.IsPaused)
         {
@@ -199,10 +204,8 @@ public sealed class PairManager : DisposableMediatorSubscriberBase
 
         RecreateLazyDebounced();
 
-        if (addToLastAddedUser)
-        {
-            Mediator.Publish(new ApplyDefaultPairPermissionsMessage(dto));
-        }
+        if (isNewUser) Mediator.Publish(new ApplyDefaultPairPermissionsMessage(dto));
+        if (isNewDirectPair) Mediator.Publish(new DirectPairAddedMessage(dto.User));
     }
 
     public void AddUserPair(UserFullPairDto dto, IReadOnlyDictionary<string, GroupFullInfoDto>? groupsByGid = null)
@@ -320,7 +323,7 @@ public sealed class PairManager : DisposableMediatorSubscriberBase
         _pairsByUid.Clear();
         _allGroups.Clear();
         _pendingCharacterData.Clear();
-        LastAddedUser = null;
+        _permissionsToRestore.Clear();
         RecreateLazyImmediate(); // Immédiat car nettoyage complet
     }
 

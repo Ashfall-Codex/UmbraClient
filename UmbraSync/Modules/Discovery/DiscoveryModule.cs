@@ -36,6 +36,6 @@ public sealed class DiscoveryModule : IUmbraModule
 
         services.AddScoped<AutoDetectUi>();
         services.AddScoped<WindowMediatorSubscriberBase>(sp => sp.GetRequiredService<AutoDetectUi>());
-        services.AddScoped<WindowMediatorSubscriberBase, PairRequestToastUi>();
+        services.AddScoped<WindowMediatorSubscriberBase, PairRequestUi>();
     }
 }

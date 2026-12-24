@@ -1,5 +1,6 @@
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
+using Dalamud.Interface.Colors;
 using Dalamud.Interface.Utility;
 using System.Numerics;
 
@@ -7,7 +8,7 @@ namespace UmbraSync.UI.Components;
 
 /// <param name="Id">Identifiant de la page, ou -1 pour un intitulé de groupe.</param>
 public readonly record struct SideRailEntry(int Id, string Label, FontAwesomeIcon Icon = FontAwesomeIcon.None,
-    bool Enabled = true, string? DisabledTooltip = null)
+    bool Enabled = true, string? DisabledTooltip = null, bool NeedsAttention = false)
 {
     public bool IsGroup => Id < 0;
 
@@ -78,6 +79,7 @@ public sealed class SideRail
             Vector4 color;
             if (!entry.Enabled) color = UiSharedService.WithAlpha(UiSharedService.ThemeNavText, 0.4f);
             else if (isActive) color = UiSharedService.ThemeNavTextActive;
+            else if (entry.NeedsAttention) color = ImGuiColors.DalamudOrange;
             else if (hovered) color = UiSharedService.ThemeNavTextHovered;
             else color = UiSharedService.ThemeNavText;
             uint colorU32 = ImGui.GetColorU32(color);

@@ -2,16 +2,19 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using System.Collections.Concurrent;
 using System.Globalization;
+using UmbraSync.API.Data;
+using UmbraSync.API.Data.Enum;
+using UmbraSync.API.Data.Extensions;
+using UmbraSync.API.Dto.User;
 using UmbraSync.Localization;
 using UmbraSync.MareConfiguration;
 using UmbraSync.MareConfiguration.Models;
 using UmbraSync.PlayerData.Pairs;
 using UmbraSync.Services.Mediator;
 using UmbraSync.Services.Notification;
+using UmbraSync.Utils;
 
 namespace UmbraSync.Modules.Discovery.Services;
-
-public sealed record PendingEntry(string DisplayName, DateTime ReceivedAtUtc);
 
 public sealed class NearbyPendingService : IMediatorSubscriber, IDisposable
 {
@@ -21,6 +24,7 @@ public sealed class NearbyPendingService : IMediatorSubscriber, IDisposable
     private readonly MareMediator _mediator;
     private readonly ApiController _api;
     private readonly AutoDetectRequestService _requestService;
+    private readonly NearbyDiscoveryService _discoveryService;
     private readonly NotificationTracker _notificationTracker;
     private readonly UmbraConfigService _configService;
     private readonly Lazy<PairManager> _pairManager;
@@ -29,14 +33,17 @@ public sealed class NearbyPendingService : IMediatorSubscriber, IDisposable
     private readonly ConcurrentDictionary<string, DateTime> _recentAcceptNotifications = new(StringComparer.Ordinal);
     private static readonly TimeSpan AcceptNotificationDedupWindow = TimeSpan.FromSeconds(30);
     private CancellationTokenSource _connectionCts = new();
+    private readonly ConcurrentDictionary<string, bool> _accepting = new(StringComparer.Ordinal);
+    private int _listShownFrame = -2;
     private bool _disposed;
 
-    public NearbyPendingService(ILogger<NearbyPendingService> logger, MareMediator mediator, ApiController api, AutoDetectRequestService requestService, NotificationTracker notificationTracker, UmbraConfigService configService, IServiceProvider serviceProvider)
+    public NearbyPendingService(ILogger<NearbyPendingService> logger, MareMediator mediator, ApiController api, AutoDetectRequestService requestService, NearbyDiscoveryService discoveryService, NotificationTracker notificationTracker, UmbraConfigService configService, IServiceProvider serviceProvider)
     {
         _logger = logger;
         _mediator = mediator;
         _api = api;
         _requestService = requestService;
+        _discoveryService = discoveryService;
         _notificationTracker = notificationTracker;
         _configService = configService;
         _pairManager = new Lazy<PairManager>(() => serviceProvider.GetRequiredService<PairManager>());
@@ -63,6 +70,32 @@ public sealed class NearbyPendingService : IMediatorSubscriber, IDisposable
     public MareMediator Mediator => _mediator;
 
     public IReadOnlyDictionary<string, PendingEntry> Pending => _pending;
+
+    public bool IsListShown(int frame) => frame - _listShownFrame <= 1;
+
+    public void MarkListShown(int frame) => _listShownFrame = frame;
+
+    public bool IsAccepting(string uid) => _accepting.ContainsKey(uid);
+
+    public string LabelOf(string uid) => PlayerLabel.Of(CharacterOf(uid).Name, uid);
+
+    private (string? Name, uint WorldId) CharacterOf(string uid)
+    {
+        var nearby = _discoveryService.SnapshotEntries().FirstOrDefault(e => e.IsMatch && string.Equals(e.Uid, uid, StringComparison.OrdinalIgnoreCase));
+        if (!string.IsNullOrWhiteSpace(nearby?.Name)) return (nearby.Name, nearby.WorldId);
+
+        bool isNamed = _pending.TryGetValue(uid, out var pending) && !string.Equals(pending.DisplayName, _api.DisplayName, StringComparison.OrdinalIgnoreCase);
+        return (isNamed ? pending!.DisplayName : null, 0);
+    }
+
+    private IndividualPairStatus? PairStatusOf(string uid) => _pairManager.Value.GetPairByUID(uid)?.UserPair?.IndividualPairStatus;
+
+    private void PublishCharacter(string uid, string? fallbackName = null)
+    {
+        var (name, worldId) = CharacterOf(uid);
+        if (string.IsNullOrWhiteSpace(name)) name = fallbackName;
+        if (!string.IsNullOrWhiteSpace(name)) _mediator.Publish(new PairedCharacterMessage(uid, name, worldId));
+    }
 
     private void OnManualPairInvite(ManualPairInviteMessage msg)
     {
@@ -93,6 +126,7 @@ public sealed class NearbyPendingService : IMediatorSubscriber, IDisposable
         var label = _requestService.TryTakeOutgoingTo(uid, out var outgoing)
             ? outgoing.TargetDisplayName
             : msg.Acceptor.AliasOrUID;
+        PublishCharacter(uid, outgoing?.TargetDisplayName);
 
         if (_pending.TryRemove(uid, out _))
             _notificationTracker.Remove(NotificationCategory.AutoDetect, uid);
@@ -124,8 +158,8 @@ public sealed class NearbyPendingService : IMediatorSubscriber, IDisposable
     {
         try
         {
-            if (!_pairManager.Value.IsAlreadyDirectPaired(uid))
-                await _api.UserAddPair(new UmbraSync.API.Dto.User.UserDto(new UmbraSync.API.Data.UserData(uid))).ConfigureAwait(false);
+            PublishCharacter(uid, outgoingLabel);
+            await CompletePairAsync(uid).ConfigureAwait(false);
 
             _logger.LogInformation("NearbyPending: outgoing invite to {uid} accepted, pair completed automatically", uid);
             PublishAccepted(uid, outgoingLabel);
@@ -140,6 +174,8 @@ public sealed class NearbyPendingService : IMediatorSubscriber, IDisposable
 
     private void RegisterPending(string uid, string displayName)
     {
+        if (PairStatusOf(uid) is IndividualPairStatus.Bidirectional) return;
+
         // Vérifier la blacklist persistante
         if (_configService.Current.AutoDetectBlockedUids.Contains(uid, StringComparer.Ordinal))
         {
@@ -166,7 +202,7 @@ public sealed class NearbyPendingService : IMediatorSubscriber, IDisposable
         {
             _mediator.Publish(new NotificationMessage(
                 Loc.Get("AutoDetect.Notification.IncomingTitle"),
-                string.Format(CultureInfo.CurrentCulture, Loc.Get("AutoDetect.Notification.IncomingBody"), displayName, uid),
+                string.Format(CultureInfo.CurrentCulture, Loc.Get("AutoDetect.Notification.IncomingBody"), PlayerLabel.Of(displayName, uid)),
                 NotificationType.Info, TimeSpan.FromSeconds(5)));
         }
     }
@@ -174,13 +210,17 @@ public sealed class NearbyPendingService : IMediatorSubscriber, IDisposable
     private void CleanupExpired()
     {
         var cutoff = DateTime.UtcNow - ExpirationDuration;
-        foreach (var kvp in _pending)
+        foreach (var request in _pending)
         {
-            if (kvp.Value.ReceivedAtUtc < cutoff && _pending.TryRemove(kvp.Key, out _))
-            {
-                _notificationTracker.Remove(NotificationCategory.AutoDetect, kvp.Key);
-                _logger.LogDebug("NearbyPending: expired request from {uid}", kvp.Key);
-            }
+            var (uid, entry) = request;
+            bool isPaired = PairStatusOf(uid) is IndividualPairStatus.Bidirectional;
+            if (!isPaired && entry.ReceivedAtUtc >= cutoff) continue;
+
+            string label = LabelOf(uid);
+            if (!_pending.TryRemove(request)) continue;
+            if (isPaired) _notificationTracker.Remove(NotificationCategory.AutoDetect, uid);
+            else _notificationTracker.ExpirePairRequest(uid, label);
+            _logger.LogDebug("NearbyPending: expired or already paired request from {uid}", uid);
         }
     }
 
@@ -403,18 +443,67 @@ public sealed class NearbyPendingService : IMediatorSubscriber, IDisposable
         }
     }
 
-    public async Task<bool> AcceptAsync(string uid)
+    public async Task AcceptOrReportAsync(string uid)
+    {
+        if (!_accepting.TryAdd(uid, true)) return;
+        try
+        {
+            string label = LabelOf(uid);
+            if (await AcceptAsync(uid).ConfigureAwait(false)) return;
+
+            _mediator.Publish(new NotificationMessage(Loc.Get("Notification.UserStatus.AcceptFailed.Title"),
+                Loc.Get("Notification.UserStatus.AcceptFailed.Body", label), NotificationType.Warning, TimeSpan.FromSeconds(5)));
+            _notificationTracker.Upsert(NotificationEntry.AcceptPairRequestFailed(uid, label));
+        }
+        finally
+        {
+            _accepting.TryRemove(uid, out _);
+        }
+    }
+
+    private async Task CompletePairAsync(string uid)
+    {
+        var pair = _pairManager.Value.GetPairByUID(uid);
+        var status = pair?.UserPair?.IndividualPairStatus;
+        if (status is IndividualPairStatus.Bidirectional)
+        {
+            _logger.LogInformation("NearbyPending: nothing to send for {uid} (already direct paired locally)", uid);
+            return;
+        }
+
+        var requester = new UserDto(new UserData(uid));
+        if (pair == null || status is not IndividualPairStatus.OneSided)
+        {
+            await _api.UserAddPair(requester).ConfigureAwait(false);
+            return;
+        }
+
+        var permissions = pair.OwnPermissions;
+        if (!permissions.IsPaused())
+        {
+            await _api.UserRenewPair(requester).ConfigureAwait(false);
+            return;
+        }
+
+        _pairManager.Value.RestorePermissionsOnReturn(uid, permissions);
+        try
+        {
+            await _api.UserRenewPair(requester).ConfigureAwait(false);
+        }
+        catch
+        {
+            _pairManager.Value.ForgetPermissionsToRestore(uid);
+            throw;
+        }
+        await _api.UserSetPairPermissions(new UserPermissionsDto(requester.User, permissions)).ConfigureAwait(false);
+    }
+
+    private async Task<bool> AcceptAsync(string uid)
     {
         try
         {
-            if (_pairManager.Value.IsAlreadyDirectPaired(uid))
-            {
-                _logger.LogInformation("NearbyPending: AcceptAsync skipped UserAddPair for {uid} (already direct paired locally)", uid);
-            }
-            else
-            {
-                await _api.UserAddPair(new UmbraSync.API.Dto.User.UserDto(new UmbraSync.API.Data.UserData(uid))).ConfigureAwait(false);
-            }
+            PublishCharacter(uid);
+            await CompletePairAsync(uid).ConfigureAwait(false);
             // Le serveur prévient lui-même le demandeur (Client_PairRequestAccepted) ; un ancien serveur
             // lui renvoie une demande, que son client complète automatiquement.
             _pending.TryRemove(uid, out _);

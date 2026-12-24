@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.SignalR.Client;
 using Microsoft.Extensions.Logging;
 using UmbraSync.API.Dto.Establishment;
 using UmbraSync.API.Dto.User;
+using UmbraSync.Services.Notification;
 
 namespace UmbraSync.WebAPI.SignalR;
 
@@ -166,7 +167,9 @@ public partial class ApiController
         if (!IsConnected) return false;
         try
         {
-            return await _mareHub!.InvokeAsync<bool>(nameof(EstablishmentAffiliationRespond), affiliationId, accept).ConfigureAwait(false);
+            bool isAnswered = await _mareHub!.InvokeAsync<bool>(nameof(EstablishmentAffiliationRespond), affiliationId, accept).ConfigureAwait(false);
+            if (isAnswered) _notificationTracker.Remove(NotificationCategory.Establishment, NotificationEntry.AffiliationRequestIdOf(affiliationId));
+            return isAnswered;
         }
         catch (Exception ex)
         {

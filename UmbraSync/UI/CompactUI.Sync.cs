@@ -42,8 +42,6 @@ public partial class CompactUi
             bool housingDisabled = _configService.Current.DefaultDisableHousingMods;
             bool scenariosDisabled = _configService.Current.DefaultDisableHousingScenarios;
             bool stagesDisabled = _configService.Current.DefaultDisableStages;
-            bool showNearby = _configService.Current.EnableAutoDetectDiscovery;
-            int pendingInvites = _nearbyPending?.Pending.Count ?? 0;
 
             var soundIcon = soundsDisabled ? FontAwesomeIcon.VolumeMute : FontAwesomeIcon.VolumeUp;
             var animIcon = animsDisabled ? FontAwesomeIcon.WindowClose : FontAwesomeIcon.Running;
@@ -125,16 +123,10 @@ public partial class CompactUi
                         _configService.Save();
                         Mediator.Publish(new StageSyncPreferenceChangedMessage());
                     },
-                    () => DisableStateTooltip(stagesSubject, _configService.Current.DefaultDisableStages), spacing);
+                    () => DisableStateTooltip(stagesSubject, _configService.Current.DefaultDisableStages), spacing, _uiSharedService.StagehandRequirement);
             }
 
             ImGui.PopStyleVar();
-
-            if (showNearby && pendingInvites > 0)
-            {
-                ImGuiHelpers.ScaledDummy(3f);
-                UiSharedService.ColorTextWrapped(string.Format(CultureInfo.CurrentCulture, Loc.Get("CompactUi.SyncDefaults.AutoDetectPending"), pendingInvites), ImGuiColors.DalamudYellow);
-            }
 
             DrawSelfAnalysisPreview();
         }
@@ -338,7 +330,7 @@ public partial class CompactUi
     }
 
     private void DrawDefaultSyncButton(FontAwesomeIcon icon, string label, float width, bool currentState,
-        Action<bool> onToggle, Func<string> tooltipProvider, float spacingOverride = -1f)
+        Action<bool> onToggle, Func<string> tooltipProvider, float spacingOverride = -1f, string? blocked = null)
     {
         if (spacingOverride >= 0f)
         {
@@ -352,10 +344,13 @@ public partial class CompactUi
             colorsPushed++;
         }
 
-        if (_uiSharedService.IconTextButton(icon, label, width))
+        using (ImRaii.Disabled(blocked != null))
         {
-            var newState = !currentState;
-            onToggle(newState);
+            if (_uiSharedService.IconTextButton(icon, label, width) && blocked == null)
+            {
+                var newState = !currentState;
+                onToggle(newState);
+            }
         }
 
         if (colorsPushed > 0)
@@ -363,7 +358,7 @@ public partial class CompactUi
             ImGui.PopStyleColor(colorsPushed);
         }
 
-        UiSharedService.AttachToolTip(tooltipProvider());
+        UiSharedService.AttachToolTip(blocked ?? tooltipProvider());
     }
 
     private static string DisableStateTooltip(string context, bool disabled)

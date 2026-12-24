@@ -64,6 +64,16 @@ public sealed class HonorificEditor
         _savedHasColor = _hasColor;
     }
 
+    public void RestoreSaved()
+    {
+        _title = _savedTitle;
+        _isPrefix = _savedIsPrefix;
+        _color = _savedColor;
+        _glow = _savedGlow;
+        _hasGlow = _savedHasGlow;
+        _hasColor = _savedHasColor;
+    }
+
     public void ResetRestoreState()
     {
         _restoreAttempted = false;

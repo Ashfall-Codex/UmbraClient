@@ -8,6 +8,7 @@ using System.Numerics;
 using UmbraSync.API.Data.Extensions;
 using UmbraSync.Localization;
 using UmbraSync.MareConfiguration;
+using UmbraSync.PlayerData.Pairs;
 using UmbraSync.UI.Handlers;
 
 namespace UmbraSync.UI.Components;
@@ -30,7 +31,7 @@ public class PairGroupsUi
         _uiSharedService = uiSharedService;
     }
 
-    public void Draw<T>(List<T> visibleUsers, List<T> onlineUsers, List<T> offlineUsers, Action? drawVisibleExtras = null) where T : DrawPairBase
+    public void Draw<T>(List<T> visibleUsers, List<T> onlineUsers, List<T> offlineUsers, List<Pair> directPairs, Action? drawVisibleExtras = null) where T : DrawPairBase
     {
         // Only render those tags that actually have pairs in them, otherwise
         // we can end up with a bunch of useless pair groups
@@ -38,13 +39,13 @@ public class PairGroupsUi
         var allUsers = onlineUsers.Concat(offlineUsers).ToList();
         if (typeof(T) == typeof(DrawUserPair))
         {
-            DrawUserPairs(tagsWithPairsInThem, allUsers.Cast<DrawUserPair>().ToList(), visibleUsers.Cast<DrawUserPair>(), onlineUsers.Cast<DrawUserPair>(), offlineUsers.Cast<DrawUserPair>(), drawVisibleExtras);
+            DrawUserPairs(tagsWithPairsInThem, allUsers.Cast<DrawUserPair>().ToList(), visibleUsers.Cast<DrawUserPair>(), onlineUsers.Cast<DrawUserPair>(), offlineUsers.Cast<DrawUserPair>(), directPairs, drawVisibleExtras);
         }
     }
 
-    private void DrawButtons(string tag, List<DrawUserPair> availablePairsInThisTag)
+    private void DrawButtons(string tag, List<Pair> availablePairsInThisTag)
     {
-        var allArePaused = availablePairsInThisTag.All(pair => pair.UserPair.OwnPermissions.IsPaused());
+        var allArePaused = availablePairsInThisTag.TrueForAll(pair => pair.OwnPermissions.IsPaused());
         var pauseButton = allArePaused ? FontAwesomeIcon.Play : FontAwesomeIcon.Pause;
         var flyoutMenuSize = _uiSharedService.GetIconButtonSize(FontAwesomeIcon.EllipsisH);
         var pauseButtonSize = _uiSharedService.GetIconButtonSize(pauseButton);
@@ -86,33 +87,28 @@ public class PairGroupsUi
         }
     }
 
-    private void DrawCategory(string tag, IEnumerable<DrawPairBase> onlineUsers, IEnumerable<DrawPairBase> allUsers, IEnumerable<DrawPairBase>? visibleUsers = null, Action? drawExtraContent = null)
+    private void DrawCategory(string tag, IEnumerable<DrawPairBase> onlineUsers, List<Pair>? directPairs = null, Action? drawExtraContent = null)
     {
         var onlineUsersList = onlineUsers as List<DrawPairBase> ?? onlineUsers.ToList();
-        var allUsersList = allUsers as List<DrawPairBase> ?? allUsers.ToList();
-        var visibleUsersList = visibleUsers switch
-        {
-            null => null,
-            List<DrawPairBase> list => list,
-            _ => visibleUsers.ToList()
-        };
 
         List<DrawPairBase> usersInThisTag;
-        HashSet<string>? otherUidsTaggedWithTag = null;
+        List<Pair> everyoneInThisTag = [];
         bool isSpecialTag = false;
         int visibleInThisTag = 0;
+        int onlineInThisTag = 0;
         if (tag is TagHandler.CustomOfflineTag or TagHandler.CustomOnlineTag or TagHandler.CustomVisibleTag or TagHandler.CustomUnpairedTag)
         {
             usersInThisTag = onlineUsersList;
+            onlineInThisTag = usersInThisTag.Count;
             isSpecialTag = true;
         }
         else
         {
-            otherUidsTaggedWithTag = _tagHandler.GetOtherUidsForTag(tag);
-            usersInThisTag = onlineUsersList
-                .Where(pair => otherUidsTaggedWithTag.Contains(pair.UID))
-                .ToList();
-            visibleInThisTag = visibleUsersList?.Count(p => otherUidsTaggedWithTag.Contains(p.UID)) ?? 0;
+            var taggedUids = _tagHandler.GetOtherUidsForTag(tag);
+            usersInThisTag = onlineUsersList.Where(pair => taggedUids.Contains(pair.UID)).ToList();
+            everyoneInThisTag = directPairs?.Where(pair => pair.UserPair != null && taggedUids.Contains(pair.UserData.UID)).ToList() ?? [];
+            visibleInThisTag = everyoneInThisTag.Count(pair => pair.IsVisible);
+            onlineInThisTag = everyoneInThisTag.Count(pair => pair.OtherPermissions.IsPaired() && (pair.IsOnline || pair.OwnPermissions.IsPaused()));
         }
 
         if (isSpecialTag && !usersInThisTag.Any()) return;
@@ -123,10 +119,10 @@ public class PairGroupsUi
             float reservedRight = isSpecialTag ? 8f * ImGuiHelpers.GlobalScale
                 : _uiSharedService.GetIconButtonSize(FontAwesomeIcon.Pause).X + _uiSharedService.GetIconButtonSize(FontAwesomeIcon.EllipsisH).X
                   + ImGui.GetStyle().ItemSpacing.X * 2f;
-            DrawName(tag, isSpecialTag, visibleInThisTag, usersInThisTag.Count, otherUidsTaggedWithTag?.Count, reservedRight);
+            DrawName(tag, isSpecialTag, visibleInThisTag, onlineInThisTag, everyoneInThisTag.Count, reservedRight);
             if (!isSpecialTag)
             {
-                using (ImRaii.PushId($"group-{tag}-buttons")) DrawButtons(tag, allUsersList.Cast<DrawUserPair>().Where(p => otherUidsTaggedWithTag!.Contains(p.UID)).ToList());
+                using (ImRaii.PushId($"group-{tag}-buttons")) DrawButtons(tag, everyoneInThisTag);
             }
 
             if (!_tagHandler.IsTagOpen(tag)) return;
@@ -164,7 +160,7 @@ public class PairGroupsUi
     private static readonly Vector4 VisibleColor = new(0.4f, 0.75f, 1f, 1f);
     private static readonly Vector4 OnlineColor = new(0.4f, 0.9f, 0.4f, 1f);
 
-    private void DrawName(string tag, bool isSpecialTag, int visible, int online, int? total, float reservedRight)
+    private void DrawName(string tag, bool isSpecialTag, int visible, int online, int total, float reservedRight)
     {
         string displayedName = tag switch
         {
@@ -187,7 +183,7 @@ public class PairGroupsUi
         // Groupes personnalisés : en ligne / total, le détail reste dans l'infobulle.
         string count = isSpecialTag
             ? online.ToString(CultureInfo.CurrentCulture)
-            : string.Format(CultureInfo.CurrentCulture, "{0}/{1}", online, total ?? online);
+            : string.Format(CultureInfo.CurrentCulture, "{0}/{1}", online, total);
 
         bool isOpen = _tagHandler.IsTagOpen(tag);
         bool hovered = UiSharedService.DrawCollapsibleHeader($"##group-toggle-{tag}", displayedName, count, color, ref isOpen,
@@ -213,7 +209,7 @@ public class PairGroupsUi
         UidDisplayHandler.RenderPairList(availablePairsInThisCategory);
     }
 
-    private void DrawUserPairs(List<string> tagsWithPairsInThem, List<DrawUserPair> allUsers, IEnumerable<DrawUserPair> visibleUsers, IEnumerable<DrawUserPair> onlineUsers, IEnumerable<DrawUserPair> offlineUsers, Action? drawVisibleExtras)
+    private void DrawUserPairs(List<string> tagsWithPairsInThem, List<DrawUserPair> allUsers, IEnumerable<DrawUserPair> visibleUsers, IEnumerable<DrawUserPair> onlineUsers, IEnumerable<DrawUserPair> offlineUsers, List<Pair> directPairs, Action? drawVisibleExtras)
     {
         var onlineUsersList = onlineUsers as List<DrawUserPair> ?? onlineUsers.ToList();
         var offlineUsersList = offlineUsers as List<DrawUserPair> ?? offlineUsers.ToList();
@@ -221,55 +217,55 @@ public class PairGroupsUi
         if (_mareConfig.Current.ShowVisibleUsersSeparately)
         {
             using (ImRaii.PushId("group-VisibleCustomTag"))
-                DrawCategory(TagHandler.CustomVisibleTag, visibleUsersList, allUsers);
+                DrawCategory(TagHandler.CustomVisibleTag, visibleUsersList);
         }
 
         foreach (var tag in tagsWithPairsInThem)
         {
             if (_mareConfig.Current.ShowOfflineUsersSeparately)
             {
-                using (ImRaii.PushId($"group-{tag}")) DrawCategory(tag, onlineUsersList, allUsers, visibleUsersList);
+                using (ImRaii.PushId($"group-{tag}")) DrawCategory(tag, onlineUsersList, directPairs);
             }
             else
             {
-                using (ImRaii.PushId($"group-{tag}")) DrawCategory(tag, allUsers, allUsers, visibleUsersList);
+                using (ImRaii.PushId($"group-{tag}")) DrawCategory(tag, allUsers, directPairs);
             }
         }
         drawVisibleExtras?.Invoke();
         if (_mareConfig.Current.ShowOfflineUsersSeparately)
         {
             using (ImRaii.PushId($"group-OnlineCustomTag")) DrawCategory(TagHandler.CustomOnlineTag,
-                onlineUsersList.Where(u => !_tagHandler.HasAnyTag(u.UID)).ToList(), allUsers);
+                onlineUsersList.Where(u => !_tagHandler.HasAnyTag(u.UID)).ToList());
             using (ImRaii.PushId($"group-OfflineCustomTag")) DrawCategory(TagHandler.CustomOfflineTag,
-                offlineUsersList.Where(u => u.UserPair.OtherPermissions.IsPaired()).ToList(), allUsers);
+                offlineUsersList.Where(u => u.Pair.OtherPermissions.IsPaired()).ToList());
         }
         else
         {
             using (ImRaii.PushId($"group-OnlineCustomTag")) DrawCategory(TagHandler.CustomOnlineTag,
-                onlineUsersList.Concat(offlineUsersList.Where(u => u.UserPair.OtherPermissions.IsPaired())).Where(u => !_tagHandler.HasAnyTag(u.UID)).ToList(), allUsers);
+                onlineUsersList.Concat(offlineUsersList.Where(u => u.Pair.OtherPermissions.IsPaired())).Where(u => !_tagHandler.HasAnyTag(u.UID)).ToList());
         }
         using (ImRaii.PushId($"group-UnpairedCustomTag")) DrawCategory(TagHandler.CustomUnpairedTag,
-            offlineUsersList.Where(u => !u.UserPair.OtherPermissions.IsPaired()).ToList(), allUsers);
+            offlineUsersList.Where(u => !u.Pair.OtherPermissions.IsPaired()).ToList());
 
     }
 
-    private void PauseRemainingPairs(List<DrawUserPair> availablePairs)
+    private void PauseRemainingPairs(List<Pair> availablePairs)
     {
-        foreach (var pairToPause in availablePairs.Where(pair => !pair.UserPair.OwnPermissions.IsPaused()))
+        foreach (var pairToPause in availablePairs.Where(pair => !pair.OwnPermissions.IsPaused()))
         {
-            var perm = pairToPause.UserPair.OwnPermissions;
+            var perm = pairToPause.OwnPermissions;
             perm.SetPaused(paused: true);
-            _ = _apiController.UserSetPairPermissions(new(new(pairToPause.UID), perm));
+            _ = _apiController.UserSetPairPermissions(new(new(pairToPause.UserData.UID), perm));
         }
     }
 
-    private void ResumeAllPairs(List<DrawUserPair> availablePairs)
+    private void ResumeAllPairs(List<Pair> availablePairs)
     {
         foreach (var pairToPause in availablePairs)
         {
-            var perm = pairToPause.UserPair.OwnPermissions;
+            var perm = pairToPause.OwnPermissions;
             perm.SetPaused(paused: false);
-            _ = _apiController.UserSetPairPermissions(new(new(pairToPause.UID), perm));
+            _ = _apiController.UserSetPairPermissions(new(new(pairToPause.UserData.UID), perm));
         }
     }
 

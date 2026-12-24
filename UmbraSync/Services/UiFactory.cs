@@ -7,7 +7,6 @@ using UmbraSync.Services.Mediator;
 using UmbraSync.MareConfiguration;
 using UmbraSync.Modules.Discovery.Services;
 using UmbraSync.Modules.Rp.Services;
-using UmbraSync.Services.Notification;
 using UmbraSync.Services.ServerConfiguration;
 using UmbraSync.UI;
 
@@ -22,7 +21,6 @@ public class UiFactory(
     ServerConfigurationManager serverConfigManager,
     UmbraProfileManager umbraProfileManager,
     PerformanceCollectorService performanceCollectorService,
-    NotificationTracker notificationTracker,
     DalamudUtilService dalamudUtilService,
     FileDialogManager fileDialogManager,
     IpcManager ipcManager,
@@ -33,7 +31,7 @@ public class UiFactory(
     public SyncshellAdminUI CreateSyncshellAdminUi(GroupFullInfoDto dto)
     {
         return new SyncshellAdminUI(loggerFactory.CreateLogger<SyncshellAdminUI>(), mareMediator,
-            apiController, uiSharedService, pairManager, syncshellDiscoveryService, dto, performanceCollectorService, notificationTracker,
+            apiController, uiSharedService, pairManager, syncshellDiscoveryService, dto, performanceCollectorService,
             dalamudUtilService, fileDialogManager, umbraProfileManager);
     }
 

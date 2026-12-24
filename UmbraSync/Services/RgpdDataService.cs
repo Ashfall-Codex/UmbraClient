@@ -22,6 +22,7 @@ public class RgpdDataService : DisposableMediatorSubscriberBase
     private readonly TransientConfigService _transientConfigService;
     private readonly PlayerPerformanceConfigService _playerPerformanceConfigService;
     private readonly NotificationTracker _notificationTracker;
+    private readonly ReceivedShareLedger _shareLedger;
     private readonly UmbraProfileManager _umbraProfileManager;
     private readonly HousingContentStore _housingContentStore;
     private readonly CacheFolders _cacheFolders;
@@ -47,6 +48,7 @@ public class RgpdDataService : DisposableMediatorSubscriberBase
         TransientConfigService transientConfigService,
         PlayerPerformanceConfigService playerPerformanceConfigService,
         NotificationTracker notificationTracker,
+        ReceivedShareLedger shareLedger,
         UmbraProfileManager umbraProfileManager,
         HousingContentStore housingContentStore,
         CacheFolders cacheFolders,
@@ -64,6 +66,7 @@ public class RgpdDataService : DisposableMediatorSubscriberBase
         _transientConfigService = transientConfigService;
         _playerPerformanceConfigService = playerPerformanceConfigService;
         _notificationTracker = notificationTracker;
+        _shareLedger = shareLedger;
         _umbraProfileManager = umbraProfileManager;
         _housingContentStore = housingContentStore;
         _cacheFolders = cacheFolders;
@@ -198,13 +201,15 @@ public class RgpdDataService : DisposableMediatorSubscriberBase
                     ["performance"] = _playerPerformanceConfigService.Current.UIDsToOverride,
                     ["nearby_blocked"] = _configService.Current.AutoDetectBlockedUids,
                     ["delegated_scenarios"] = _configService.Current.KnownDelegatedScenarios,
+                    ["visit_switches"] = _configService.Current.VisitSwitches,
                 },
                 ["slots"] = new Dictionary<string, object?>(StringComparer.Ordinal)
                 {
                     ["last_joined"] = _transientConfigService.Current.LastJoinedSlotSyncshellPerUid,
                     ["pending_leave"] = _transientConfigService.Current.PendingSlotLeaveGidPerUid,
                 },
-                ["notifications"] = _notificationTracker.GetEntries(),
+                ["notifications"] = _notificationTracker.GetAllEntries(),
+                ["announced_shares"] = _shareLedger.GetAll(),
                 ["cached_profiles_of_others"] = DescribeFiles(_cacheFolders.Profiles, "*.json", SearchOption.AllDirectories),
                 ["cached_profile_images_of_others"] = DescribeFiles(_cacheFolders.Profiles, "*.img", SearchOption.AllDirectories),
                 ["cached_syncshell_profiles"] = DescribeFiles(_cacheFolders.Syncshells, "*"),
@@ -335,8 +340,10 @@ public class RgpdDataService : DisposableMediatorSubscriberBase
             _configService.Current.PairTargetSoundOverrides.Clear();
             _configService.Current.AutoDetectBlockedUids.Clear();
             _configService.Current.KnownDelegatedScenarios.Clear();
+            _configService.Current.VisitSwitches = new(StringComparer.Ordinal);
 
-            _notificationTracker.Clear();
+            _notificationTracker.Reset();
+            _shareLedger.Reset();
             _umbraProfileManager.ClearPersistedProfileCache(stopWritesUntilReconnect: true);
 
             DeleteCaches();

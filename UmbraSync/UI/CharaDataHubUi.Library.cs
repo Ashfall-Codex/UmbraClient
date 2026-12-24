@@ -120,6 +120,17 @@ public sealed partial class CharaDataHubUi
         SelectedDtoId = string.Empty;
     }
 
+    public void OpenReceivedShare(Guid shareId)
+    {
+        _hubPage = HubPage.Library;
+        _libraryTab = LibraryTabReceived;
+        _librarySearch = string.Empty;
+        _filterPoseOnly = false;
+        _filterWorldOnly = false;
+        _librarySelectedKey = $"mcdf:{shareId:D}";
+        SelectedDtoId = string.Empty;
+    }
+
     private async Task<bool> RunLibraryTask(Func<Task> action)
     {
         try

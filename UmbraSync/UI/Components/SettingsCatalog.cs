@@ -26,8 +26,8 @@ public static class SettingsCatalog
     public static readonly SettingsEntry[] Entries =
     [
         new(General, "Settings.General.Notes.Title"),
-        new(General, "Overwrite existing notes"),
-        new(General, "Open Notes Popup on user addition"),
+        new(General, "Settings.General.Notes.Overwrite", "Settings.General.Notes.Overwrite.Help"),
+        new(General, "Settings.General.Notes.AskOnAdd", "Settings.General.Notes.AskOnAdd.Help"),
         new(General, "Settings.General.Language.Title"),
         new(General, "Settings.General.Appearance"),
         new(General, "Settings.General.UiGlass", "Settings.General.UiGlass.Tooltip"),

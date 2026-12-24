@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Security.Cryptography;
 using UmbraSync.MareConfiguration;
@@ -13,24 +14,27 @@ namespace UmbraSync.Services.CharaData;
 
 public sealed partial class McdfShareManager(ILogger<McdfShareManager> logger, ApiController apiController,
     CharaDataFileHandler fileHandler, CharaDataManager charaDataManager,
-    MareMediator mediator, NotificationTracker notificationTracker, ShareKeyring keyring, UmbraConfigService configService) : IMediatorSubscriber
+    MareMediator mediator, NotificationTracker notificationTracker, ReceivedShareLedger shareLedger, ShareKeyring keyring, UmbraConfigService configService) : IMediatorSubscriber
 {
     private readonly ILogger<McdfShareManager> _logger = logger;
     private readonly ApiController _apiController = apiController;
     private readonly CharaDataFileHandler _fileHandler = fileHandler;
     private readonly CharaDataManager _charaDataManager = charaDataManager;
     private readonly NotificationTracker _notificationTracker = notificationTracker;
+    private readonly ReceivedShareLedger _shareLedger = shareLedger;
     private readonly ShareKeyring _keyring = keyring;
     private readonly UmbraConfigService _configService = configService;
     public MareMediator Mediator { get; } = mediator;
     // Au-delà de 90 MiB l'envoi passe par le streaming du hub ; le serveur refuse au-delà de McdfMaxSizeInMiB (2048 par défaut)
     private const int MaxUploadBytes = 2000 * 1024 * 1024;
     private readonly SemaphoreSlim _operationSemaphore = new(1, 1);
-    private readonly List<McdfShareEntryDto> _ownShares = new();
-    private readonly List<McdfShareEntryDto> _sharedWithMe = new();
+    private volatile List<McdfShareEntryDto> _ownShares = [];
+    private volatile List<McdfShareEntryDto> _sharedWithMe = [];
     private Task? _currentTask;
     private McdfTransferState? _transfer;
     private bool _initialRefreshDone;
+    private string _scope = string.Empty;
+    private readonly ConcurrentQueue<McdfShareReceivedMessage> _shareNotices = new();
     private CancellationTokenSource? _pollCts;
 
     private bool _mediatorSubscribed;
@@ -39,7 +43,11 @@ public sealed partial class McdfShareManager(ILogger<McdfShareManager> logger, A
     {
         if (_mediatorSubscribed) return;
         _mediatorSubscribed = true;
-        Mediator.Subscribe<McdfShareReceivedMessage>(this, (msg) => _ = RefreshAsync(CancellationToken.None));
+        Mediator.Subscribe<McdfShareReceivedMessage>(this, (msg) =>
+        {
+            _shareNotices.Enqueue(msg);
+            _ = RefreshAsync(CancellationToken.None);
+        });
     }
 
     public void StartBackgroundPolling()
@@ -221,7 +229,14 @@ public sealed partial class McdfShareManager(ILogger<McdfShareManager> logger, A
             return;
         }
 
-        if (!HasLoadedShares)
+        if (!_apiController.IsConnected)
+        {
+            LastError = Loc.Get("CharaDataHub.Mcdf.Upload.NotConnected");
+            return;
+        }
+
+        EnterScope(_apiController.AccountScope);
+        if (!HasLoadedShares && !await InternalRefreshAsync(token).ConfigureAwait(false))
         {
             LastError = Loc.Get("CharaDataHub.Library.Fetch.Failed");
             return;
@@ -239,12 +254,6 @@ public sealed partial class McdfShareManager(ILogger<McdfShareManager> logger, A
             individuals = existing.AllowedIndividuals;
             syncshells = existing.AllowedSyncshells;
             expiresAtUtc ??= existing.ExpiresAtUtc;
-        }
-
-        if (!_apiController.IsConnected)
-        {
-            LastError = Loc.Get("CharaDataHub.Mcdf.Upload.NotConnected");
-            return;
         }
 
         var prepared = _configService.Current.EncryptMcdfShares || McdfDownloadPolicy.KeepsEncryption(existing, request.AllowDownload)
@@ -280,15 +289,15 @@ public sealed partial class McdfShareManager(ILogger<McdfShareManager> logger, A
                 ? string.Format(CultureInfo.CurrentCulture, Loc.Get("CharaDataHub.Mcdf.Encryption.SharedWithPending"), prepared.WithoutKey)
                 : null;
             WarnIfDownloadBlockIgnored(uploadDto.DownloadBlocked, _ownShares.Find(s => s.Id == shareId));
-            NotifyShareCreated(shareId, request.Description, uploadDto.AllowedIndividuals.Count, uploadDto.AllowedSyncshells.Count);
+            NotifyShareCreated(request.Description, uploadDto.AllowedIndividuals.Count, uploadDto.AllowedSyncshells.Count);
         }
         else
         {
             NotifySaved(request.Description);
         }
 
-        _logger.LogInformation("MCDF share {ShareId} uploaded from {Origin} ({Individuals} UID / {Syncshells} syncshells). Description: {Description}",
-            shareId, origin, uploadDto.AllowedIndividuals.Count, uploadDto.AllowedSyncshells.Count, request.Description);
+        _logger.LogInformation("MCDF share {ShareId} uploaded from {Origin} ({Individuals} UID / {Syncshells} syncshells)",
+            shareId, origin, uploadDto.AllowedIndividuals.Count, uploadDto.AllowedSyncshells.Count);
     }
 
     public Task DeleteShareAsync(Guid shareId)
@@ -302,8 +311,8 @@ public sealed partial class McdfShareManager(ILogger<McdfShareManager> logger, A
                 return;
             }
 
-            _ownShares.RemoveAll(s => s.Id == shareId);
-            _sharedWithMe.RemoveAll(s => s.Id == shareId);
+            _ownShares = _ownShares.Where(s => s.Id != shareId).ToList();
+            _sharedWithMe = _sharedWithMe.Where(s => s.Id != shareId).ToList();
             await InternalRefreshAsync(CancellationToken.None).ConfigureAwait(false);
             LastSuccess = Loc.Get("CharaDataHub.Mcdf.Delete.Success");
         });
@@ -321,15 +330,11 @@ public sealed partial class McdfShareManager(ILogger<McdfShareManager> logger, A
                 return;
             }
 
-            var idx = _ownShares.FindIndex(s => s.Id == updated.Id);
-            if (idx >= 0)
-            {
-                _ownShares[idx] = updated;
-            }
+            _ownShares = _ownShares.Select(s => s.Id == updated.Id ? updated : s).ToList();
             await SyncShareKeysAsync(CancellationToken.None).ConfigureAwait(false);
             LastSuccess = Loc.Get("CharaDataHub.Mcdf.Share.ShareSuccess");
             WarnIfDownloadBlockIgnored(updateRequest.DownloadBlocked == true, updated);
-            NotifyShareCreated(updateRequest.ShareId, updateRequest.Description, updateRequest.AllowedIndividuals.Count, updateRequest.AllowedSyncshells.Count);
+            NotifyShareUpdated(updateRequest.Description);
         });
     }
 
@@ -425,7 +430,7 @@ public sealed partial class McdfShareManager(ILogger<McdfShareManager> logger, A
 
     public Task DownloadShareToFileAsync(McdfShareEntryDto entry, string filePath, CancellationToken token)
     {
-        _logger.LogDebug("DownloadShareToFileAsync requested for share {ShareId} (description: {Description})", entry.Id, entry.Description);
+        _logger.LogDebug("DownloadShareToFileAsync requested for share {ShareId}", entry.Id);
         return ExportShareAsync(entry.Id, filePath, token);
     }
 
@@ -482,30 +487,70 @@ public sealed partial class McdfShareManager(ILogger<McdfShareManager> logger, A
     private async Task<bool> InternalRefreshAsync(CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
+        var scope = _apiController.AccountScope;
         var own = await _apiController.McdfShareGetOwn().ConfigureAwait(false);
         token.ThrowIfCancellationRequested();
         var shared = await _apiController.McdfShareGetShared().ConfigureAwait(false);
         if (own == null || shared == null) return false;
+        if (scope.Length == 0 || !string.Equals(scope, _apiController.AccountScope, StringComparison.Ordinal)) return false;
 
-        // Detect new shares received (only after initial refresh to avoid spamming on startup)
-        if (_initialRefreshDone)
-        {
-            var existingIds = _sharedWithMe.Select(s => s.Id).ToHashSet();
-            var newShares = shared.Where(s => !existingIds.Contains(s.Id)).ToList();
-            foreach (var newShare in newShares)
-            {
-                NotifyShareReceived(newShare);
-            }
-        }
+        EnterScope(scope);
+        AnnounceNewShares(scope, shared);
 
-        _ownShares.Clear();
-        _ownShares.AddRange(own);
-        _sharedWithMe.Clear();
-        _sharedWithMe.AddRange(shared);
+        _ownShares = own;
+        _sharedWithMe = shared;
         await SyncShareKeysAsync(token).ConfigureAwait(false);
         _initialRefreshDone = true;
         return true;
     }
+
+    private void EnterScope(string scope)
+    {
+        if (scope.Length == 0 || string.Equals(_scope, scope, StringComparison.Ordinal)) return;
+        _scope = scope;
+        _initialRefreshDone = false;
+        _ownShares = [];
+        _sharedWithMe = [];
+        _ownKeys.Clear();
+    }
+
+    private async Task LeaveOtherScopeAsync(CancellationToken token)
+    {
+        await _operationSemaphore.WaitAsync(token).ConfigureAwait(false);
+        try
+        {
+            EnterScope(_apiController.AccountScope);
+        }
+        finally
+        {
+            _operationSemaphore.Release();
+        }
+    }
+
+    private void AnnounceNewShares(string scope, IReadOnlyList<McdfShareEntryDto> shared)
+    {
+        HashSet<Guid> justSent = [];
+        while (_shareNotices.TryDequeue(out var notice))
+        {
+            var sent = shared
+                .Where(s => string.Equals(s.OwnerUid, notice.OwnerUid, StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(s.Description ?? string.Empty, notice.Description ?? string.Empty, StringComparison.Ordinal))
+                .MaxBy(s => s.CreatedUtc);
+            if (sent != null) justSent.Add(sent.Id);
+        }
+
+        var present = shared.DistinctBy(s => s.Id).ToDictionary(s => s.Id);
+        _notificationTracker.Update(entry =>
+        {
+            if (entry.Category != NotificationCategory.McdfShare || !string.Equals(entry.Scope, scope, StringComparison.Ordinal)) return entry;
+            return entry.Target is { } id && present.TryGetValue(id, out var share) ? entry.WithShare(share.Description, OwnerOf(share)) : null;
+        });
+
+        var fresh = _shareLedger.TakeNew(scope, [.. present.Keys], justSent);
+        if (fresh.Count > 0) NotifySharesReceived(scope, fresh.Select(id => present[id]).ToList());
+    }
+
+    private static string OwnerOf(McdfShareEntryDto share) => string.IsNullOrWhiteSpace(share.OwnerAlias) ? share.OwnerUid : share.OwnerAlias;
 
     private Task RunOperation(Func<Task> operation)
     {
@@ -542,31 +587,30 @@ public sealed partial class McdfShareManager(ILogger<McdfShareManager> logger, A
         Mediator.Publish(new DualNotificationMessage(toastTitle, toastBody, NotificationType.Success, TimeSpan.FromSeconds(4)));
     }
 
-    private void NotifyShareCreated(Guid shareId, string description, int individualCount, int syncshellCount)
+    private void NotifyShareCreated(string description, int individualCount, int syncshellCount)
     {
-        string safeDescription = string.IsNullOrWhiteSpace(description)
-            ? shareId.ToString("D", CultureInfo.InvariantCulture)
-            : description;
         string targetSummary = string.Format(CultureInfo.CurrentCulture, Loc.Get("Notification.McdfShare.Created.Summary"), individualCount, syncshellCount);
-        string toastTitle = Loc.Get("Notification.McdfShare.Created.ToastTitle");
-        string toastBody = string.Format(CultureInfo.CurrentCulture, Loc.Get("Notification.McdfShare.Created.ToastBody"), safeDescription, targetSummary);
-
-        Mediator.Publish(new DualNotificationMessage(toastTitle, toastBody, NotificationType.Success, TimeSpan.FromSeconds(4)));
-        _notificationTracker.Upsert(NotificationEntry.McdfShareCreated(shareId, safeDescription, individualCount, syncshellCount));
+        string toastBody = string.Format(CultureInfo.CurrentCulture, Loc.Get("Notification.McdfShare.Created.ToastBody"), NameOf(description), targetSummary);
+        Mediator.Publish(new DualNotificationMessage(Loc.Get("Notification.McdfShare.Created.ToastTitle"), toastBody, NotificationType.Success, TimeSpan.FromSeconds(4)));
     }
 
-    private void NotifyShareReceived(McdfShareEntryDto share)
+    private void NotifyShareUpdated(string description)
     {
-        string safeDescription = string.IsNullOrWhiteSpace(share.Description)
-            ? share.Id.ToString("D", CultureInfo.InvariantCulture)
-            : share.Description;
-        string ownerAliasOrUid = string.IsNullOrWhiteSpace(share.OwnerAlias) ? share.OwnerUid : share.OwnerAlias;
+        string toastBody = string.Format(CultureInfo.CurrentCulture, Loc.Get("Notification.McdfShare.Updated.ToastBody"), NameOf(description));
+        Mediator.Publish(new DualNotificationMessage(Loc.Get("Notification.McdfShare.Updated.ToastTitle"), toastBody, NotificationType.Success, TimeSpan.FromSeconds(4)));
+    }
 
-        string toastTitle = Loc.Get("Notification.McdfShare.Received.ToastTitle");
-        string toastBody = string.Format(CultureInfo.CurrentCulture, Loc.Get("Notification.McdfShare.Received.ToastBody"), safeDescription, ownerAliasOrUid);
+    private void NotifySharesReceived(string scope, IReadOnlyList<McdfShareEntryDto> shares)
+    {
+        string toastTitle = Loc.Get(shares.Count == 1 ? "Notification.McdfShare.Received.ToastTitle" : "Notification.McdfShare.ReceivedMany.ToastTitle");
+        string toastBody = shares.Count == 1
+            ? string.Format(CultureInfo.CurrentCulture, Loc.Get("Notification.McdfShare.Received.ToastBody"), NameOf(shares[0].Description), OwnerOf(shares[0]))
+            : string.Format(CultureInfo.CurrentCulture, Loc.Get("Notification.McdfShare.ReceivedMany.ToastBody"), shares.Count);
 
         Mediator.Publish(new DualNotificationMessage(toastTitle, toastBody, NotificationType.Info, TimeSpan.FromSeconds(4)));
-        _notificationTracker.Upsert(NotificationEntry.McdfShareReceived(share.Id, safeDescription, ownerAliasOrUid));
-        _logger.LogInformation("MCDF share received: {ShareId} from {Owner}. Description: {Description}", share.Id, ownerAliasOrUid, safeDescription);
+        _notificationTracker.Upsert(shares.Select(share => NotificationEntry.McdfShareReceived(scope, share.Id, share.Description, OwnerOf(share))).ToList());
+        _logger.LogInformation("MCDF shares received: {ShareIds}", string.Join(", ", shares.Select(share => share.Id)));
     }
+
+    private static string NameOf(string? description) => string.IsNullOrWhiteSpace(description) ? Loc.Get("Notification.McdfShare.Unnamed") : description.Trim();
 }

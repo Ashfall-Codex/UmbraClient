@@ -4,296 +4,489 @@ using Dalamud.Interface.Colors;
 using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
 using Microsoft.Extensions.Logging;
-using System.Globalization;
+using System.Collections.Concurrent;
 using System.Numerics;
 using UmbraSync.Localization;
-using UmbraSync.Services;
+using UmbraSync.Modules;
 using UmbraSync.Services.Mediator;
 using UmbraSync.Services.Notification;
+using UmbraSync.UI.Components;
+using UmbraSync.Utils;
+using UmbraSync.WebAPI.SignalR.Utils;
 using NotificationType = UmbraSync.MareConfiguration.Models.NotificationType;
 
-using UmbraSync.Modules;
 namespace UmbraSync.UI;
 
 public partial class CompactUi
 {
-    private static readonly Vector4 MutedCardBackground = new(0.10f, 0.10f, 0.13f, 0.78f);
-    private static readonly Vector4 MutedCardBorder = new(0.55f, 0.55f, 0.62f, 0.82f);
-    private volatile bool _affiliationResponsePending;
+    private const float NotificationRowPadding = 8f;
+    private const float NotificationIconSize = 32f;
+    private const float NotificationSpacing = 10f;
+    private const float NotificationLineGap = 2f;
+    private const float NotificationChildIndent = 18f;
+    private const float NotificationDotRadius = 4f;
+    private const float NotificationTitleScale = 1.15f;
+    private const float NotificationMinTextWidth = 60f;
+    private const int NotificationGroupSize = 3;
+    private const string NotificationMenuPopupId = "##notificationMenu";
+    private static readonly TimeSpan NotificationRefreshInterval = TimeSpan.FromSeconds(5);
+
+    private sealed record NotificationRow(string Key, string Title, string Body, string Date, FontAwesomeIcon Icon, Vector4 Color)
+    {
+        public required IReadOnlyList<NotificationEntry> Entries { get; init; }
+        public IReadOnlyList<NotificationRow> Children { get; init; } = [];
+        public Action? Open { get; init; }
+        public NotificationEntry Entry => Entries[0];
+    }
+
+    private readonly PlainCard _notificationCard = new();
+    private readonly HashSet<string> _notificationsUnread = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, byte> _notificationsBusy = new(StringComparer.Ordinal);
+    private readonly SettledList _notificationRequestsShown = new();
+    private List<NotificationRow> _notificationRequests = [];
+    private List<NotificationRow> _notificationEvents = [];
+    private volatile bool _notificationsDirty = true;
+    private DateTime _notificationsBuiltAt;
+    private int _notificationsFrame;
+    private bool _notificationSharesExpanded;
 
     private void DrawNotificationsSection()
     {
-        var notifications = _notificationTracker.GetEntries();
-        if (notifications.Count == 0)
+        RefreshNotificationRows();
+        if (_notificationRequests.Count == 0 && _notificationEvents.Count == 0)
         {
-            DrawEmptySectionCard(
-                "notifications-empty",
-                Loc.Get("CompactUi.Sidebar.Notifications"),
-                Loc.Get("CompactUi.Notifications.Empty"),
-                Loc.Get("CompactUi.Notifications.EmptyTooltip"));
+            _uiSharedService.DrawEmptyState(FontAwesomeIcon.Bell, Loc.Get("EmptyState.Notifications.Title"), Loc.Get("EmptyState.Notifications.Hint"));
             return;
         }
 
-        if (ImGui.Button(Loc.Get("CompactUi.Notifications.ClearAll")))
+        Action? action = DrawNotificationsHeader();
+        bool hasHeadings = _notificationRequests.Count > 0 && _notificationEvents.Count > 0;
+        bool isSettled = _notificationRequestsShown.IsSettled(_notificationRequests.ConvertAll(row => row.Key), Environment.TickCount64);
+        if (_notificationRequests.Count > 0)
         {
-            _notificationTracker.Clear();
+            if (hasHeadings) DrawNotificationsHeading(Loc.Get("CompactUi.Notifications.Requests"));
+            _notificationCard.Begin();
+            for (int i = 0; i < _notificationRequests.Count; i++)
+            {
+                var answer = DrawNotificationRequest(_notificationRequests[i], i < _notificationRequests.Count - 1);
+                if (isSettled) action = answer ?? action;
+            }
+            _notificationCard.End();
         }
 
+        if (_notificationEvents.Count > 0)
+        {
+            if (hasHeadings) DrawNotificationsHeading(Loc.Get("CompactUi.Notifications.Recent"));
+            _notificationCard.Begin();
+            for (int i = 0; i < _notificationEvents.Count; i++)
+            {
+                var row = _notificationEvents[i];
+                bool isLast = i == _notificationEvents.Count - 1;
+                bool isExpanded = row.Children.Count > 0 && _notificationSharesExpanded;
+                action = DrawNotificationEvent(row, isExpanded || !isLast) ?? action;
+                if (!isExpanded) continue;
+                for (int j = 0; j < row.Children.Count; j++)
+                    action = DrawNotificationEvent(row.Children[j], j < row.Children.Count - 1 || !isLast, NotificationChildIndent) ?? action;
+            }
+            _notificationCard.End();
+        }
+
+        action?.Invoke();
+    }
+
+    private void RefreshNotificationRows()
+    {
+        int frame = ImGui.GetFrameCount();
+        if (frame - _notificationsFrame > 1)
+        {
+            ImGui.SetScrollY(0f);
+            _notificationsUnread.Clear();
+            _notificationsDirty = true;
+        }
+        _notificationsFrame = frame;
+        if (!_notificationsDirty && DateTime.UtcNow - _notificationsBuiltAt < NotificationRefreshInterval) return;
+
+        _notificationsDirty = false;
+        _notificationsBuiltAt = DateTime.UtcNow;
+        List<NotificationRow> requests = [];
+        List<NotificationRow> events = [];
+        foreach (var entry in _notificationTracker.GetEntries())
+        {
+            if (!entry.IsRead) _notificationsUnread.Add(NotificationKeyOf(entry));
+            (CanAnswerNotification(entry) ? requests : events).Add(BuildNotificationRow(entry));
+        }
+        _notificationRequests = requests;
+        _notificationEvents = GroupReceivedShares(events);
+        _notificationTracker.MarkAllRead();
+    }
+
+    private static string NotificationKeyOf(NotificationEntry entry) => $"{entry.Category}:{entry.Id}";
+
+    private bool CanAnswerNotification(NotificationEntry entry) => entry.Kind == NotificationKind.Request && entry.Category switch
+    {
+        NotificationCategory.AutoDetect => _nearbyPending?.Pending.ContainsKey(entry.Id) ?? false,
+        NotificationCategory.Establishment => _uiSharedService.Modules.IsEnabled(ModuleId.Rp) && AffiliationIdOf(entry) != null,
+        _ => false,
+    };
+
+    private static Guid? AffiliationIdOf(NotificationEntry entry)
+        => entry.Id.StartsWith(NotificationEntry.AffiliationRequestPrefix, StringComparison.Ordinal)
+            && Guid.TryParse(entry.Id.AsSpan(NotificationEntry.AffiliationRequestPrefix.Length), out var id) ? id : null;
+
+    private NotificationRow BuildNotificationRow(NotificationEntry entry)
+    {
+        string title = entry.Title;
+        string body = entry.Description ?? string.Empty;
+        if (entry is { Category: NotificationCategory.AutoDetect, Kind: NotificationKind.Request })
+        {
+            title = _nearbyPending?.LabelOf(entry.Id) ?? entry.Id;
+            body = Loc.Get("AutoDetect.Notification.WantsToPair");
+        }
+        else if (entry.Category == NotificationCategory.McdfShare && body.Length == 0)
+        {
+            body = Loc.Get("Notification.McdfShare.Received.NoOwner");
+        }
+
+        string date = FormatNotificationDate(entry.CreatedAt);
+        if (entry.Count > 1) date = Loc.Get("CompactUi.Notifications.Times", entry.Count) + " · " + date;
+        bool isAlert = entry.Kind == NotificationKind.State
+            || entry.Category is NotificationCategory.Performance or NotificationCategory.UserStatus or NotificationCategory.System;
+        return new NotificationRow(NotificationKeyOf(entry), title, body, date, NotificationIconOf(entry),
+            isAlert ? ImGuiColors.DalamudOrange : UiSharedService.ThemeAccentSoft)
+        {
+            Entries = [entry],
+            Open = NotificationTargetOf(entry),
+        };
+    }
+
+    private List<NotificationRow> GroupReceivedShares(List<NotificationRow> events)
+    {
+        var shares = events.Where(row => row.Entry.Category == NotificationCategory.McdfShare).ToList();
+        if (shares.Count < NotificationGroupSize) return events;
+
+        var newest = shares[0];
+        var group = newest with
+        {
+            Key = "shares",
+            Title = Loc.Get("CompactUi.Notifications.Shares", shares.Count),
+            Body = string.Join(", ", shares.Select(row => row.Title)),
+            Entries = shares.Select(row => row.Entry).ToList(),
+            Children = shares,
+            Open = () => _notificationSharesExpanded = !_notificationSharesExpanded,
+        };
+        return events.Where(row => row == newest || row.Entry.Category != NotificationCategory.McdfShare)
+            .Select(row => row == newest ? group : row)
+            .ToList();
+    }
+
+    private Action? NotificationTargetOf(NotificationEntry entry)
+    {
+        switch (entry.Category)
+        {
+            case NotificationCategory.McdfShare when entry.Target is { } shareId:
+                return () =>
+                {
+                    _activeSection = CompactUiSection.CharacterDataHub;
+                    _charaDataHubUi.OpenReceivedShare(shareId);
+                };
+            case NotificationCategory.Establishment when entry.Target is { } establishmentId && _uiSharedService.Modules.IsEnabled(ModuleId.Rp):
+                return () => Mediator.Publish(new OpenEstablishmentDetailMessage(establishmentId));
+            case NotificationCategory.Syncshell when _pairManager.Groups.Keys.Any(group => entry.Id.EndsWith(group.GID, StringComparison.Ordinal)):
+                return () =>
+                {
+                    _activeSection = CompactUiSection.Social;
+                    _socialSubSection = SocialSubSection.Syncshells;
+                };
+            case NotificationCategory.System or NotificationCategory.Connection
+                when entry.Id is NotificationEntry.ClientOutdatedId or NotificationEntry.ClientIncompatibleId:
+                return _uiSharedService.OpenPluginUpdates;
+            default:
+                return null;
+        }
+    }
+
+    private static FontAwesomeIcon NotificationIconOf(NotificationEntry entry)
+    {
+        if (entry.Id is NotificationEntry.ClientOutdatedId or NotificationEntry.ClientIncompatibleId) return FontAwesomeIcon.ArrowCircleUp;
+        if (entry.Id is NotificationEntry.SlotLeavingId) return FontAwesomeIcon.Clock;
+        return entry.Category switch
+        {
+            NotificationCategory.AutoDetect => FontAwesomeIcon.UserPlus,
+            NotificationCategory.Syncshell => FontAwesomeIcon.UserFriends,
+            NotificationCategory.McdfShare => FontAwesomeIcon.ShareAlt,
+            NotificationCategory.Connection => FontAwesomeIcon.Unlink,
+            NotificationCategory.PluginIntegration => FontAwesomeIcon.Plug,
+            NotificationCategory.Performance => FontAwesomeIcon.TachometerAlt,
+            NotificationCategory.Profile => FontAwesomeIcon.UserCircle,
+            NotificationCategory.System => FontAwesomeIcon.Server,
+            NotificationCategory.Establishment => FontAwesomeIcon.Building,
+            _ => FontAwesomeIcon.ExclamationCircle,
+        };
+    }
+
+    private static string FormatNotificationDate(DateTime createdUtc)
+    {
+        var now = DateTime.Now;
+        var local = createdUtc.ToLocalTime();
+        var age = now - local;
+        if (age < TimeSpan.FromMinutes(1)) return Loc.Get("CompactUi.Notifications.Date.Now");
+        if (age < TimeSpan.FromHours(1)) return Loc.Get("CompactUi.Notifications.Date.Minutes", (int)age.TotalMinutes);
+        if (local.Date == now.Date) return Loc.Get("CompactUi.Notifications.Date.Hours", (int)age.TotalHours);
+        if (local.Date == now.Date.AddDays(-1)) return Loc.Get("CompactUi.Notifications.Date.Yesterday");
+        return local.ToString(local.Year == now.Year ? "d MMM" : "d MMM yyyy", Loc.CurrentCulture);
+    }
+
+    private Action? DrawNotificationsHeader()
+    {
+        float scale = ImGuiHelpers.GlobalScale;
+        float pad = NotificationRowPadding * scale;
+        var start = ImGui.GetCursorPos();
+        float right = start.X + ImGui.GetContentRegionAvail().X - pad;
+        float height = ImGui.GetFrameHeight();
+        using (UiSharedService.PushFontScale(NotificationTitleScale))
+        {
+            ImGui.SetCursorPos(start + new Vector2(pad, (height - ImGui.GetTextLineHeight()) / 2f));
+            ImGui.TextUnformatted(Loc.Get("CompactUi.Sidebar.Notifications"));
+        }
+
+        Action? action = null;
+        if (_notificationEvents.Count > 0)
+        {
+            string label = Loc.Get("CompactUi.Notifications.ClearAll");
+            ImGui.SetCursorPos(start with { X = right - CapsuleButton.MeasureWidth(label) });
+            if (CapsuleButton.DrawInline(label))
+            {
+                var cleared = _notificationEvents.SelectMany(row => row.Entries).ToList();
+                action = () => _notificationTracker.Remove(cleared);
+            }
+        }
+        ImGui.SetCursorPos(start with { Y = start.Y + height });
         ImGuiHelpers.ScaledDummy(4f);
+        return action;
+    }
 
-        foreach (var notification in notifications.OrderByDescending(n => n.CreatedAt))
+    private static void DrawNotificationsHeading(string title)
+    {
+        using var indent = ImRaii.PushIndent(NotificationRowPadding * ImGuiHelpers.GlobalScale, false);
+        UiSharedService.ColorText(title, ImGuiColors.DalamudGrey);
+        ImGuiHelpers.ScaledDummy(1f);
+    }
+
+    private Action? DrawNotificationEvent(NotificationRow row, bool isDivided, float indent = 0f)
+    {
+        using var rowId = ImRaii.PushId(row.Key);
+        float scale = ImGuiHelpers.GlobalScale;
+        float pad = NotificationRowPadding * scale;
+        float gap = NotificationSpacing * scale;
+        float iconSize = NotificationIconSize * scale;
+        float width = ImGui.GetContentRegionAvail().X;
+        bool isGroup = row.Children.Count > 0;
+        var chevron = isGroup && _notificationSharesExpanded ? FontAwesomeIcon.ChevronDown : FontAwesomeIcon.ChevronRight;
+        var chevronSize = UiSharedService.GetIconSize(chevron);
+        float right = width - pad - (row.Open != null ? chevronSize.X + gap : 0f);
+        float dateWidth = ImGui.CalcTextSize(row.Date).X;
+        float clearWidth = _uiSharedService.GetIconButtonSize(FontAwesomeIcon.Times).X;
+        float textX = indent * scale + pad + iconSize + gap;
+        float textWidth = MathF.Max(NotificationMinTextWidth * scale, right - MathF.Max(dateWidth, clearWidth) - gap - textX);
+        string body = isGroup ? UiSharedService.TruncateToWidth(row.Body, textWidth / UiSharedService.ContentFontScale) : row.Body;
+        float titleHeight = MeasureNotificationText(row.Title, textWidth, 1f);
+        float textHeight = MeasureNotificationText(titleHeight, body, textWidth);
+        float height = MathF.Round(MathF.Max(iconSize, textHeight) + pad * 2f);
+
+        var start = ImGui.GetCursorPos();
+        var min = ImGui.GetCursorScreenPos();
+        var max = min + new Vector2(width, height);
+        Action? action = null;
+        if (ImGui.IsRectVisible(min, max))
         {
-            switch (notification.Category)
+            var drawList = ImGui.GetWindowDrawList();
+            bool isHovered = ImGui.IsWindowHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem) && ImGui.IsMouseHoveringRect(min, max);
+            if (row.Open != null)
             {
-                case NotificationCategory.AutoDetect:
-                    DrawAutoDetectNotification(notification);
-                    break;
-                case NotificationCategory.Syncshell:
-                    DrawSyncshellNotification(notification);
-                    break;
-                case NotificationCategory.McdfShare:
-                    DrawMcdfShareNotification(notification);
-                    break;
-                case NotificationCategory.Establishment when notification.Id.StartsWith(NotificationEntry.AffiliationRequestPrefix, StringComparison.Ordinal)
-                    && _uiSharedService.Modules.IsEnabled(ModuleId.Rp):
-                    DrawAffiliationRequestNotification(notification);
-                    break;
-                default:
-                    UiSharedService.DrawCard($"notification-{notification.Category}-{notification.Id}", () =>
-                    {
-                        ImGui.TextUnformatted(notification.Title);
-                        if (!string.IsNullOrEmpty(notification.Description))
-                        {
-                            ImGui.PushStyleColor(ImGuiCol.Text, ImGuiColors.DalamudGrey3);
-                            ImGui.TextWrapped(notification.Description);
-                            ImGui.PopStyleColor();
-                        }
-
-                        ImGuiHelpers.ScaledDummy(3f);
-                        using (ImRaii.PushId($"notification-default-{notification.Id}"))
-                        {
-                            if (ImGui.Button(Loc.Get("CompactUi.Notifications.Clear") + "##" + notification.Id))
-                            {
-                                _notificationTracker.Remove(notification.Category, notification.Id);
-                            }
-                        }
-                    }, stretchWidth: true);
-                    break;
+                if (ImGui.InvisibleButton("##open", new Vector2(width, height))) action = row.Open;
+                ImGui.SetItemAllowOverlap();
+                if (isHovered)
+                {
+                    ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
+                    drawList.AddRectFilled(min, max, ImGui.GetColorU32(UiSharedService.ThemeFrameBgHovered with { W = 0.45f }), UiSharedService.RadiusCard * scale);
+                }
+                IconTile.DrawGlyph(_uiSharedService.IconFont, chevron, min + new Vector2(width - pad - chevronSize.X, (height - chevronSize.Y) / 2f), ImGuiColors.DalamudGrey);
             }
 
-            ImGuiHelpers.ScaledDummy(4f);
+            if (isHovered)
+            {
+                ImGui.SetCursorPos(start + new Vector2(right - clearWidth, (height - ImGui.GetFrameHeight()) / 2f));
+                bool isCleared = _uiSharedService.IconButton(FontAwesomeIcon.Times);
+                if (isCleared) action = () => _notificationTracker.Remove(row.Entries);
+                else if (ImGui.IsItemHovered()) action = null;
+                UiSharedService.AttachToolTip(Loc.Get("CompactUi.Notifications.Clear"));
+            }
+            else
+            {
+                drawList.AddText(min + new Vector2(right - dateWidth, (height - ImGui.GetTextLineHeight()) / 2f), ImGui.GetColorU32(ImGuiColors.DalamudGrey), row.Date);
+            }
+
+            DrawNotificationIcon(row, min + new Vector2(indent * scale + pad, (height - iconSize) / 2f), iconSize);
+            DrawNotificationText(row.Title, body, min + new Vector2(textX, MathF.Round((height - textHeight) / 2f)), textWidth, titleHeight);
+            if (isDivided) DrawNotificationDivider(min.X + textX, max.X - pad, max.Y);
         }
+
+        EndNotificationRow(start, width, height);
+        return action;
     }
 
-    private void DrawAutoDetectNotification(NotificationEntry notification)
+    private Action? DrawNotificationRequest(NotificationRow row, bool isDivided)
     {
-        UiSharedService.DrawCard($"notification-autodetect-{notification.Id}", () =>
+        using var rowId = ImRaii.PushId(row.Key);
+        float scale = ImGuiHelpers.GlobalScale;
+        float pad = NotificationRowPadding * scale;
+        float gap = NotificationSpacing * scale;
+        float iconSize = NotificationIconSize * scale;
+        float width = ImGui.GetContentRegionAvail().X;
+        float textX = pad + iconSize + gap;
+        float textWidth = MathF.Max(NotificationMinTextWidth * scale, width - pad - textX);
+        float titleHeight = MeasureNotificationText(row.Title, textWidth, 1f);
+        float textHeight = MeasureNotificationText(titleHeight, row.Body, textWidth);
+        float buttonsY = MathF.Round(pad + MathF.Max(iconSize, textHeight) + gap);
+        float height = MathF.Round(buttonsY + ImGui.GetFrameHeight() + pad);
+
+        var start = ImGui.GetCursorPos();
+        var min = ImGui.GetCursorScreenPos();
+        var max = min + new Vector2(width, height);
+        Action? action = null;
+        if (ImGui.IsRectVisible(min, max) || ImGui.IsPopupOpen(NotificationMenuPopupId))
         {
-            var displayName = ResolveRequesterDisplayName(notification.Id);
-            var title = Loc.Get("AutoDetect.Notification.IncomingTitle");
-            var body = string.Format(CultureInfo.CurrentCulture, Loc.Get("AutoDetect.Notification.IncomingBodyIdFirst"),
-                BuildRequesterLabel(notification.Id, displayName));
+            DrawNotificationIcon(row, min + new Vector2(pad, pad), iconSize);
+            DrawNotificationText(row.Title, row.Body, min + new Vector2(textX, pad), textWidth, titleHeight);
+            ImGui.GetWindowDrawList().AddText(min + new Vector2(textX, buttonsY + (ImGui.GetFrameHeight() - ImGui.GetTextLineHeight()) / 2f),
+                ImGui.GetColorU32(ImGuiColors.DalamudGrey), row.Date);
+            action = DrawNotificationAnswers(row, start + new Vector2(width - pad, buttonsY), width - pad - gap - textX - ImGui.CalcTextSize(row.Date).X);
+            if (isDivided) DrawNotificationDivider(min.X + textX, max.X - pad, max.Y);
+        }
 
-            ImGui.TextUnformatted(title);
-            ImGui.PushStyleColor(ImGuiCol.Text, ImGuiColors.DalamudGrey3);
-            ImGui.TextWrapped(body);
-            ImGui.PopStyleColor();
-
-            ImGuiHelpers.ScaledDummy(3f);
-
-            bool hasPending = _nearbyPending?.Pending.ContainsKey(notification.Id) ?? false;
-            using (ImRaii.PushId(notification.Id))
-            {
-                using (ImRaii.Disabled(!hasPending))
-                {
-                    if (ImGui.Button(Loc.Get("CompactUi.Notifications.Accept")))
-                    {
-                        TriggerAcceptAutoDetectNotification(notification.Id);
-                    }
-                    ImGui.SameLine();
-                    if (ImGui.Button(Loc.Get("CompactUi.Notifications.Decline")))
-                    {
-                        _nearbyPending?.Decline(notification.Id);
-                    }
-                    ImGui.SameLine();
-                    if (ImGui.Button(Loc.Get("AutoDetect.Block")))
-                    {
-                        _nearbyPending?.Block(notification.Id);
-                    }
-                    UiSharedService.AttachToolTip(Loc.Get("AutoDetect.Block.Tooltip"));
-                }
-
-                if (!hasPending)
-                {
-                    ImGui.SameLine();
-                    if (ImGui.Button(Loc.Get("CompactUi.Notifications.Clear")))
-                    {
-                        _notificationTracker.Remove(NotificationCategory.AutoDetect, notification.Id);
-                    }
-                }
-            }
-        }, stretchWidth: true);
+        EndNotificationRow(start, width, height);
+        return action;
     }
 
-    private void DrawAffiliationRequestNotification(NotificationEntry notification)
+    private Action? DrawNotificationAnswers(NotificationRow row, Vector2 rightTop, float available)
     {
-        UiSharedService.DrawCard($"notification-affiliation-{notification.Id}", () =>
+        bool canAnswer = _apiController.ServerState is ServerState.Connected && !_notificationsBusy.ContainsKey(row.Key);
+        bool canBlock = row.Entry.Category == NotificationCategory.AutoDetect;
+        float menuWidth = _uiSharedService.GetIconButtonSize(FontAwesomeIcon.EllipsisH).X + NotificationRowPadding * ImGuiHelpers.GlobalScale;
+        if (!canBlock) available -= menuWidth;
+        var buttons = PromptButtons.ForRequest(canBlock);
+        rightTop.X -= PromptButtons.Measure(buttons, available);
+        ImGui.SetCursorPos(rightTop);
+        Action? action = null;
+        using (ImRaii.Disabled(!canAnswer))
         {
-            ImGui.TextUnformatted(notification.Title);
-            if (!string.IsNullOrEmpty(notification.Description))
-            {
-                using (ImRaii.PushColor(ImGuiCol.Text, ImGuiColors.DalamudGrey3))
-                    ImGui.TextWrapped(notification.Description);
-            }
+            var answer = PromptButtons.Draw(buttons, available);
+            if (canAnswer) action = ActionFor(row, answer);
+        }
+        if (canBlock) return action;
 
-            ImGuiHelpers.ScaledDummy(3f);
-            var idText = notification.Id[NotificationEntry.AffiliationRequestPrefix.Length..];
-            using (ImRaii.PushId(notification.Id))
-            using (ImRaii.Disabled(_affiliationResponsePending || !Guid.TryParse(idText, out _)))
-            {
-                if (ImGui.Button(Loc.Get("CompactUi.Notifications.Accept")))
-                    RespondToAffiliation(notification, Guid.Parse(idText), accept: true);
-                ImGui.SameLine();
-                if (ImGui.Button(Loc.Get("CompactUi.Notifications.Decline")))
-                    RespondToAffiliation(notification, Guid.Parse(idText), accept: false);
-                ImGui.SameLine();
-                if (ImGui.Button(Loc.Get("CompactUi.Notifications.Clear")))
-                    _notificationTracker.Remove(notification.Category, notification.Id);
-            }
-        }, stretchWidth: true);
+        rightTop.X -= menuWidth;
+        ImGui.SetCursorPos(rightTop);
+        if (_uiSharedService.IconButton(FontAwesomeIcon.EllipsisH)) ImGui.OpenPopup(NotificationMenuPopupId);
+        UiSharedService.AttachToolTip(Loc.Get("Places.Ui.More"));
+        return DrawNotificationMenu(row) ?? action;
     }
 
-    private void RespondToAffiliation(NotificationEntry notification, Guid affiliationId, bool accept)
+    private Action? ActionFor(NotificationRow row, PromptAnswer answer) => answer switch
     {
-        _affiliationResponsePending = true;
+        PromptAnswer.Accept => () => AnswerNotification(row, accept: true),
+        PromptAnswer.Decline => () => AnswerNotification(row, accept: false),
+        PromptAnswer.Block => () => _nearbyPending?.Block(row.Entry.Id),
+        _ => null,
+    };
+
+    private Action? DrawNotificationMenu(NotificationRow row)
+    {
+        if (!ImGui.IsPopupOpen(NotificationMenuPopupId)) return null;
+        using var style = PopupMenu.PushStyle(200f);
+        using var popup = ImRaii.Popup(NotificationMenuPopupId);
+        if (!popup) return null;
+
+        Action? action = null;
+        if (row.Open != null && PopupMenu.Row(FontAwesomeIcon.Building, Loc.Get("CompactUi.Notifications.OpenEstablishment"), "open")) action = row.Open;
+        if (PopupMenu.Row(FontAwesomeIcon.Times, Loc.Get("CompactUi.Notifications.Clear"), "clear")) action = () => _notificationTracker.Remove(row.Entries);
+        return action;
+    }
+
+    private void DrawNotificationIcon(NotificationRow row, Vector2 min, float size)
+    {
+        IconTile.Draw(_uiSharedService.IconFont, row.Icon, min, size, row.Color);
+        if (!row.Entries.Any(entry => _notificationsUnread.Contains(NotificationKeyOf(entry)))) return;
+        ImGui.GetWindowDrawList().AddCircleFilled(min + new Vector2(size - ImGuiHelpers.GlobalScale, ImGuiHelpers.GlobalScale),
+            NotificationDotRadius * ImGuiHelpers.GlobalScale, ImGui.GetColorU32(UiSharedService.AccentColor));
+    }
+
+    private static float MeasureNotificationText(string text, float width, float fontScale)
+        => ImGui.CalcTextSize(text, false, (width - ImGuiHelpers.GlobalScale) / fontScale).Y * fontScale;
+
+    private static float MeasureNotificationText(float titleHeight, string body, float width) => body.Length == 0
+        ? titleHeight
+        : titleHeight + NotificationLineGap * ImGuiHelpers.GlobalScale + MeasureNotificationText(body, width, UiSharedService.ContentFontScale);
+
+    private static void DrawNotificationText(string title, string body, Vector2 min, float width, float titleHeight)
+    {
+        var drawList = ImGui.GetWindowDrawList();
+        drawList.AddText(ImGui.GetFont(), ImGui.GetFontSize(), min, ImGui.GetColorU32(ImGuiCol.Text), title, width);
+        if (body.Length == 0) return;
+        drawList.AddText(ImGui.GetFont(), ImGui.GetFontSize() * UiSharedService.ContentFontScale, min + new Vector2(0f, titleHeight + NotificationLineGap * ImGuiHelpers.GlobalScale),
+            ImGui.GetColorU32(ImGuiColors.DalamudGrey), body, width);
+    }
+
+    private static void DrawNotificationDivider(float left, float right, float bottom)
+    {
+        float y = bottom + ImGuiHelpers.GlobalScale;
+        ImGui.GetWindowDrawList().AddLine(new Vector2(left, y), new Vector2(right, y), ImGui.GetColorU32(UiSharedService.ThemeSeparator), ImGuiHelpers.GlobalScale);
+    }
+
+    private static void EndNotificationRow(Vector2 start, float width, float height)
+    {
+        ImGui.SetCursorPos(start);
+        ImGui.Dummy(new Vector2(width, height));
+        ImGui.SetCursorPosY(start.Y + height + NotificationLineGap * ImGuiHelpers.GlobalScale);
+    }
+
+    private void AnswerNotification(NotificationRow row, bool accept)
+    {
+        var entry = row.Entry;
+        if (entry.Category == NotificationCategory.AutoDetect && !accept)
+        {
+            _nearbyPending?.Decline(entry.Id);
+            return;
+        }
+
+        if (!_notificationsBusy.TryAdd(row.Key, 0)) return;
         _ = Task.Run(async () =>
         {
             try
             {
-                if (await _apiController.EstablishmentAffiliationRespond(affiliationId, accept).ConfigureAwait(false))
-                {
-                    _notificationTracker.Remove(notification.Category, notification.Id);
-                    Mediator.Publish(new EstablishmentChangedMessage());
-                }
-                else
-                {
-                    Mediator.Publish(new NotificationMessage(Loc.Get("Establishment.Affiliation.RespondFailed.Title"),
-                        Loc.Get("Establishment.Affiliation.RespondFailed.Body"), NotificationType.Warning));
-                }
+                if (entry.Category == NotificationCategory.AutoDetect && _nearbyPending != null) await _nearbyPending.AcceptOrReportAsync(entry.Id).ConfigureAwait(false);
+                else if (AffiliationIdOf(entry) is { } affiliationId) await RespondToAffiliationAsync(affiliationId, accept).ConfigureAwait(false);
             }
             catch (Exception ex)
             {
-                _logger.LogWarning(ex, "Failed to respond to affiliation {id}", affiliationId);
+                _logger.LogWarning(ex, "Failed to answer a notification request");
             }
             finally
             {
-                _affiliationResponsePending = false;
+                _notificationsBusy.TryRemove(row.Key, out _);
             }
         });
     }
 
-    private static void DrawEmptySectionCard(string id, string header, string description, string tooltip)
+    private async Task RespondToAffiliationAsync(Guid affiliationId, bool accept)
     {
-        ImGuiHelpers.ScaledDummy(4f);
-        using (ImRaii.PushStyle(ImGuiStyleVar.Alpha, ImGui.GetStyle().Alpha * 0.9f))
+        if (await _apiController.EstablishmentAffiliationRespond(affiliationId, accept).ConfigureAwait(false))
         {
-            UiSharedService.DrawCard(id, () =>
-            {
-                ImGui.AlignTextToFramePadding();
-                ImGui.TextUnformatted(header);
-
-                ImGuiHelpers.ScaledDummy(3f);
-                UiSharedService.ColorTextWrapped(description, ImGuiColors.DalamudGrey3);
-            }, background: MutedCardBackground, border: MutedCardBorder, stretchWidth: true);
+            Mediator.Publish(new EstablishmentChangedMessage());
+            return;
         }
 
-        UiSharedService.AttachToolTip(tooltip);
-    }
-
-    private void DrawSyncshellNotification(NotificationEntry notification)
-    {
-        UiSharedService.DrawCard($"notification-syncshell-{notification.Id}", () =>
-        {
-            ImGui.TextUnformatted(notification.Title);
-            if (!string.IsNullOrEmpty(notification.Description))
-            {
-                ImGui.PushStyleColor(ImGuiCol.Text, ImGuiColors.DalamudGrey3);
-                ImGui.TextWrapped(notification.Description);
-                ImGui.PopStyleColor();
-            }
-
-            ImGuiHelpers.ScaledDummy(3f);
-
-            using (ImRaii.PushId($"syncshell-{notification.Id}"))
-            {
-                if (ImGui.Button(Loc.Get("CompactUi.Notifications.Clear")))
-                {
-                    _notificationTracker.Remove(NotificationCategory.Syncshell, notification.Id);
-                }
-            }
-        }, stretchWidth: true);
-    }
-
-    private void DrawMcdfShareNotification(NotificationEntry notification)
-    {
-        UiSharedService.DrawCard($"notification-mcdf-{notification.Id}", () =>
-        {
-            ImGui.TextUnformatted(notification.Title);
-            if (!string.IsNullOrEmpty(notification.Description))
-            {
-                ImGui.PushStyleColor(ImGuiCol.Text, ImGuiColors.DalamudGrey3);
-                ImGui.TextUnformatted(notification.Description);
-                ImGui.PopStyleColor();
-            }
-
-            ImGuiHelpers.ScaledDummy(3f);
-            ImGui.PushStyleColor(ImGuiCol.Text, ImGuiColors.DalamudGrey2);
-            ImGui.TextUnformatted(notification.CreatedAt.ToLocalTime().ToString("g", CultureInfo.CurrentCulture));
-            ImGui.PopStyleColor();
-
-            ImGuiHelpers.ScaledDummy(3f);
-            using (ImRaii.PushId($"mcdf-{notification.Id}"))
-            {
-                if (ImGui.Button(Loc.Get("CompactUi.Notifications.Clear")))
-                {
-                    _notificationTracker.Remove(NotificationCategory.McdfShare, notification.Id);
-                }
-            }
-        }, stretchWidth: true);
-    }
-
-    private void TriggerAcceptAutoDetectNotification(string uid)
-    {
-        _ = Task.Run(async () =>
-        {
-            bool accepted = _nearbyPending != null && await _nearbyPending.AcceptAsync(uid).ConfigureAwait(false);
-            if (!accepted)
-            {
-                Mediator.Publish(new NotificationMessage(Loc.Get("CompactUi.Notifications.AutoDetectTitle"), string.Format(CultureInfo.CurrentCulture, Loc.Get("CompactUi.Notifications.AcceptFailed"), uid), NotificationType.Warning, TimeSpan.FromSeconds(5)));
-                _notificationTracker.Upsert(NotificationEntry.AcceptPairRequestFailed(uid));
-            }
-        });
-    }
-
-    private static string BuildRequesterLabel(string uid, string displayName)
-    {
-        if (string.IsNullOrWhiteSpace(displayName)) return uid;
-        if (string.Equals(displayName, uid, StringComparison.OrdinalIgnoreCase)) return uid;
-        return displayName;
-    }
-
-    private string ResolveRequesterDisplayName(string uid)
-    {
-        var nearby = _nearbyEntries.FirstOrDefault(e => e.IsMatch
-            && string.Equals(e.Uid, uid, StringComparison.OrdinalIgnoreCase));
-        if (nearby != null && !string.IsNullOrWhiteSpace(nearby.Name))
-            return nearby.Name;
-
-        if (_nearbyPending != null && _nearbyPending.Pending.TryGetValue(uid, out var pendingEntry)
-            && !string.IsNullOrWhiteSpace(pendingEntry.DisplayName)
-            && !string.Equals(pendingEntry.DisplayName, _apiController.DisplayName, StringComparison.OrdinalIgnoreCase))
-            return pendingEntry.DisplayName;
-
-        return string.Empty;
+        Mediator.Publish(new NotificationMessage(Loc.Get("Establishment.Affiliation.RespondFailed.Title"),
+            Loc.Get("Establishment.Affiliation.RespondFailed.Body"), NotificationType.Warning));
     }
 }

@@ -141,7 +141,7 @@ public sealed class PermanentSyncshellAutoDetectMonitor : MediatorSubscriberBase
             {
                 try
                 {
-                    Mediator.Publish(new SyncshellAutoDetectStateChanged(gid, false, pwdTmp));
+                    Mediator.Publish(new SyncshellAutoDetectStateChanged(gid, false, pwdTmp, IsAutomatic: true));
                 }
                 catch
                 {

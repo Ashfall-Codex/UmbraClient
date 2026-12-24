@@ -45,6 +45,7 @@ public sealed partial class McdfShareManager
     {
         try
         {
+            await LeaveOtherScopeAsync(token).ConfigureAwait(false);
             await Task.Delay(Random.Shared.Next(2000, 8000), token).ConfigureAwait(false);
             if (!await EnsureKeyPublishedAsync(token).ConfigureAwait(false)) return;
             if (_configService.Current.EncryptMcdfShares)

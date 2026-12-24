@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
 using UmbraSync.API.Dto.Establishment;
 using UmbraSync.Localization;
 using UmbraSync.MareConfiguration;
@@ -21,16 +23,50 @@ public enum NotificationCategory
     Establishment,
 }
 
+public enum NotificationKind
+{
+    Event,
+    State,
+    Request,
+}
+
 public sealed record NotificationEntry(NotificationCategory Category, string Id, string Title, string? Description, DateTime CreatedAt)
 {
+    public const string AffiliationRequestPrefix = "affiliation-request-";
+    public const string ConnectionLostId = "connection-lost";
+    public const string AuthFailedId = "auth-refresh-failed";
+    public const string ClientIncompatibleId = "client-incompatible";
+    public const string ClientOutdatedId = "client-outdated";
+    public const string PenumbraInactiveId = "penumbra-inactive";
+    public const string GlamourerInactiveId = "glamourer-inactive";
+    public const string ProfileSaveFailedId = "profile-save-failed";
+    public const string SlotLeavingId = "slot-leaving";
+
+    public static readonly IReadOnlyList<string> ConnectionStateIds = [ConnectionLostId, AuthFailedId, ClientIncompatibleId];
+
+    public NotificationKind Kind { get; init; } = NotificationKind.Event;
+    public string Scope { get; init; } = string.Empty;
+    public Guid? Target { get; init; }
+    public int Count { get; init; } = 1;
+    public bool IsRepeatable { get; init; }
+    public bool IsRead { get; init; }
+    public bool NeedsAttention => !IsRead || Kind == NotificationKind.Request;
+
+    public static string MissingPluginId(string pluginName) => $"missing-plugin-{pluginName}";
+
+    public static string TemporarySyncshellExpiringId(string gid) => $"temp-syncshell-expiring-{gid}";
+
     public static NotificationEntry AutoDetect(string uid, string displayName)
     {
         var title = string.Format(CultureInfo.CurrentCulture, Loc.Get("Notification.AutoDetect.RequestTitle"), displayName);
         var desc = string.Format(CultureInfo.CurrentCulture, Loc.Get("Notification.AutoDetect.RequestBody"), displayName, uid);
-        return new(NotificationCategory.AutoDetect, uid, title, desc, DateTime.UtcNow);
+        return new(NotificationCategory.AutoDetect, uid, title, desc, DateTime.UtcNow) { Kind = NotificationKind.Request };
     }
 
-    public const string AffiliationRequestPrefix = "affiliation-request-";
+    public NotificationEntry AsExpiredPairRequest(string label)
+        => this with { Kind = NotificationKind.Event, Title = label, Description = Loc.Get("Notification.AutoDetect.Expired") };
+
+    public static string AffiliationRequestIdOf(Guid affiliationId) => AffiliationRequestPrefix + affiliationId.ToString("D", CultureInfo.InvariantCulture);
 
     public static NotificationEntry EstablishmentAffiliationRequested(EstablishmentAffiliationDto dto)
     {
@@ -39,9 +75,13 @@ public sealed record NotificationEntry(NotificationCategory Category, string Id,
         var body = string.Format(CultureInfo.CurrentCulture, Loc.Get("Notification.Establishment.AffiliationRequested.Body"), who);
         if (!string.IsNullOrWhiteSpace(dto.Message))
             body += "\n« " + dto.Message.Trim() + " »";
-        return new(NotificationCategory.Establishment, AffiliationRequestPrefix + dto.Id.ToString("D", CultureInfo.InvariantCulture),
+        return new(NotificationCategory.Establishment, AffiliationRequestIdOf(dto.Id),
             string.Format(CultureInfo.CurrentCulture, Loc.Get("Notification.Establishment.AffiliationRequested.Title"), dto.EstablishmentName),
-            body, DateTime.UtcNow);
+            body, DateTime.UtcNow)
+        {
+            Kind = NotificationKind.Request,
+            Target = dto.EstablishmentId,
+        };
     }
 
     public static NotificationEntry EstablishmentAffiliationResponded(EstablishmentAffiliationDto dto)
@@ -51,38 +91,32 @@ public sealed record NotificationEntry(NotificationCategory Category, string Id,
         return new(NotificationCategory.Establishment, "affiliation-response-" + dto.Id.ToString("D", CultureInfo.InvariantCulture),
             string.Format(CultureInfo.CurrentCulture, Loc.Get(key + ".Title"), dto.EstablishmentName),
             string.Format(CultureInfo.CurrentCulture, Loc.Get(key + ".Body"), dto.CharacterName),
-            DateTime.UtcNow);
+            DateTime.UtcNow)
+        {
+            Target = dto.EstablishmentId,
+        };
     }
-
-    public static NotificationEntry SyncshellPublic(string gid, string aliasOrGid)
-        => new(NotificationCategory.Syncshell, gid,
-            string.Format(CultureInfo.CurrentCulture, Loc.Get("Notification.Syncshell.Public.Title"), aliasOrGid),
-            Loc.Get("Notification.Syncshell.Public.Body"), DateTime.UtcNow);
 
     public static NotificationEntry SyncshellNotPublic(string gid, string aliasOrGid)
         => new(NotificationCategory.Syncshell, gid,
             string.Format(CultureInfo.CurrentCulture, Loc.Get("Notification.Syncshell.NotPublic.Title"), aliasOrGid),
             Loc.Get("Notification.Syncshell.NotPublic.Body"), DateTime.UtcNow);
 
-    public static NotificationEntry McdfShareCreated(Guid shareId, string? description, int individualCount, int syncshellCount)
-    {
-        string safeDescription = string.IsNullOrEmpty(description)
-            ? shareId.ToString("D", CultureInfo.InvariantCulture)
-            : description;
-        string title = string.Format(CultureInfo.CurrentCulture, Loc.Get("Notification.McdfShare.Created.Title"), safeDescription);
-        string targetSummary = string.Format(CultureInfo.CurrentCulture, Loc.Get("Notification.McdfShare.Created.Summary"), individualCount, syncshellCount);
-        return new(NotificationCategory.McdfShare, shareId.ToString("D", CultureInfo.InvariantCulture), title, targetSummary, DateTime.UtcNow);
-    }
+    public static NotificationEntry McdfShareReceived(string scope, Guid shareId, string? description, string owner)
+        => new(NotificationCategory.McdfShare, $"received-{shareId:D}", ShareName(description), ShareOwner(owner), DateTime.UtcNow)
+        {
+            Scope = scope,
+            Target = shareId,
+        };
 
-    public static NotificationEntry McdfShareReceived(Guid shareId, string? description, string ownerAliasOrUid)
-    {
-        string safeDescription = string.IsNullOrEmpty(description)
-            ? shareId.ToString("D", CultureInfo.InvariantCulture)
-            : description;
-        string title = string.Format(CultureInfo.CurrentCulture, Loc.Get("Notification.McdfShare.Received.Title"), safeDescription);
-        string body = string.Format(CultureInfo.CurrentCulture, Loc.Get("Notification.McdfShare.Received.Body"), ownerAliasOrUid);
-        return new(NotificationCategory.McdfShare, $"received-{shareId:D}", title, body, DateTime.UtcNow);
-    }
+    public NotificationEntry WithShare(string? description, string owner)
+        => this with { Title = ShareName(description), Description = ShareOwner(owner) };
+
+    private static string ShareName(string? description)
+        => string.IsNullOrWhiteSpace(description) ? Loc.Get("Notification.McdfShare.Unnamed") : description.Trim();
+
+    private static string ShareOwner(string owner)
+        => string.Format(CultureInfo.CurrentCulture, Loc.Get("Notification.McdfShare.Received.Body"), owner);
 
     // Performance Category
     public static NotificationEntry PlayerAutoBlockedTriangles(string uid, string aliasOrUid, long triUsage, long threshold)
@@ -99,108 +133,115 @@ public sealed record NotificationEntry(NotificationCategory Category, string Id,
 
     // PluginIntegration Category
     public static NotificationEntry PenumbraInactive()
-        => new(NotificationCategory.PluginIntegration, "penumbra-inactive",
+        => State(NotificationCategory.PluginIntegration, PenumbraInactiveId,
             Loc.Get("Notification.PluginIntegration.PenumbraInactive.Title"),
-            Loc.Get("Notification.PluginIntegration.PenumbraInactive.Body"),
-            DateTime.UtcNow);
+            Loc.Get("Notification.PluginIntegration.PenumbraInactive.Body"));
 
     public static NotificationEntry GlamourerInactive(string? description = null)
-        => new(NotificationCategory.PluginIntegration, "glamourer-inactive",
+        => State(NotificationCategory.PluginIntegration, GlamourerInactiveId,
             Loc.Get("Notification.PluginIntegration.GlamourerInactive.Title"),
-            description ?? Loc.Get("Notification.PluginIntegration.GlamourerInactive.Body"),
-            DateTime.UtcNow);
+            description ?? Loc.Get("Notification.PluginIntegration.GlamourerInactive.Body"));
 
-    public static NotificationEntry MissingPlugins(string playerName, List<string> missingPlugins)
-        => new(NotificationCategory.PluginIntegration, $"missing-plugins-{playerName}",
-            string.Format(CultureInfo.CurrentCulture, Loc.Get("Notification.PluginIntegration.MissingPlugins.Title"), playerName),
-            string.Format(CultureInfo.CurrentCulture, Loc.Get("Notification.PluginIntegration.MissingPlugins.Body"), string.Join(", ", missingPlugins)),
-            DateTime.UtcNow);
+    public static NotificationEntry MissingPlugin(string pluginName)
+        => State(NotificationCategory.PluginIntegration, MissingPluginId(pluginName),
+            string.Format(CultureInfo.CurrentCulture, Loc.Get("Notification.PluginIntegration.MissingPlugin.Title"), pluginName),
+            Loc.Get("Notification.PluginIntegration.MissingPlugin.Body"));
 
     // Connection Category
     public static NotificationEntry ConnectionLost()
-        => new(NotificationCategory.Connection, "connection-lost",
+        => State(NotificationCategory.Connection, ConnectionLostId,
             Loc.Get("Notification.Connection.Lost.Title"),
-            Loc.Get("Notification.Connection.Lost.Body"),
-            DateTime.UtcNow);
+            Loc.Get("Notification.Connection.Lost.Body"));
 
     public static NotificationEntry AuthTokenRefreshFailed()
-        => new(NotificationCategory.Connection, "auth-refresh-failed",
+        => State(NotificationCategory.Connection, AuthFailedId,
             Loc.Get("Notification.Connection.AuthFailed.Title"),
-            Loc.Get("Notification.Connection.AuthFailed.Body"),
-            DateTime.UtcNow);
+            Loc.Get("Notification.Connection.AuthFailed.Body"));
+
+    public static NotificationEntry ClientIncompatible(string currentVersion, string requiredVersion)
+        => State(NotificationCategory.Connection, ClientIncompatibleId,
+            Loc.Get("Notification.System.ClientIncompatible.Title"),
+            string.Format(CultureInfo.CurrentCulture, Loc.Get("Notification.System.ClientIncompatible.Body"), currentVersion, requiredVersion));
 
     // System Category
-    public static NotificationEntry ClientIncompatible(string currentVersion, string requiredVersion)
-        => new(NotificationCategory.System, "client-incompatible",
-            Loc.Get("Notification.System.ClientIncompatible.Title"),
-            string.Format(CultureInfo.CurrentCulture, Loc.Get("Notification.System.ClientIncompatible.Body"), currentVersion, requiredVersion),
-            DateTime.UtcNow);
-
     public static NotificationEntry ClientOutdated(string currentVersion, string latestVersion)
-        => new(NotificationCategory.System, "client-outdated",
+        => State(NotificationCategory.System, ClientOutdatedId,
             Loc.Get("Notification.System.ClientOutdated.Title"),
-            string.Format(CultureInfo.CurrentCulture, Loc.Get("Notification.System.ClientOutdated.Body"), currentVersion, latestVersion),
-            DateTime.UtcNow);
+            string.Format(CultureInfo.CurrentCulture, Loc.Get("Notification.System.ClientOutdated.Body"), currentVersion, latestVersion));
 
     public static NotificationEntry ServerMessageError(string serverName, string message)
-        => new(NotificationCategory.System, $"server-error-{DateTime.UtcNow.Ticks}",
-            string.Format(CultureInfo.CurrentCulture, Loc.Get("Notification.System.ServerError.Title"), serverName),
-            message,
-            DateTime.UtcNow);
+        => ServerMessage("server-error", string.Format(CultureInfo.CurrentCulture, Loc.Get("Notification.System.ServerError.Title"), serverName), message);
 
     public static NotificationEntry ServerMessageWarning(string serverName, string message)
-        => new(NotificationCategory.System, $"server-warning-{DateTime.UtcNow.Ticks}",
-            string.Format(CultureInfo.CurrentCulture, Loc.Get("Notification.System.ServerWarning.Title"), serverName),
-            message,
-            DateTime.UtcNow);
+        => ServerMessage("server-warning", string.Format(CultureInfo.CurrentCulture, Loc.Get("Notification.System.ServerWarning.Title"), serverName), message);
+
+    private static NotificationEntry ServerMessage(string prefix, string title, string message)
+        => new(NotificationCategory.System, $"{prefix}-{Fingerprint(title + "\n" + message)}", title, message, DateTime.UtcNow) { IsRepeatable = true };
+
+    private static string Fingerprint(string text) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)), 0, 8);
 
     // Profile Category
     public static NotificationEntry ProfileSaveFailed()
-        => new(NotificationCategory.Profile, "profile-save-failed",
+        => State(NotificationCategory.Profile, ProfileSaveFailedId,
             Loc.Get("Notification.Profile.SaveFailed.Title"),
-            Loc.Get("Notification.Profile.SaveFailed.Body"),
-            DateTime.UtcNow);
+            Loc.Get("Notification.Profile.SaveFailed.Body"));
 
     // UserStatus Category
-    public static NotificationEntry SyncshellJoinFailed(string syncshellName, string reason)
+    public static NotificationEntry SyncshellJoinFailed(string syncshellName)
         => new(NotificationCategory.UserStatus, $"syncshell-join-failed-{syncshellName}",
             Loc.Get("Notification.UserStatus.SyncshellJoinFailed.Title"),
-            string.Format(CultureInfo.CurrentCulture, Loc.Get("Notification.UserStatus.SyncshellJoinFailed.Body"), syncshellName, reason),
+            string.Format(CultureInfo.CurrentCulture, Loc.Get("Notification.UserStatus.SyncshellJoinFailed.Body"), syncshellName),
             DateTime.UtcNow);
 
-    public static NotificationEntry AcceptPairRequestFailed(string uid)
+    public static NotificationEntry AcceptPairRequestFailed(string uid, string label)
         => new(NotificationCategory.UserStatus, $"accept-failed-{uid}",
             Loc.Get("Notification.UserStatus.AcceptFailed.Title"),
-            string.Format(CultureInfo.CurrentCulture, Loc.Get("Notification.UserStatus.AcceptFailed.Body"), uid),
+            string.Format(CultureInfo.CurrentCulture, Loc.Get("Notification.UserStatus.AcceptFailed.Body"), label),
             DateTime.UtcNow);
 
     public static NotificationEntry NearbyRequestFailed(string reason)
-        => new(NotificationCategory.UserStatus, $"nearby-request-failed-{DateTime.UtcNow.Ticks}",
+        => new(NotificationCategory.UserStatus, "nearby-request-failed",
             Loc.Get("Notification.UserStatus.NearbyRequestFailed.Title"),
             reason,
             DateTime.UtcNow);
 
-    public static NotificationEntry SlotConflict(string syncshellName)
-        => new(NotificationCategory.UserStatus, $"slot-conflict-{syncshellName}",
-            Loc.Get("Notification.UserStatus.SlotConflict.Title"),
-            string.Format(CultureInfo.CurrentCulture, Loc.Get("Notification.UserStatus.SlotConflict.Body"), syncshellName),
-            DateTime.UtcNow);
+    public static NotificationEntry SlotLeaving(string syncshellName, DateTime leavesAt)
+        => State(NotificationCategory.UserStatus, SlotLeavingId,
+            Loc.Get("Notification.UserStatus.SlotLeaving.Title"),
+            string.Format(CultureInfo.CurrentCulture, Loc.Get("Notification.UserStatus.SlotLeaving.Body"), syncshellName, leavesAt.ToString("t", Loc.CurrentCulture)));
 
-    public static NotificationEntry TemporarySyncshellExpiring(string syncshellName, int minutesRemaining, string expiresAtLocal)
-        => new(NotificationCategory.Syncshell, $"temp-syncshell-expiring-{syncshellName}",
+    public static NotificationEntry TemporarySyncshellExpiring(string gid, string syncshellName, string expiresAtLocal)
+        => State(NotificationCategory.Syncshell, TemporarySyncshellExpiringId(gid),
             Loc.Get("Notification.Syncshell.TempExpiring.Title"),
-            string.Format(CultureInfo.CurrentCulture, Loc.Get("Notification.Syncshell.TempExpiring.Body"), syncshellName, minutesRemaining, expiresAtLocal),
-            DateTime.UtcNow);
+            string.Format(CultureInfo.CurrentCulture, Loc.Get("Notification.Syncshell.TempExpiring.Body"), syncshellName, expiresAtLocal));
+
+    public static NotificationEntry TemporarySyncshellExpired(string gid, string syncshellName)
+        => new(NotificationCategory.Syncshell, gid,
+            Loc.Get("Notification.Syncshell.TempExpired.Title"),
+            string.Format(CultureInfo.CurrentCulture, Loc.Get("Notification.Syncshell.TempExpired.Body"), syncshellName), DateTime.UtcNow);
+
+    private static NotificationEntry State(NotificationCategory category, string id, string title, string description)
+        => new(category, id, title, description, DateTime.UtcNow) { Kind = NotificationKind.State };
 }
 
 public sealed class NotificationTracker
 {
     private const int MaxStored = 100;
+    private static readonly TimeSpan MaxStoredAge = TimeSpan.FromDays(30);
 
     private readonly MareMediator _mediator;
     private readonly NotificationsConfigService _configService;
     private readonly Dictionary<(NotificationCategory Category, string Id), NotificationEntry> _entries = new();
     private readonly Lock _lock = new();
+    private string _scope = string.Empty;
+
+    [Flags]
+    private enum Change
+    {
+        None = 0,
+        Shown = 1,
+        Stored = 2,
+    }
 
     public NotificationTracker(MareMediator mediator, NotificationsConfigService configService)
     {
@@ -210,75 +251,149 @@ public sealed class NotificationTracker
         PublishState();
     }
 
-    public void Upsert(NotificationEntry entry)
+    public void OnConnected(string scope)
     {
-        using (_lock.EnterScope())
+        Commit(() =>
         {
-            _entries[(entry.Category, entry.Id)] = entry;
-            TrimIfNecessary_NoLock();
-            Persist_NoLock();
-        }
-        PublishState();
+            var change = string.Equals(_scope, scope, StringComparison.Ordinal) ? Change.None : Change.Shown;
+            _scope = scope;
+            return change | RemoveConnectionStates_NoLock();
+        });
     }
+
+    public void OnConnecting() => Commit(RemoveConnectionStates_NoLock);
+
+    public void Upsert(NotificationEntry entry) => Upsert([entry]);
+
+    public void Upsert(IEnumerable<NotificationEntry> entries)
+    {
+        Commit(() =>
+        {
+            var change = Change.None;
+            foreach (var entry in entries)
+            {
+                var added = entry;
+                if (added.Kind != NotificationKind.State && added.Scope.Length == 0) added = added with { Scope = _scope };
+                if (added.IsRepeatable && _entries.TryGetValue(KeyOf(added), out var previous)) added = added with { Count = previous.Count + 1 };
+                _entries[KeyOf(added)] = added;
+                change |= ChangeOf(added);
+            }
+            return change;
+        });
+    }
+
+    public void Update(Func<NotificationEntry, NotificationEntry?> update)
+    {
+        Commit(() =>
+        {
+            var change = Change.None;
+            foreach (var entry in _entries.Values.ToList())
+            {
+                var updated = update(entry);
+                if (updated == entry) continue;
+                _entries.Remove(KeyOf(entry));
+                if (updated != null) _entries[KeyOf(updated)] = updated;
+                change |= ChangeOf(entry);
+            }
+            return change;
+        });
+    }
+
+    public void ExpirePairRequest(string uid, string label) => Update(entry =>
+    {
+        if (entry.Category != NotificationCategory.AutoDetect || !string.Equals(entry.Id, uid, StringComparison.Ordinal)) return entry;
+        return entry.IsRead ? null : entry.AsExpiredPairRequest(label);
+    });
 
     public void Remove(NotificationCategory category, string id)
-    {
-        using (_lock.EnterScope())
-        {
-            _entries.Remove((category, id));
-            Persist_NoLock();
-        }
-        PublishState();
-    }
+        => Commit(() => Remove_NoLock((category, id)));
 
-    public void Clear()
-    {
-        using (_lock.EnterScope())
+    public void Remove(IReadOnlyCollection<NotificationEntry> entries)
+        => Commit(() => entries.Aggregate(Change.None, (change, entry) => change | Remove_NoLock(KeyOf(entry))));
+
+    public void Reset()
+        => Commit(() =>
         {
             _entries.Clear();
-            Persist_NoLock();
-        }
-        PublishState();
-    }
+            return Change.Shown | Change.Stored;
+        });
+
+    public void MarkAllRead() => Update(entry => IsVisible(entry) && !entry.IsRead ? entry with { IsRead = true } : entry);
 
     public IReadOnlyList<NotificationEntry> GetEntries()
     {
         using (_lock.EnterScope())
         {
-            return _entries.Values
-                .OrderBy(e => e.CreatedAt)
-                .ToList();
+            return _entries.Values.Where(IsVisible).OrderByDescending(e => e.CreatedAt).ToList();
         }
     }
 
-    public int Count
+    public IReadOnlyList<NotificationEntry> GetAllEntries()
+    {
+        using (_lock.EnterScope())
+        {
+            return _entries.Values.OrderBy(e => e.CreatedAt).ToList();
+        }
+    }
+
+    public int UnreadCount
     {
         get
         {
             using (_lock.EnterScope())
             {
-                return _entries.Count;
+                return _entries.Values.Count(e => IsVisible(e) && e.NeedsAttention);
             }
         }
     }
 
+    private void Commit(Func<Change> mutate)
+    {
+        Change change;
+        using (_lock.EnterScope())
+        {
+            change = mutate();
+            if (change == Change.None) return;
+            TrimIfNecessary_NoLock();
+            if (change.HasFlag(Change.Stored)) Persist_NoLock();
+        }
+        PublishState();
+    }
+
+    private static (NotificationCategory Category, string Id) KeyOf(NotificationEntry entry) => (entry.Category, entry.Id);
+
+    private static Change ChangeOf(NotificationEntry entry) => IsStored(entry) ? Change.Shown | Change.Stored : Change.Shown;
+
+    private bool IsVisible(NotificationEntry entry) => entry.Scope.Length == 0 || string.Equals(entry.Scope, _scope, StringComparison.Ordinal);
+
+    private Change Remove_NoLock((NotificationCategory Category, string Id) key)
+        => _entries.Remove(key, out var removed) ? ChangeOf(removed) : Change.None;
+
+    private Change RemoveConnectionStates_NoLock()
+        => NotificationEntry.ConnectionStateIds.Aggregate(Change.None, (change, id) => change | Remove_NoLock((NotificationCategory.Connection, id)));
+
     private void PublishState()
     {
-        _mediator.Publish(new NotificationStateChanged(Count));
+        _mediator.Publish(new NotificationStateChanged(UnreadCount));
     }
 
     private void LoadPersisted()
     {
         try
         {
-            var list = _configService.Current.Notifications;
-            foreach (var s in list)
+            var oldest = DateTime.UtcNow - MaxStoredAge;
+            foreach (var stored in _configService.Current.Notifications)
             {
-                if (!Enum.TryParse<NotificationCategory>(s.Category, out var cat)) continue;
-                // Anciennes demandes persistées : plus actionnables et porteuses de noms de joueurs
-                if (IsSessionOnly(cat)) continue;
-                var entry = new NotificationEntry(cat, s.Id, s.Title, s.Description, s.CreatedAtUtc);
-                _entries[(entry.Category, entry.Id)] = entry;
+                if (stored.Read is not { } isRead || stored.CreatedAtUtc < oldest) continue;
+                if (!Enum.TryParse<NotificationCategory>(stored.Category, out var category)) continue;
+                var entry = new NotificationEntry(category, stored.Id, stored.Title, stored.Description, stored.CreatedAtUtc)
+                {
+                    Scope = stored.Scope ?? string.Empty,
+                    Target = stored.Target,
+                    Count = Math.Max(1, stored.Count),
+                    IsRead = isRead,
+                };
+                if (IsStored(entry)) _entries[KeyOf(entry)] = entry;
             }
             TrimIfNecessary_NoLock();
         }
@@ -292,21 +407,22 @@ public sealed class NotificationTracker
     {
         try
         {
-            // Les demandes d'ami restent en mémoire : elles ne survivent pas à la session côté serveur,
-            // et leur titre contient le nom du demandeur.
-            var stored = _entries.Values
-                .Where(e => !IsSessionOnly(e.Category))
+            _configService.Current.Notifications = _entries.Values
+                .Where(IsStored)
                 .OrderBy(e => e.CreatedAt)
                 .Select(e => new StoredNotification
                 {
                     Category = e.Category.ToString(),
                     Id = e.Id,
                     Title = e.Title,
-                    Description = e.Description,
-                    CreatedAtUtc = e.CreatedAt
+                    Description = e.Category == NotificationCategory.McdfShare ? null : e.Description,
+                    CreatedAtUtc = e.CreatedAt,
+                    Scope = e.Scope,
+                    Target = e.Target,
+                    Count = e.Count,
+                    Read = e.IsRead,
                 })
                 .ToList();
-            _configService.Current.Notifications = stored;
             _configService.Save();
         }
         catch
@@ -315,16 +431,20 @@ public sealed class NotificationTracker
         }
     }
 
-    // Demandes d'ami et d'affiliation : elles portent des noms de joueurs et ne valent que pour la session.
-    private static bool IsSessionOnly(NotificationCategory category)
-        => category is NotificationCategory.AutoDetect or NotificationCategory.Establishment;
+    private static bool IsStored(NotificationEntry entry)
+        => entry.Kind == NotificationKind.Event
+            && entry.Category is NotificationCategory.McdfShare or NotificationCategory.Syncshell or NotificationCategory.System;
 
     private void TrimIfNecessary_NoLock()
     {
         if (_entries.Count <= MaxStored) return;
-        foreach (var kv in _entries.Values.OrderByDescending(v => v.CreatedAt).Skip(MaxStored).ToList())
+        foreach (var entry in _entries.Values
+            .OrderByDescending(e => e.Kind == NotificationKind.Request)
+            .ThenByDescending(e => e.CreatedAt)
+            .Skip(MaxStored)
+            .ToList())
         {
-            _entries.Remove((kv.Category, kv.Id));
+            _entries.Remove(KeyOf(entry));
         }
     }
 }

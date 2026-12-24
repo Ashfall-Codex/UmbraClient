@@ -117,9 +117,6 @@
   <data name="CompactUi.AddPair.PairWithFormat" xml:space="preserve">
     <value>Appairer avec {0}</value>
   </data>
-  <data name="CompactUi.AutoDetect.PendingInvitation" xml:space="preserve">
-    <value>Invitation AutoDetect en attente. Ouvrez l'interface AutoDetect pour gérer vos demandes.</value>
-  </data>
   <data name="CompactUi.Connection.ConnectTooltip" xml:space="preserve">
     <value>Se connecter à {0}</value>
   </data>
@@ -300,10 +297,19 @@
     <value>Nouvelle invitation</value>
   </data>
   <data name="AutoDetect.Notification.IncomingBody" xml:space="preserve">
-    <value>{0} ({1}) vous a envoyé une invitation de pair.</value>
+    <value>{0} vous a envoyé une invitation de pair.</value>
   </data>
-  <data name="AutoDetect.Notification.IncomingBodyIdFirst" xml:space="preserve">
-    <value>{0} souhaite s'appairer avec vous.</value>
+  <data name="AutoDetect.Notification.WantsToPair" xml:space="preserve">
+    <value>Souhaite s'appairer avec vous</value>
+  </data>
+  <data name="AutoDetect.Requests.Title" xml:space="preserve">
+    <value>{0} demandes d'appairage</value>
+  </data>
+  <data name="AutoDetect.Requests.Body" xml:space="preserve">
+    <value>En attente de validation</value>
+  </data>
+  <data name="AutoDetect.Requests.Open" xml:space="preserve">
+    <value>Voir les invitations</value>
   </data>
   <data name="AutoDetect.Notification.AcceptedTitle" xml:space="preserve">
     <value>Invitation acceptée</value>
@@ -327,7 +333,7 @@
     <value>Aucun serveur configuré</value>
   </data>
   <data name="CompactUi.Filter.Placeholder" xml:space="preserve">
-    <value />
+    <value>Filtrer par UID ou note</value>
   </data>
   <data name="CompactUi.General.ConnectToServerNotice" xml:space="preserve">
     <value>Connectez-vous au serveur pour accéder à cette section.</value>
@@ -528,41 +534,44 @@ Veuillez conserver une copie de votre clé secrète au cas où vous auriez besoi
   <data name="CompactUi.Nearby.Table.Name" xml:space="preserve">
     <value />
   </data>
-  <data name="CompactUi.NewUserModal.Description" xml:space="preserve">
-    <value />
-  </data>
-  <data name="CompactUi.NewUserModal.NotePlaceholder" xml:space="preserve">
-    <value />
-  </data>
-  <data name="CompactUi.NewUserModal.SaveButton" xml:space="preserve">
-    <value />
-  </data>
-  <data name="CompactUi.NewUserModal.Title" xml:space="preserve">
-    <value />
-  </data>
   <data name="CompactUi.Notifications.Accept" xml:space="preserve">
     <value>Accepter</value>
   </data>
-  <data name="CompactUi.Notifications.AcceptFailed" xml:space="preserve">
-    <value />
-  </data>
-  <data name="CompactUi.Notifications.AutoDetectTitle" xml:space="preserve">
-    <value>AutoDetect</value>
-  </data>
   <data name="CompactUi.Notifications.Clear" xml:space="preserve">
-    <value>Ok</value>
+    <value>Effacer</value>
   </data>
   <data name="CompactUi.Notifications.ClearAll" xml:space="preserve">
     <value>Tout effacer</value>
   </data>
+  <data name="CompactUi.Notifications.Date.Hours" xml:space="preserve">
+    <value>{0} h</value>
+  </data>
+  <data name="CompactUi.Notifications.Date.Minutes" xml:space="preserve">
+    <value>{0} min</value>
+  </data>
+  <data name="CompactUi.Notifications.Date.Now" xml:space="preserve">
+    <value>À l'instant</value>
+  </data>
+  <data name="CompactUi.Notifications.Date.Yesterday" xml:space="preserve">
+    <value>Hier</value>
+  </data>
   <data name="CompactUi.Notifications.Decline" xml:space="preserve">
     <value>Refuser</value>
   </data>
-  <data name="CompactUi.Notifications.Empty" xml:space="preserve">
-    <value />
+  <data name="CompactUi.Notifications.OpenEstablishment" xml:space="preserve">
+    <value>Voir l'établissement</value>
   </data>
-  <data name="CompactUi.Notifications.EmptyTooltip" xml:space="preserve">
-    <value>Aucune notification</value>
+  <data name="CompactUi.Notifications.Recent" xml:space="preserve">
+    <value>Récentes</value>
+  </data>
+  <data name="CompactUi.Notifications.Requests" xml:space="preserve">
+    <value>Demandes</value>
+  </data>
+  <data name="CompactUi.Notifications.Shares" xml:space="preserve">
+    <value>{0} partages MCDF reçus</value>
+  </data>
+  <data name="CompactUi.Notifications.Times" xml:space="preserve">
+    <value>{0} fois</value>
   </data>
   <data name="CompactUi.Pairs.MultiToggleTooltip" xml:space="preserve">
     <value />
@@ -756,9 +765,6 @@ Veuillez conserver une copie de votre clé secrète au cas où vous auriez besoi
   <data name="CompactUi.Sidebar.Notifications" xml:space="preserve">
     <value>Notifications</value>
   </data>
-  <data name="CompactUi.Sidebar.NotificationsEmpty" xml:space="preserve">
-    <value>Aucune notification</value>
-  </data>
   <data name="CompactUi.Sidebar.Settings" xml:space="preserve">
     <value>Paramètres</value>
   </data>
@@ -845,6 +851,9 @@ Veuillez conserver une copie de votre clé secrète au cas où vous auriez besoi
   </data>
   <data name="PairGroups.Tag.Online" xml:space="preserve">
     <value>En ligne</value>
+  </data>
+  <data name="PairGroups.Tag.Unpaired" xml:space="preserve">
+    <value>Non appairés</value>
   </data>
   <data name="PairGroups.Tag.Offline" xml:space="preserve">
     <value>Hors ligne</value>
@@ -1022,9 +1031,6 @@ Veuillez conserver une copie de votre clé secrète au cas où vous auriez besoi
   </data>
   <data name="CompactUi.SyncDefaults.AudioSubject" xml:space="preserve">
     <value>audio</value>
-  </data>
-  <data name="CompactUi.SyncDefaults.AutoDetectPending" xml:space="preserve">
-    <value>AutoDetect : {0} invitation(s) en attente. Utilisez l'icône AutoDetect dans la barre latérale pour y répondre.</value>
   </data>
   <data name="CompactUi.SyncDefaults.State.Disabled" xml:space="preserve">
     <value>désactivée</value>
@@ -1314,12 +1320,6 @@ Veuillez conserver une copie de votre clé secrète au cas où vous auriez besoi
   <data name="AutoDetectUi.Duration.Second.Single" xml:space="preserve">
     <value>1 seconde</value>
   </data>
-  <data name="AutoDetectUi.Invitations.Accept" xml:space="preserve">
-    <value>Accepter</value>
-  </data>
-  <data name="AutoDetectUi.Invitations.Decline" xml:space="preserve">
-    <value>Refuser</value>
-  </data>
   <data name="AutoDetectUi.Invitations.EmptyAll" xml:space="preserve">
     <value>Aucune invitation en attente. Cette page regroupe les demandes que vous recevez et celles que vous envoyez.</value>
   </data>
@@ -1415,12 +1415,6 @@ Veuillez conserver une copie de votre clé secrète au cas où vous auriez besoi
   </data>
   <data name="AutoDetectUi.Nearby.Table.World" xml:space="preserve">
     <value>Monde</value>
-  </data>
-  <data name="AutoDetectUi.Notification.AcceptFailed" xml:space="preserve">
-    <value>Impossible d'accepter l'invitation {0}.</value>
-  </data>
-  <data name="AutoDetectUi.Notification.AcceptTitle" xml:space="preserve">
-    <value>AutoDetect</value>
   </data>
   <data name="AutoDetectUi.Syncshell.Description" xml:space="preserve">
     <value>Les syncshells affichées ici ont temporairement désactivé leur mot de passe pour permettre un accès direct via AutoDetect. Rejoignez-les uniquement si vous faites confiance aux administrateurs.</value>
@@ -2805,10 +2799,10 @@ Note : Les armes ne s'afficheront pas correctement sauf si vous utilisez le m&#x
     <value>Activer les invitations entrantes</value>
   </data>
   <data name="Settings.AutoDetect.UseInteractivePopup" xml:space="preserve">
-    <value>Utiliser la popup interactive pour les invitations</value>
+    <value>Répondre aux invitations depuis un bandeau</value>
   </data>
   <data name="Settings.AutoDetect.UseInteractivePopupHelp" xml:space="preserve">
-    <value>Affiche une popup en bas à droite avec des boutons pour accepter ou refuser les invitations. Si désactivé, affiche une notification toast classique.</value>
+    <value>Affiche un bandeau au centre de l'écran, avec les boutons pour accepter ou refuser. Si l'option est désactivée, une simple notification vous prévient.</value>
   </data>
   <data name="Settings.AutoDetect.Enable" xml:space="preserve">
     <value>Activer l'AutoDetect</value>
@@ -3398,12 +3392,6 @@ Note : Les armes ne s'afficheront pas correctement sauf si vous utilisez le m&#x
   <data name="SyncshellAdmin.AutoDetect.WeekdaysHelp" xml:space="preserve">
     <value>Sélectionnez les jours où l'affichage est autorisé (ex. Jeu et Dim).</value>
   </data>
-  <data name="SyncshellAdmin.AutoDetect.NotificationTitle" xml:space="preserve">
-    <value>Syncshell publique : {0}</value>
-  </data>
-  <data name="SyncshellAdmin.AutoDetect.NotificationMessage" xml:space="preserve">
-    <value>La Syncshell est désormais visible via AutoDetect.</value>
-  </data>
   <data name="SyncshellAdmin.Bans.ColActions" xml:space="preserve">
     <value />
   </data>
@@ -3643,6 +3631,9 @@ Note : Les armes ne s'afficheront pas correctement sauf si vous utilisez le m&#x
   </data>
   <data name="SyncshellAdmin.WindowTitle" xml:space="preserve">
     <value />
+  </data>
+  <data name="SyncshellAdmin.Unavailable" xml:space="preserve">
+    <value>Cette syncshell est indisponible. Vous ne la gérez plus, ou la connexion au serveur est interrompue.</value>
   </data>
   <data name="UidDisplay.EditPlaceholder" xml:space="preserve">
     <value>Surnom/Notes</value>
@@ -4115,9 +4106,6 @@ Note : Les armes ne s'afficheront pas correctement sauf si vous utilisez le m&#x
   <data name="GroupPair.VisibleTris" xml:space="preserve">
     <value>Triangles : {0}</value>
   </data>
-  <data name="Notification.McdfShare.Created.Title" xml:space="preserve">
-    <value>Partage MCDF créé : {0}</value>
-  </data>
   <data name="Notification.McdfShare.Created.Summary" xml:space="preserve">
     <value>Paires : {0}, Syncshells : {1}</value>
   </data>
@@ -4127,30 +4115,39 @@ Note : Les armes ne s'afficheront pas correctement sauf si vous utilisez le m&#x
   <data name="Notification.McdfShare.Created.ToastBody" xml:space="preserve">
     <value>&#xAB; {0} &#xBB; est partag&#xE9; ({1})</value>
   </data>
-  <data name="Notification.McdfShare.Received.Title" xml:space="preserve">
-    <value>Partage MCDF reçu : {0}</value>
-  </data>
   <data name="Notification.McdfShare.Received.Body" xml:space="preserve">
-    <value>De : {0}</value>
+    <value>MCDF partagé par {0}</value>
+  </data>
+  <data name="Notification.McdfShare.Received.NoOwner" xml:space="preserve">
+    <value>Partage MCDF reçu</value>
+  </data>
+  <data name="Notification.McdfShare.ReceivedMany.ToastTitle" xml:space="preserve">
+    <value>Nouveaux partages MCDF</value>
+  </data>
+  <data name="Notification.McdfShare.ReceivedMany.ToastBody" xml:space="preserve">
+    <value>{0} partages MCDF vous attendent dans la Bibliothèque.</value>
+  </data>
+  <data name="Notification.McdfShare.Unnamed" xml:space="preserve">
+    <value>Partage sans nom</value>
+  </data>
+  <data name="Notification.McdfShare.Updated.ToastTitle" xml:space="preserve">
+    <value>Partage MCDF mis à jour</value>
+  </data>
+  <data name="Notification.McdfShare.Updated.ToastBody" xml:space="preserve">
+    <value>Les changements de « {0} » sont enregistrés.</value>
   </data>
   <data name="Notification.McdfShare.Received.ToastTitle" xml:space="preserve">
     <value>Nouveau partage MCDF</value>
   </data>
   <data name="Notification.McdfShare.Received.ToastBody" xml:space="preserve">
-    <value>"{0}" reçu de {1}</value>
+    <value>MCDF « {0} » reçu de {1}</value>
   </data>
   <!-- Notifications d'état de Syncshell (public / non public) -->
-  <data name="Notification.Syncshell.Public.Title" xml:space="preserve">
-    <value>{0} est désormais public</value>
-  </data>
-  <data name="Notification.Syncshell.Public.Body" xml:space="preserve">
-    <value>Tout le monde peut rejoindre votre syncshell.</value>
-  </data>
   <data name="Notification.Syncshell.NotPublic.Title" xml:space="preserve">
-    <value>{0} n'est plus public</value>
+    <value>{0} n'est plus publique</value>
   </data>
   <data name="Notification.Syncshell.NotPublic.Body" xml:space="preserve">
-    <value>Rejoindre nécessite désormais une invitation.</value>
+    <value>Il faut maintenant une invitation pour la rejoindre.</value>
   </data>
 
   <!-- Notifications de demande AutoDetect -->
@@ -4159,6 +4156,9 @@ Note : Les armes ne s'afficheront pas correctement sauf si vous utilisez le m&#x
   </data>
   <data name="Notification.AutoDetect.RequestBody" xml:space="preserve">
     <value>{0} a demandé un appairage avec vous. UID : {1}</value>
+  </data>
+  <data name="Notification.AutoDetect.Expired" xml:space="preserve">
+    <value>Demande d'appairage expirée</value>
   </data>
 
   <!-- Notifications de performance -->
@@ -4224,6 +4224,12 @@ Note : Les armes ne s'afficheront pas correctement sauf si vous utilisez le m&#x
   <data name="Notification.PluginIntegration.MissingPlugins.Body" xml:space="preserve">
     <value>Données reçues nécessitant : {0}. Installez ces plugins pour profiter pleinement du personnage.</value>
   </data>
+  <data name="Notification.PluginIntegration.MissingPlugin.Title" xml:space="preserve">
+    <value>{0} n'est pas disponible</value>
+  </data>
+  <data name="Notification.PluginIntegration.MissingPlugin.Body" xml:space="preserve">
+    <value>Des apparences reçues en ont besoin. Installez-le ou activez-le dans Dalamud.</value>
+  </data>
 
   <!-- Notifications de connexion -->
   <data name="Notification.Chat.ErrorPrefix" xml:space="preserve">
@@ -4281,27 +4287,27 @@ Note : Les armes ne s'afficheront pas correctement sauf si vous utilisez le m&#x
     <value>Connexion perdue</value>
   </data>
   <data name="Notification.Connection.Lost.Body" xml:space="preserve">
-    <value>Connexion au serveur perdue. Reconnexion automatique en cours.</value>
+    <value>UmbraSync essaie de se reconnecter.</value>
   </data>
   <data name="Notification.Connection.AuthFailed.Title" xml:space="preserve">
-    <value>Échec d'authentification</value>
+    <value>Connexion interrompue</value>
   </data>
   <data name="Notification.Connection.AuthFailed.Body" xml:space="preserve">
-    <value>Impossible de renouveler votre jeton d'authentification. Reconnectez-vous manuellement.</value>
+    <value>UmbraSync n'a pas pu renouveler votre connexion. Reconnectez-vous.</value>
   </data>
 
   <!-- Notifications système -->
   <data name="Notification.System.ClientIncompatible.Title" xml:space="preserve">
-    <value>Client incompatible</value>
+    <value>Mise à jour nécessaire</value>
   </data>
   <data name="Notification.System.ClientIncompatible.Body" xml:space="preserve">
-    <value>Votre client ({0}) est incompatible. Version requise : {1}. Veuillez mettre à jour Umbra immédiatement.</value>
+    <value>La version {0} ne permet plus de se connecter. Installez la version {1}.</value>
   </data>
   <data name="Notification.System.ClientOutdated.Title" xml:space="preserve">
-    <value>Client obsolète</value>
+    <value>Mise à jour disponible</value>
   </data>
   <data name="Notification.System.ClientOutdated.Body" xml:space="preserve">
-    <value>Votre client ({0}) est obsolète. Dernière version : {1}. Veuillez mettre à jour Umbra.</value>
+    <value>UmbraSync {1} est disponible. Vous avez la version {0}.</value>
   </data>
   <data name="Notification.Toast.ClientIncompatible.Title" xml:space="preserve">
     <value>Client incompatible</value>
@@ -4332,39 +4338,45 @@ Note : Les armes ne s'afficheront pas correctement sauf si vous utilisez le m&#x
 
   <!-- Notifications de statut utilisateur -->
   <data name="Notification.UserStatus.SyncshellJoinFailed.Title" xml:space="preserve">
-    <value>Échec de rejoindre la Syncshell</value>
+    <value>Syncshell non rejointe</value>
   </data>
   <data name="Notification.UserStatus.SyncshellJoinFailed.Body" xml:space="preserve">
-    <value>Impossible de rejoindre "{0}". Raison : {1}</value>
+    <value>« {0} » n'a pas pu être rejointe. Réessayez dans un instant.</value>
   </data>
   <data name="Notification.UserStatus.AcceptFailed.Title" xml:space="preserve">
-    <value>Échec d'acceptation</value>
+    <value>Invitation non acceptée</value>
   </data>
   <data name="Notification.UserStatus.AcceptFailed.Body" xml:space="preserve">
-    <value>Échec de l'acceptation de la demande de {0}. Veuillez réessayer.</value>
+    <value>L'invitation de {0} n'a pas pu être acceptée. Réessayez dans un instant.</value>
   </data>
   <data name="Notification.UserStatus.NearbyRequestFailed.Title" xml:space="preserve">
-    <value>Échec de la demande Nearby</value>
+    <value>Demande non envoyée</value>
   </data>
-  <data name="Notification.UserStatus.SlotConflict.Title" xml:space="preserve">
-    <value>Avertissement de conflit de slot</value>
+  <data name="Notification.UserStatus.SlotLeaving.Title" xml:space="preserve">
+    <value>Vous avez quitté la parcelle</value>
   </data>
-  <data name="Notification.UserStatus.SlotConflict.Body" xml:space="preserve">
-    <value>Démarrage du minuteur de départ automatique pour "{0}" (5 minutes). Retournez à la parcelle pour annuler.</value>
+  <data name="Notification.UserStatus.SlotLeaving.Body" xml:space="preserve">
+    <value>Sans retour de votre part, vous quitterez « {0} » à {1}.</value>
   </data>
 
   <!-- Syncshell - Expire bientôt -->
   <data name="Notification.Syncshell.TempExpiring.Title" xml:space="preserve">
-    <value>Syncshell temporaire expire bientôt</value>
+    <value>Syncshell temporaire bientôt terminée</value>
   </data>
   <data name="Notification.Syncshell.TempExpiring.Body" xml:space="preserve">
-    <value>La Syncshell "{0}" sera supprimée dans {1} minutes (à {2}).</value>
+    <value>« {0} » sera supprimée à {1}.</value>
+  </data>
+  <data name="Notification.Syncshell.TempExpiring.ToastBody" xml:space="preserve">
+    <value>« {0} » sera supprimée dans {1} min, à {2}.</value>
+  </data>
+  <data name="Notification.Syncshell.TempExpired.Title" xml:space="preserve">
+    <value>Syncshell temporaire terminée</value>
+  </data>
+  <data name="Notification.Syncshell.TempExpired.Body" xml:space="preserve">
+    <value>« {0} » est arrivée à son terme et a été supprimée.</value>
   </data>
 
   <!-- Bouton CompactUI optionnel -->
-  <data name="CompactUi.Notifications.Reconnect" xml:space="preserve">
-    <value>Reconnecter</value>
-  </data>
 
   <data name="UserProfile.RpFirstName" xml:space="preserve">
     <value>Prénom</value>
@@ -4873,7 +4885,7 @@ Note : Les armes ne s'afficheront pas correctement sauf si vous utilisez le m&#x
     <value>Demande bloquée</value>
   </data>
   <data name="Notification.Nearby.Blocked.Body" xml:space="preserve">
-    <value>Activez « Autoriser les demandes d'appairage » dans les paramètres pour envoyer des demandes.</value>
+    <value>Dans Paramètres › AutoDetect, allumez « Activer l'AutoDetect » et « Activer les invitations entrantes » pour envoyer des demandes.</value>
   </data>
   <data name="Notification.Nearby.Hidden.Body" xml:space="preserve">
     <value>Vous êtes masqué de la détection à proximité. Redevenez visible pour envoyer des demandes.</value>
@@ -7476,6 +7488,30 @@ Le serveur est prêt, en attente de l'intégration avec A Quest Reborn.</value>
   <data name="Settings.General.Notes.Title" xml:space="preserve">
     <value>Notes</value>
   </data>
+  <data name="Settings.General.Notes.Export" xml:space="preserve">
+    <value>Copier vos notes dans le presse-papiers</value>
+  </data>
+  <data name="Settings.General.Notes.Import" xml:space="preserve">
+    <value>Importer les notes du presse-papiers</value>
+  </data>
+  <data name="Settings.General.Notes.Imported" xml:space="preserve">
+    <value>Notes importées.</value>
+  </data>
+  <data name="Settings.General.Notes.ImportFailed" xml:space="preserve">
+    <value>Impossible d'importer les notes du presse-papiers. Vérifiez leur format, puis réessayez.</value>
+  </data>
+  <data name="Settings.General.Notes.Overwrite" xml:space="preserve">
+    <value>Remplacer les notes existantes</value>
+  </data>
+  <data name="Settings.General.Notes.Overwrite.Help" xml:space="preserve">
+    <value>Les notes importées remplacent celles que vous avez déjà pour les mêmes UID.</value>
+  </data>
+  <data name="Settings.General.Notes.AskOnAdd" xml:space="preserve">
+    <value>Proposer un nom à chaque nouvelle paire</value>
+  </data>
+  <data name="Settings.General.Notes.AskOnAdd.Help" xml:space="preserve">
+    <value>Un bandeau propose le nom RP ou celui du personnage. Vous pouvez le modifier avant de l'enregistrer comme note.</value>
+  </data>
   <data name="Settings.General.Language.Help" xml:space="preserve">
     <value>Langue de l'interface d'Umbra. Les textes non traduits s'affichent en anglais.</value>
   </data>
@@ -8212,6 +8248,12 @@ Expérimental : ces hooks sont bas niveau ; en cas de souci, désactivez l'optio
   <data name="EmptyState.Invitations.Hint" xml:space="preserve">
     <value>Les demandes que vous recevez et celles que vous envoyez apparaissent ici.</value>
   </data>
+  <data name="EmptyState.Notifications.Title" xml:space="preserve">
+    <value>Aucune notification</value>
+  </data>
+  <data name="EmptyState.Notifications.Hint" xml:space="preserve">
+    <value>Les demandes et les partages reçus apparaîtront ici.</value>
+  </data>
   <data name="EmptyState.Nearby.Disabled.Title" xml:space="preserve">
     <value>Détection désactivée</value>
   </data>
@@ -8903,6 +8945,9 @@ ATTENTION : cette action est irréversible.</value>
   </data>
   <data name="EditProfile.ProfileUnavailable" xml:space="preserve">
     <value>Votre profil n'a pas pu être récupéré depuis le serveur. Vos données n'ont pas été modifiées. Cliquez sur le bouton de rechargement pour réessayer.</value>
+  </data>
+  <data name="EditProfile.ReloadTab.Tooltip" xml:space="preserve">
+    <value>Recharger cet onglet depuis le serveur. Ce que vous n'y avez pas enregistré sera perdu.</value>
   </data>
   <data name="EditProfile.ProfileNotReady" xml:space="preserve">
     <value>Votre profil n'est pas encore chargé. Réessayez dans quelques instants.</value>
@@ -10627,6 +10672,27 @@ C'est UmbraSync qui applique cette limite : un plugin modifié pourrait la conto
   </data>
   <data name="Arrival.Later" xml:space="preserve">
     <value>Pas maintenant</value>
+  </data>
+  <data name="PairNote.Added" xml:space="preserve">
+    <value>Paire ajoutée. Quel nom afficher dans votre liste ?</value>
+  </data>
+  <data name="PairNote.Requested" xml:space="preserve">
+    <value>Demande envoyée. Quel nom afficher dans votre liste ?</value>
+  </data>
+  <data name="PairNote.Private" xml:space="preserve">
+    <value>Note privée</value>
+  </data>
+  <data name="PairNote.Hint" xml:space="preserve">
+    <value>Nom ou note</value>
+  </data>
+  <data name="PairNote.Suggestion.Note" xml:space="preserve">
+    <value>Note actuelle : {0}</value>
+  </data>
+  <data name="PairNote.Suggestion.Roleplay" xml:space="preserve">
+    <value>Nom RP : {0}</value>
+  </data>
+  <data name="PairNote.Suggestion.Character" xml:space="preserve">
+    <value>Nom du personnage : {0}</value>
   </data>
   <data name="Arrival.Failed.Title" xml:space="preserve">
     <value>Affichage impossible</value>

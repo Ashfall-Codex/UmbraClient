@@ -200,7 +200,7 @@ public partial class ApiController
     {
         if (Logger.IsEnabled(LogLevel.Debug))
             Logger.LogDebug("Client_UserAddClientPair: {uid}", dto.User.UID);
-        ExecuteSafely(() => _pairManager.AddUserPair(dto, addToLastAddedUser: true));
+        ExecuteSafely(() => _pairManager.AddUserPair(dto));
         return Task.CompletedTask;
     }
 
@@ -613,7 +613,7 @@ public partial class ApiController
 
     public Task Client_McdfShareReceived(string ownerUid, string description)
     {
-        Logger.LogInformation("Client_McdfShareReceived from {OwnerUid}: {Description}", ownerUid, description);
+        Logger.LogInformation("Client_McdfShareReceived");
         Mediator.Publish(new McdfShareReceivedMessage(ownerUid, description));
         return Task.CompletedTask;
     }

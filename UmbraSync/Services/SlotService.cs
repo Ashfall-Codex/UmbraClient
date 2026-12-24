@@ -609,7 +609,7 @@ public class SlotService : MediatorSubscriberBase, IDisposable
             Logger.LogDebug("Publishing leave notification: {title} - {message}", title, message);
 
             Mediator.Publish(new DualNotificationMessage(title, message, MareConfiguration.Models.NotificationType.Warning));
-            _notificationTracker.Upsert(NotificationEntry.SlotConflict(_currentSlotSyncshell.Name));
+            _notificationTracker.Upsert(NotificationEntry.SlotLeaving(_currentSlotSyncshell.Name, DateTime.Now + LeaveTimerDuration));
 
             _leaveTimerStartUtc = DateTime.UtcNow;
             var timerCts = new CancellationTokenSource();
@@ -632,7 +632,9 @@ public class SlotService : MediatorSubscriberBase, IDisposable
                 }
                 finally
                 {
-                    Interlocked.CompareExchange(ref _leaveTimerCts, null, timerCts);
+                    var running = Interlocked.CompareExchange(ref _leaveTimerCts, null, timerCts);
+                    if (running == null || running == timerCts)
+                        _notificationTracker.Remove(NotificationCategory.UserStatus, NotificationEntry.SlotLeavingId);
                 }
             }, token);
         }

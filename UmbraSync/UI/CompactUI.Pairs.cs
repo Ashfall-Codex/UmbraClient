@@ -24,11 +24,8 @@ public partial class CompactUi
     private readonly Stopwatch _timeout = new();
     private bool _buttonState;
     private string _characterOrCommentFilter = string.Empty;
-    private Pair? _lastAddedUser;
-    private string _lastAddedUserComment = string.Empty;
     private string _pairToAdd = string.Empty;
     private int _secretKeyIdx = -1;
-    private bool _showModalForUserAddition;
     private readonly Dictionary<string, DrawUserPair> _drawUserPairCache = new(StringComparer.Ordinal);
 
     private void DrawAddCharacter()
@@ -105,12 +102,8 @@ public partial class CompactUi
 
         if (userCount == 0) return;
 
-        // UserPair peut être null le temps d'une frame : DirectPairs est un Lazy recréé de façon
-        // débouncée, et une rupture de paire vide UserPair avant ce rafraîchissement. La liste tenue
-        // par l'interface contient alors encore l'entrée, sans ses permissions.
-        var pairedUsers = users.Where(u => u.UserPair != null).ToList();
-        var pausedUsers = pairedUsers.Where(u => u.UserPair!.OwnPermissions.IsPaused() && u.UserPair.OtherPermissions.IsPaired()).ToList();
-        var resumedUsers = pairedUsers.Where(u => !u.UserPair!.OwnPermissions.IsPaused() && u.UserPair.OtherPermissions.IsPaired()).ToList();
+        var pausedUsers = users.Where(u => u.OwnPermissions.IsPaused() && u.OtherPermissions.IsPaired()).ToList();
+        var resumedUsers = users.Where(u => !u.OwnPermissions.IsPaused() && u.OtherPermissions.IsPaired()).ToList();
 
         if (pausedUsers.Count == 0 && resumedUsers.Count == 0) return;
         ImGui.SameLine();
@@ -198,112 +191,35 @@ public partial class CompactUi
         }
         var allUsers = GetFilteredUsers().OrderBy(u => _uidDisplayHandler.GetSortName(u), UI.Handlers.UidDisplayHandler.NameComparer).ToList();
         var visibleUsersSource = allUsers.Where(u => u.IsVisible).ToList();
-        var nonVisibleUsers = allUsers.Where(u => !u.IsVisible).ToList();
+        var listedUsers = _configService.Current.ShowVisibleUsersSeparately ? allUsers.Where(u => !u.IsVisible).ToList() : allUsers;
         ImGui.BeginChild("list", new Vector2(WindowContentWidth, ySize), border: false);
 
-        var pendingCount = _nearbyPending?.Pending.Count ?? 0;
-        if (pendingCount > 0)
-        {
-            UiSharedService.ColorTextWrapped(Loc.Get("CompactUi.AutoDetect.PendingInvitation"), ImGuiColors.DalamudYellow);
-            ImGuiHelpers.ScaledDummy(4);
-        }
+        var visibleUsers = visibleUsersSource.Select(u => GetDrawPair("Visible", u)).ToList();
+        var onlineUsers = listedUsers.Where(u => u.OtherPermissions.IsPaired() && (u.IsOnline || u.OwnPermissions.IsPaused()))
+            .Select(u => GetDrawPair("Online", u)).ToList();
+        var offlineUsers = listedUsers.Where(u => !u.OtherPermissions.IsPaired() || (!u.IsOnline && !u.OwnPermissions.IsPaused()))
+            .Select(u => GetDrawPair("Offline", u)).ToList();
 
-        var visibleUsers = visibleUsersSource.Select(c =>
-        {
-            var cacheKey = "Visible" + c.UserData.UID;
-            if (!_drawUserPairCache.TryGetValue(cacheKey, out var drawPair))
-            {
-                drawPair = new DrawUserPair(cacheKey, c, _uidDisplayHandler, _apiController, Mediator, _selectGroupForPairUi, _uiSharedService, _charaDataManager, _serverManager, _configService);
-                _drawUserPairCache[cacheKey] = drawPair;
-            }
-            else
-            {
-                drawPair.UpdateData();
-            }
-            return drawPair;
-        }).ToList();
-
-        // Même raison qu'au-dessus : une paire rompue reste dans la liste jusqu'au prochain
-        // rafraîchissement, mais n'a plus de permissions à interroger.
-        var pairedNonVisible = nonVisibleUsers.Where(u => u.UserPair != null).ToList();
-
-        var onlineUsers = pairedNonVisible.Where(u => u.UserPair!.OtherPermissions.IsPaired() && (u.IsOnline || u.UserPair!.OwnPermissions.IsPaused()))
-            .Select(c =>
-            {
-                var cacheKey = "Online" + c.UserData.UID;
-                if (!_drawUserPairCache.TryGetValue(cacheKey, out var drawPair))
-                {
-                    drawPair = new DrawUserPair(cacheKey, c, _uidDisplayHandler, _apiController, Mediator, _selectGroupForPairUi, _uiSharedService, _charaDataManager, _serverManager, _configService);
-                    _drawUserPairCache[cacheKey] = drawPair;
-                }
-                else
-                {
-                    drawPair.UpdateData();
-                }
-                return drawPair;
-            }).ToList();
-
-        var offlineUsers = pairedNonVisible.Where(u => !u.UserPair!.OtherPermissions.IsPaired() || (!u.IsOnline && !u.UserPair!.OwnPermissions.IsPaused()))
-            .Select(c =>
-            {
-                var cacheKey = "Offline" + c.UserData.UID;
-                if (!_drawUserPairCache.TryGetValue(cacheKey, out var drawPair))
-                {
-                    drawPair = new DrawUserPair(cacheKey, c, _uidDisplayHandler, _apiController, Mediator, _selectGroupForPairUi, _uiSharedService, _charaDataManager, _serverManager, _configService);
-                    _drawUserPairCache[cacheKey] = drawPair;
-                }
-                else
-                {
-                    drawPair.UpdateData();
-                }
-                return drawPair;
-            }).ToList();
-
-        _pairGroupsUi.Draw(visibleUsers, onlineUsers, offlineUsers);
+        _pairGroupsUi.Draw(visibleUsers, onlineUsers, offlineUsers, _pairManager.DirectPairs);
 
         ImGui.EndChild();
     }
 
-    private void DrawNewUserNoteModal()
+    private DrawUserPair GetDrawPair(string section, Pair pair)
     {
-        var newUserModalTitle = Loc.Get("CompactUi.NewUserModal.Title");
-        if (_configService.Current.OpenPopupOnAdd && _pairManager.LastAddedUser != null)
-        {
-            _lastAddedUser = _pairManager.LastAddedUser;
-            _pairManager.LastAddedUser = null;
-            ImGui.OpenPopup(newUserModalTitle);
-            _showModalForUserAddition = true;
-            _lastAddedUserComment = string.Empty;
-        }
+        string key = section + pair.UserData.UID;
+        if (_drawUserPairCache.TryGetValue(key, out var drawPair) && ReferenceEquals(drawPair.Pair, pair)) return drawPair;
 
-        if (ImGui.BeginPopupModal(newUserModalTitle, ref _showModalForUserAddition, UiSharedService.PopupWindowFlags))
-        {
-            if (_lastAddedUser == null)
-            {
-                _showModalForUserAddition = false;
-            }
-            else
-            {
-                UiSharedService.TextWrapped(string.Format(CultureInfo.CurrentCulture, Loc.Get("CompactUi.NewUserModal.Description"), _lastAddedUser.UserData.AliasOrUID));
-                ImGui.InputTextWithHint("##noteforuser", string.Format(CultureInfo.CurrentCulture, Loc.Get("CompactUi.NewUserModal.NotePlaceholder"), _lastAddedUser.UserData.AliasOrUID), ref _lastAddedUserComment, 100);
-                if (_uiSharedService.IconTextButton(FontAwesomeIcon.Save, Loc.Get("CompactUi.NewUserModal.SaveButton")))
-                {
-                    _serverManager.SetNoteForUid(_lastAddedUser.UserData.UID, _lastAddedUserComment);
-                    _lastAddedUser = null;
-                    _lastAddedUserComment = string.Empty;
-                    _showModalForUserAddition = false;
-                }
-            }
-
-            UiSharedService.SetScaledWindowSize(275);
-            ImGui.EndPopup();
-        }
+        drawPair = new DrawUserPair(key, pair, _uidDisplayHandler, _apiController, Mediator, _selectGroupForPairUi, _uiSharedService, _charaDataManager, _serverManager, _configService);
+        _drawUserPairCache[key] = drawPair;
+        return drawPair;
     }
 
     private List<Pair> GetFilteredUsers()
     {
         return _pairManager.DirectPairs.Where(p =>
         {
+            if (p.UserPair == null) return false;
             if (_characterOrCommentFilter.IsNullOrEmpty()) return true;
             return p.UserData.AliasOrUID.Contains(_characterOrCommentFilter, StringComparison.OrdinalIgnoreCase) ||
                    (p.GetNote()?.Contains(_characterOrCommentFilter, StringComparison.OrdinalIgnoreCase) ?? false) ||

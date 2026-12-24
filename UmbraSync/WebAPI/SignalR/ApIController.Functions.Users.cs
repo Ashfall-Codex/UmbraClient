@@ -135,6 +135,13 @@ public partial class ApiController
         await _mareHub!.InvokeAsync(nameof(UserAddPair), user).ConfigureAwait(false);
     }
 
+    public async Task UserRenewPair(UserDto user)
+    {
+        if (!IsConnected) throw new InvalidOperationException("Not connected");
+        await _mareHub!.InvokeAsync(nameof(UserRemovePair), user).ConfigureAwait(false);
+        await UserAddPair(user).ConfigureAwait(false);
+    }
+
     public async Task UserBlock(UserDto user)
     {
         if (!IsConnected) throw new InvalidOperationException("Not connected");
@@ -332,11 +339,7 @@ public partial class ApiController
 
     public async Task UserSetProfile(UserProfileDto userDescription)
     {
-        if (!IsConnected)
-        {
-            Logger.LogWarning("Cannot set profile: Not connected to server");
-            return;
-        }
+        if (!IsConnected) throw new InvalidOperationException("Not connected to server");
 
         try
         {

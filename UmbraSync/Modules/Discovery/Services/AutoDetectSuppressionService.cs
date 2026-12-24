@@ -148,6 +148,7 @@ public sealed class AutoDetectSuppressionService(ILogger<AutoDetectSuppressionSe
         _isSuppressed = false;
         _hasSavedState = false;
         _suppressionWarningShown = false;
+        if (restoreChanged) _configService.Save();
 
         if (restoreChanged || wasSuppressed)
         {
@@ -167,6 +168,7 @@ public sealed class AutoDetectSuppressionService(ILogger<AutoDetectSuppressionSe
         {
             _configService.Current.EnableAutoDetectDiscovery = _savedDiscoveryEnabled;
             _configService.Current.AllowAutoDetectPairRequests = _savedAllowRequests;
+            _configService.Save();
         }
         _hasSavedState = false;
         _suppressionWarningShown = false;

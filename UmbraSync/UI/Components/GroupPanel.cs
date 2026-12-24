@@ -665,6 +665,7 @@ internal sealed class GroupPanel
                     Environment.TickCount64 - _sortedPairsLastUpdate[groupDto.GID] > 1000)
                 {
                     sortedPairs = pairsInGroup
+                        .Where(u => u.GroupPair.ContainsKey(groupDto))
                         .OrderByDescending(u => string.Equals(u.UserData.UID, groupDto.OwnerUID, StringComparison.Ordinal))
                         .ThenByDescending(u => u.GroupPair[groupDto].GroupPairStatusInfo.IsModerator())
                         .ThenByDescending(u => u.GroupPair[groupDto].GroupPairStatusInfo.IsPinned())
@@ -1650,11 +1651,14 @@ internal sealed class GroupPanel
     private List<DrawGroupPair> BuildDrawPairsUncached(GroupFullInfoDto groupDto, IEnumerable<Pair> pairs)
     {
         var sortedPairs = pairs
-            .OrderByDescending(u => string.Equals(u.UserData.UID, groupDto.OwnerUID, StringComparison.Ordinal))
-            .ThenByDescending(u => u.GroupPair[groupDto].GroupPairStatusInfo.IsModerator())
-            .ThenByDescending(u => u.GroupPair[groupDto].GroupPairStatusInfo.IsPinned())
-            .ThenByDescending(u => u.IsOnline)
-            .ThenBy(u => _uidDisplayHandler.GetSortName(u), UidDisplayHandler.NameComparer)
+            .Select(pair => (Pair: pair, Status: pair.GroupPair.GetValueOrDefault(groupDto)?.GroupPairStatusInfo))
+            .Where(member => member.Status != null)
+            .OrderByDescending(member => string.Equals(member.Pair.UserData.UID, groupDto.OwnerUID, StringComparison.Ordinal))
+            .ThenByDescending(member => member.Status.GetValueOrDefault().IsModerator())
+            .ThenByDescending(member => member.Status.GetValueOrDefault().IsPinned())
+            .ThenByDescending(member => member.Pair.IsOnline)
+            .ThenBy(member => _uidDisplayHandler.GetSortName(member.Pair), UidDisplayHandler.NameComparer)
+            .Select(member => member.Pair)
             .ToList();
 
         var result = new List<DrawGroupPair>();
@@ -1679,7 +1683,7 @@ internal sealed class GroupPanel
 
         if (groupPairFullInfoDto == null) return null;
 
-        if (!_drawGroupPairCache.TryGetValue(cacheKey, out var drawPair))
+        if (!_drawGroupPairCache.TryGetValue(cacheKey, out var drawPair) || !ReferenceEquals(drawPair.Pair, pair))
         {
             drawPair = new DrawGroupPair(
                 cacheKey, pair,

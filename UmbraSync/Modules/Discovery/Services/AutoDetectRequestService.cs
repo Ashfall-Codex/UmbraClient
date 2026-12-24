@@ -312,11 +312,11 @@ public class AutoDetectRequestService : IMediatorSubscriber
         if (remaining.TotalMinutes >= 1)
         {
             var minutes = Math.Max(1, (int)Math.Ceiling(remaining.TotalMinutes));
-            return minutes == 1 ? "1 minute" : minutes + " minutes";
+            return minutes == 1 ? Loc.Get("AutoDetectUi.Duration.Minute.Single") : Loc.Get("AutoDetectUi.Duration.Minute.Plural", minutes);
         }
 
         var seconds = Math.Max(1, (int)Math.Ceiling(remaining.TotalSeconds));
-        return seconds == 1 ? "1 seconde" : seconds + " secondes";
+        return seconds == 1 ? Loc.Get("AutoDetectUi.Duration.Second.Single") : Loc.Get("AutoDetectUi.Duration.Second.Plural", seconds);
     }
 
     private sealed class SendFailureTracker

@@ -215,6 +215,7 @@ public sealed class Plugin : IDalamudPlugin
         collection.AddSingleton<NotificationService>();
         collection.AddSingleton<UmbraSync.Services.Network.NetworkDiagnosticService>();
         collection.AddSingleton<NotificationTracker>();
+        collection.AddSingleton<ReceivedShareLedger>();
         collection.AddSingleton<BannerSlots>();
         collection.AddSingleton<PenumbraPrecacheService>();
         collection.AddSingleton<SlotService>();
@@ -285,6 +286,7 @@ public sealed class Plugin : IDalamudPlugin
         collection.AddScoped<WindowMediatorSubscriberBase, ChangelogUi>();
         collection.AddScoped<WindowMediatorSubscriberBase, TestBuildWarningUi>();
         collection.AddScoped<WindowMediatorSubscriberBase, PopoutProfileUi>();
+        collection.AddScoped<WindowMediatorSubscriberBase, PairNoteUi>();
         collection.AddScoped<WindowMediatorSubscriberBase>(sp => sp.GetRequiredService<DataAnalysisUi>());
         collection.AddScoped<WindowMediatorSubscriberBase, EventViewerUI>();
         collection.AddScoped<WindowMediatorSubscriberBase, CharaDataHubUi>();

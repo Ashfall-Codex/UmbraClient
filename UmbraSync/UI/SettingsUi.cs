@@ -57,6 +57,7 @@ public class SettingsUi : WindowMediatorSubscriberBase
     private readonly GuiHookService _guiHookService;
     private readonly AutoDetectSuppressionService? _autoDetectSuppressionService;
     private readonly NearbyDiscoveryService? _nearbyDiscoveryService;
+    private readonly NearbyPendingService? _nearbyPendingService;
     private readonly PerformanceCollectorService _performanceCollector;
     private readonly PlayerPerformanceConfigService _playerPerformanceConfigService;
     private readonly AccountRegistrationService _registerService;
@@ -176,6 +177,7 @@ public class SettingsUi : WindowMediatorSubscriberBase
         ChatTypingDetectionService? chatTypingDetectionService = null,
         AutoDetectSuppressionService? autoDetectSuppressionService = null,
         NearbyDiscoveryService? nearbyDiscoveryService = null,
+        NearbyPendingService? nearbyPendingService = null,
         AshfallConnectService? ashfallConnect = null) : base(logger, mediator, "Umbra Settings", performanceCollector)
     {
         _ashfallConnect = ashfallConnect;
@@ -197,6 +199,7 @@ public class SettingsUi : WindowMediatorSubscriberBase
         _registerService = registerService;
         _autoDetectSuppressionService = autoDetectSuppressionService;
         _nearbyDiscoveryService = nearbyDiscoveryService;
+        _nearbyPendingService = nearbyPendingService;
         _fileCompactor = fileCompactor;
         _uiShared = uiShared;
         _precacheService = precacheService;
@@ -2266,11 +2269,11 @@ public class SettingsUi : WindowMediatorSubscriberBase
         DrawSectionHeader(0);
 
         UiSharedService.BeginSectionCard(Loc.Get("Settings.General.Notes.Title"), FontAwesomeIcon.StickyNote);
-        if (_uiShared.IconTextButton(FontAwesomeIcon.StickyNote, "Export all your user notes to clipboard"))
+        if (_uiShared.IconTextButton(FontAwesomeIcon.StickyNote, Loc.Get("Settings.General.Notes.Export")))
         {
             ImGui.SetClipboardText(UiSharedService.GetNotes(_pairManager.DirectPairs.UnionBy(_pairManager.GroupPairs.SelectMany(p => p.Value), p => p.UserData, UserDataComparer.Instance).ToList()));
         }
-        if (_uiShared.IconTextButton(FontAwesomeIcon.FileImport, "Import notes from clipboard"))
+        if (_uiShared.IconTextButton(FontAwesomeIcon.FileImport, Loc.Get("Settings.General.Notes.Import")))
         {
             _notesSuccessfullyApplied = null;
             var notes = ImGui.GetClipboardText();
@@ -2278,25 +2281,25 @@ public class SettingsUi : WindowMediatorSubscriberBase
         }
 
         ImGui.SameLine();
-        ToggleSwitch.Draw("Overwrite existing notes", ref _overwriteExistingLabels);
-        _uiShared.DrawHelpText("If this option is selected all already existing notes for UIDs will be overwritten by the imported notes.");
+        ToggleSwitch.Draw(Loc.Get("Settings.General.Notes.Overwrite"), ref _overwriteExistingLabels);
+        _uiShared.DrawHelpText(Loc.Get("Settings.General.Notes.Overwrite.Help"));
         if (_notesSuccessfullyApplied.HasValue && _notesSuccessfullyApplied.Value)
         {
-            UiSharedService.ColorTextWrapped("User Notes successfully imported", UiSharedService.AccentColor);
+            UiSharedService.ColorTextWrapped(Loc.Get("Settings.General.Notes.Imported"), UiSharedService.AccentColor);
         }
         else if (_notesSuccessfullyApplied.HasValue && !_notesSuccessfullyApplied.Value)
         {
-            UiSharedService.ColorTextWrapped("Attempt to import notes from clipboard failed. Check formatting and try again", UiSharedService.AccentColor);
+            UiSharedService.ColorTextWrapped(Loc.Get("Settings.General.Notes.ImportFailed"), UiSharedService.AccentColor);
         }
 
         var openPopupOnAddition = _configService.Current.OpenPopupOnAdd;
 
-        if (ToggleSwitch.Draw("Open Notes Popup on user addition", ref openPopupOnAddition))
+        if (ToggleSwitch.Draw(Loc.Get("Settings.General.Notes.AskOnAdd"), ref openPopupOnAddition))
         {
             _configService.Current.OpenPopupOnAdd = openPopupOnAddition;
             _configService.Save();
         }
-        _uiShared.DrawHelpText("This will open a popup that allows you to set the notes for a user after successfully adding them to your individual pairs.");
+        _uiShared.DrawHelpText(Loc.Get("Settings.General.Notes.AskOnAdd.Help"));
 
         UiSharedService.BeginSectionCard(Loc.Get("Settings.General.Language.Title"), FontAwesomeIcon.Language);
         var selectedLanguage = _configService.Current.UiLanguage;
@@ -4576,11 +4579,10 @@ public class SettingsUi : WindowMediatorSubscriberBase
                 }
             }
 
-            // Tout le reste est grisé quand AutoDetect est OFF
+            var subgroupIndent = 14f * ImGuiHelpers.GlobalScale;
             using (ImRaii.Disabled(isAutoDetectSuppressed || !enableDiscovery))
             {
                 DrawSettingsSubgroupLabel(FontAwesomeIcon.Eye, Loc.Get("Settings.AutoDetect.Group.Visibility"));
-                var subgroupIndent = 14f * ImGuiHelpers.GlobalScale;
                 ImGui.Indent(subgroupIndent);
                 bool publishWhenAfk = _configService.Current.AutoDetectPublishWhenAfk;
                 if (ToggleSwitch.Draw(Loc.Get("Settings.AutoDetect.PublishWhenAfk"), ref publishWhenAfk))
@@ -4622,35 +4624,37 @@ public class SettingsUi : WindowMediatorSubscriberBase
                 {
                     UiSharedService.AttachToolTip(Loc.Get("Settings.AutoDetect.SuppressedTooltip"));
                 }
-
-                // La popup n'a de sens que si les invitations sont acceptées : sous-option en retrait.
-                using (ImRaii.Disabled(!_configService.Current.AllowAutoDetectPairRequests))
-                using (ImRaii.PushIndent(18f * ImGuiHelpers.GlobalScale, false))
-                {
-                    bool useInteractivePopup = _configService.Current.UseInteractivePairRequestPopup;
-                    if (ToggleSwitch.Draw(Loc.Get("Settings.AutoDetect.UseInteractivePopup"), ref useInteractivePopup))
-                    {
-                        _configService.Current.UseInteractivePairRequestPopup = useInteractivePopup;
-                        _configService.Save();
-                    }
-                    _uiShared.DrawHelpText(Loc.Get("Settings.AutoDetect.UseInteractivePopupHelp"));
-                }
-
-                bool allowUidRequests = _configService.Current.AllowUidPairRequests;
-                if (ToggleSwitch.Draw(Loc.Get("Settings.AutoDetect.AllowUidInvites"), ref allowUidRequests))
-                {
-                    _configService.Current.AllowUidPairRequests = allowUidRequests;
-                    _configService.Save();
-                    _ = PushUidRequestsSettingAsync(allowUidRequests);
-                }
-                _uiShared.DrawHelpText(Loc.Get("Settings.AutoDetect.AllowUidInvitesHelp"));
                 ImGui.Unindent(subgroupIndent);
+            }
 
-                // --- Section Anti-spam ---
-                UiSharedService.BeginSectionCard(Loc.Get("Settings.AutoDetect.AntiSpam.Header"), FontAwesomeIcon.ShieldAlt);
+            ImGui.Indent(subgroupIndent);
+            bool allowUidRequests = _configService.Current.AllowUidPairRequests;
+            if (ToggleSwitch.Draw(Loc.Get("Settings.AutoDetect.AllowUidInvites"), ref allowUidRequests))
+            {
+                _configService.Current.AllowUidPairRequests = allowUidRequests;
+                _configService.Save();
+                _ = PushUidRequestsSettingAsync(allowUidRequests);
+            }
+            _uiShared.DrawHelpText(Loc.Get("Settings.AutoDetect.AllowUidInvitesHelp"));
 
-                using (ImRaii.Disabled(!_configService.Current.AllowAutoDetectPairRequests))
+            bool canReceiveRequests = allowUidRequests || enableDiscovery && _configService.Current.AllowAutoDetectPairRequests;
+            using (ImRaii.Disabled(!canReceiveRequests))
+            {
+                bool useInteractivePopup = _configService.Current.UseInteractivePairRequestPopup;
+                if (ToggleSwitch.Draw(Loc.Get("Settings.AutoDetect.UseInteractivePopup"), ref useInteractivePopup))
                 {
+                    _configService.Current.UseInteractivePairRequestPopup = useInteractivePopup;
+                    _configService.Save();
+                }
+                _uiShared.DrawHelpText(Loc.Get("Settings.AutoDetect.UseInteractivePopupHelp"));
+            }
+            ImGui.Unindent(subgroupIndent);
+
+            // --- Section Anti-spam ---
+            UiSharedService.BeginSectionCard(Loc.Get("Settings.AutoDetect.AntiSpam.Header"), FontAwesomeIcon.ShieldAlt);
+
+            using (ImRaii.Disabled(!canReceiveRequests))
+            {
                 int[] cooldownOptions = [0, 1, 5, 10, 20, 30, 60];
                 string[] cooldownLabels =
                 [
@@ -4674,7 +4678,7 @@ public class SettingsUi : WindowMediatorSubscriberBase
 
             // Blacklist — joueurs bloqués
             var blockedUids = _configService.Current.AutoDetectBlockedUids;
-            if (ImGui.TreeNode(string.Format(CultureInfo.CurrentCulture, Loc.Get("Settings.AutoDetect.BlockedPlayers"), blockedUids.Count)))
+            if (ImGui.TreeNode(string.Format(CultureInfo.CurrentCulture, Loc.Get("Settings.AutoDetect.BlockedPlayers"), blockedUids.Count) + "###blockedPlayers"))
             {
                 if (blockedUids.Count == 0)
                 {
@@ -4686,27 +4690,15 @@ public class SettingsUi : WindowMediatorSubscriberBase
                     foreach (var blockedUid in blockedUids)
                     {
                         using var id = ImRaii.PushId(blockedUid);
-                        using (ImRaii.PushColor(ImGuiCol.Button, ImGuiColors.DalamudRed))
-                        using (ImRaii.PushColor(ImGuiCol.ButtonHovered, new Vector4(0.8f, 0.2f, 0.2f, 1f)))
-                        {
-                            if (ImGui.SmallButton(Loc.Get("Settings.AutoDetect.BlockedPlayers.Unblock")))
-                            {
-                                uidToRemove = blockedUid;
-                            }
-                        }
+                        if (CapsuleButton.DrawInline(Loc.Get("Settings.AutoDetect.BlockedPlayers.Unblock"), FontAwesomeIcon.Undo)) uidToRemove = blockedUid;
                         ImGui.SameLine();
+                        ImGui.AlignTextToFramePadding();
                         ImGui.TextUnformatted(blockedUid);
                     }
-                    if (uidToRemove != null)
-                    {
-                        blockedUids.RemoveAll(u => string.Equals(u, uidToRemove, StringComparison.Ordinal));
-                        _configService.Save();
-                    }
+                    if (uidToRemove != null) _nearbyPendingService?.Unblock(uidToRemove);
                 }
                 ImGui.TreePop();
             }
-
-            } // fin du using Disabled(!enableDiscovery)
         }
 
         UiSharedService.BeginSectionCard(Loc.Get("Settings.AutoDetect.Slots.Title"), FontAwesomeIcon.MapMarkerAlt);

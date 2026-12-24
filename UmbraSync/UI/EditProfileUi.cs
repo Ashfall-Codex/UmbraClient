@@ -74,6 +74,7 @@ public class EditProfileUi : WindowMediatorSubscriberBase
     private volatile bool _bannerTextureStale;
     private bool _cardPreviewOpen;
     private volatile bool _previewRefreshPending;
+    private volatile bool _ownProfileChanged;
     private bool _wasOpen;
     private bool _rpLoaded = false;
     private bool _rpDeleteConfirmShown;
@@ -81,46 +82,34 @@ public class EditProfileUi : WindowMediatorSubscriberBase
     private int _profileWritesInFlight;
     private string _rpLoadedForKey = string.Empty;
     private bool _hrpLoaded = false;
+    private string _loadedForAccount = string.Empty;
     private int _activeTab;
     private readonly ChatIconPicker _chatIconPicker;
     private byte _rpLevel;
-    private byte _savedRpLevel;
     private RpProfileVisibility _rpVisibility = RpProfileVisibility.PairsAndSyncshell;
-    private RpProfileVisibility _savedRpVisibility = RpProfileVisibility.PairsAndSyncshell;
     private DateTime _saveConfirmTime = DateTime.MinValue;
+    private bool _confirmedTabIsRp;
     private string _savedDescriptionText = string.Empty;
-    private string _savedRpFirstNameText = string.Empty;
-    private string _savedRpLastNameText = string.Empty;
-    private string _savedRpTitleText = string.Empty;
-    private string _savedRpAgeText = string.Empty;
-    private string _savedRpRaceText = string.Empty;
-    private string _savedRpEthnicityText = string.Empty;
-    private string _savedRpHeightText = string.Empty;
-    private string _savedRpBuildText = string.Empty;
-    private string _savedRpResidenceText = string.Empty;
-    private string _savedRpOccupationText = string.Empty;
-    private string _savedRpAffiliationText = string.Empty;
-    private string _savedRpAlignmentText = string.Empty;
-    private string _savedRpAdditionalInfoText = string.Empty;
+    private RpProfileDraft _savedRp = new();
+    private readonly RpProfileWrites _rpWrites = new();
+    private Task _lastProfileWrite = Task.CompletedTask;
+    private volatile int _rpHydration;
+    private volatile int _hrpHydration;
     private Vector3 _rpNameColorVec;
-    private string _savedRpNameColorHex = string.Empty;
     private Vector3 _rpCardTextColorVec = new(ImGuiColors.DalamudGrey.X, ImGuiColors.DalamudGrey.Y, ImGuiColors.DalamudGrey.Z);
     private Vector3 _rpAccentColorVec = new(UiSharedService.DefaultAccentColor.X, UiSharedService.DefaultAccentColor.Y, UiSharedService.DefaultAccentColor.Z);
     private ProfileCardStyle _cardStyle = ProfileCardStyle.Default;
-    private ProfileCardStyle _savedCardStyle = ProfileCardStyle.Default;
     private bool _standalonePreviewShown;
     private DateTime _lastPreviewPushUtc = DateTime.MinValue;
     private static readonly TimeSpan PreviewRefreshInterval = TimeSpan.FromMilliseconds(200);
-    private string _savedRpCustomFieldsJson = string.Empty;
-    private string _hydratedRpSnapshot = string.Empty;
-    private bool _serverHasNewerVersion = false;
+    private volatile string _hydratedRpSnapshot = string.Empty;
+    private volatile bool _serverHasNewerVersion;
     private DateTime _lastRpPollUtc = DateTime.MinValue;
     private readonly BbCodeToolbar _bbCodeToolbar;
     private enum RpPage { Identity, Appearance, ChatVisibility, Story }
     private int _rpPage;
     private bool _additionalInfoPreview;
     private bool _rpNsfw;
-    private bool _savedRpNsfw;
     private bool _hrpNsfw;
     private bool _savedHrpNsfw;
     private bool _rpPortraitDirty;
@@ -178,19 +167,7 @@ public class EditProfileUi : WindowMediatorSubscriberBase
         Mediator.Subscribe<ClearProfileDataMessage>(this, (msg) =>
         {
             if (msg.UserData != null && string.Equals(msg.UserData.UID, _apiController.UID, StringComparison.Ordinal))
-            {
-                _pfpTextureWrap?.Dispose();
-                _pfpTextureWrap = null;
-                _rpPfpTextureWrap?.Dispose();
-                _rpPfpTextureWrap = null;
-                DiscardPortraitLoad(ref _pfpLoadTask);
-                DiscardPortraitLoad(ref _rpPfpLoadTask);
-                _rpBannerTexture?.Dispose();
-                _rpBannerTexture = null;
-                _bannerTextureStale = true;
-                _rpLoaded = false;
-                _hrpLoaded = false;
-            }
+                _ownProfileChanged = true;
         });
         Mediator.Subscribe<RemoveWindowMessage>(this, (msg) =>
         {
@@ -226,11 +203,48 @@ public class EditProfileUi : WindowMediatorSubscriberBase
         }
     }
 
-    public override void OnOpen() => RefreshFromServer();
-    public void RefreshFromServer()
+    public override void OnOpen() => RefreshUnlessEdited();
+
+    public void RefreshUnlessEdited()
     {
-        _rpLoaded = false;
-        _hrpLoaded = false;
+        ReloadUneditedTabs();
+        if (!_rpLoaded || !_hrpLoaded) FetchOwnProfile();
+    }
+
+    private void ReloadUneditedTabs()
+    {
+        if (!HasUnsavedChanges(isRp: true)) _rpLoaded = false;
+        if (!HasUnsavedChanges(isRp: false)) _hrpLoaded = false;
+    }
+
+    private void ReloadTab(bool isRp)
+    {
+        if (isRp)
+        {
+            _rpLoaded = false;
+            _rpPortraitDirty = false;
+            _rpBannerDirty = false;
+            _honorificEditor.RestoreSaved();
+        }
+        else
+        {
+            _hrpLoaded = false;
+            _hrpPortraitDirty = false;
+        }
+    }
+
+    private void ReloadAfterAccountChange()
+    {
+        if (!_rpLoaded && !_hrpLoaded) return;
+        if (_apiController.AccountScope is not { Length: > 0 } scope || string.Equals(scope, _loadedForAccount, StringComparison.Ordinal)) return;
+
+        ReloadTab(isRp: true);
+        ReloadTab(isRp: false);
+        FetchOwnProfile();
+    }
+
+    private void FetchOwnProfile()
+    {
         var charName = _dalamudUtil.GetPlayerName();
         var worldId = _dalamudUtil.GetHomeWorldId();
         if (!string.IsNullOrEmpty(_apiController.UID)
@@ -310,7 +324,7 @@ public class EditProfileUi : WindowMediatorSubscriberBase
         profile.RpVisibility = visibility;
         _rpConfigService.Save();
         _rpVisibility = visibility;
-        _savedRpVisibility = visibility;
+        _savedRp = _savedRp with { Visibility = visibility };
 
         Interlocked.Increment(ref _profileWritesInFlight);
         _ = Task.Run(async () =>
@@ -392,6 +406,12 @@ public class EditProfileUi : WindowMediatorSubscriberBase
 
     protected override void DrawInternal()
     {
+        if (_ownProfileChanged)
+        {
+            _ownProfileChanged = false;
+            ReloadUneditedTabs();
+        }
+        ReloadAfterAccountChange();
 
         using var profileAccent = UiSharedService.PushProfileAccent(_cardStyle.AccentColor);
         using var profileColors = UiSharedService.PushThemeContentColors();
@@ -428,13 +448,19 @@ public class EditProfileUi : WindowMediatorSubscriberBase
         DrawProfileContent(_activeTab == 0);
     }
 
-    private void DrawRefreshControl()
+    private void DrawReloadButton(bool isRp)
     {
         if (_uiSharedService.IconButton(FontAwesomeIcon.Sync))
         {
-            RefreshFromServer();
+            ReloadTab(isRp);
+            RefreshUnlessEdited();
         }
-        UiSharedService.AttachToolTip("Recharger le profil depuis le serveur");
+        UiSharedService.AttachToolTip(Loc.Get("EditProfile.ReloadTab.Tooltip"));
+    }
+
+    private void DrawRefreshControl(bool isRp)
+    {
+        DrawReloadButton(isRp);
 
         ImGui.SameLine();
         if (_uiSharedService.IconTextButton(FontAwesomeIcon.ExternalLinkAlt, Loc.Get("EditProfile.EnrichedProfile.Button")))
@@ -468,6 +494,7 @@ public class EditProfileUi : WindowMediatorSubscriberBase
     private async Task PollServerForRpUpdatesAsync()
     {
         if (string.IsNullOrEmpty(_apiController.UID) || !_apiController.IsConnected) return;
+        var known = _hydratedRpSnapshot;
         try
         {
             var charName = await _dalamudUtil.GetPlayerNameAsync().ConfigureAwait(false);
@@ -500,10 +527,9 @@ public class EditProfileUi : WindowMediatorSubscriberBase
                 RpCardStyle: dto.RpCardStyle);
 
             var serverSnapshot = ComputeRpSnapshotFromProfile(pseudoProfile);
-            if (!string.Equals(serverSnapshot, _hydratedRpSnapshot, StringComparison.Ordinal))
-            {
-                _serverHasNewerVersion = true;
-            }
+            if (!ReferenceEquals(known, _hydratedRpSnapshot)) return;
+            if (known.Length == 0) _hydratedRpSnapshot = serverSnapshot;
+            else if (!string.Equals(serverSnapshot, known, StringComparison.Ordinal)) _serverHasNewerVersion = true;
         }
         catch (Exception ex)
         {
@@ -568,12 +594,12 @@ public class EditProfileUi : WindowMediatorSubscriberBase
             configProfile.RpNameColor = umbraProfile.RpNameColor ?? string.Empty;
             configProfile.RpCardStyle = umbraProfile.RpCardStyle ?? string.Empty;
             if (umbraProfile.RpVisibility.HasValue) configProfile.RpVisibility = umbraProfile.RpVisibility.Value;
+            if (!_rpPortraitDirty) configProfile.RpProfilePictureBase64 = umbraProfile.Base64RpProfilePicture ?? string.Empty;
             if (noServerProfile)
             {
                 configProfile.RpDescription = string.Empty;
                 configProfile.ChatIcon = 0;
                 configProfile.RpLevel = 0;
-                if (!_rpPortraitDirty) configProfile.RpProfilePictureBase64 = string.Empty;
             }
             _rpConfigService.Save();
 
@@ -623,10 +649,14 @@ public class EditProfileUi : WindowMediatorSubscriberBase
             _rpLoaded = true;
             _previewRefreshPending = true;
             _rpLoadedForKey = curKey;
+            _loadedForAccount = _apiController.AccountScope;
             _hydratedRpSnapshot = ComputeRpSnapshotFromProfile(umbraProfile);
             _serverHasNewerVersion = false;
             _lastRpPollUtc = DateTime.UtcNow;
-            SnapshotSavedState(true);
+            _rpHydration++;
+            _savedRp = CurrentRpDraft();
+            _rpWrites.Reset();
+            _honorificEditor.SnapshotSaved();
         }
     }
 
@@ -656,7 +686,11 @@ public class EditProfileUi : WindowMediatorSubscriberBase
             }
 
             _hrpLoaded = true;
-            SnapshotSavedState(false);
+            _previewRefreshPending = true;
+            _loadedForAccount = _apiController.AccountScope;
+            _hrpHydration++;
+            _savedDescriptionText = _descriptionText;
+            _savedHrpNsfw = _hrpNsfw;
         }
     }
 
@@ -684,7 +718,7 @@ public class EditProfileUi : WindowMediatorSubscriberBase
         {
             _uiSharedService.BigText(isRp ? "Profil RP" : "Profil HRP");
             UiSharedService.ColorTextWrapped(Loc.Get("EditProfile.ProfileUnavailable"), UiSharedService.AccentColor);
-            DrawRefreshControl();
+            DrawRefreshControl(isRp);
             return;
         }
 
@@ -692,13 +726,14 @@ public class EditProfileUi : WindowMediatorSubscriberBase
         HydrateHrpTab(umbraProfile);
 
         _uiSharedService.BigText(isRp ? "Profil RP" : "Profil HRP");
+        ImGui.SameLine();
         if (isRp)
         {
-            ImGui.SameLine();
-            DrawRefreshControl();
+            DrawRefreshControl(isRp);
         }
         else
         {
+            DrawReloadButton(isRp);
             var (icon, label) = ProfilePreviewButtonContent();
             SameLineRightAligned(_uiSharedService.GetIconTextButtonSize(icon, label));
             DrawProfilePreviewButton(icon, label);
@@ -1016,7 +1051,6 @@ public class EditProfileUi : WindowMediatorSubscriberBase
                 _rpPortraitDirty = false;
                 _rpBannerDirty = false;
                 _rpLoaded = false;
-                _hrpLoaded = false;
                 Mediator.Publish(new ClearProfileDataMessage(user, charName, worldId));
                 Mediator.Publish(new NotificationMessage(Loc.Get("EditProfile.DeleteRp.SuccessTitle"), Loc.Get("EditProfile.DeleteRp.SuccessBody"), NotificationType.Success));
             }
@@ -1853,8 +1887,8 @@ public class EditProfileUi : WindowMediatorSubscriberBase
     private void DrawSaveCard(bool isRp)
     {
         var scale = ImGuiHelpers.GlobalScale;
-        bool justSaved = (DateTime.UtcNow - _saveConfirmTime).TotalSeconds < 4;
-        bool unsaved = !justSaved && HasUnsavedChanges(isRp);
+        bool unsaved = HasUnsavedChanges(isRp);
+        bool justSaved = !unsaved && _confirmedTabIsRp == isRp && (DateTime.UtcNow - _saveConfirmTime).TotalSeconds < 4;
 
         FontAwesomeIcon statusIcon = FontAwesomeIcon.CheckCircle;
         Vector4 statusColor = ImGuiColors.HealerGreen;
@@ -1977,76 +2011,81 @@ public class EditProfileUi : WindowMediatorSubscriberBase
         }
 
         _moodlesEditor.PersistBackupForCharacter(charName, worldId);
-        var localRpProfile = _rpConfigService.GetCurrentCharacterProfile();
-        var customFieldsJsonSnapshot = System.Text.Json.JsonSerializer.Serialize(_rpLoaded ? _rpCustomFields : localRpProfile.RpCustomFields);
-        var moodlesDataSnapshot = _moodlesEditor.LocalMoodlesJson;
-        var bannerSnapshot = isRp && _rpBannerDirty ? Convert.ToBase64String(_rpBannerImage) : null;
-        var hrpPortraitSnapshot = !isRp && _hrpPortraitDirty ? Convert.ToBase64String(_profileImage) : null;
-        var rpPortraitSaved = isRp && _rpPortraitDirty;
+        var rpDraft = isRp ? CurrentRpDraft() : null;
+        var loadedRp = _savedRp;
+        IReadOnlyList<RpProfileDraft> unconfirmedRp = rpDraft != null ? _rpWrites.Begin(rpDraft) : [];
+        var moodlesData = _moodlesEditor.LocalMoodlesJson;
+        var rpPortrait = isRp && _rpPortraitDirty ? _rpProfileImage : null;
+        var rpBanner = isRp && _rpBannerDirty ? _rpBannerImage : null;
+        var hrpPortrait = !isRp && _hrpPortraitDirty ? _profileImage : null;
+        var description = _descriptionText;
         var hrpNsfw = _hrpNsfw;
+        int hydration = isRp ? _rpHydration : _hrpHydration;
+        string account = _apiController.AccountScope;
+        var previousWrite = _lastProfileWrite;
 
         Interlocked.Increment(ref _profileWritesInFlight);
-        _ = Task.Run(async () =>
+        _lastProfileWrite = Task.Run(async () =>
         {
+            bool sent = false;
             try
             {
-                var curProfile = await _apiController.TryUserGetProfile(new UserDto(new UserData(_apiController.UID, _apiController.DisplayName), charName, worldId)).ConfigureAwait(false)
+                await previousWrite.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+                if (!string.Equals(account, _apiController.AccountScope, StringComparison.Ordinal))
+                    throw new InvalidOperationException("Compte changé, écriture annulée");
+
+                var user = new UserData(_apiController.UID, _apiController.DisplayName);
+                var onServer = await _apiController.TryUserGetProfile(new UserDto(user, charName, worldId)).ConfigureAwait(false)
                     ?? throw new InvalidOperationException("Profil actuel indisponible, écriture annulée");
-                var writesRpProfile = isRp || curProfile.CharacterName != null;
-                if (isRp)
-                    _logger.LogInformation("Saving RP profile for {uid}", _apiController.UID);
-                else
-                    _logger.LogInformation("Saving HRP profile for {uid}, keeping local RP data", _apiController.UID);
+                _logger.LogInformation("Saving {tab} profile for {uid}", isRp ? "RP" : "HRP", user.UID);
 
-                await _apiController.UserSetProfile(new UserProfileDto(
-                    new UserData(_apiController.UID, _apiController.DisplayName),
-                    curProfile.Disabled,
-                    isRp ? curProfile.IsNSFW : hrpNsfw,
-                    hrpPortraitSnapshot ?? curProfile.ProfilePictureBase64,
-                    isRp ? curProfile.Description : _descriptionText)
+                var changes = new UserProfileDto(user, onServer.Disabled,
+                    isRp ? onServer.IsNSFW : hrpNsfw,
+                    hrpPortrait != null ? Convert.ToBase64String(hrpPortrait) : onServer.ProfilePictureBase64,
+                    isRp ? onServer.Description : description);
+                if (rpDraft != null)
                 {
-                    CharacterName = writesRpProfile ? charName : null,
-                    WorldId = writesRpProfile ? worldId : null,
-                    RpProfilePictureBase64 = localRpProfile.RpProfilePictureBase64,
-                    RpDescription = localRpProfile.RpDescription,
-                    IsRpNSFW = localRpProfile.IsRpNsfw,
-                    RpFirstName = localRpProfile.RpFirstName,
-                    RpLastName = localRpProfile.RpLastName,
-                    RpTitle = localRpProfile.RpTitle,
-                    RpAge = localRpProfile.RpAge,
-                    RpRace = localRpProfile.RpRace,
-                    RpEthnicity = localRpProfile.RpEthnicity,
-                    RpHeight = localRpProfile.RpHeight,
-                    RpBuild = localRpProfile.RpBuild,
-                    RpResidence = localRpProfile.RpResidence,
-                    RpOccupation = localRpProfile.RpOccupation,
-                    RpAffiliation = localRpProfile.RpAffiliation,
-                    RpAlignment = localRpProfile.RpAlignment,
-                    RpAdditionalInfo = localRpProfile.RpAdditionalInfo,
-                    RpNameColor = localRpProfile.RpNameColor,
-                    RpCardStyle = localRpProfile.RpCardStyle,
-                    RpCustomFields = customFieldsJsonSnapshot,
-                    MoodlesData = moodlesDataSnapshot,
-                    ChatIcon = isRp ? localRpProfile.ChatIcon : null,
-                    RpLevel = isRp ? localRpProfile.RpLevel : null,
-                    RpVisibility = isRp ? localRpProfile.RpVisibility : null,
-                    RpBannerBase64 = bannerSnapshot
-                }).ConfigureAwait(false);
+                    changes = rpDraft.WriteChanges(changes, loadedRp, onServer, unconfirmedRp) with
+                    {
+                        CharacterName = charName,
+                        WorldId = worldId,
+                        RpProfilePictureBase64 = rpPortrait != null ? Convert.ToBase64String(rpPortrait) : null,
+                        RpBannerBase64 = rpBanner != null ? Convert.ToBase64String(rpBanner) : null,
+                        MoodlesData = moodlesData,
+                    };
+                }
+                sent = true;
+                await _apiController.UserSetProfile(changes).ConfigureAwait(false);
 
-                if (bannerSnapshot != null) _rpBannerDirty = false;
-                if (rpPortraitSaved) _rpPortraitDirty = false;
-                if (hrpPortraitSnapshot != null) _hrpPortraitDirty = false;
+                if (rpBanner != null && ReferenceEquals(rpBanner, _rpBannerImage)) _rpBannerDirty = false;
+                if (rpPortrait != null && ReferenceEquals(rpPortrait, _rpProfileImage)) _rpPortraitDirty = false;
+                if (hrpPortrait != null && ReferenceEquals(hrpPortrait, _profileImage)) _hrpPortraitDirty = false;
+                if (rpDraft != null)
+                {
+                    _rpWrites.Confirm(rpDraft);
+                    if (hydration == _rpHydration) _savedRp = rpDraft;
+                    _honorificEditor.SnapshotSaved();
+                    _hydratedRpSnapshot = string.Empty;
+                    _serverHasNewerVersion = false;
+                }
+                else if (hydration == _hrpHydration)
+                {
+                    _savedDescriptionText = description;
+                    _savedHrpNsfw = hrpNsfw;
+                }
                 Mediator.Publish(new ClearProfileDataMessage(new UserData(_apiController.UID), charName, worldId));
                 Mediator.Publish(new NotificationMessage(Loc.Get("EditProfile.SaveSuccessTitle"), Loc.Get("EditProfile.SaveSuccessBody"), NotificationType.Success));
-                SnapshotSavedState(isRp, customFieldsJsonSnapshot);
+                _notificationTracker.Remove(NotificationCategory.Profile, NotificationEntry.ProfileSaveFailedId);
 
                 // Apply Honorific title if changed
                 if (isRp && _ipcManager.Honorific.APIAvailable)
                     _ = _honorificEditor.ApplyAsync();
+                _confirmedTabIsRp = isRp;
                 _saveConfirmTime = DateTime.UtcNow;
             }
             catch (Exception ex)
             {
+                if (rpDraft != null) _rpWrites.Fail(rpDraft, sent);
                 _logger.LogWarning(ex, "Failed to save profile");
                 Mediator.Publish(new NotificationMessage(Loc.Get("EditProfile.SaveErrorTitle"), Loc.Get("EditProfile.SaveErrorBody"), NotificationType.Error));
                 _notificationTracker.Upsert(NotificationEntry.ProfileSaveFailed());
@@ -2058,83 +2097,34 @@ public class EditProfileUi : WindowMediatorSubscriberBase
         });
     }
 
-    private void SnapshotSavedState(bool isRp, string? customFieldsJson = null)
+    private RpProfileDraft CurrentRpDraft() => new()
     {
-        if (isRp)
-        {
-            _savedRpFirstNameText = _rpFirstNameText;
-            _savedRpLastNameText = _rpLastNameText;
-            _savedRpTitleText = _rpTitleText;
-            _savedRpAgeText = _rpAgeText;
-            _savedRpRaceText = _rpRaceText;
-            _savedRpEthnicityText = _rpEthnicityText;
-            _savedRpHeightText = _rpHeightText;
-            _savedRpBuildText = _rpBuildText;
-            _savedRpResidenceText = _rpResidenceText;
-            _savedRpOccupationText = _rpOccupationText;
-            _savedRpAffiliationText = _rpAffiliationText;
-            _savedRpAlignmentText = _rpAlignmentText;
-            _savedRpAdditionalInfoText = _rpAdditionalInfoText;
-            _savedRpNameColorHex = UiSharedService.Vector4ToHex(new Vector4(_rpNameColorVec, 1f));
-            _savedRpNsfw = _rpNsfw;
-            _savedCardStyle = _cardStyle;
-            if (customFieldsJson != null)
-            {
-                _savedRpCustomFieldsJson = customFieldsJson;
-            }
-            else
-            {
-                _savedRpCustomFieldsJson = System.Text.Json.JsonSerializer.Serialize(_rpCustomFields);
-            }
-            _chatIconPicker.SnapshotSaved();
-            _savedRpLevel = _rpLevel;
-            _savedRpVisibility = _rpVisibility;
-            _honorificEditor.SnapshotSaved();
-        }
-        else
-        {
-            _savedDescriptionText = _descriptionText;
-            _savedHrpNsfw = _hrpNsfw;
-        }
-    }
+        Description = _rpDescriptionText,
+        FirstName = _rpFirstNameText,
+        LastName = _rpLastNameText,
+        Title = _rpTitleText,
+        Age = _rpAgeText,
+        Race = _rpRaceText,
+        Ethnicity = _rpEthnicityText,
+        Height = _rpHeightText,
+        Build = _rpBuildText,
+        Residence = _rpResidenceText,
+        Occupation = _rpOccupationText,
+        Affiliation = _rpAffiliationText,
+        Alignment = _rpAlignmentText,
+        AdditionalInfo = _rpAdditionalInfoText,
+        NameColor = UiSharedService.Vector4ToHex(new Vector4(_rpNameColorVec, 1f)),
+        CustomFields = System.Text.Json.JsonSerializer.Serialize(_rpCustomFields),
+        CardStyle = _cardStyle,
+        IsNsfw = _rpNsfw,
+        ChatIcon = _chatIconPicker.SelectedIcon,
+        Level = _rpLevel,
+        Visibility = _rpVisibility,
+    };
 
-    private bool HasUnsavedChanges(bool isRp)
-    {
-        if (isRp)
-        {
-            return !string.Equals(_rpFirstNameText, _savedRpFirstNameText, StringComparison.Ordinal)
-                || !string.Equals(_rpLastNameText, _savedRpLastNameText, StringComparison.Ordinal)
-                || !string.Equals(_rpTitleText, _savedRpTitleText, StringComparison.Ordinal)
-                || !string.Equals(_rpAgeText, _savedRpAgeText, StringComparison.Ordinal)
-                || !string.Equals(_rpRaceText, _savedRpRaceText, StringComparison.Ordinal)
-                || !string.Equals(_rpEthnicityText, _savedRpEthnicityText, StringComparison.Ordinal)
-                || !string.Equals(_rpHeightText, _savedRpHeightText, StringComparison.Ordinal)
-                || !string.Equals(_rpBuildText, _savedRpBuildText, StringComparison.Ordinal)
-                || !string.Equals(_rpResidenceText, _savedRpResidenceText, StringComparison.Ordinal)
-                || !string.Equals(_rpOccupationText, _savedRpOccupationText, StringComparison.Ordinal)
-                || !string.Equals(_rpAffiliationText, _savedRpAffiliationText, StringComparison.Ordinal)
-                || !string.Equals(_rpAlignmentText, _savedRpAlignmentText, StringComparison.Ordinal)
-                || !string.Equals(_rpAdditionalInfoText, _savedRpAdditionalInfoText, StringComparison.Ordinal)
-                || !string.Equals(UiSharedService.Vector4ToHex(new Vector4(_rpNameColorVec, 1f)), _savedRpNameColorHex, StringComparison.Ordinal)
-                || !_cardStyle.Equals(_savedCardStyle)
-                || !string.Equals(
-                    System.Text.Json.JsonSerializer.Serialize(_rpCustomFields),
-                    _savedRpCustomFieldsJson, StringComparison.Ordinal)
-                || _honorificEditor.HasUnsavedChanges
-                || _chatIconPicker.HasUnsavedChanges
-                || _rpLevel != _savedRpLevel
-                || _rpVisibility != _savedRpVisibility
-                || _rpBannerDirty
-                || _rpNsfw != _savedRpNsfw
-                || _rpPortraitDirty;
-        }
-        else
-        {
-            return !string.Equals(_descriptionText, _savedDescriptionText, StringComparison.Ordinal)
-                || _hrpNsfw != _savedHrpNsfw
-                || _hrpPortraitDirty;
-        }
-    }
+    private bool HasUnsavedChanges(bool isRp) => isRp
+        ? _rpPortraitDirty || _rpBannerDirty || _rpWrites.HasUncertainWrite || _honorificEditor.HasUnsavedChanges || !CurrentRpDraft().Equals(_savedRp)
+        : _hrpPortraitDirty || _hrpNsfw != _savedHrpNsfw || !string.Equals(_descriptionText, _savedDescriptionText, StringComparison.Ordinal);
 
     private string? GetVanillaFirstName()
     {

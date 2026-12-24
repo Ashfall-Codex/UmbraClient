@@ -233,11 +233,7 @@ public sealed class IpcCallerGlamourer : DisposableMediatorSubscriberBase, IIpcC
 
             // Alerte posée pendant que Glamourer démarrait : elle n'a plus lieu d'être une fois
             // qu'il répond. Sans ce retrait elle restait dans le centre de notifications pour de bon.
-            if (apiAvailable)
-            {
-                var stale = NotificationEntry.GlamourerInactive();
-                _notificationTracker.Remove(stale.Category, stale.Id);
-            }
+            if (apiAvailable) _notificationTracker.Remove(NotificationCategory.PluginIntegration, NotificationEntry.GlamourerInactiveId);
         }
         catch
         {
