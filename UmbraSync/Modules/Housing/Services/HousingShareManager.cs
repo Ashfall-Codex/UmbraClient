@@ -64,9 +64,11 @@ public sealed class HousingShareManager : IDisposable
     private readonly HousingContentCache _contentCache;
     private PreparedShares? _preparedShares;
     private HousingLoadTracker.Operation? _pendingLoad;
+    private ShownFurniture? _shown;
 
     private sealed record ShareContent(IReadOnlyDictionary<string, string> Hashes, IReadOnlyCollection<string> UnavailablePaths, IReadOnlyList<Vector3> Spots);
     private sealed record PreparedShares(LocationInfo Location, List<HousingShareEntryDto> Shares, DateTime FetchedUtc);
+    public sealed record ShownFurniture(Guid ShareId, Guid? PlaceId, IReadOnlyList<Vector3> Spots);
 
     public HousingShareManager(ILogger<HousingShareManager> logger, ApiController apiController,
         HousingFurnitureScanner scanner, IpcCallerPenumbra penumbra, MareMediator mediator,
@@ -99,6 +101,7 @@ public sealed class HousingShareManager : IDisposable
     public Guid? AppliedShareId { get; private set; }
     public string? AppliedShareOwnerUid { get; private set; }
     public LocationInfo? AppliedLocation { get; private set; }
+    public ShownFurniture? Shown => IsApplied && !IsCleanupPending ? _shown : null;
     public void ClearError() => LastError = null;
     public IReadOnlyList<HousingShareEntryDto> AvailableHere => _offers.Available;
     public HousingLoadTracker Load { get; } = new();
@@ -698,6 +701,9 @@ public sealed class HousingShareManager : IDisposable
         return (plaintext, null);
     }
 
+    private IReadOnlyList<Vector3> SpotsOf(HousingShareEntryDto share)
+        => _contentCache.Find(share.Id, 0, ModifiedUtcOf(share)) is { } cached ? ReadContent(cached.Content, share.Id)?.Spots ?? [] : [];
+
     private ShareContent? ReadContent(byte[] plaintext, Guid shareId)
     {
         if (plaintext.Length < 2 || plaintext[0] != PayloadVersionFileTransfer)
@@ -777,6 +783,7 @@ public sealed class HousingShareManager : IDisposable
         replacedTarget = replacedTarget.Without(redrawTarget);
         _appliedRedrawTarget = redrawTarget;
         _installedModDirName = modDirName;
+        _shown = new ShownFurniture(shareId, share.PlaceId, SpotsOf(share));
         IsApplied = true;
         AppliedShareId = shareId;
         AppliedShareOwnerUid = share.OwnerUid;

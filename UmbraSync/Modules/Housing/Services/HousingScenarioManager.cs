@@ -36,6 +36,7 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
     private volatile IReadOnlyList<HousingScenarioEntryDto> _ownShares = Array.Empty<HousingScenarioEntryDto>();
     private volatile IReadOnlyList<HousingScenarioEntryDto> _editableSharesHere = Array.Empty<HousingScenarioEntryDto>();
     private volatile IReadOnlyList<HousingScenarioEntryDto> _delegatedToMe = Array.Empty<HousingScenarioEntryDto>();
+    private IReadOnlyList<Vector3> _appliedSpots = [];
     private Task? _currentTask;
     private int _publishing;
     private CancellationTokenSource? _cleanupDelayCts;
@@ -488,9 +489,13 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
         {
             if (AvailableHere.FirstOrDefault(s => s.Id == shareId) is not { } share) return null;
             var read = await ReadSceneAsync(share, token).ConfigureAwait(false);
-            if (read.Scene != null) return ArrivalRange.Thin(read.Scene.Entries.SelectMany(StageNpcTransform.Positions));
+            if (read.Scene != null) return SpotsOf(read.Scene);
             return string.Equals(read.Error, UnavailableError, StringComparison.Ordinal) ? null : [];
         }, token);
+
+    public IReadOnlyList<Vector3>? ShownSpotsOf(Guid shareId) => IsApplied && AppliedShareId == shareId ? _appliedSpots : null;
+
+    private static IReadOnlyList<Vector3> SpotsOf(HousingNpcScenario scene) => ArrivalRange.Thin(scene.Entries.SelectMany(StageNpcTransform.Positions));
 
     private bool IsAlreadyApplied(HousingScenarioEntryDto share)
         => IsApplied && AppliedShareId == share.Id && _appliedRevision == share.ContentRevision;
@@ -804,6 +809,7 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
             return;
         }
 
+        _appliedSpots = SpotsOf(scene);
         IsApplied = true;
         AppliedShareId = shareId;
         _appliedRevision = share.ContentRevision;

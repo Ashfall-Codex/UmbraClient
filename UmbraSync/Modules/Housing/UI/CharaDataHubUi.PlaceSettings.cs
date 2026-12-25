@@ -20,10 +20,12 @@ namespace UmbraSync.UI;
 
 public sealed partial class CharaDataHubUi
 {
+    private const float TitleSliderWidth = 260f;
     private Guid _placeScanId;
     private bool _placeDisableSourceMods;
     private Guid _placeEditorsShareId;
     private readonly List<string> _placeEditors = [];
+    private (Guid PlaceId, PlaceTitleText Title)? _placeTitleDraft;
     private Guid _placeAudienceDraftFor;
     private PlaceAudience _placeAudienceDraft;
     private readonly List<string> _placeAudienceIndividuals = [];
@@ -765,6 +767,121 @@ public sealed partial class CharaDataHubUi
         EndPlainCard();
     }
 
+    private static bool IsTitleUnreadable(string? problem) => string.Equals(problem, PlaceTitleService.UnreadableProblem, StringComparison.Ordinal);
+
+    private void DrawPlaceTitleRow(PlaceManager places, PlaceNavigation navigation, PlaceEntryDto place)
+    {
+        if (_placeTitles == null) return;
+
+        var row = DescribePlaceTitle(places, place, _placeTitles.ProblemOf(PlaceTitleText.WithoutMark(place.Name)));
+        BeginPlainCard();
+        var action = DrawPlaceRow("title", row with { Openable = true });
+        EndPlainCard();
+        if (action == PlaceRowAction.Toggle) SetPlaceTitled(places, place, !IsPlaceTitled(place));
+        else if (action == PlaceRowAction.Open) GoToPlaceView(navigation, PlaceView.Title);
+    }
+
+    private PlaceRow DescribePlaceTitle(PlaceManager places, PlaceEntryDto place, string? problem)
+    {
+        bool isTitled = IsPlaceTitled(place);
+        bool isShown = ShowsSomething(place, SnapshotOf(places, place));
+        string name = PlaceTitleText.WithoutMark(place.Name);
+        string? tooLong = !isTitled && name.Length > PlaceManager.MaxNameLength ? NameProblem(name, PlaceManager.MaxNameLength) : null;
+        string subtitle = isShown ? "Places.Ui.Title.Shown" : "Places.Ui.Title.Nothing";
+        if (tooLong != null) subtitle = "Places.Ui.Title.TooLong";
+        else if (problem != null) subtitle = problem;
+        else if (!isTitled) subtitle = "Places.Ui.Title.Off";
+
+        return new PlaceRow(FontAwesomeIcon.Heading, Loc.Get("Places.Ui.Title"), Loc.Get(subtitle))
+        {
+            Switch = isTitled,
+            SwitchDisabled = tooLong != null,
+            SwitchTooltip = tooLong ?? Loc.Get("Places.Ui.Switch.Title"),
+            Muted = !isTitled || !isShown || problem != null,
+        };
+    }
+
+    private bool ShowsSomething(PlaceEntryDto place, PlaceSnapshot snapshot)
+        => IsPlaceActive(place) && PlaceElementsOf(place).Any(e => IsPlaceElementOn(place, e) && (e == PlaceElement.Npc ? HasPlacedNpcs(snapshot) : HasContent(snapshot, e)));
+
+    private static bool HasPlacedNpcs(PlaceSnapshot snapshot)
+        => snapshot.Scenarios.Count > 0 || snapshot.Scenes.Any(s => s is { Enabled: true, Entries.Count: > 0 });
+
+    private void DrawPlaceTitlePage(PlaceManager places, PlaceNavigation navigation, PlaceEntryDto place)
+    {
+        if (DrawPlaceSettingsHeader(navigation, place, Loc.Get("Places.Ui.Title"), Loc.Get("Places.Ui.Title.Intro")) || _placeTitles is not { } titles) return;
+        DrawPlaceErrors(places.LastError);
+
+        var saved = PlaceTitleText.Split(place.Name);
+        var title = saved.IsTitled && _placeTitleDraft is { } draft && draft.PlaceId == place.Id ? draft.Title : saved;
+        string fullName = title.Join();
+        string? problem = fullName.Length == 0 ? null : titles.ProblemOf(PlaceTitleText.WithoutMark(fullName));
+
+        BeginPlainCard();
+        var action = DrawPlaceRow("show", DescribePlaceTitle(places, place, problem) with
+        {
+            Title = Loc.Get("Places.Ui.Title.Show"),
+            Button = Loc.Get("Places.Ui.Title.Preview"),
+            ButtonDisabled = fullName.Length == 0 || IsTitleUnreadable(problem),
+        });
+        EndPlainCard();
+        if (action == PlaceRowAction.Toggle) SetPlaceTitled(places, place, !IsPlaceTitled(place));
+        else if (action == PlaceRowAction.Button) titles.Preview(fullName, PlaceKey.From(place)?.District ?? 0);
+
+        if (saved.IsTitled) DrawPlaceTitleForm(places, navigation, place.Id, saved, title);
+    }
+
+    private void DrawPlaceTitleForm(PlaceManager places, PlaceNavigation navigation, Guid placeId, PlaceTitleText saved, PlaceTitleText title)
+    {
+        UiSharedService.BeginSectionCard(Loc.Get("Places.Ui.Title.Look"), FontAwesomeIcon.PaintBrush);
+        float width = PlaceFieldWidth();
+        DrawDecorFieldLabel(Loc.Get("Places.Ui.Title.Text"));
+        ImGui.SetNextItemWidth(width);
+        string name = title.Name;
+        bool submitted = ImGui.InputTextWithHint("##name", Loc.Get("Places.Ui.Name.Hint"), ref name, PlaceNameBufferSize, ImGuiInputTextFlags.EnterReturnsTrue);
+        UiSharedService.ColorTextWrapped(Loc.Get("Places.Ui.Title.Text.Help"), ImGuiColors.DalamudGrey);
+        title = title with { Name = name };
+        submitted |= DrawTitleLook(ref title, width, PlaceNameBufferSize);
+        _placeTitleDraft = title == saved ? null : (placeId, title);
+
+        string fullName = title.Join();
+        if (!string.Equals(fullName, saved.Join(), StringComparison.Ordinal))
+        {
+            ImGuiHelpers.ScaledDummy(6f);
+            string? problem = NameProblem(PlaceTitleText.WithoutMark(fullName), PlaceManager.MaxNameLength, hasRegionField: true);
+            bool canSave = problem == null && !places.IsBusy;
+            bool confirmed = DrawHubFormFooter(problem, Loc.Get("Common.Cancel"), Loc.Get("Common.Save"), FontAwesomeIcon.Check, canSave, null, out bool cancelled);
+            bool isSaved = (confirmed || submitted) && canSave;
+            if (isSaved || cancelled) GoToPlaceView(navigation, PlaceView.Detail);
+            if (isSaved) _ = places.SetTitleAsync(placeId, title);
+        }
+        UiSharedService.EndSectionCard();
+    }
+
+    private static bool DrawTitleLook(ref PlaceTitleText title, float width, int nameBufferSize)
+    {
+        DrawDecorFieldLabel(Loc.Get("Places.Ui.Region"));
+        ImGui.SetNextItemWidth(width);
+        string region = title.Region;
+        bool submitted = ImGui.InputTextWithHint("##titleRegion", Loc.Get("Places.Ui.Region.Hint"), ref region, nameBufferSize, ImGuiInputTextFlags.EnterReturnsTrue);
+        UiSharedService.ColorTextWrapped(Loc.Get("Places.Ui.Region.Help"), ImGuiColors.DalamudGrey, ImGui.GetCursorPosX() + width);
+
+        float sliderWidth = MathF.Min(width, TitleSliderWidth * ImGuiHelpers.GlobalScale);
+        DrawDecorFieldLabel(Loc.Get("Places.Ui.Title.Transparency", title.Transparency));
+        const int steps = PlaceTitleText.MaxTransparency / PlaceTitleText.TransparencyStep;
+        float position = 1f - title.Transparency / (float)PlaceTitleText.MaxTransparency;
+        GlassSlider.Draw("##titleTransparency", ref position, sliderWidth, Loc.Get("Places.Ui.Title.Transparency.Tooltip"), steps + 1);
+        int transparency = PlaceTitleText.MaxTransparency - (int)MathF.Round(position * steps) * PlaceTitleText.TransparencyStep;
+
+        DrawDecorFieldLabel(Loc.Get("Places.Ui.Title.Duration"));
+        ImGui.SetNextItemWidth(sliderWidth);
+        int seconds = title.Seconds;
+        ThemedSlider.Int("##titleDuration", ref seconds, PlaceTitleText.MinSeconds, PlaceTitleText.MaxSeconds, "%d s");
+        UiSharedService.AttachToolTip(Loc.Get("Places.Ui.Title.Duration.Tooltip"));
+        title = title with { Region = region, Transparency = transparency, Seconds = seconds };
+        return submitted;
+    }
+
     private static string DescribeAudience(PlaceEntryDto place) => place.Audience switch
     {
         PlaceAudience.Everyone => Loc.Get("Places.Ui.Audience.Everyone"),
@@ -1114,6 +1231,15 @@ public sealed partial class CharaDataHubUi
         }
         if (missing != null) UiSharedService.ColorTextWrapped(missing, ImGuiColors.DalamudGrey);
         UiSharedService.ColorTextWrapped(Loc.Get("Arrival.Others.Help"), ImGuiColors.DalamudGrey);
+
+        UiSharedService.BeginSectionCard(Loc.Get("Arrival.PlaceTitle"), FontAwesomeIcon.Heading);
+        bool showTitles = configuration.ShowPlaceTitles;
+        if (ToggleSwitch.Draw(Loc.Get("Arrival.PlaceTitle.Show"), ref showTitles))
+        {
+            configuration.ShowPlaceTitles = showTitles;
+            _mareConfigService.Save();
+        }
+        UiSharedService.ColorTextWrapped(Loc.Get("Arrival.PlaceTitle.Help"), ImGuiColors.DalamudGrey);
         UiSharedService.EndSectionCard();
     }
 

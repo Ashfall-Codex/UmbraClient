@@ -19,11 +19,13 @@ public sealed class VisitShareSource(HousingShareManager furniture, HousingScena
             if (PlaceKey.From(share.Location)?.Area == address) yield return From(share) with { Address = address };
     }
 
-    public bool IsShown(VisitShare share) => share.Element switch
+    public bool IsShown(VisitShare share) => ShownSpotsOf(share) != null;
+
+    public IReadOnlyList<Vector3>? ShownSpotsOf(VisitShare share) => share.Element switch
     {
-        PlaceElement.Furniture => furniture is { IsApplied: true, IsCleanupPending: false } && furniture.AppliedShareId == share.Id,
-        PlaceElement.Npc => scenarios.IsApplied && scenarios.AppliedShareId == share.Id,
-        _ => stages.AppliedStages.Any(a => a.Visible && a.ShareId == share.Id),
+        PlaceElement.Furniture => furniture.Shown is { } shown && shown.ShareId == share.Id ? shown.Spots : null,
+        PlaceElement.Npc => scenarios.ShownSpotsOf(share.Id),
+        _ => stages.AppliedStages.FirstOrDefault(a => a.Visible && a.ShareId == share.Id)?.Spots,
     };
 
     public bool CanShow(PlaceElement element) => element != PlaceElement.Decor || stages.IsStagehandAvailable;
@@ -92,7 +94,8 @@ public sealed class VisitShareSource(HousingShareManager furniture, HousingScena
             OwnerAlias = share.OwnerAlias ?? string.Empty,
             Description = share.Description ?? string.Empty,
             PlaceId = share.PlaceId,
-            PlaceName = share.PlaceName ?? string.Empty,
+            PlaceName = PlaceTitleText.WithoutMark(share.PlaceName),
+            Title = PlaceTitleText.TitleOf(share.PlaceName),
         };
 
     private static VisitShare From(HousingScenarioEntryDto share)
@@ -102,7 +105,8 @@ public sealed class VisitShareSource(HousingShareManager furniture, HousingScena
             OwnerAlias = share.OwnerAlias ?? string.Empty,
             Description = share.Description ?? string.Empty,
             PlaceId = share.PlaceId,
-            PlaceName = share.PlaceName ?? string.Empty,
+            PlaceName = PlaceTitleText.WithoutMark(share.PlaceName),
+            Title = PlaceTitleText.TitleOf(share.PlaceName),
         };
 
     private static VisitShare From(StageShareEntryDto share)
@@ -112,6 +116,7 @@ public sealed class VisitShareSource(HousingShareManager furniture, HousingScena
             OwnerAlias = share.OwnerAlias ?? string.Empty,
             Description = share.StageName ?? string.Empty,
             PlaceId = share.PlaceId,
-            PlaceName = share.PlaceName ?? string.Empty,
+            PlaceName = PlaceTitleText.WithoutMark(share.PlaceName),
+            Title = PlaceTitleText.TitleOf(share.PlaceName),
         };
 }

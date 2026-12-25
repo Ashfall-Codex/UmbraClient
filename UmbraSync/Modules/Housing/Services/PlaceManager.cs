@@ -36,6 +36,7 @@ public sealed class PlaceManager : DisposableMediatorSubscriberBase
     private volatile bool _pairsReady;
     private volatile bool _fetched;
     private readonly HousingVisitScope _lifetime = new();
+    private readonly Dictionary<Guid, PlaceTitleText> _lastTitles = [];
 
     public PlaceManager(ILogger<PlaceManager> logger, MareMediator mediator, ApiController apiController,
         HousingShareManager furniture, HousingScenarioManager scenarios, StageShareManager stages,
@@ -134,7 +135,7 @@ public sealed class PlaceManager : DisposableMediatorSubscriberBase
             {
                 Id = Guid.NewGuid(),
                 Kind = kind,
-                Name = name.Trim(),
+                Name = PlaceTitleText.Typed(name),
                 Location = kind == PlaceKind.Outdoor ? PlaceKey.OutdoorArea(location) ?? default : location,
                 StageLocation = stageLocation,
                 IsActive = true,
@@ -151,13 +152,31 @@ public sealed class PlaceManager : DisposableMediatorSubscriberBase
             created = await SaveAsync(draft).ConfigureAwait(false);
             if (created == null) return;
             if (kind == PlaceKind.Indoor) await ApplyActivationAsync(created).ConfigureAwait(false);
-            LastSuccess = HubSuccess.For(Loc.Get("Places.Success.Created"), created.Name);
+            LastSuccess = HubSuccess.For(Loc.Get("Places.Success.Created"), PlaceTitleText.WithoutMark(created.Name));
         }).ConfigureAwait(false);
         return created;
     }
 
     public Task RenameAsync(Guid placeId, string name)
-        => string.IsNullOrWhiteSpace(name) ? Task.CompletedTask : UpdateAsync(placeId, p => p.Name = name.Trim(), null);
+    {
+        var renamed = PlaceTitleText.Split(PlaceTitleText.Typed(name));
+        return renamed.Name.Length == 0
+            ? Task.CompletedTask
+            : UpdateAsync(placeId, p => p.Name = (PlaceTitleText.Split(p.Name) with { Region = renamed.Region, Name = renamed.Name }).Join(), null);
+    }
+
+    public Task SetTitleAsync(Guid placeId, PlaceTitleText title)
+        => string.IsNullOrWhiteSpace(title.Name)
+            ? Task.CompletedTask
+            : UpdateAsync(placeId, p => p.Name = (title with { IsTitled = PlaceTitleText.IsMarked(p.Name) }).Join(), null, announce: true);
+
+    public Task SetTitledAsync(Guid placeId, bool isTitled) => UpdateAsync(placeId, p =>
+    {
+        var title = PlaceTitleText.Split(p.Name);
+        if (title.IsTitled) _lastTitles[placeId] = title;
+        var last = _lastTitles.GetValueOrDefault(placeId, title);
+        p.Name = (title with { IsTitled = isTitled, Transparency = last.Transparency, Seconds = last.Seconds }).Join();
+    }, null);
 
     public Task SetActiveAsync(Guid placeId, bool active) => UpdateAsync(placeId, p => p.IsActive = active, ApplyActivationAsync);
 
@@ -204,7 +223,7 @@ public sealed class PlaceManager : DisposableMediatorSubscriberBase
             _stages.ForgetShares(decors);
             if (visible) RefreshShownScenes();
             await ApplyHere().ConfigureAwait(false);
-            LastSuccess = HubSuccess.For(Loc.Get("Places.Success.Deleted"), place.Name);
+            LastSuccess = HubSuccess.For(Loc.Get("Places.Success.Deleted"), PlaceTitleText.WithoutMark(place.Name));
         }).ConfigureAwait(false);
         if (deleted) await RefreshSharesAsync().ConfigureAwait(false);
     });
@@ -306,7 +325,7 @@ public sealed class PlaceManager : DisposableMediatorSubscriberBase
         }
 
         if (afterwards != null) await afterwards(saved).ConfigureAwait(false);
-        if (announce) LastSuccess = HubSuccess.For(Loc.Get("Places.Success.Updated"), saved.Name);
+        if (announce) LastSuccess = HubSuccess.For(Loc.Get("Places.Success.Updated"), PlaceTitleText.WithoutMark(saved.Name));
     });
 
     private async Task<bool> LoadAsync()

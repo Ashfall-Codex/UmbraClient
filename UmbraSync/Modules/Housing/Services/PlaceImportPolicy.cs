@@ -14,7 +14,8 @@ public sealed record PlaceStrays(IReadOnlyList<HousingShareEntryDto> Furniture, 
 
 public static class PlaceImportPolicy
 {
-    public const int MaxNameLength = 64;
+    private const int StoredNameLength = 64;
+    public const int MaxNameLength = StoredNameLength - PlaceTitleText.MaxMarkLength;
 
     public static bool SharesArea(PlaceKey? left, PlaceKey? right) => left?.Area == right?.Area;
 
@@ -88,7 +89,7 @@ public static class PlaceImportPolicy
 
     private static string? ToName(string? title, IReadOnlyCollection<string> genericTitles)
     {
-        string name = title?.Trim() ?? string.Empty;
+        string name = PlaceTitleText.Typed(title);
         if (name.Length == 0 || genericTitles.Contains(name, StringComparer.OrdinalIgnoreCase)) return null;
         if (name.Length <= MaxNameLength) return name;
 

@@ -51,6 +51,7 @@ public sealed partial class StageShareManager : IDisposable
         public IReadOnlyList<Vector3> Spots { get; init; } = [];
         public IReadOnlyList<string> SwitchKeys { get; init; } = [];
         public int MissingFiles { get; init; }
+        public string? Title { get; init; }
     }
 
     internal sealed record BuildResult(StageSharePlaintextV1? Plaintext, string? Path, int Skipped, string? ErrorKey, string? ErrorDetail = null,
@@ -82,6 +83,7 @@ public sealed partial class StageShareManager : IDisposable
     private readonly Lock _stateLock = new();
     private IReadOnlyList<AppliedStage> _appliedStages = [];
     private IReadOnlyList<StageShareEntryDto> _availableStages = [];
+    private IReadOnlyList<StageShareEntryDto> _ownStagesHere = [];
     private FileDownloadManager? _fileDownloadManager;
     private Task? _currentTask;
     private string? _stagesFolderHint;
@@ -115,8 +117,16 @@ public sealed partial class StageShareManager : IDisposable
     public IReadOnlyList<StageShareEntryDto> OwnShares => _ownShares;
     public IReadOnlyList<AppliedStage> AppliedStages => _appliedStages;
     public ShownStageNpcs? ShownNpcs => _shownNpcs;
+    public AppliedStage? ShownStage
+    {
+        get
+        {
+            lock (_stateLock) return _appliedStages.LastOrDefault(a => a.Visible && a.Epoch >= _leftEpoch);
+        }
+    }
     public long LocationEpoch => Interlocked.Read(ref _locationEpoch);
     public IReadOnlyList<StageShareEntryDto> AvailableStages => _availableStages;
+    public IReadOnlyList<StageShareEntryDto> OwnStagesHere => _stagehand.APIAvailable ? _ownStagesHere : [];
     public static long EditTimestamp => System.Diagnostics.Stopwatch.GetTimestamp();
     public StageLocationDto? AppliedLocation { get; private set; }
     public bool IsBusy => _currentTask is { IsCompleted: false };
@@ -713,6 +723,7 @@ public sealed partial class StageShareManager : IDisposable
         var own = await _apiController.StageShareReadOwn().ConfigureAwait(false);
         if (own == null) return false;
         _ownShares = [.. own];
+        _ownStagesHere = [.. own.Where(s => s is { IsOwner: true } && s.Location == AppliedLocation)];
         return true;
     }
 
@@ -740,6 +751,7 @@ public sealed partial class StageShareManager : IDisposable
         if (!_stagehand.APIAvailable)
         {
             _availableStages = [];
+            _ownStagesHere = [];
             ForgetApplied();
             return true;
         }
@@ -754,11 +766,13 @@ public sealed partial class StageShareManager : IDisposable
         {
             _logger.LogDebug("Décors partagés du lieu illisibles, nouvelle lecture à venir");
             _availableStages = [.. _availableStages.Where(s => s.Location == location && !IsDisabledForOwner(config, s.OwnerUid))];
+            _ownStagesHere = [.. _ownStagesHere.Where(s => s.Location == location)];
             foreach (var applied in _appliedStages.Where(a => a.Source == AppliedStageSource.Location && IsDisabledForOwner(config, a.OwnerUid)).ToList())
                 await RemoveAppliedInternalAsync(applied).ConfigureAwait(false);
             return false;
         }
 
+        _ownStagesHere = [.. shares.Where(s => s is { IsOwner: true } && s.Location == location)];
         shares.RemoveAll(s => s == null
                               || s.Location != location
                               || s.IsOwner
@@ -815,7 +829,7 @@ public sealed partial class StageShareManager : IDisposable
         long epoch = LocationEpoch;
         return ReadSilentlyAsync<IReadOnlyList<Vector3>>(async () =>
         {
-            if (!IsCurrentEpoch(epoch) || _availableStages.FirstOrDefault(s => s.Id == shareId) is not { } share) return null;
+            if (!IsCurrentEpoch(epoch) || _availableStages.Concat(_ownStagesHere).FirstOrDefault(s => s.Id == shareId) is not { } share) return null;
             var (plaintext, error) = await FetchAsync(share).ConfigureAwait(false);
             if (plaintext != null) return StageSpots.Of(plaintext);
             return string.Equals(error, UnavailableError, StringComparison.Ordinal) ? null : [];
@@ -917,6 +931,7 @@ public sealed partial class StageShareManager : IDisposable
             var applied = _appliedStages.FirstOrDefault(a => a.ShareId == id);
             if (applied != null && string.Equals(applied.ContentHash, contentHash, StringComparison.Ordinal))
             {
+                TryCommitStages(stages => [.. stages.Select(a => a.ShareId == id ? a with { StageName = target.StageName, Title = target.Title } : a)]);
                 shown = await ShowAgainAsync(applied, epoch).ConfigureAwait(false);
                 if (applied.MissingFiles == 0) return;
             }

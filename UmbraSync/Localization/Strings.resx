@@ -10829,4 +10829,88 @@ UmbraSync enforces this limit: a modified plugin could bypass it. Only share wit
   <data name="HousingLoading.Decor.Placing" xml:space="preserve">
     <value>Displaying the decor</value>
   </data>
+  <data name="Places.Ui.Region" xml:space="preserve">
+    <value>Region (optional)</value>
+  </data>
+  <data name="Places.Ui.Region.Hint" xml:space="preserve">
+    <value>By default, the one from the game</value>
+  </data>
+  <data name="Places.Ui.Region.Help" xml:space="preserve">
+    <value>It appears above the title.</value>
+  </data>
+  <data name="Places.Ui.Name.TooLong" xml:space="preserve">
+    <value>The name takes {0} characters, the maximum is {1}.</value>
+  </data>
+  <data name="Places.Ui.Title" xml:space="preserve">
+    <value>Title on arrival</value>
+  </data>
+  <data name="Places.Ui.Title.Preview" xml:space="preserve">
+    <value>Preview</value>
+  </data>
+  <data name="Places.Ui.Title.Shown" xml:space="preserve">
+    <value>The name shows in large letters on arrival</value>
+  </data>
+  <data name="Places.Ui.Title.Nothing" xml:space="preserve">
+    <value>It appears only when the place shows something</value>
+  </data>
+  <data name="Places.Ui.Title.Off" xml:space="preserve">
+    <value>The name does not show on arrival</value>
+  </data>
+  <data name="Places.Ui.Title.Unreadable" xml:space="preserve">
+    <value>The game's font lacks some letters of this name</value>
+  </data>
+  <data name="Places.Ui.Title.UnreadableRegion" xml:space="preserve">
+    <value>The game's font lacks some letters of the region</value>
+  </data>
+  <data name="Places.Ui.Title.Failed" xml:space="preserve">
+    <value>The title could not be created</value>
+  </data>
+  <data name="Arrival.PlaceTitle" xml:space="preserve">
+    <value>Place title</value>
+  </data>
+  <data name="Arrival.PlaceTitle.Show" xml:space="preserve">
+    <value>Show the name of the place in large letters</value>
+  </data>
+  <data name="Arrival.PlaceTitle.Help" xml:space="preserve">
+    <value>It shows for a few seconds on arrival, like the game's own title when you change area, in places whose author turned it on.</value>
+  </data>
+  <data name="Places.Ui.Name.TooLong.WithRegion" xml:space="preserve">
+    <value>The name and the region take {0} characters, the maximum is {1}.</value>
+  </data>
+  <data name="Places.Ui.Title.TooLong" xml:space="preserve">
+    <value>Shorten the name to turn the title on</value>
+  </data>
+  <data name="Places.Ui.Title.Intro" xml:space="preserve">
+    <value>Shows the name of the place in large letters on arrival, as when you change zones.</value>
+  </data>
+  <data name="Places.Ui.Title.Show" xml:space="preserve">
+    <value>Show the title</value>
+  </data>
+  <data name="Places.Ui.Title.Look" xml:space="preserve">
+    <value>Appearance</value>
+  </data>
+  <data name="Places.Ui.Title.Text" xml:space="preserve">
+    <value>Title</value>
+  </data>
+  <data name="Places.Ui.Title.Text.Help" xml:space="preserve">
+    <value>It is also the name of the place.</value>
+  </data>
+  <data name="Places.Ui.Title.Transparency" xml:space="preserve">
+    <value>Transparency: {0}%</value>
+  </data>
+  <data name="Places.Ui.Title.Transparency.Tooltip" xml:space="preserve">
+    <value>On the left, the scenery shows through the title. All the way to the right, it is opaque, as when you change zones.</value>
+  </data>
+  <data name="Places.Ui.Title.Duration" xml:space="preserve">
+    <value>Duration</value>
+  </data>
+  <data name="Places.Ui.Title.Duration.Tooltip" xml:space="preserve">
+    <value>Including fading in and out. 5 seconds is the usual length when you change zones.</value>
+  </data>
+  <data name="Places.Ui.Switch.Title" xml:space="preserve">
+    <value>Shows or hides the name of the place in large letters on arrival, for everyone, including you.</value>
+  </data>
+  <data name="DecorCatalog.Name.Title" xml:space="preserve">
+    <value>Shows the name of the decor in large letters on arrival, for people who display it from the catalogue.</value>
+  </data>
 </root>

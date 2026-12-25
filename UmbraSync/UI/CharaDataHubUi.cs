@@ -175,7 +175,8 @@ public sealed partial class CharaDataHubUi : WindowMediatorSubscriberBase
                          HousingLoads? housingLoads = null,
                          VisitShareSource? visitShares = null,
                          ArrivalOfferService? arrivalOffers = null,
-                         VisitDisplays? visitDisplays = null)
+                         VisitDisplays? visitDisplays = null,
+                         PlaceTitleService? placeTitles = null)
         : base(logger, mediator, $"{Loc.Get("CharaDataHub.WindowTitle")}###UmbraCharaDataUI", performanceCollectorService)
     {
         SetWindowSizeConstraints();
@@ -220,6 +221,7 @@ public sealed partial class CharaDataHubUi : WindowMediatorSubscriberBase
         _visitShares = visitShares;
         _arrivalOffers = arrivalOffers;
         _visitDisplays = visitDisplays;
+        _placeTitles = placeTitles;
         _rpJournal = rpJournalService;
         _umbraProfileManager = umbraProfileManager;
         _apiController = apiController;
@@ -334,6 +336,7 @@ public sealed partial class CharaDataHubUi : WindowMediatorSubscriberBase
             _openComboHybridEntries = null;
         }
         _comboHybridUsedLastFrame = false;
+        MarkPlaceTitleCovered();
 
         _disableUI = !(_charaDataManager.UiBlockingComputation?.IsCompleted ?? true);
         (_hasValidGposeTarget, _gposeTarget) = _gposeTargetPoll.Poll(_logger);

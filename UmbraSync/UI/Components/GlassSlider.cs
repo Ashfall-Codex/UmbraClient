@@ -10,7 +10,7 @@ public static class GlassSlider
     private const int MajorEvery = 4;
     private static float DragStartValue;
 
-    public static bool Draw(string id, ref float value, float width, string? tooltip = null)
+    public static bool Draw(string id, ref float value, float width, string? tooltip = null, int notches = Notches)
     {
         var scale = ImGuiHelpers.GlobalScale;
         var dl = ImGui.GetWindowDrawList();
@@ -43,7 +43,7 @@ public static class GlassSlider
         if (active)
         {
             var raw = Math.Clamp((ImGui.GetIO().MousePos.X - trackStart) / trackLength, 0f, 1f);
-            value = Snap(raw);
+            value = Snap(raw, notches);
         }
         var released = ImGui.IsItemDeactivated() && Math.Abs(value - DragStartValue) > 0.0001f;
 
@@ -55,9 +55,9 @@ public static class GlassSlider
         dl.AddRectFilled(new Vector2(trackStart, centerY - half), new Vector2(trackEnd, centerY + half), rest, half);
         dl.AddRectFilled(new Vector2(trackStart, centerY - half), new Vector2(knobX, centerY + half), fill, half);
         var tickY = centerY + knobRadius + tickGap * 0.5f;
-        for (var i = 0; i < Notches; i++)
+        for (var i = 0; i < notches; i++)
         {
-            var t = i / (float)(Notches - 1);
+            var t = i / (float)(notches - 1);
             var x = trackStart + t * trackLength;
             var current = Math.Abs(t - value) < 0.001f;
             var major = i % MajorEvery == 0;
@@ -105,9 +105,9 @@ public static class GlassSlider
         return 1f;
     }
 
-    private static float Snap(float raw)
+    private static float Snap(float raw, int notches)
     {
-        var steps = Notches - 1;
+        var steps = notches - 1;
         return MathF.Round(raw * steps) / steps;
     }
 

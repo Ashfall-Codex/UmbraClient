@@ -195,7 +195,7 @@ public sealed class DecorCatalogManager : IDisposable
         }
         if (build.NpcCount == 0 && !allowNpcLoss && _entries.FirstOrDefault(e => e.Id == existingId) is { NpcCount: > 0 } published)
         {
-            LastError = Loc.Get("DecorNpc.Republish.Loss", published.Name);
+            LastError = Loc.Get("DecorNpc.Republish.Loss", PlaceTitleText.WithoutMark(published.Name));
             return;
         }
 
@@ -241,7 +241,7 @@ public sealed class DecorCatalogManager : IDisposable
             ? string.Format(CultureInfo.CurrentCulture, Loc.Get("DecorCatalog.Success.PublishedSkipped"), build.Skipped)
             : Loc.Get("DecorCatalog.Success.Published");
         string npcs = StageShareManager.DescribePublishedNpcs(build);
-        LastSuccess = HubSuccess.For(message, entry.Name, npcs);
+        LastSuccess = HubSuccess.For(message, PlaceTitleText.WithoutMark(entry.Name), npcs);
         _mediator.Publish(new NotificationMessage(Loc.Get("DecorCatalog.Notification.Title"), message + npcs, StageShareManager.PublishedNotificationType(build)));
     }
 
@@ -265,7 +265,7 @@ public sealed class DecorCatalogManager : IDisposable
 
             _previewFailures.TryRemove(id, out _);
             await ReloadInternalAsync().ConfigureAwait(false);
-            LastSuccess = HubSuccess.For(Loc.Get("DecorCatalog.Success.Updated"), updated.Name);
+            LastSuccess = HubSuccess.For(Loc.Get("DecorCatalog.Success.Updated"), PlaceTitleText.WithoutMark(updated.Name));
         });
     }
 
@@ -351,9 +351,12 @@ public sealed class DecorCatalogManager : IDisposable
 
             float[] t = plaintext.Translation is { Length: 3 } ? plaintext.Translation : [0f, 0f, 0f];
             Vector3 translation = new(t[0], t[1], t[2]);
-            string name = string.IsNullOrWhiteSpace(entry.Name) ? plaintext.StageName : entry.Name;
+            string name = string.IsNullOrWhiteSpace(entry.Name) ? plaintext.StageName : PlaceTitleText.WithoutMark(entry.Name);
             var target = new StageShareManager.AppliedStage(entry.Id, entry.OwnerUid, name, true, StageShareManager.AppliedStageSource.Catalog,
-                ModifiedUtc: ModifiedUtcOf(entry), Territory: remember ? entry.Territory : 0);
+                ModifiedUtc: ModifiedUtcOf(entry), Territory: remember ? entry.Territory : 0)
+            {
+                Title = PlaceTitleText.TitleOf(entry.Name),
+            };
             (bool shown, isSettled, bool isAnnounced) = await _stageShareManager.ShowExternalAsync(target, plaintext, translation, epoch, ct).ConfigureAwait(false);
 
             if (!shown)
@@ -385,7 +388,7 @@ public sealed class DecorCatalogManager : IDisposable
 
     public static DateTime ModifiedUtcOf(DecorCatalogEntryDto entry) => entry.UpdatedUtc ?? entry.CreatedUtc;
 
-    private string? NameOf(Guid id) => _entries.FirstOrDefault(e => e.Id == id)?.Name;
+    private string? NameOf(Guid id) => _entries.FirstOrDefault(e => e.Id == id) is { } entry ? PlaceTitleText.WithoutMark(entry.Name) : null;
 
     private async Task ReloadInternalAsync()
     {

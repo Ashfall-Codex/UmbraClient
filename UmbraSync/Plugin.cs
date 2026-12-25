@@ -47,7 +47,7 @@ public sealed class Plugin : IDalamudPlugin
         IFramework framework, IObjectTable objectTable, IClientState clientState, ICondition condition, IChatGui chatGui,
         IGameGui gameGui, IDtrBar dtrBar, IToastGui toastGui, IPluginLog pluginLog, ITargetManager targetManager, INotificationManager notificationManager,
         ITextureProvider textureProvider, IContextMenu contextMenu, IGameInteropProvider gameInteropProvider,
-        INamePlateGui namePlateGui, IGameConfig gameConfig, IPartyList partyList, IKeyState keyState)
+        INamePlateGui namePlateGui, IGameConfig gameConfig, IPartyList partyList, IKeyState keyState, IAddonLifecycle addonLifecycle)
     {
         Instance = this;
         var modulesConfig = new ModulesConfigService(pluginInterface.ConfigDirectory.FullName);
@@ -90,6 +90,7 @@ public sealed class Plugin : IDalamudPlugin
             collection.AddSingleton(_ => gameConfig);
             collection.AddSingleton(_ => partyList);
             collection.AddSingleton(_ => keyState);
+            collection.AddSingleton(_ => addonLifecycle);
 
             RegisterCore(collection, pluginInterface);
 

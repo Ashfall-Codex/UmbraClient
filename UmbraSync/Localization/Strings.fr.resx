@@ -10745,4 +10745,88 @@ C'est UmbraSync qui applique cette limite : un plugin modifié pourrait la conto
   <data name="HousingLoading.Decor.Placing" xml:space="preserve">
     <value>Affichage du décor</value>
   </data>
+  <data name="Places.Ui.Region" xml:space="preserve">
+    <value>Région (facultatif)</value>
+  </data>
+  <data name="Places.Ui.Region.Hint" xml:space="preserve">
+    <value>Par défaut, celle du jeu</value>
+  </data>
+  <data name="Places.Ui.Region.Help" xml:space="preserve">
+    <value>Elle s'affiche au-dessus du titre.</value>
+  </data>
+  <data name="Places.Ui.Name.TooLong" xml:space="preserve">
+    <value>Le nom fait {0} caractères, le maximum est de {1}.</value>
+  </data>
+  <data name="Places.Ui.Title" xml:space="preserve">
+    <value>Titre à l'arrivée</value>
+  </data>
+  <data name="Places.Ui.Title.Preview" xml:space="preserve">
+    <value>Aperçu</value>
+  </data>
+  <data name="Places.Ui.Title.Shown" xml:space="preserve">
+    <value>Le nom s'affiche en grand à l'arrivée</value>
+  </data>
+  <data name="Places.Ui.Title.Nothing" xml:space="preserve">
+    <value>Il apparaît seulement si le lieu montre quelque chose</value>
+  </data>
+  <data name="Places.Ui.Title.Off" xml:space="preserve">
+    <value>Le nom ne s'affiche pas à l'arrivée</value>
+  </data>
+  <data name="Places.Ui.Title.Unreadable" xml:space="preserve">
+    <value>Des lettres de ce nom manquent dans la police du jeu</value>
+  </data>
+  <data name="Places.Ui.Title.UnreadableRegion" xml:space="preserve">
+    <value>Des lettres de la région manquent dans la police du jeu</value>
+  </data>
+  <data name="Places.Ui.Title.Failed" xml:space="preserve">
+    <value>Le titre n'a pas pu être créé</value>
+  </data>
+  <data name="Arrival.PlaceTitle" xml:space="preserve">
+    <value>Titre du lieu</value>
+  </data>
+  <data name="Arrival.PlaceTitle.Show" xml:space="preserve">
+    <value>Afficher le nom du lieu en grand</value>
+  </data>
+  <data name="Arrival.PlaceTitle.Help" xml:space="preserve">
+    <value>Il apparaît quelques secondes à l'arrivée, comme le titre du jeu au changement de zone, dans les lieux dont l'auteur l'a activé.</value>
+  </data>
+  <data name="Places.Ui.Name.TooLong.WithRegion" xml:space="preserve">
+    <value>Le nom et la région font {0} caractères, le maximum est de {1}.</value>
+  </data>
+  <data name="Places.Ui.Title.TooLong" xml:space="preserve">
+    <value>Raccourcissez le nom pour activer le titre</value>
+  </data>
+  <data name="Places.Ui.Title.Intro" xml:space="preserve">
+    <value>Affiche le nom du lieu en grand à l'arrivée, comme au changement de zone.</value>
+  </data>
+  <data name="Places.Ui.Title.Show" xml:space="preserve">
+    <value>Afficher le titre</value>
+  </data>
+  <data name="Places.Ui.Title.Look" xml:space="preserve">
+    <value>Apparence</value>
+  </data>
+  <data name="Places.Ui.Title.Text" xml:space="preserve">
+    <value>Titre</value>
+  </data>
+  <data name="Places.Ui.Title.Text.Help" xml:space="preserve">
+    <value>C'est aussi le nom du lieu.</value>
+  </data>
+  <data name="Places.Ui.Title.Transparency" xml:space="preserve">
+    <value>Transparence : {0} %</value>
+  </data>
+  <data name="Places.Ui.Title.Transparency.Tooltip" xml:space="preserve">
+    <value>À gauche, le titre laisse voir le décor. Tout à droite, il est opaque, comme au changement de zone.</value>
+  </data>
+  <data name="Places.Ui.Title.Duration" xml:space="preserve">
+    <value>Durée</value>
+  </data>
+  <data name="Places.Ui.Title.Duration.Tooltip" xml:space="preserve">
+    <value>Apparition et disparition comprises. 5 secondes, c'est la durée habituelle au changement de zone.</value>
+  </data>
+  <data name="Places.Ui.Switch.Title" xml:space="preserve">
+    <value>Affiche ou masque le nom du lieu en grand à l'arrivée, pour tout le monde, vous compris.</value>
+  </data>
+  <data name="DecorCatalog.Name.Title" xml:space="preserve">
+    <value>Affiche le nom du décor en grand à l'arrivée, pour les personnes qui l'affichent depuis le catalogue.</value>
+  </data>
 </root>
