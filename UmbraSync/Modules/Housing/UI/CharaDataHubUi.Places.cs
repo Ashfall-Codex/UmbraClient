@@ -244,8 +244,7 @@ public sealed partial class CharaDataHubUi
         {
             if (ReferenceEquals(current[i], _placeSuccessSeen[i])) continue;
             _placeSuccessSeen[i] = current[i];
-            bool announced = current[i] is { IsDisplay: true } && _housingLoads?.IsLoadShown(Environment.TickCount64) == true;
-            if (!resumed && !announced && current[i] != null && (i == 0 || !places.IsBusy)) _placeSuccess = current[i];
+            if (!resumed && current[i] != null && (i == 0 || !places.IsBusy)) _placeSuccess = current[i];
         }
 
         string title = Loc.Get(kind == PlaceKind.Indoor ? "CharaDataHub.Nav.Indoor" : "CharaDataHub.Nav.Outdoor");

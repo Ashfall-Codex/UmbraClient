@@ -23,6 +23,7 @@ using UmbraSync.Services.Mediator;
 using UmbraSync.UI;
 using UmbraSync.Utils;
 using UmbraSync.WebAPI.Files;
+using UmbraSync.WebAPI.Files.Models;
 using UmbraSync.WebAPI.SignalR;
 
 namespace UmbraSync.Modules.Housing.Services;
@@ -71,6 +72,7 @@ public sealed partial class StageShareManager : IDisposable
     private readonly NpcTextureLightener _textureLightener;
     private readonly ArrivalConsent _consent;
     private readonly NpcSceneFileResolver _fileSizes;
+    private readonly HousingLoads _loads;
     private readonly HousingContentCache _contents = new();
     private readonly HousingVisitScope _downloads = new();
     private readonly SemaphoreSlim _operationSemaphore = new(1, 1);
@@ -91,7 +93,7 @@ public sealed partial class StageShareManager : IDisposable
     public StageShareManager(ILogger<StageShareManager> logger, ApiController apiController, IpcCallerStagehand stagehand,
         IpcCallerPenumbra penumbra, FileCacheManager fileCacheManager, FileUploadManager fileUploadManager,
         FileDownloadManagerFactory fileDownloadManagerFactory, UmbraConfigService configService, DalamudUtilService dalamudUtil, MareMediator mediator,
-        DecorNpcStore decorNpcStore, NpcTextureLightener textureLightener, ArrivalConsent consent, NpcSceneFileResolver fileSizes)
+        DecorNpcStore decorNpcStore, NpcTextureLightener textureLightener, ArrivalConsent consent, NpcSceneFileResolver fileSizes, HousingLoads loads)
     {
         _logger = logger;
         _apiController = apiController;
@@ -107,6 +109,7 @@ public sealed partial class StageShareManager : IDisposable
         _textureLightener = textureLightener;
         _consent = consent;
         _fileSizes = fileSizes;
+        _loads = loads;
     }
 
     public IReadOnlyList<StageShareEntryDto> OwnShares => _ownShares;
@@ -892,10 +895,10 @@ public sealed partial class StageShareManager : IDisposable
         return !_appliedStages.Any(a => a.Visible && a.ShareId == shareId && a.MissingFiles > 0);
     }
 
-    public async Task<(bool Shown, bool IsSettled)> ShowExternalAsync(AppliedStage target, StageSharePlaintextV1 plaintext, Vector3 translation, long epoch, CancellationToken ct = default)
+    public async Task<(bool Shown, bool IsSettled, bool IsAnnounced)> ShowExternalAsync(AppliedStage target, StageSharePlaintextV1 plaintext, Vector3 translation, long epoch, CancellationToken ct = default)
     {
         var id = target.ShareId;
-        bool shown = false, wasReached = true;
+        bool shown = false, wasReached = true, isAnnounced = false;
         await RunOperation(async () =>
         {
             if (!_stagehand.APIAvailable)
@@ -920,7 +923,7 @@ public sealed partial class StageShareManager : IDisposable
 
             try
             {
-                shown |= await ApplyPlaintextAsync(target with { ContentHash = contentHash }, plaintext, translation, epoch, ct).ConfigureAwait(false);
+                shown |= await ApplyPlaintextAsync(target with { ContentHash = contentHash }, plaintext, translation, epoch, () => isAnnounced = true, ct).ConfigureAwait(false);
             }
             catch (FilesUnreachedException)
             {
@@ -928,7 +931,7 @@ public sealed partial class StageShareManager : IDisposable
                 throw;
             }
         }).ConfigureAwait(false);
-        return (shown, shown || (wasReached && _stagehand.APIAvailable));
+        return (shown, shown || (wasReached && _stagehand.APIAvailable), isAnnounced);
     }
 
     public Task ShowAppliedAsync(Guid id)
@@ -1027,7 +1030,7 @@ public sealed partial class StageShareManager : IDisposable
         {
             SwitchKeys = PlaceKey.From(share.Location) is { } place ? VisitSwitches.KeysOf(place.Area, share.OwnerUid, share.PlaceId, share.Id) : [],
         };
-        await ApplyPlaintextAsync(target, plaintext, new Vector3(t[0], t[1], t[2]), epoch, ct).ConfigureAwait(false);
+        await ApplyPlaintextAsync(target, plaintext, new Vector3(t[0], t[1], t[2]), epoch, null, ct).ConfigureAwait(false);
     }
 
     private async Task<(StageSharePlaintextV1? Plaintext, string? Error)> FetchAsync(StageShareEntryDto share)
@@ -1070,7 +1073,7 @@ public sealed partial class StageShareManager : IDisposable
         return plaintext;
     }
 
-    private async Task<bool> ApplyPlaintextAsync(AppliedStage target, StageSharePlaintextV1 plaintext, Vector3 translation, long epoch, CancellationToken ct)
+    private async Task<bool> ApplyPlaintextAsync(AppliedStage target, StageSharePlaintextV1 plaintext, Vector3 translation, long epoch, Action? announced, CancellationToken ct)
     {
         var stay = _downloads.Token;
         if (!IsCurrentEpoch(epoch))
@@ -1102,7 +1105,10 @@ public sealed partial class StageShareManager : IDisposable
             return false;
         }
 
-        var resolved = await ResolveFilesAsync(target.ShareId, plaintext.Files ?? [], stay, ct).ConfigureAwait(false);
+        var (resolved, missing) = FindFiles(plaintext.Files ?? []);
+        bool isShown = _appliedStages.Any(a => a.Visible && IsSameContent(a, target));
+        using var load = missing.Count > 0 && !isShown ? _loads.Stage.Begin(HousingLoadPhase.Fetching) : null;
+        if (missing.Count > 0) await DownloadFilesAsync(target.ShareId, missing, resolved, load, stay, ct).ConfigureAwait(false);
         int count = StageDefinitionRewriter.ResolveMarkers(root, hash => resolved.TryGetValue(hash, out string? p) ? p : null, out var unresolved);
         if (unresolved.Count > 0)
             _logger.LogWarning("Stage {ShareId} : {Count} ressources non résolues retirées", target.ShareId, unresolved.Count);
@@ -1119,6 +1125,7 @@ public sealed partial class StageShareManager : IDisposable
 
         ProgressStatus = Loc.Get("Stages.Progress.Applying");
         ProgressPercent = 0.90f;
+        load?.Enter(HousingLoadPhase.Placing);
 
         float[] r = plaintext.Rotation is { Length: 4 } ? plaintext.Rotation : [0f, 0f, 0f, 1f];
         Quaternion rotation = new(r[0], r[1], r[2], r[3]);
@@ -1160,6 +1167,11 @@ public sealed partial class StageShareManager : IDisposable
             return false;
         }
 
+        if (load != null)
+        {
+            load.Complete();
+            announced?.Invoke();
+        }
         _logger.LogInformation("Stage {ShareId} appliqué", target.ShareId);
         _mediator.Publish(new StageAppliedMessage(target.ShareId, target.OwnerUid, target.StageName));
         return true;
@@ -1168,7 +1180,7 @@ public sealed partial class StageShareManager : IDisposable
     private static bool IsSameContent(AppliedStage applied, AppliedStage target)
         => applied.ShareId == target.ShareId && applied.ModifiedUtc == target.ModifiedUtc && string.Equals(applied.ContentHash, target.ContentHash, StringComparison.Ordinal);
 
-    private async Task<Dictionary<string, string>> ResolveFilesAsync(Guid shareId, List<StageShareFileRef> files, CancellationToken stay, CancellationToken ct)
+    private (Dictionary<string, string> Resolved, List<FileReplacementData> Missing) FindFiles(List<StageShareFileRef> files)
     {
         var resolved = new Dictionary<string, string>(StringComparer.Ordinal);
         var missing = new List<FileReplacementData>();
@@ -1186,8 +1198,12 @@ public sealed partial class StageShareManager : IDisposable
                 missing.Add(new FileReplacementData { Hash = file.Hash, GamePaths = [GamePathPolicy.IsSafeFileGamePath(file.GamePath) ? file.GamePath : "stage/resource.dat"] });
         }
 
-        if (missing.Count == 0) return resolved;
+        return (resolved, missing);
+    }
 
+    private async Task DownloadFilesAsync(Guid shareId, List<FileReplacementData> missing, Dictionary<string, string> resolved,
+        HousingLoadTracker.Operation? load, CancellationToken stay, CancellationToken ct)
+    {
         ProgressStatus = string.Format(CultureInfo.CurrentCulture, Loc.Get("Stages.Progress.DownloadingFiles"), missing.Count);
         ProgressPercent = 0.30f;
         _fileDownloadManager ??= _fileDownloadManagerFactory.Create();
@@ -1196,8 +1212,10 @@ public sealed partial class StageShareManager : IDisposable
         string downloadId = $"Stage_{shareId:N}";
         try
         {
+            var progress = new FileDownloadStatus { TotalFiles = missing.Count };
+            load?.EnterDownload(progress);
             await _fileDownloadManager.InitiateDownloadList(downloadId, missing, linkedCts.Token).ConfigureAwait(false);
-            await _fileDownloadManager.DownloadFiles(downloadId, missing, linkedCts.Token).ConfigureAwait(false);
+            await _fileDownloadManager.DownloadFiles(downloadId, missing, linkedCts.Token, progress).ConfigureAwait(false);
         }
         catch (Exception ex) when (!stay.IsCancellationRequested && !ct.IsCancellationRequested)
         {
@@ -1214,7 +1232,6 @@ public sealed partial class StageShareManager : IDisposable
             else
                 _logger.LogWarning("Fichier {Hash} toujours manquant après téléchargement du Stage", file.Hash);
         }
-        return resolved;
     }
 
     public Task RemoveAllAppliedAsync(string reason, bool leftBehindOnly = false)

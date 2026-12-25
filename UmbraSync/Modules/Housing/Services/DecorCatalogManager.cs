@@ -354,7 +354,7 @@ public sealed class DecorCatalogManager : IDisposable
             string name = string.IsNullOrWhiteSpace(entry.Name) ? plaintext.StageName : entry.Name;
             var target = new StageShareManager.AppliedStage(entry.Id, entry.OwnerUid, name, true, StageShareManager.AppliedStageSource.Catalog,
                 ModifiedUtc: ModifiedUtcOf(entry), Territory: remember ? entry.Territory : 0);
-            (bool shown, isSettled) = await _stageShareManager.ShowExternalAsync(target, plaintext, translation, epoch, ct).ConfigureAwait(false);
+            (bool shown, isSettled, bool isAnnounced) = await _stageShareManager.ShowExternalAsync(target, plaintext, translation, epoch, ct).ConfigureAwait(false);
 
             if (!shown)
             {
@@ -363,7 +363,7 @@ public sealed class DecorCatalogManager : IDisposable
             }
 
             if (!entry.IsOwner) entry.DisplayCount++;
-            LastSuccess = HubSuccess.For(Loc.Get("DecorCatalog.Success.Displayed"), name);
+            LastSuccess = HubSuccess.For(Loc.Get("DecorCatalog.Success.Displayed"), name) with { IsDisplay = isAnnounced };
         }).ConfigureAwait(false);
         return isSettled;
     }

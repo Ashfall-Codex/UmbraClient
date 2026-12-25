@@ -10823,4 +10823,10 @@ UmbraSync enforces this limit: a modified plugin could bypass it. Only share wit
   <data name="EmptyState.DecorCatalog.Here.Hint" xml:space="preserve">
     <value>Nobody has published a decor for this area yet.</value>
   </data>
+  <data name="HousingLoading.Decor" xml:space="preserve">
+    <value>Decor</value>
+  </data>
+  <data name="HousingLoading.Decor.Placing" xml:space="preserve">
+    <value>Displaying the decor</value>
+  </data>
 </root>

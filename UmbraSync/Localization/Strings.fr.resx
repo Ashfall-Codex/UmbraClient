@@ -10739,4 +10739,10 @@ C'est UmbraSync qui applique cette limite : un plugin modifié pourrait la conto
   <data name="EmptyState.DecorCatalog.Here.Hint" xml:space="preserve">
     <value>Personne n'a encore publié de décor pour cette zone.</value>
   </data>
+  <data name="HousingLoading.Decor" xml:space="preserve">
+    <value>Décor</value>
+  </data>
+  <data name="HousingLoading.Decor.Placing" xml:space="preserve">
+    <value>Affichage du décor</value>
+  </data>
 </root>

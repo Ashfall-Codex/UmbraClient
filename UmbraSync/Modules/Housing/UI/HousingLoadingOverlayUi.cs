@@ -36,7 +36,7 @@ public sealed class HousingLoadingOverlayUi : WindowMediatorSubscriberBase
         _loads = loads;
         _housingShareManager = housingShareManager;
         _bannerSlots = bannerSlots;
-        _session = new HousingLoadSession(housingShareManager.Load, loads.Npc, loads.Decor);
+        _session = new HousingLoadSession(housingShareManager.Load, loads.Npc, loads.Decor, loads.Stage);
 
         RespectCloseHotkey = false;
         DisableWindowSounds = true;
@@ -93,12 +93,13 @@ public sealed class HousingLoadingOverlayUi : WindowMediatorSubscriberBase
         int stage = view.Combined ? CombinedStage : (int)phase + (int)view.Lead * KindStageOffset;
         return view.Completed
             ? new ActivityBannerContent(FontAwesomeIcon.Check, title, Loc.Get("HousingLoading.Completed"), 1f, stage, Completed: true)
-            : new ActivityBannerContent(icon, title, DescribeStep(view.State, view.Lead == HousingLoadKind.Furniture), view.Fraction, stage);
+            : new ActivityBannerContent(icon, title, DescribeStep(view.State, view.Lead), view.Fraction, stage);
     }
 
     private static (FontAwesomeIcon Icon, string Title) IdentityOf(HousingLoadView view)
     {
-        if (view.DecorOnly) return (FontAwesomeIcon.Users, Loc.Get("DecorNpc.ApplyOverlay.Title"));
+        if (view.DecorOnly)
+            return view.HasStage ? (FontAwesomeIcon.Cubes, Loc.Get("HousingLoading.Decor")) : (FontAwesomeIcon.Users, Loc.Get("DecorNpc.ApplyOverlay.Title"));
         return view.Outdoor
             ? (FontAwesomeIcon.Tree, Loc.Get("CharaDataHub.Nav.Outdoor"))
             : (FontAwesomeIcon.Home, Loc.Get("CharaDataHub.Nav.Indoor"));
@@ -114,14 +115,15 @@ public sealed class HousingLoadingOverlayUi : WindowMediatorSubscriberBase
             : null;
     }
 
-    private static string DescribeStep(HousingLoadState state, bool furniture) => state.Phase switch
+    private static string DescribeStep(HousingLoadState state, HousingLoadKind kind) => state.Phase switch
     {
         HousingLoadPhase.CheckingFiles when state.Total > 0 => Format("HousingLoading.Checking", state.Done, state.Total),
         HousingLoadPhase.Downloading when state.BytesTotal > 0 => Format("HousingLoading.DownloadingBytes",
             state.Done, state.Total, UiSharedService.ByteToString(Math.Min(state.BytesDone, state.BytesTotal)), UiSharedService.ByteToString(state.BytesTotal)),
         HousingLoadPhase.Downloading when state.Total > 0 => Format("HousingLoading.Downloading", state.Done, state.Total),
-        HousingLoadPhase.Placing => Format(furniture ? "HousingShare.Overlay.Installing" : "HousingNpc.ApplyOverlay.Progress", state.Done, state.Total),
-        _ => Loc.Get(furniture ? "HousingShare.Progress.Fetching" : "HousingNpc.ApplyOverlay.Fetching"),
+        HousingLoadPhase.Placing when kind == HousingLoadKind.Stage => Loc.Get("HousingLoading.Decor.Placing"),
+        HousingLoadPhase.Placing => Format(kind == HousingLoadKind.Furniture ? "HousingShare.Overlay.Installing" : "HousingNpc.ApplyOverlay.Progress", state.Done, state.Total),
+        _ => Loc.Get(kind is HousingLoadKind.Furniture or HousingLoadKind.Stage ? "HousingShare.Progress.Fetching" : "HousingNpc.ApplyOverlay.Fetching"),
     };
 
     private static string Format(string key, params object[] args) => string.Format(CultureInfo.CurrentCulture, Loc.Get(key), args);

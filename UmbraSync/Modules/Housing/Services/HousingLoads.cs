@@ -9,6 +9,7 @@ public sealed class HousingLoads
 
     public HousingLoadTracker Npc { get; } = new();
     public HousingLoadTracker Decor { get; } = new();
+    public HousingLoadTracker Stage { get; } = new();
 
     public void MarkLoadShown(long nowMs) => Interlocked.Exchange(ref _loadShownAt, nowMs);
 
