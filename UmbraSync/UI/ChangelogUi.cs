@@ -318,28 +318,19 @@ public sealed class ChangelogUi : WindowMediatorSubscriberBase
     {
         return new List<ChangelogEntry>
         {
-            new(new Version(4, 0, 0, 1224), "4.0.0.1224",
-                "Mise à jour majeure : refonte du partage de décors, de quelques aspects de l'interface, des demandes d'appairage et du partage MCDF, avec des optimisations et de meilleures performances.",
+            new(new Version(4, 0, 1, 1226), "4.0.1.1226",
+                "Cette mise à jour répare les décors partagés qui arrivaient sans leurs mods, affiche le nom d'un lieu à l'arrivée et ajoute une icône au-dessus des joueurs qui vous ciblent.",
                 new List<ChangelogLine>
             {
-                new("Nouveauté : Dans le hub de données, « Lieux » réunit vos meubles moddés, vos PNJ et vos décors Stagehand sous un même nom, en intérieur comme en extérieur. Chacun a son interrupteur, et le lieu un seul réglage d'accès."),
-                new("Nouveauté : Quand vous arrivez dans un lieu partagé, un bandeau vous demande s'il faut l'afficher. Pour que les lieux de vos paires et de vos syncshells s'affichent directement, choisissez « Afficher automatiquement » dans Lieux > Intérieur ou Extérieur > « À l'arrivée »."),
-                new("Nouveauté : Vous pouvez placer jusqu'à 32 PNJ dans un décor Stagehand, publiés avec lui, même au catalogue. À partir de 15, le jeu peut ralentir chez certains joueurs."),
-                new("Nouveauté : Chez un autre joueur, vous pouvez masquer les meubles, les PNJ ou le décor. Ce choix ne vaut que pour vous, dans ce lieu."),
-                new("Nouveauté : La Bibliothèque réunit vos MCDF en ligne, vos fichiers, les données reçues et vos favoris, avec une recherche et un tri par personnage."),
-                new("Nouveauté : Vous pouvez chiffrer un MCDF au moment de le partager. Seuls vous et vos destinataires pouvez alors le lire, pas le serveur. Ce réglage est désactivé par défaut."),
-                new("Amélioration : « Générer » crée un fichier UFC (UmbraSync Files Character), plus léger qu'un MCDF et qui s'ouvre partout où un MCDF s'ouvre."),
-                new("Amélioration : Les partages déjà annoncés ne reviennent plus dans les notifications à chaque connexion, et les demandes qui attendent une réponse sont séparées du reste."),
-                new("Amélioration : Vous répondez aux demandes d'appairage depuis un bandeau, puis vous choisissez le nom affiché dans votre liste."),
-                new("Amélioration : Sur macOS et système Linux, les fichiers déjà présents dans votre stockage sont retrouvés beaucoup plus vite."),
-                new("Amélioration : Les PNJ et les meubles déjà vus sont gardés 30 jours sur votre disque, au lieu d'être téléchargés à chaque visite."),
-                new("Correction : Entrer dans la maison d'un SyncSlot ne vous annonce plus comme sorti."),
-                new("Correction : Accepter quelqu'un qui vous avait retiré recrée bien la paire, et retirer une paire puis la reprendre ne bloque plus la fenêtre principale."),
-                new("Correction : Dans votre profil, enregistrer un onglet n'efface plus ce que vous écriviez dans l'autre."),
-                new("Correction : Une scène de PNJ qu'on vous a partagée n'est plus effacée de votre ordinateur quand vous changez de compte ou de serveur."),
-                new("À savoir : Vos partages déjà publiés sont conservés. Ouvrez la page Intérieur ou Extérieur : UmbraSync les range dans des lieux que vous pouvez renommer."),
-                new("À savoir : Vos destinataires doivent avoir la dernière version (4.0.0) pour ouvrir un MCDF chiffré. Gardez une copie de votre clé secrète : sans elle, vos MCDF chiffrés sont perdus."),
-                new("À savoir : Votre clé secrète ne change pas et vous n'avez rien à faire. Le serveur n'en garde qu'une empreinte, pour vous reconnaître. Jusqu'ici, elle suffisait pour se connecter : en cas de vol de la base de données, quelqu'un aurait pu utiliser votre compte. Par précaution, la 4.0.0 remplace cette empreinte par une autre, qui ne le permet pas."),
+                new("Nouveauté : Une icône peut s'afficher au-dessus des joueurs qui vous ciblent, mais pas des PNJ. Elle est désactivée par défaut : activez-la dans les réglages, carte « Qui vous cible »."),
+                new("Nouveauté : Le nom de votre lieu peut s'afficher en grand quand on y entre, une fois tout chargé. Activez-le dans la fiche du lieu, page « Titre à l'arrivée »."),
+                new("Amélioration : Vous voyez votre décor partagé comme vos visiteurs quand l'interrupteur du lieu est coché. Si Stagehand affiche déjà votre version, un encadré vous le dit."),
+                new("Amélioration : La progression d'un décor en téléchargement s'affiche dans le bandeau, avec celle des meubles et des PNJ."),
+                new("Amélioration : Le rayon d'un SyncSlot se règle jusqu'à 50 m."),
+                new("Correction : Les mods d'un décor sont de nouveau transmis à vos visiteurs, jusqu'à 64 Mio par décor."),
+                new("À savoir : Si un décor déjà publié contient des mods, publiez-le à nouveau. Vos visiteurs doivent aussi avoir la 4.0.1 pour les recevoir."),
+                new("À savoir : En quartier résidentiel, les PNJ, les décors et les meubles moddés se publient à 150 m au maximum d'une maison dont vous êtes propriétaire, colocataire ou sur laquelle vous avez des droits, et jamais plus près de la maison d'un voisin. Ce que vous avez déjà publié reste visible."),
+                new("À savoir : La commande /usync npcadd est retirée. Les PNJ s'ajoutent depuis le hub de données."),
             }),
         };
     }
