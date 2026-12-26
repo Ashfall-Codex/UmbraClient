@@ -17,6 +17,7 @@ public sealed class PlaceManager : DisposableMediatorSubscriberBase
     public const int MaxNameLength = PlaceImportPolicy.MaxNameLength;
     private const int PairChangeDelayMs = 10_000;
     private const int NoSyncPlanned = -1;
+    private const int MaxFetchRetries = 5;
 
     private readonly ApiController _apiController;
     private readonly HousingShareManager _furniture;
@@ -35,6 +36,7 @@ public sealed class PlaceManager : DisposableMediatorSubscriberBase
     private int _audienceSyncSession = NoSyncPlanned;
     private volatile bool _pairsReady;
     private volatile bool _fetched;
+    private int _fetchRetries;
     private readonly HousingVisitScope _lifetime = new();
     private readonly Dictionary<Guid, PlaceTitleText> _lastTitles = [];
 
@@ -70,6 +72,7 @@ public sealed class PlaceManager : DisposableMediatorSubscriberBase
     }
 
     public bool IsLoaded { get; private set; }
+    public bool IsFetched => _fetched;
     public bool IsSupported { get; private set; } = true;
     public bool IsBusy => Volatile.Read(ref _pending) > 0;
     public string? LastError { get; private set; }
@@ -178,10 +181,17 @@ public sealed class PlaceManager : DisposableMediatorSubscriberBase
         p.Name = (title with { IsTitled = isTitled, Transparency = last.Transparency, Seconds = last.Seconds }).Join();
     }, null);
 
-    public Task SetActiveAsync(Guid placeId, bool active) => UpdateAsync(placeId, p => p.IsActive = active, ApplyActivationAsync);
+    public Task SetActiveAsync(Guid placeId, bool active)
+    {
+        if (active) _stages.EndSilence(placeId);
+        return UpdateAsync(placeId, p => p.IsActive = active, ApplyActivationAsync);
+    }
 
     public Task SetElementEnabledAsync(Guid placeId, PlaceElement element, bool enabled)
-        => UpdateAsync(placeId, p => SetElement(p, element, enabled), _ => ApplyHere());
+    {
+        if (enabled && element == PlaceElement.Decor) _stages.EndSilence(placeId);
+        return UpdateAsync(placeId, p => SetElement(p, element, enabled), _ => ApplyHere());
+    }
 
     public Task SetAudienceAsync(Guid placeId, PlaceAudience audience, IReadOnlyCollection<string> individuals, IReadOnlyCollection<string> syncshells)
         => UpdateAsync(placeId, p =>
@@ -660,6 +670,7 @@ public sealed class PlaceManager : DisposableMediatorSubscriberBase
             SyncScenes();
         }, keepSuccess: true).ConfigureAwait(false);
         LastError = null;
+        if (!_fetched && IsSupported && _apiController.IsConnected && _fetchRetries++ < MaxFetchRetries) ScheduleAudienceSync(Random.Shared.Next(15000, 30000));
     }
 
     private Dictionary<PlaceKey, StrayGroup> CollectStrays(bool automatic)
@@ -796,6 +807,7 @@ public sealed class PlaceManager : DisposableMediatorSubscriberBase
             _session++;
             _places = [];
             _fetched = false;
+            _fetchRetries = 0;
             IsLoaded = false;
         }
         _pairsReady = false;

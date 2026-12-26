@@ -176,6 +176,7 @@ public class DalamudUtilService : IHostedService, IMediatorSubscriber
     public bool IsInCutscene { get; private set; }
     public bool IsInDuty { get; private set; }
     public bool IsInGpose { get; private set; }
+    public bool IsUiHidden => _gameGui.GameUiHidden || IsInCutscene;
     public bool IsLoggedIn { get; private set; }
     public bool IsOnFrameworkThread => _framework.IsInFrameworkUpdateThread;
 

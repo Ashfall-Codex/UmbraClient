@@ -518,7 +518,7 @@ public sealed partial class CharaDataHubUi
     private static bool HasContent(PlaceSnapshot snapshot, PlaceElement element) => element switch
     {
         PlaceElement.Furniture => snapshot.Furniture.Count > 0,
-        PlaceElement.Npc => snapshot.Scenes.Count > 0 || snapshot.Scenarios.Count > 0 || snapshot.DecorNpcCount > 0,
+        PlaceElement.Npc => snapshot.Scenes.Count > 0 || snapshot.Scenarios.Count > 0,
         _ => snapshot.Decors.Count > 0,
     };
 
@@ -648,7 +648,7 @@ public sealed partial class CharaDataHubUi
         BeginPlainCard();
         if (PlaceElementsOf(place).Contains(PlaceElement.Furniture))
             DrawPlaceElementRow(places, navigation, place, PlaceElement.Furniture, DescribeFurniture(place, snapshot), PlaceView.Furniture, active, true);
-        DrawPlaceElementRow(places, navigation, place, PlaceElement.Npc, DescribeNpcs(snapshot, NpcDecorsOf(place)), PlaceView.Npc, active, true);
+        DrawPlaceElementRow(places, navigation, place, PlaceElement.Npc, DescribeNpcs(snapshot), PlaceView.Npc, active, true);
         DrawPlaceElementRow(places, navigation, place, PlaceElement.Decor, DescribeDecors(snapshot), PlaceView.Decor, active, false);
         EndPlainCard();
 

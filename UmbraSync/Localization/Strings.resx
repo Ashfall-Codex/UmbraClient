@@ -8221,6 +8221,9 @@ Experimental: these hooks are low level; if anything goes wrong, turn this off (
   <data name="Stages.Error.TooLarge" xml:space="preserve">
     <value>This Stage is too large to be shared.</value>
   </data>
+  <data name="Stages.Error.ModsTooLarge" xml:space="preserve">
+    <value>The mods of this Stage are larger than {0} MiB. Remove some or use lighter textures.</value>
+  </data>
   <data name="Stages.Error.UploadFailed" xml:space="preserve">
     <value>{0} file(s) could not be uploaded.</value>
   </data>
@@ -10049,23 +10052,14 @@ UmbraSync enforces this limit: a modified plugin could bypass it. Only share wit
   <data name="DecorNpc.Editor.BackToHousing.Tooltip" xml:space="preserve">
     <value>Leaves this decor and shows your NPC scenes at this spot. Your changes are saved. If this decor is already published, republish it to share them.</value>
   </data>
-  <data name="DecorNpc.None" xml:space="preserve">
-    <value>No NPCs</value>
-  </data>
   <data name="DecorNpc.Count.One" xml:space="preserve">
     <value>{0} NPC</value>
   </data>
   <data name="DecorNpc.Count.Many" xml:space="preserve">
     <value>{0} NPCs</value>
   </data>
-  <data name="DecorNpc.Add" xml:space="preserve">
-    <value>Add NPCs</value>
-  </data>
   <data name="DecorNpc.Field.Tooltip" xml:space="preserve">
     <value>NPCs are published with the decor. They do not follow objects you move in Stagehand.</value>
-  </data>
-  <data name="DecorNpc.Field.Where" xml:space="preserve">
-    <value>NPCs are placed from "NPCs", on the page of a place (Indoor or Outdoor).</value>
   </data>
   <data name="DecorNpc.Show" xml:space="preserve">
     <value>Show NPCs</value>
@@ -10458,22 +10452,7 @@ UmbraSync enforces this limit: a modified plugin could bypass it. Only share wit
     <value>{0} items scanned</value>
   </data>
   <data name="Places.Ui.Npc.Intro" xml:space="preserve">
-    <value>Place your NPCs in a scene or in a Stagehand decor, then publish.</value>
-  </data>
-  <data name="Places.Ui.Npc.InPlace" xml:space="preserve">
-    <value>In this place</value>
-  </data>
-  <data name="Places.Ui.Npc.InDecors" xml:space="preserve">
-    <value>In your Stagehand decors</value>
-  </data>
-  <data name="Places.Ui.Npc.InDecors.Hint" xml:space="preserve">
-    <value>A decor appears here as soon as it is shown in Stagehand.</value>
-  </data>
-  <data name="Places.Ui.Npc.InDecors.NotPublished" xml:space="preserve">
-    <value>decor not published here</value>
-  </data>
-  <data name="Places.Ui.Npc.InDecors.Publish.Tooltip" xml:space="preserve">
-    <value>Opens "Stagehand decors" to publish this decor with its NPCs.</value>
+    <value>Place your NPCs in a scene, then publish.</value>
   </data>
   <data name="Places.Ui.Npc.Create" xml:space="preserve">
     <value>New scene</value>
@@ -10614,7 +10593,16 @@ UmbraSync enforces this limit: a modified plugin could bypass it. Only share wit
     <value>Add "{0}"</value>
   </data>
   <data name="Places.Ui.Decor.Intro" xml:space="preserve">
-    <value>Turning this off hides your decors from your visitors. Stagehand keeps showing your own local decor.</value>
+    <value>Turning this off hides your shared decors from everyone, including you.</value>
+  </data>
+  <data name="Places.Ui.Decor.ShownByStagehand" xml:space="preserve">
+    <value>Stagehand already shows this decor: you see its version instead of the shared decor. Hide it in Stagehand to see what your visitors get.</value>
+  </data>
+  <data name="Places.Ui.Decor.BehindEditor" xml:space="preserve">
+    <value>The Stagehand editor is open: your shared decor comes back when you close it.</value>
+  </data>
+  <data name="Places.Ui.Decor.EditNpcs" xml:space="preserve">
+    <value>Edit the NPCs</value>
   </data>
   <data name="Places.Ui.Decor.Untitled" xml:space="preserve">
     <value>Untitled decor</value>
@@ -10722,7 +10710,7 @@ UmbraSync enforces this limit: a modified plugin could bypass it. Only share wit
     <value>Hides or shows the NPCs of your scenes for everyone, including you. Those in your decors follow the "Stagehand decors" switch.</value>
   </data>
   <data name="Places.Ui.Switch.Decor" xml:space="preserve">
-    <value>Hides or shows them for your visitors. Stagehand keeps showing your own local decor.</value>
+    <value>Hides or shows them for everyone, including you. Nothing is deleted.</value>
   </data>
   <data name="Places.Ui.Access" xml:space="preserve">
     <value>Visible to: {0}</value>

@@ -207,6 +207,7 @@ public sealed class DecorCatalogManager : IDisposable
         }
 
         _stageShareManager.ReportProgress(Loc.Get("Stages.Progress.Publishing"), 0.80f);
+        var mods = build.Plaintext.ModFiles.Where(f => f.IsFile).DistinctBy(f => f.Hash, StringComparer.Ordinal).ToList();
         string finalName = string.IsNullOrWhiteSpace(name) ? build.Plaintext.StageName : name.Trim();
         var anchor = StageSpots.CenterOf(StageSpots.Of(build.Plaintext)) ?? transform.Value.Position;
         var entry = await _apiController.DecorCatalogPublish(new DecorCatalogPublishRequestDto
@@ -221,8 +222,8 @@ public sealed class DecorCatalogManager : IDisposable
             AnchorZ = anchor.Z,
             AnchorTerritory = location?.TerritoryId ?? 0,
             StageFormatVersion = build.Plaintext.StageFormatVersion,
-            FileCount = build.Plaintext.Files.Count + build.NpcFileCount,
-            TotalBytes = build.Plaintext.Files.Sum(f => f.Size) + build.NpcModBytes,
+            FileCount = mods.Count + build.NpcFileCount,
+            TotalBytes = mods.Sum(f => f.Size) + build.NpcModBytes,
         }).ConfigureAwait(false);
 
         if (entry == null)

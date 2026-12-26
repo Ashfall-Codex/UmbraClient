@@ -41,7 +41,7 @@ public sealed class VisitShareSource(HousingShareManager furniture, HousingScena
         => furniture is { IsApplied: true, IsCleanupPending: false } && string.Equals(furniture.AppliedShareOwnerUid, uid, StringComparison.Ordinal);
 
     public IEnumerable<StageShareManager.AppliedStage> UnlistedDecorsShown(string uid)
-        => stages.AppliedStages.Where(a => a.Visible && (string.Equals(a.OwnerUid, uid, StringComparison.Ordinal) || stages.AvailableStages.All(s => s.Id != a.ShareId)));
+        => stages.AppliedStages.Where(a => a.Visible && !stages.IsOwnHere(a) && (string.Equals(a.OwnerUid, uid, StringComparison.Ordinal) || stages.AvailableStages.All(s => s.Id != a.ShareId)));
 
     public Task<IReadOnlyList<Vector3>?> LocateAsync(VisitShare share, CancellationToken token) => share.Element switch
     {

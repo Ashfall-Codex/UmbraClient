@@ -212,10 +212,14 @@ public sealed partial class CharaDataHubUi
         if (_decorNpcService == null || sourcePath == null) return 0;
 
         int count = _decorNpcService.CountForSource(sourcePath);
+        if (count == 0) return 0;
+
         ImGuiHelpers.ScaledDummy(2f);
-        UiSharedService.ColorTextWrapped((count == 0 ? Loc.Get("DecorNpc.None") : FormatNpcCount(count)) + ". " + Loc.Get("DecorNpc.Field.Where"),
-            ImGuiColors.DalamudGrey, ImGui.GetCursorPosX() + width);
+        UiSharedService.ColorTextWrapped(FormatNpcCount(count), ImGuiColors.DalamudGrey, ImGui.GetCursorPosX() + width);
         UiSharedService.AttachToolTip(Loc.Get("DecorNpc.Field.Tooltip"));
+        using var pushId = ImRaii.PushId("decorNpcs");
+        if (CapsuleButton.Draw(Loc.Get("Places.Ui.Decor.EditNpcs"), FontAwesomeIcon.Users))
+            Mediator.Publish(new OpenDecorNpcEditorMessage(sourcePath, Path.GetFileNameWithoutExtension(sourcePath)));
         return count;
     }
 

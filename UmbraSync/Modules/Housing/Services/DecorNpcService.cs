@@ -145,12 +145,6 @@ public sealed class DecorNpcService : DisposableMediatorSubscriberBase, IHostedS
 
     public int CountForSource(string sourceFile) => _store.FindBySource(sourceFile)?.Scene.Entries.Count ?? 0;
 
-    public bool HasNpcsHere(string sourceFile)
-    {
-        if (_store.FindBySource(sourceFile)?.Scene is not { Entries.Count: > 0 } scene) return false;
-        lock (_lock) return _place is { } place && DecorNpcPolicy.IsSamePlace(scene, place);
-    }
-
     public void SetHidden(Guid shareId, bool hidden)
     {
         lock (_lock)

@@ -1,3 +1,4 @@
+using Dalamud.Bindings.ImGui;
 using Dalamud.Plugin;
 using FFXIVClientStructs.FFXIV.Client.Game;
 using Microsoft.Extensions.Logging;
@@ -13,9 +14,11 @@ namespace UmbraSync.Interop.Ipc;
 public sealed class IpcCallerStagehand : IIpcCaller
 {
     public const string TemporaryStageIdPrefix = "UmbraSync.Stage.";
+    private const string EditorWindowId = "###StagehandEditor";
 
     private readonly ILogger<IpcCallerStagehand> _logger;
     private readonly DalamudUtilService _dalamudUtil;
+    private bool _isEditorOpen;
     private readonly MareMediator _mediator;
     private readonly IStagehandApiConsumer? _api;
     private readonly HashSet<string> _ownedStageIds = new(StringComparer.Ordinal);
@@ -151,6 +154,14 @@ public sealed class IpcCallerStagehand : IIpcCaller
             StagehandApiAvailability.StagehandTooNew => Loc.Get("Ipc.Stagehand.Required.TooNew"),
             _ => Loc.Get("Ipc.Stagehand.Required"),
         };
+
+    public unsafe bool IsEditorOpen()
+    {
+        if (!APIAvailable) return _isEditorOpen = false;
+        if (_dalamudUtil.IsUiHidden) return _isEditorOpen;
+        var window = ImGuiP.FindWindowByName(EditorWindowId);
+        return _isEditorOpen = !window.IsNull && window.WasActive;
+    }
 
     public async Task<StageLocationDto?> GetLocationAsync()
     {

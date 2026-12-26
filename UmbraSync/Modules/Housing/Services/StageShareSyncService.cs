@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using UmbraSync.API.Dto.Place;
 using UmbraSync.API.Dto.StageShare;
 using UmbraSync.Services.Mediator;
 
@@ -8,20 +9,33 @@ namespace UmbraSync.Modules.Housing.Services;
 public sealed class StageShareSyncService : IHostedService, IMediatorSubscriber
 {
     private const int LocationDebounceMs = 1500;
+    private const int OwnDecorsDebounceMs = 500;
+    private const int OwnDecorsRetryMs = 15000;
+    private const int OwnDecorsMaxRetries = 5;
 
     private readonly ILogger<StageShareSyncService> _logger;
     private readonly MareMediator _mediator;
     private readonly StageShareManager _manager;
+    private readonly PlaceManager _places;
     private readonly SharedListReader _reader = new();
     private CancellationTokenSource? _debounceCts;
     private StageLocationDto? _currentLocation;
     private int _refreshesInFlight;
+    private int _localStagesVersion;
+    private readonly HousingVisitScope _ownDecors = new();
+    private OwnDecorsState? _ownDecorsState;
+    private int _ownDecorsRetries;
+    private long _ownDecorsRetryAt = long.MaxValue;
 
-    public StageShareSyncService(ILogger<StageShareSyncService> logger, MareMediator mediator, StageShareManager manager)
+    private sealed record OwnDecorsState(IReadOnlyList<PlaceEntryDto> Places, IReadOnlyList<StageShareEntryDto> Shares, int LocalStages, long Epoch,
+        bool IsEditorOpen, bool ShowsOthersDecor, bool IsOwnMasked);
+
+    public StageShareSyncService(ILogger<StageShareSyncService> logger, MareMediator mediator, StageShareManager manager, PlaceManager places)
     {
         _logger = logger;
         _mediator = mediator;
         _manager = manager;
+        _places = places;
     }
 
     public MareMediator Mediator => _mediator;
@@ -39,6 +53,9 @@ public sealed class StageShareSyncService : IHostedService, IMediatorSubscriber
         _mediator.Subscribe<StageSyncPreferenceChangedMessage>(this, _ => ReapplyCurrent());
         _mediator.Subscribe<ApplyDefaultsToAllSyncsMessage>(this, _ => ReapplyCurrent());
         _mediator.Subscribe<ShareUnsettledMessage>(this, OnShareUnsettled);
+        _mediator.Subscribe<StagehandLocalStagesChangedMessage>(this, _ => Interlocked.Increment(ref _localStagesVersion));
+        _mediator.Subscribe<PlacesChangedMessage>(this, _ => ReapplyCurrent());
+        _mediator.Subscribe<DelayedFrameworkUpdateMessage>(this, _ => WatchOwnDecors());
         return Task.CompletedTask;
     }
 
@@ -47,6 +64,7 @@ public sealed class StageShareSyncService : IHostedService, IMediatorSubscriber
         _logger.LogInformation("Stopping StageShareSyncService");
         _mediator.UnsubscribeAll(this);
         CancelDebounce();
+        _ownDecors.Stop();
         _reader.Stop();
         _manager.NotifyLocationLeft();
         try
@@ -62,6 +80,7 @@ public sealed class StageShareSyncService : IHostedService, IMediatorSubscriber
     private void OnLocationChanged(StagehandLocationChangedMessage msg)
     {
         _manager.NotifyLocationLeft();
+        if (_currentLocation != msg.Location) _manager.NotifyArrival();
         _currentLocation = msg.Location;
         ScheduleLocationSync(msg.Location);
     }
@@ -143,6 +162,37 @@ public sealed class StageShareSyncService : IHostedService, IMediatorSubscriber
         var location = _currentLocation ?? _manager.AppliedLocation;
         if (location == null) return;
         Fire(() => RefreshAsync(location.Value), "rafraîchissement des Stages");
+    }
+
+    private void WatchOwnDecors()
+    {
+        if (!_manager.IsStagehandAvailable || !_places.IsFetched) return;
+        var state = new OwnDecorsState(_places.Places, _manager.OwnStagesHere, Volatile.Read(ref _localStagesVersion), _manager.LocationEpoch,
+            _manager.OwnStagesHere.Count > 0 && _manager.IsStagehandEditorOpen, _manager.ShowsOthersDecor, _manager.IsOwnMasked);
+        bool isRetry = state == _ownDecorsState;
+        if (isRetry && Environment.TickCount64 < Interlocked.Read(ref _ownDecorsRetryAt)) return;
+        _ownDecorsRetries = isRetry ? _ownDecorsRetries + 1 : 0;
+        bool canRetry = _ownDecorsRetries < OwnDecorsMaxRetries;
+        _ownDecorsState = state;
+        Interlocked.Exchange(ref _ownDecorsRetryAt, long.MaxValue);
+
+        _ownDecors.Renew();
+        var token = _ownDecors.Token;
+        HashSet<Guid> shownPlaces = [.. state.Places.Where(p => p is { IsActive: true, DecorEnabled: true }).Select(p => p.Id)];
+        Fire(async () =>
+        {
+            await Task.Delay(OwnDecorsDebounceMs, token).ConfigureAwait(false);
+            bool isComplete = false;
+            try
+            {
+                isComplete = await _manager.ShowOwnAsync(shownPlaces, state.IsEditorOpen, token).ConfigureAwait(false);
+            }
+            finally
+            {
+                if (!isComplete && canRetry && !token.IsCancellationRequested)
+                    Interlocked.Exchange(ref _ownDecorsRetryAt, Environment.TickCount64 + OwnDecorsRetryMs);
+            }
+        }, "Affichage de vos décors");
     }
 
     private void OnShareUnsettled(ShareUnsettledMessage msg)
