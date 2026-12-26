@@ -98,11 +98,14 @@ public sealed partial class StageShareManager : IDisposable
     private volatile OwnDecorChoice _ownChoice = OwnDecorChoice.None;
     private bool _disposed;
 
+    private readonly HousingGroundService _ground;
+
     public StageShareManager(ILogger<StageShareManager> logger, ApiController apiController, IpcCallerStagehand stagehand,
         IpcCallerPenumbra penumbra, FileCacheManager fileCacheManager, FileUploadManager fileUploadManager,
         FileDownloadManagerFactory fileDownloadManagerFactory, UmbraConfigService configService, DalamudUtilService dalamudUtil, MareMediator mediator,
-        DecorNpcStore decorNpcStore, NpcTextureLightener textureLightener, ArrivalConsent consent, NpcSceneFileResolver fileSizes, HousingLoads loads)
+        DecorNpcStore decorNpcStore, NpcTextureLightener textureLightener, ArrivalConsent consent, NpcSceneFileResolver fileSizes, HousingLoads loads, HousingGroundService ground)
     {
+        _ground = ground;
         _logger = logger;
         _apiController = apiController;
         _stagehand = stagehand;
@@ -411,6 +414,13 @@ public sealed partial class StageShareManager : IDisposable
 
         if (root == null)
             return new BuildResult(null, path, 0, "Stages.Error.ParseFailed");
+
+        float scale = stage.UniformScale <= 0f ? 1f : stage.UniformScale;
+        List<Vector3> points = [.. StageSpots.ObjectsOf(root, stage.Translation, stage.Rotation, scale)];
+        if (_decorNpcStore.FindBySource(path)?.Scene is { } decorScene) points.AddRange(decorScene.Entries.ToArray().SelectMany(StageNpcTransform.Positions));
+        if (points.Count == 0) points.Add(stage.Translation);
+        if (await _ground.FindProblemAsync(location is { } at ? PlaceKey.From(at) : null, points, problemKey: "Stages.Error.TooFar").ConfigureAwait(false) is { } problem)
+            return new BuildResult(null, path, 0, null, problem);
 
         var npcs = await BuildNpcsAsync(path, stage, location, ct).ConfigureAwait(false);
         if (npcs.Error != null)

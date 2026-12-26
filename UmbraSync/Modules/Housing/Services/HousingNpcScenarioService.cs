@@ -56,6 +56,8 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
     private readonly System.Diagnostics.Stopwatch _moveClock = System.Diagnostics.Stopwatch.StartNew();
     private float _poseHoldLeft;
 
+    private readonly HousingGroundService _ground;
+
     private sealed class Anchor
     {
         public System.Numerics.Vector3 Pos;
@@ -137,7 +139,7 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
         HousingNpcScenarioStore store, DecorNpcStore decorStore, IpcCallerStagehand stagehand, NativeNpcSpawner spawner, LookAtService lookAt,
         NpcLiveAppearanceService liveAppearance, ArrScenarioFileService arrScenarioFiles,
         DalamudUtilService dalamudUtil, NpcPoseCatalog poseCatalog, HousingLoads loads,
-        NpcSceneFileResolver sceneFiles, ApplicationSemaphoreService applicationLimits)
+        NpcSceneFileResolver sceneFiles, ApplicationSemaphoreService applicationLimits, HousingGroundService ground)
         : base(logger, mediator)
     {
         _store = store;
@@ -152,6 +154,7 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
         _loads = loads;
         _sceneFiles = sceneFiles;
         _applicationLimits = applicationLimits;
+        _ground = ground;
 
         Mediator.Subscribe<HousingPlotEnteredMessage>(this, msg => OnPlaceEntered(msg.LocationInfo));
         Mediator.Subscribe<HousingPlotSettledMessage>(this, msg => OnPlaceSettled(msg.LocationInfo));
@@ -165,7 +168,6 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
             CancelAllGroups();
             ForgetSpawned();
         });
-        Mediator.Subscribe<HousingNpcAddRequestMessage>(this, m => { _ = RunSafeAsync(DebugAddFromSelfAsync, "Ajout de PNJ par commande"); });
         Mediator.Subscribe<HousingNpcWipeMessage>(this, m => { _ = RunSafeAsync(WipeCurrentRoomAsync, "Vidage des PNJ de la pièce"); });
         Mediator.Subscribe<FrameworkUpdateMessage>(this, m => OnFrameworkUpdate());
     }
@@ -513,6 +515,7 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
     {
         var entry = FindEntry(sceneId, entryId);
         if (entry == null) return;
+        if (_store.GetScene(sceneId) is { LinkedShareIsDelegated: false } && _ground.Refuses(new(entry.X, entry.Y, entry.Z), position)) return;
         entry.X = position.X;
         entry.Y = position.Y;
         entry.Z = position.Z;
@@ -554,6 +557,15 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
             if (_anchors.TryGetValue(addr, out var a)) { a.Pos = position; a.Rot = rotation; }
         }
         NativeNpcSpawner.SetTransform(addr, position, rotation);
+    }
+
+    public bool IsOffOwnGround() => _ground.IsOffOwnGround();
+
+    private async Task<bool> IsRefusedByGroundAsync(HousingNpcScenario? scene)
+    {
+        if (scene?.LinkedShareIsDelegated == true || !await _ground.IsOffOwnGroundAsync().ConfigureAwait(false)) return false;
+        Mediator.Publish(new NotificationMessage(Loc.Get("HousingNpc.Notif.Title"), HousingGroundService.PlacementHint, NotificationType.Error));
+        return true;
     }
 
     public List<HousingNpcScenario> ScenesForCurrentRoom()
@@ -829,7 +841,7 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
     private async Task<bool> CanEditHereAsync(string sceneId)
     {
         var scene = _decorStore.GetScene(sceneId);
-        if (scene == null) return true;
+        if (scene == null) return !await IsRefusedByGroundAsync(_store.GetScene(sceneId)).ConfigureAwait(false);
 
         bool inDuty = _dalamudUtil.IsInDuty;
         if (!inDuty && await GetDecorPlaceAsync().ConfigureAwait(false) is { } place)
@@ -849,6 +861,7 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
 
         if (await GetEditableLocationAsync().ConfigureAwait(false) is not { } here) return false;
         bool outdoors = OutdoorAreas.IsOutdoor(here) || _store.GetScene(sceneId) is { HouseId: 0 };
+        if (await IsRefusedByGroundAsync(_store.GetScene(sceneId)).ConfigureAwait(false)) return false;
         if (!outdoors || _store.ScenesForLocation(here).Exists(s => string.Equals(s.Id, sceneId, StringComparison.Ordinal))) return true;
 
         Mediator.Publish(new NotificationMessage(Loc.Get("HousingNpc.Notif.Title"), Loc.Get("HousingNpc.Notif.Elsewhere"), NotificationType.Error));
@@ -1937,6 +1950,8 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
                 return null;
             }
 
+            if (await IsRefusedByGroundAsync(null).ConfigureAwait(false)) return null;
+
             var parsed = ArrScenarioImporter.Parse(path);
             var title = string.IsNullOrWhiteSpace(parsed.Title) ? Path.GetFileNameWithoutExtension(path) : parsed.Title;
             var scene = _store.CreateScene(loc, title, _currentInteriorTerritoryId);
@@ -2010,7 +2025,6 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
         }
     }
 
-    // Commande debug /usync npcadd : crée/réutilise une scène par défaut et y capture le joueur.
     private async Task<(NpcAppearance Appearance, CharacterData? LiveData)?> CaptureAppearanceAsync(
         nint sourceAddr, bool includeLive, (Guid Id, string Name)? glamourerDesign)
     {
@@ -2161,15 +2175,6 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
             Logger.LogDebug("PNJ retiré pendant qu'il était recréé");
         }
         finally { ReleaseRun(run); }
-    }
-
-    private async Task DebugAddFromSelfAsync()
-    {
-        if (await GetEditableLocationAsync().ConfigureAwait(false) is not { } loc) return;
-
-        var sceneId = _store.ScenesForLocation(loc).FirstOrDefault()?.Id
-            ?? _store.CreateScene(loc, HousingNpcScenario.DefaultTitle, _currentInteriorTerritoryId).Id;
-        await AddFromSelfAsync(sceneId, string.Empty).ConfigureAwait(false);
     }
 
     // Liste des designs Glamourer (pour l'UI « Capturer depuis Glamourer »).

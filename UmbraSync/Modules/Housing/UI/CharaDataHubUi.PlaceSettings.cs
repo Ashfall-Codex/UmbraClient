@@ -280,7 +280,11 @@ public sealed partial class CharaDataHubUi
     private string? PlaceNpcBlockedReason(PlaceEntryDto place)
     {
         if (!IsAtPlace(place)) return Loc.Get("Places.Ui.Npc.NotHere");
-        if (place.Kind == PlaceKind.Outdoor) return _dalamudUtilService.IsInDuty ? Loc.Get("Places.Ui.Outdoor.InDuty") : null;
+        if (place.Kind == PlaceKind.Outdoor)
+        {
+            if (_dalamudUtilService.IsInDuty) return Loc.Get("Places.Ui.Outdoor.InDuty");
+            return _housingNpcScenarioService?.IsOffOwnGround() == true ? HousingGroundService.PlacementHint : null;
+        }
         return _dalamudUtilService.OwnsCurrentHouse() ? null : Loc.Get("Places.Ui.Npc.NotOwner");
     }
 

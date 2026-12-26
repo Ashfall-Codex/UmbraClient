@@ -133,10 +133,6 @@ public sealed class CommandManagerService : IDisposable
         {
             _mediator.Publish(new OpenJournalMessage());
         }
-        else if (string.Equals(splitArgs[0], "npcadd", StringComparison.OrdinalIgnoreCase) && RequireModule(ModuleId.Housing))
-        {
-            _mediator.Publish(new HousingNpcAddRequestMessage());
-        }
         else if (string.Equals(splitArgs[0], "npcwipe", StringComparison.OrdinalIgnoreCase) && RequireModule(ModuleId.Housing))
         {
             _mediator.Publish(new HousingNpcWipeMessage());

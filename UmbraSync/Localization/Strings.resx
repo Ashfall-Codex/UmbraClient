@@ -10461,7 +10461,19 @@ UmbraSync enforces this limit: a modified plugin could bypass it. Only share wit
     <value>Go there to edit and publish these scenes.</value>
   </data>
   <data name="Places.Ui.Npc.NotOwner" xml:space="preserve">
-    <value>Only the owner of the home can place NPCs in it.</value>
+    <value>You must own this home, share it or have permissions on it to place NPCs here.</value>
+  </data>
+  <data name="Places.Ui.Npc.NotOwner.Outdoor" xml:space="preserve">
+    <value>Move closer to a house you own, share or have permissions on. NPCs can be placed up to {0} m around it, outside the neighbours' plots.</value>
+  </data>
+  <data name="Places.Ui.Ground.TooFar" xml:space="preserve">
+    <value>Publishing refused: some elements are too far from your house. The limit is {0} m around it, outside the neighbours' plots.</value>
+  </data>
+  <data name="Stages.Error.TooFar" xml:space="preserve">
+    <value>Publishing refused: this decor goes beyond the limit of {0} m around your house, outside the neighbours' plots. If it is meant for another area, go there before publishing it.</value>
+  </data>
+  <data name="HousingShare.Error.OffGround" xml:space="preserve">
+    <value>Move closer to your house to publish its furniture: the limit is {0} m around it, outside the neighbours' plots.</value>
   </data>
   <data name="Places.Ui.Npc.OnlyLatest" xml:space="preserve">
     <value>Your visitors see a single scene: the one marked "Visible".</value>

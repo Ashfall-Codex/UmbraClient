@@ -28,8 +28,11 @@ public static class StageSpots
         var npcs = npcBlock is { Length: > 0 } && StageNpcCodec.Decode(npcBlock, translation, rotation, scale) is { } decoded
             ? decoded.Entries.SelectMany(StageNpcTransform.Positions)
             : [];
-        return ArrivalRange.Thin(ObjectsIn(definition as JsonObject, translation, Quaternion.Normalize(rotation), scale).Concat(npcs));
+        return ArrivalRange.Thin(ObjectsOf(definition, translation, rotation, scale).Concat(npcs));
     }
+
+    public static IEnumerable<Vector3> ObjectsOf(JsonNode? definition, Vector3 translation, Quaternion rotation, float scale)
+        => ObjectsIn(definition as JsonObject, translation, Quaternion.Normalize(rotation), scale);
 
     public static Vector3? CenterOf(IReadOnlyList<Vector3> spots)
     {

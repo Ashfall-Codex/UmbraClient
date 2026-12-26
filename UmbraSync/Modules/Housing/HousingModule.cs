@@ -55,6 +55,7 @@ public sealed class HousingModule : IUmbraModule
         services.AddSingleton(sp => new DecorNpcStore(sp.GetRequiredService<ILogger<DecorNpcStore>>(),
             sp.GetRequiredService<IDalamudPluginInterface>().ConfigDirectory.FullName));
         services.AddSingleton<NpcPoseCatalog>();
+        services.AddSingleton<HousingGroundService>();
         services.AddSingleton<HousingNpcScenarioService>();
         services.AddSingleton<HousingOwnershipService>();
         services.AddSingleton<StageShareManager>();

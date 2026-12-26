@@ -226,7 +226,6 @@ La commande principale est `/usync`. Un alias `/umbrasync` est également enregi
 |---|---|
 | `/usync perf [secondes]` | Affiche les métriques de performance |
 | `/usync medi` | Affiche les informations du système Mediator |
-| `/usync npcadd` | Ajoute un PNJ housing à la scène courante |
 | `/usync npcedit` | Ouvre l'éditeur de scènes PNJ |
 | `/usync npcwipe` | Retire tous les PNJ housing spawnés |
 | `/usync npcsharetest` | Déclenche un test de partage de scénario PNJ |

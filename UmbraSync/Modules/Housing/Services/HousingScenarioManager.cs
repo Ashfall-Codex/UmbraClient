@@ -48,6 +48,7 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
     private readonly ArrivalConsent _consent;
     private readonly FileCacheManager _fileCacheManager;
     private readonly NpcTextureLightener _textureLightener;
+    private readonly HousingGroundService _ground;
     private volatile bool _disposed;
     private PreparedShares? _preparedShares;
     private HousingLoadTracker.Operation? _pendingLoad;
@@ -70,8 +71,10 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
         HousingContentStore contentStore,
         ArrivalConsent consent,
         FileCacheManager fileCacheManager,
-        NpcTextureLightener textureLightener)
+        NpcTextureLightener textureLightener,
+        HousingGroundService ground)
     {
+        _ground = ground;
         _logger = logger;
         _apiController = apiController;
         _mediator = mediator;
@@ -163,9 +166,17 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
         return null;
     }
 
+    private async Task<bool> IsWithinGroundAsync(LocationInfo address, HousingNpcScenario scene, IEnumerable<HousingNpcEntry>? entries = null)
+    {
+        List<System.Numerics.Vector3> points = [.. (entries ?? scene.Entries.ToArray()).SelectMany(StageNpcTransform.Positions)];
+        if (await _ground.FindProblemAsync(PlaceKey.From(address), points, scene.LinkedShareIsDelegated).ConfigureAwait(false) is not { } problem) return true;
+        LastError = problem;
+        return false;
+    }
+
     private async Task<LightNpcs?> PrepareNpcsAsync(LocationInfo location, HousingNpcScenario scene)
     {
-        if (CheckPublishable(location, scene) == null) return null;
+        if (CheckPublishable(location, scene) is not { } address || !await IsWithinGroundAsync(address, scene).ConfigureAwait(false)) return null;
 
         ReportProgress(Localization.Loc.Get("DecorNpc.Progress.Preparing"), 0f);
         return await LightenAsync(scene, previous: null).ConfigureAwait(false);
@@ -206,6 +217,7 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
         bool allowRevisionRecovery = true, Guid? placeId = null)
     {
         if (CheckPublishable(location, scene) is not { } address) return;
+        if (!await IsWithinGroundAsync(address, scene).ConfigureAwait(false)) return;
         location = address;
 
         var sent = new HashSet<string>(StringComparer.Ordinal);
@@ -218,6 +230,7 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
             if (!await UploadNpcFilesAsync(toSend).ConfigureAwait(false)) return;
             sent.UnionWith(toSend);
         }
+        if (!await IsWithinGroundAsync(address, scene, npcs.Entries).ConfigureAwait(false)) return;
 
         ReportProgress(Localization.Loc.Get("Stages.Progress.Publishing"), 0f);
         string sceneJson = SerializeSceneForShare(scene, npcs);
