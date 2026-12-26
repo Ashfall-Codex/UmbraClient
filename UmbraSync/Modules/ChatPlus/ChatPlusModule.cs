@@ -31,5 +31,6 @@ public sealed class ChatPlusModule : IUmbraModule
         services.AddScoped<IRuntimeScopedService>(sp => sp.GetRequiredService<ChatTypingDetectionService>());
 
         services.AddScoped<WindowMediatorSubscriberBase, TypingIndicatorOverlay>();
+        services.AddScoped<WindowMediatorSubscriberBase, TargetingIndicatorOverlay>();
     }
 }

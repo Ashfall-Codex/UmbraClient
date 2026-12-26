@@ -171,6 +171,10 @@ public class UmbraConfig : IMareConfiguration
     public TypingIndicatorNameplateStyle TypingIndicatorNameplateStyle { get; set; } = TypingIndicatorNameplateStyle.Side;
     public float TypingIndicatorNameplateOpacity { get; set; } = 1.0f;
     public float TypingIndicatorPartyOpacity { get; set; } = 0.9f;
+    public bool TargetingIndicatorEnabled { get; set; }
+    public TargetingIndicatorStyle TargetingIndicatorStyle { get; set; } = TargetingIndicatorStyle.Eyes;
+    public int TargetingIndicatorSize { get; set; } = 32;
+    public int TargetingIndicatorHeight { get; set; } = 40;
     public bool UmbraAPI { get; set; } = true;
     public bool ExperimentalExternalSyncReclaim { get; set; } = false;
     public bool EnableSlotNotifications { get; set; }

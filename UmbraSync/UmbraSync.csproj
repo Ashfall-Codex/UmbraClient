@@ -11,6 +11,8 @@
     <ItemGroup>
         <Compile Remove="PlayerData\Export\**" />
         <EmbeddedResource Remove="PlayerData\Export\**" />
+        <EmbeddedResource Include="Modules\ChatPlus\Images\targeting-eyes.png" LogicalName="UmbraSync.Modules.ChatPlus.Images.targeting-eyes.png" />
+        <EmbeddedResource Include="Modules\ChatPlus\Images\targeting-eye.png" LogicalName="UmbraSync.Modules.ChatPlus.Images.targeting-eye.png" />
         <None Remove="PlayerData\Export\**" />
     </ItemGroup>
 

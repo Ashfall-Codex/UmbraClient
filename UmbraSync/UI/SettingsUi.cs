@@ -19,6 +19,7 @@ using UmbraSync.MareConfiguration;
 using UmbraSync.MareConfiguration.Models;
 using UmbraSync.Modules;
 using UmbraSync.Modules.ChatPlus.Services;
+using UmbraSync.Modules.ChatPlus.UI;
 using UmbraSync.Modules.Discovery.Services;
 using UmbraSync.Modules.Rp.UI;
 using UmbraSync.Modules.Rp.WebAPI;
@@ -910,10 +911,72 @@ public class SettingsUi : WindowMediatorSubscriberBase
 
         if (!_moduleRegistry.IsEnabled(ModuleId.ChatPlus)) return;
 
+        DrawTargetingIndicatorSettings();
+
         DrawChatTargetSoundSettings();
 
         UiSharedService.BeginSectionCard(Loc.Get("Settings.Typing.BubbleHeader"), FontAwesomeIcon.CommentDots);
         DrawTypingSettings();
+    }
+
+    private void DrawTargetingIndicatorSettings()
+    {
+        UiSharedService.BeginSectionCard(Loc.Get("Settings.TargetingIndicator.Header"), FontAwesomeIcon.Eye);
+
+        var enabled = _configService.Current.TargetingIndicatorEnabled;
+        if (ToggleSwitch.Draw(Loc.Get("Settings.TargetingIndicator.Enable"), ref enabled))
+        {
+            _configService.Current.TargetingIndicatorEnabled = enabled;
+            _configService.Save();
+        }
+        _uiShared.DrawHelpText(Loc.Get("Settings.TargetingIndicator.Enable.Help"));
+
+        if (!enabled)
+            return;
+
+        using (ImRaii.PushIndent())
+        {
+            var style = _configService.Current.TargetingIndicatorStyle;
+            ImGui.SetNextItemWidth(200 * ImGuiHelpers.GlobalScale);
+            TargetingIndicatorStyle? selectedStyle = _uiShared.DrawCombo($"{Loc.Get("Settings.TargetingIndicator.Style")}##targetingIndicatorStyle",
+                Enum.GetValues<TargetingIndicatorStyle>(),
+                value => value == TargetingIndicatorStyle.Eye
+                    ? Loc.Get("Settings.TargetingIndicator.Style.Eye")
+                    : Loc.Get("Settings.TargetingIndicator.Style.Eyes"),
+                null,
+                style);
+            if (selectedStyle.HasValue && selectedStyle.Value != style)
+            {
+                _configService.Current.TargetingIndicatorStyle = selectedStyle.Value;
+                _configService.Save();
+            }
+
+            var size = _configService.Current.TargetingIndicatorSize;
+            ImGui.SetNextItemWidth(200 * ImGuiHelpers.GlobalScale);
+            if (ThemedSlider.Int(Loc.Get("Settings.TargetingIndicator.Size"), ref size, TargetingIndicatorOverlay.MinSize, TargetingIndicatorOverlay.MaxSize))
+            {
+                _configService.Current.TargetingIndicatorSize = size;
+                _configService.Save();
+            }
+
+            var height = _configService.Current.TargetingIndicatorHeight;
+            ImGui.SetNextItemWidth(200 * ImGuiHelpers.GlobalScale);
+            if (ThemedSlider.Int(Loc.Get("Settings.TargetingIndicator.Height"), ref height, 0, TargetingIndicatorOverlay.MaxHeight))
+            {
+                _configService.Current.TargetingIndicatorHeight = height;
+                _configService.Save();
+            }
+
+            var previewing = TargetingIndicatorOverlay.IsPreviewing;
+            var previewClicked = CapsuleButton.DrawInline(
+                Loc.Get(previewing ? "Settings.TargetingIndicator.HidePreview" : "Settings.TargetingIndicator.Preview") + "##targetingIndicatorPreview",
+                previewing ? FontAwesomeIcon.EyeSlash : FontAwesomeIcon.Eye);
+            UiSharedService.AttachToolTip(Loc.Get("Settings.TargetingIndicator.Preview.Help"));
+            if (previewing != previewClicked)
+                TargetingIndicatorOverlay.KeepPreview();
+            else if (previewing)
+                TargetingIndicatorOverlay.StopPreview();
+        }
     }
 
     private void DrawChatTargetSoundSettings()

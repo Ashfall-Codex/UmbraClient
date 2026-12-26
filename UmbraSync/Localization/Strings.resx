@@ -3116,6 +3116,39 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
   <data name="Settings.EmoteHighlight.YellShoutColorKey" xml:space="preserve">
     <value>Narration color (/yell and /shout)</value>
   </data>
+  <data name="Settings.TargetingIndicator.Header" xml:space="preserve">
+    <value>Who is targeting you</value>
+  </data>
+  <data name="Settings.TargetingIndicator.Enable" xml:space="preserve">
+    <value>Show an icon above players who are targeting you</value>
+  </data>
+  <data name="Settings.TargetingIndicator.Enable.Help" xml:space="preserve">
+    <value>The icon disappears as soon as the player stops targeting you. NPCs are ignored. Nothing is shown in combat, PvP or GPose.</value>
+  </data>
+  <data name="Settings.TargetingIndicator.Style" xml:space="preserve">
+    <value>Icon</value>
+  </data>
+  <data name="Settings.TargetingIndicator.Style.Eyes" xml:space="preserve">
+    <value>Two eyes</value>
+  </data>
+  <data name="Settings.TargetingIndicator.Style.Eye" xml:space="preserve">
+    <value>One eye</value>
+  </data>
+  <data name="Settings.TargetingIndicator.Size" xml:space="preserve">
+    <value>Icon size</value>
+  </data>
+  <data name="Settings.TargetingIndicator.Height" xml:space="preserve">
+    <value>Height above the name</value>
+  </data>
+  <data name="Settings.TargetingIndicator.Preview" xml:space="preserve">
+    <value>Preview</value>
+  </data>
+  <data name="Settings.TargetingIndicator.HidePreview" xml:space="preserve">
+    <value>Hide preview</value>
+  </data>
+  <data name="Settings.TargetingIndicator.Preview.Help" xml:space="preserve">
+    <value>Shows the icon above your own character until you hide it or leave this page.</value>
+  </data>
   <data name="Settings.ChatTargetSound.Header" xml:space="preserve">
     <value>Target Sound Notification</value>
   </data>
