@@ -23,6 +23,9 @@ public sealed partial class CharaDataHubUi
     private const long PlaceSnapshotLifetimeMs = 250;
     private const long PlaceRetryDelayMs = 15_000;
     private const float PlaceEmptyPadding = 24f;
+    private const int PlaceActiveSwitch = -1;
+    private const int PlaceTitleSwitch = -2;
+    private const int PlaceNameBufferSize = PlaceManager.MaxNameLength * 4;
 
     private enum PlaceView
     {
@@ -34,6 +37,7 @@ public sealed partial class CharaDataHubUi
         NpcElsewhere,
         Decor,
         Audience,
+        Title,
         SharedWithMe,
         StagehandOptions,
         ArrivalOptions,
@@ -62,6 +66,7 @@ public sealed partial class CharaDataHubUi
     private readonly VisitShareSource? _visitShares;
     private readonly ArrivalOfferService? _arrivalOffers;
     private readonly VisitDisplays? _visitDisplays;
+    private readonly PlaceTitleService? _placeTitles;
     private readonly PlaceNavigation _indoorNavigation = new();
     private readonly PlaceNavigation _outdoorNavigation = new();
     private readonly Dictionary<Guid, PlaceSnapshot> _placeSnapshots = [];
@@ -203,6 +208,9 @@ public sealed partial class CharaDataHubUi
                 case PlaceView.Audience:
                     DrawPlaceAudience(places, navigation, place!);
                     break;
+                case PlaceView.Title:
+                    DrawPlaceTitlePage(places, navigation, place!);
+                    break;
             }
         }
         UiSharedService.EndSectionCard();
@@ -244,8 +252,7 @@ public sealed partial class CharaDataHubUi
         {
             if (ReferenceEquals(current[i], _placeSuccessSeen[i])) continue;
             _placeSuccessSeen[i] = current[i];
-            bool announced = current[i] is { IsDisplay: true } && _housingLoads?.IsLoadShown(Environment.TickCount64) == true;
-            if (!resumed && !announced && current[i] != null && (i == 0 || !places.IsBusy)) _placeSuccess = current[i];
+            if (!resumed && current[i] != null && (i == 0 || !places.IsBusy)) _placeSuccess = current[i];
         }
 
         string title = Loc.Get(kind == PlaceKind.Indoor ? "CharaDataHub.Nav.Indoor" : "CharaDataHub.Nav.Outdoor");
@@ -318,25 +325,28 @@ public sealed partial class CharaDataHubUi
 
     private static FontAwesomeIcon PlaceIcon(PlaceKind kind) => kind == PlaceKind.Indoor ? FontAwesomeIcon.Home : FontAwesomeIcon.Tree;
 
-    private static string PlaceTitle(PlaceEntryDto place) => string.IsNullOrWhiteSpace(place.Name) ? Loc.Get("Places.Ui.Untitled") : place.Name;
+    private static string PlaceTitle(PlaceEntryDto place) => string.IsNullOrWhiteSpace(place.Name) ? Loc.Get("Places.Ui.Untitled") : PlaceTitleText.WithoutMark(place.Name);
 
     private static string DescribePlaceAddress(PlaceManager places, PlaceEntryDto place)
         => PlaceKey.From(place) is { } key ? places.DescribeKey(key) : Loc.Get("Places.Ui.UnknownAddress");
 
     private bool IsPlaceActive(PlaceEntryDto place)
-        => _placeSwitches.TryGetValue((place.Id, -1), out bool pending) ? pending : place.IsActive;
+        => _placeSwitches.TryGetValue((place.Id, PlaceActiveSwitch), out bool pending) ? pending : place.IsActive;
+
+    private bool IsPlaceTitled(PlaceEntryDto place)
+        => _placeSwitches.TryGetValue((place.Id, PlaceTitleSwitch), out bool pending) ? pending : PlaceTitleText.IsMarked(place.Name);
 
     private bool IsPlaceElementOn(PlaceEntryDto place, PlaceElement element)
         => _placeSwitches.TryGetValue((place.Id, (int)element), out bool pending) ? pending : PlaceManager.IsElementEnabled(place, element);
 
     private void SetPlaceActive(PlaceManager places, PlaceEntryDto place, bool active)
     {
-        _placeSwitches[(place.Id, -1)] = active;
+        _placeSwitches[(place.Id, PlaceActiveSwitch)] = active;
         if (active && place.Kind == PlaceKind.Indoor)
         {
             var key = PlaceKey.From(place);
             foreach (var sibling in places.Places.Where(p => p.Id != place.Id && p.Kind == place.Kind && PlaceKey.From(p) == key))
-                _placeSwitches[(sibling.Id, -1)] = false;
+                _placeSwitches[(sibling.Id, PlaceActiveSwitch)] = false;
         }
         _ = places.SetActiveAsync(place.Id, active);
     }
@@ -347,6 +357,12 @@ public sealed partial class CharaDataHubUi
         _ = places.SetElementEnabledAsync(place.Id, element, enabled);
     }
 
+    private void SetPlaceTitled(PlaceManager places, PlaceEntryDto place, bool isTitled)
+    {
+        _placeSwitches[(place.Id, PlaceTitleSwitch)] = isTitled;
+        _ = places.SetTitledAsync(place.Id, isTitled);
+    }
+
     private void ConsumeCreatedPlace(PlaceNavigation navigation)
     {
         var task = navigation.CreateTask;
@@ -354,9 +370,14 @@ public sealed partial class CharaDataHubUi
 
         navigation.CreateTask = null;
         if (created == null) return;
+        CloseCreateForm(navigation);
+        if (navigation.View == PlaceView.List) OpenPlace(navigation, created.Id);
+    }
+
+    private static void CloseCreateForm(PlaceNavigation navigation)
+    {
         navigation.CreateOpen = false;
         navigation.CreateName = string.Empty;
-        if (navigation.View == PlaceView.List) OpenPlace(navigation, created.Id);
     }
 
     private void OpenPlace(PlaceNavigation navigation, Guid placeId)
@@ -373,6 +394,7 @@ public sealed partial class CharaDataHubUi
         _placeConfirm = string.Empty;
         _placeRenamingId = Guid.Empty;
         _placeAudienceDraftFor = Guid.Empty;
+        _placeTitleDraft = null;
         _placeDecorAddOpen = false;
         _placeDecorDescriptionId = Guid.Empty;
     }
@@ -496,7 +518,7 @@ public sealed partial class CharaDataHubUi
     private static bool HasContent(PlaceSnapshot snapshot, PlaceElement element) => element switch
     {
         PlaceElement.Furniture => snapshot.Furniture.Count > 0,
-        PlaceElement.Npc => snapshot.Scenes.Count > 0 || snapshot.Scenarios.Count > 0 || snapshot.DecorNpcCount > 0,
+        PlaceElement.Npc => snapshot.Scenes.Count > 0 || snapshot.Scenarios.Count > 0,
         _ => snapshot.Decors.Count > 0,
     };
 
@@ -537,16 +559,15 @@ public sealed partial class CharaDataHubUi
         ImGui.SetNextItemWidth(PlaceFieldWidth());
         string name = navigation.CreateName;
         if (ImGui.IsWindowAppearing()) ImGui.SetKeyboardFocusHere();
-        bool submitted = ImGui.InputTextWithHint("##name", Loc.Get("Places.Ui.Name.Hint"), ref name,
-            PlaceManager.MaxNameLength, ImGuiInputTextFlags.EnterReturnsTrue);
+        bool submitted = ImGui.InputTextWithHint("##name", Loc.Get("Places.Ui.Name.Hint"), ref name, PlaceNameBufferSize, ImGuiInputTextFlags.EnterReturnsTrue);
         navigation.CreateName = name;
         UiSharedService.ColorTextWrapped(Loc.Get("Places.Ui.Name.Visible"), ImGuiColors.DalamudGrey);
         UiSharedService.ColorTextWrapped(Loc.Get("Places.Ui.CurrentPlace", places.DescribeKey(here)), ImGuiColors.DalamudGrey);
         ImGuiHelpers.ScaledDummy(4f);
 
-        bool named = !string.IsNullOrWhiteSpace(name);
-        bool canCreate = named && navigation.CreateTask == null;
-        bool confirmed = DrawHubFormFooter(null, Loc.Get("Common.Cancel"), Loc.Get("Places.Ui.Create"),
+        string? problem = PlaceNameProblem(name);
+        bool canCreate = problem == null && navigation.CreateTask == null;
+        bool confirmed = DrawHubFormFooter(name.Length > 0 ? problem : null, Loc.Get("Common.Cancel"), Loc.Get("Places.Ui.Create"),
             FontAwesomeIcon.Check, canCreate, null, out bool cancelled);
         if ((confirmed || submitted) && canCreate)
         {
@@ -554,12 +575,20 @@ public sealed partial class CharaDataHubUi
             if (stage is { } located && PlaceKey.From(located)?.Kind != kind) stage = null;
             navigation.CreateTask = places.CreateAsync(kind, name, CurrentLocationFor(kind), stage);
         }
-        if (cancelled)
-        {
-            navigation.CreateOpen = false;
-            navigation.CreateName = string.Empty;
-        }
+        if (cancelled) CloseCreateForm(navigation);
         UiSharedService.EndSectionCard();
+    }
+
+    private static string? PlaceNameProblem(string name) => NameProblem(PlaceTitleText.Typed(name), PlaceManager.MaxNameLength);
+
+    private static string? NameProblem(string fullName, int maxLength, bool hasRegionField = false)
+    {
+        if (fullName.Length == 0) return Loc.Get("Places.Ui.Name.Required");
+        if (fullName.Length <= maxLength) return null;
+
+        bool hasRegion = hasRegionField && PlaceTitleText.Split(fullName).Region.Length > 0;
+        int link = hasRegion ? PlaceTitleText.Separator.Length : 0;
+        return Loc.Get(hasRegion ? "Places.Ui.Name.TooLong.WithRegion" : "Places.Ui.Name.TooLong", fullName.Length - link, maxLength - link);
     }
 
     private static float PlaceFieldWidth() => MathF.Min(StageFieldWidth * ImGuiHelpers.GlobalScale, ImGui.GetContentRegionAvail().X);
@@ -619,10 +648,11 @@ public sealed partial class CharaDataHubUi
         BeginPlainCard();
         if (PlaceElementsOf(place).Contains(PlaceElement.Furniture))
             DrawPlaceElementRow(places, navigation, place, PlaceElement.Furniture, DescribeFurniture(place, snapshot), PlaceView.Furniture, active, true);
-        DrawPlaceElementRow(places, navigation, place, PlaceElement.Npc, DescribeNpcs(snapshot, NpcDecorsOf(place)), PlaceView.Npc, active, true);
+        DrawPlaceElementRow(places, navigation, place, PlaceElement.Npc, DescribeNpcs(snapshot), PlaceView.Npc, active, true);
         DrawPlaceElementRow(places, navigation, place, PlaceElement.Decor, DescribeDecors(snapshot), PlaceView.Decor, active, false);
         EndPlainCard();
 
+        DrawPlaceTitleRow(places, navigation, place);
         BeginPlainCard();
         if (DrawPlaceRow("audience", new PlaceRow(FontAwesomeIcon.UserFriends, Loc.Get("Places.Ui.Audience"), DescribeAudience(place)) { Openable = true }) == PlaceRowAction.Open)
             GoToPlaceView(navigation, PlaceView.Audience);
@@ -642,6 +672,15 @@ public sealed partial class CharaDataHubUi
         }
 
         DrawPlaceDeletion(places, navigation, place);
+    }
+
+    private void MarkPlaceTitleCovered()
+    {
+        if (_placeTitles == null) return;
+
+        var window = ImGuiP.GetCurrentWindow().RootWindow;
+        var viewport = ImGui.GetMainViewport();
+        if (PlaceTitleLayout.IsCoveredBy(window.Pos, window.Size, viewport.Pos, viewport.Size)) _placeTitles.MarkCovered(Environment.TickCount64);
     }
 
     private void DrawPlaceElementRow(PlaceManager places, PlaceNavigation navigation, PlaceEntryDto place, PlaceElement element,
@@ -696,7 +735,7 @@ public sealed partial class CharaDataHubUi
             if (_uiSharedService.IconButton(FontAwesomeIcon.PencilAlt))
             {
                 _placeRenamingId = place.Id;
-                _placeRenameText = place.Name;
+                _placeRenameText = PlaceTitleText.WithoutMark(place.Name);
                 _placeRenameFocus = true;
             }
             UiSharedService.AttachToolTip(Loc.Get("Places.Ui.Rename") + "\n" + Loc.Get("Places.Ui.Name.Visible"));
@@ -720,21 +759,21 @@ public sealed partial class CharaDataHubUi
             ImGui.SetKeyboardFocusHere();
             _placeRenameFocus = false;
         }
-        bool submitted = ImGui.InputText("##placeRename", ref _placeRenameText, PlaceManager.MaxNameLength, ImGuiInputTextFlags.EnterReturnsTrue);
-        bool valid = !string.IsNullOrWhiteSpace(_placeRenameText);
+        bool submitted = ImGui.InputText("##placeRename", ref _placeRenameText, PlaceNameBufferSize, ImGuiInputTextFlags.EnterReturnsTrue);
         CapsuleButton.ContinueRow(buttons);
         if (CapsuleButton.DrawInline(cancel)) _placeRenamingId = Guid.Empty;
         ImGui.SameLine();
-        using (ImRaii.Disabled(!valid))
+        string? problem = PlaceNameProblem(_placeRenameText);
+        using (ImRaii.Disabled(problem != null))
             submitted |= CapsuleButton.DrawInline(save);
-        if (!valid)
+        if (problem != null)
         {
-            UiSharedService.ColorText(Loc.Get("Places.Ui.Name.Required"), ImGuiColors.DalamudGrey);
+            UiSharedService.ColorTextWrapped(problem, ImGuiColors.DalamudYellow);
             return;
         }
         if (!submitted) return;
 
-        if (!string.Equals(_placeRenameText.Trim(), place.Name, StringComparison.Ordinal))
+        if (!string.Equals(PlaceTitleText.Typed(_placeRenameText), PlaceTitleText.WithoutMark(place.Name), StringComparison.Ordinal))
             _ = places.RenameAsync(place.Id, _placeRenameText);
         _placeRenamingId = Guid.Empty;
     }

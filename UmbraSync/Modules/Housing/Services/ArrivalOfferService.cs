@@ -57,6 +57,8 @@ public sealed class ArrivalOfferService(ILogger<ArrivalOfferService> logger, Mar
     private readonly Dictionary<Guid, string> _chosenWhileOff = [];
     private long _enteredAt;
     private volatile bool _isLooking;
+    private int _evaluations;
+    private int _gathering;
 
     public MareMediator Mediator => mediator;
 
@@ -96,6 +98,10 @@ public sealed class ArrivalOfferService(ILogger<ArrivalOfferService> logger, Mar
         mediator.Subscribe<StageSyncPreferenceChangedMessage>(this, _ => OnDecorsSwitched());
         mediator.Subscribe<HousingPositionUpdateMessage>(this, OnMoved);
         mediator.Subscribe<LocalSharesListedMessage>(this, msg => OnListed(msg.Element));
+        mediator.Subscribe<StageAppliedMessage>(this, msg =>
+        {
+            if (stages.OwnStagesHere.Any(s => s.Id == msg.ShareId)) Reconsider();
+        });
         return Task.CompletedTask;
     }
 
@@ -116,7 +122,29 @@ public sealed class ArrivalOfferService(ILogger<ArrivalOfferService> logger, Mar
     {
         _isLooking = false;
         var token = _evaluation.Renew();
-        Fire(() => EvaluateAsync(token), "Proposition à l'arrivée");
+        int evaluation = Interlocked.Increment(ref _evaluations);
+        Interlocked.Exchange(ref _gathering, evaluation);
+        Fire(async () =>
+        {
+            try
+            {
+                await EvaluateAsync(evaluation, token).ConfigureAwait(false);
+            }
+            finally
+            {
+                EndGathering(evaluation);
+            }
+        }, "Proposition à l'arrivée");
+    }
+
+    private void EndGathering(int evaluation) => Interlocked.CompareExchange(ref _gathering, 0, evaluation);
+
+    public bool IsLoadPending(PlaceKey here, IReadOnlyCollection<Guid> places)
+    {
+        if (!apiController.IsConnected) return false;
+        if (PlaceHere() is not { } known || known.Area != here.Area || !IsPlaceListed() || Volatile.Read(ref _gathering) != 0) return true;
+        return visits.At(here).Any(s => s.PlaceId is { } place && places.Contains(place) && consent.IsAccepted(s.Id, s.ModifiedUtc)
+            && !consent.IsQuiet(s.Id) && !visits.IsShown(s) && visits.CanShow(s.Element) && !visits.Replaces(s));
     }
 
     public void ApplyOptions()
@@ -573,7 +601,7 @@ public sealed class ArrivalOfferService(ILogger<ArrivalOfferService> logger, Mar
 
     private static Vector3 AnchorOf(DecorCatalogEntryDto decor) => new(decor.AnchorX, decor.AnchorY, decor.AnchorZ);
 
-    private async Task EvaluateAsync(CancellationToken token)
+    private async Task EvaluateAsync(int evaluation, CancellationToken token)
     {
         await WaitUntilReadyAsync(token).ConfigureAwait(false);
         LocationInfo? here;
@@ -600,6 +628,7 @@ public sealed class ArrivalOfferService(ILogger<ArrivalOfferService> logger, Mar
         bool located = !outdoor || await LocateAsync(key, token).ConfigureAwait(false);
         if (outdoor) await ShowKeptAsync(key, token).ConfigureAwait(false);
         bool isRead = await OfferAsync(location, key, outdoor, token).ConfigureAwait(false);
+        EndGathering(evaluation);
         int failures = CountFailedReadings(located && isRead);
         bool decorDue = IsDecorDueAgain();
         if (failures == 0 && !decorDue) return;
@@ -642,7 +671,7 @@ public sealed class ArrivalOfferService(ILogger<ArrivalOfferService> logger, Mar
             foreach (var group in reachable.GroupBy(s => s.Element))
             {
                 var share = group.FirstOrDefault(visits.IsShown) ?? group.MaxBy(s => s.CreatedUtc)!;
-                if (!visits.IsShown(share) && share.Element == PlaceElement.Decor && stages.AppliedStages.Any(a => a.Visible)) continue;
+                if (!visits.IsShown(share) && share.Element == PlaceElement.Decor && stages.ShowsOthersDecor) continue;
                 if (consent.Reach(share.Id) && (!visits.IsShown(share) || stages.AppliedStages.Any(a => a.Visible && a.ShareId == share.Id && IsUnfinished(a)))) due.Add(share);
             }
         }
@@ -699,7 +728,7 @@ public sealed class ArrivalOfferService(ILogger<ArrivalOfferService> logger, Mar
             return !isUnread;
         }
 
-        bool occupied = (consent.AcceptedDecorAt((int)location.TerritoryId) is { } kept && !_range.IsFar(kept)) || stages.AppliedStages.Any(a => a.Visible && !_range.IsFar(a.ShareId))
+        bool occupied = (consent.AcceptedDecorAt((int)location.TerritoryId) is { } kept && !_range.IsFar(kept)) || stages.AppliedStages.Any(a => a.Visible && !stages.IsOwnHere(a) && !_range.IsFar(a.ShareId))
             || packs.Any(p => p.Shares.Any(IsKept));
         if (occupied) decors = [];
         Propose(decors.Count == 0 ? null : new ArrivalOffer([], decors, outdoor)

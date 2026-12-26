@@ -8,6 +8,7 @@ public sealed record VisitShare(Guid Id, PlaceElement Element, string OwnerUid, 
     public string Description { get; init; } = string.Empty;
     public Guid? PlaceId { get; init; }
     public string PlaceName { get; init; } = string.Empty;
+    public string? Title { get; init; }
 
     public string PackKey => PackKeyOf(OwnerUid, PlaceId);
     public string ConsentKey => ConsentKeyOf(Address, OwnerUid, PlaceId);

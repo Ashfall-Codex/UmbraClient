@@ -317,6 +317,7 @@ public sealed class HousingNpcSceneEditorUi : WindowMediatorSubscriberBase
     {
         if (!edit.IsDecor)
         {
+            if (GroundBlockedReason(edit.Scene) != null) return;
             _ = RunSafeAsync(add);
             return;
         }
@@ -325,6 +326,9 @@ public sealed class HousingNpcSceneEditorUi : WindowMediatorSubscriberBase
         if (scene == null || !string.Equals(scene.Id, edit.Scene.Id, StringComparison.Ordinal) || DecorAddBlockedReason(scene) != null) return;
         _decorAdd = RunInBackgroundAsync(add);
     }
+
+    private string? GroundBlockedReason(HousingNpcScenario? scene)
+        => scene?.LinkedShareIsDelegated != true && _service.IsOffOwnGround() ? HousingGroundService.PlacementHint : null;
 
     private void DrawHousingEditor()
     {
@@ -346,15 +350,15 @@ public sealed class HousingNpcSceneEditorUi : WindowMediatorSubscriberBase
 
         DrawSpawnedSummary(scenes);
 
-        if (_uiShared.IconTextButton(FontAwesomeIcon.Plus, Loc.Get("HousingNpc.Editor.NewScene")))
+        string? groundBlocked = GroundBlockedReason(null);
+        if (GuardedButton(groundBlocked, FontAwesomeIcon.Plus, "HousingNpc.Editor.NewScene"))
             _ = RunSafeAsync(() => CreateSceneAsync(Loc.Get("HousingNpc.Editor.NewScene")));
         ImGui.SameLine();
-        if (_uiShared.IconTextButton(FontAwesomeIcon.FileImport, Loc.Get("HousingNpc.Editor.ImportArr")))
+        if (GuardedButton(groundBlocked, FontAwesomeIcon.FileImport, "HousingNpc.Editor.ImportArr", "HousingNpc.Editor.ImportArrTip"))
         {
             _arrList = _service.ListArrScenarios();
             ImGui.OpenPopup("arr-import");
         }
-        UiSharedService.AttachToolTip(Loc.Get("HousingNpc.Editor.ImportArrTip"));
         DrawArrImportPopup();
         ImGuiHelpers.ScaledDummy(4f);
 
@@ -425,7 +429,14 @@ public sealed class HousingNpcSceneEditorUi : WindowMediatorSubscriberBase
             UiSharedService.DrawNotice(Loc.Get(outdoor ? "Places.Ui.Npc.HiddenInEditor.Outdoor" : "Places.Ui.Npc.HiddenInEditor"), ImGuiColors.DalamudYellow);
         }
 
-        var edit = new SceneEdit(current, IsDecor: false, AddBlocked: null, PlacementBlocked: null);
+        string? placementBlocked = GroundBlockedReason(current);
+        if (placementBlocked != null)
+        {
+            ImGuiHelpers.ScaledDummy(2f);
+            UiSharedService.DrawNotice(placementBlocked, ImGuiColors.DalamudYellow);
+        }
+
+        var edit = new SceneEdit(current, IsDecor: false, placementBlocked, placementBlocked);
 
         ImGuiHelpers.ScaledDummy(2f);
         DrawCaptureButtons(edit);
@@ -455,7 +466,7 @@ public sealed class HousingNpcSceneEditorUi : WindowMediatorSubscriberBase
                 : Loc.Get("HousingNpc.Editor.OwnRepublish");
 
             ImGui.SameLine();
-            using (ImRaii.Disabled(_scenarioManager.IsBusy))
+            using (ImRaii.Disabled(_scenarioManager.IsBusy || placementBlocked != null))
             {
                 if (_uiShared.IconTextButton(FontAwesomeIcon.PaperPlane, republishLabel))
                 {
@@ -463,7 +474,7 @@ public sealed class HousingNpcSceneEditorUi : WindowMediatorSubscriberBase
                     _ = _scenarioManager.RepublishEditedSceneAsync(current);
                 }
             }
-            UiSharedService.AttachToolTip(Loc.Get(current.LinkedShareIsDelegated
+            UiSharedService.AttachToolTip(placementBlocked ?? Loc.Get(current.LinkedShareIsDelegated
                 ? "HousingNpc.Editor.DelegatedRepublishTip"
                 : "HousingNpc.Editor.OwnRepublishTip"));
 
@@ -472,7 +483,7 @@ public sealed class HousingNpcSceneEditorUi : WindowMediatorSubscriberBase
             if (!string.IsNullOrEmpty(_scenarioManager.LastError))
             {
                 UiSharedService.ColorTextWrapped(_scenarioManager.LastError, ImGuiColors.DalamudRed);
-                DrawForceRepublish(current);
+                DrawForceRepublish(current, placementBlocked);
             }
             else if (_scenarioManager.ProgressStatus is { } progress)
                 UiSharedService.ColorTextWrapped(progress, ImGuiColors.DalamudGrey);
@@ -540,7 +551,7 @@ public sealed class HousingNpcSceneEditorUi : WindowMediatorSubscriberBase
             }, 1);
         }
         ImGui.SameLine();
-        if (GuardedButton(edit.PlacementBlocked, FontAwesomeIcon.Sync, "HousingNpc.Editor.Refresh"))
+        if (GuardedButton(edit.IsDecor ? edit.PlacementBlocked : null, FontAwesomeIcon.Sync, "HousingNpc.Editor.Refresh"))
         {
             if (edit.IsDecor)
             {
@@ -710,12 +721,12 @@ public sealed class HousingNpcSceneEditorUi : WindowMediatorSubscriberBase
         return dirty;
     }
 
-    private void DrawForceRepublish(HousingNpcScenario current)
+    private void DrawForceRepublish(HousingNpcScenario current, string? blocked)
     {
         if (_scenarioManager.ConflictShareId is not { } conflict) return;
         if (!Guid.TryParseExact(current.LinkedShareId, "N", out var linked) || linked != conflict) return;
 
-        using (ImRaii.Disabled(_scenarioManager.IsBusy))
+        using (ImRaii.Disabled(_scenarioManager.IsBusy || blocked != null))
         using (ImRaii.PushColor(ImGuiCol.Button, ImGuiColors.DalamudOrange))
         {
             if (_uiShared.IconTextButton(FontAwesomeIcon.ExclamationTriangle, Loc.Get("HousingNpc.Editor.ForceRepublish"))
@@ -725,7 +736,7 @@ public sealed class HousingNpcSceneEditorUi : WindowMediatorSubscriberBase
                 _ = _scenarioManager.RepublishEditedSceneAsync(current, overwriteRemote: true);
             }
         }
-        UiSharedService.AttachToolTip(Loc.Get("HousingNpc.Editor.ForceRepublishTip"));
+        UiSharedService.AttachToolTip(blocked ?? Loc.Get("HousingNpc.Editor.ForceRepublishTip"));
     }
 
     /// <summary>

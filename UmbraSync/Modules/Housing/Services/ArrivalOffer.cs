@@ -11,7 +11,7 @@ public sealed record ArrivalOffer(IReadOnlyList<ArrivalPack> Packs, IReadOnlyLis
     public bool FromCatalog => Packs.Count == 0;
     public int Count => FromCatalog ? Decors.Count : Packs.Count;
     public bool IsSingle => Count == 1;
-    public IEnumerable<string> Names => FromCatalog ? Decors.Select(d => d.Name ?? string.Empty) : Packs.Select(p => p.Pack.Name);
+    public IEnumerable<string> Names => FromCatalog ? Decors.Select(d => PlaceTitleText.WithoutMark(d.Name)) : Packs.Select(p => p.Pack.Name);
     public IEnumerable<PlaceElement> Elements => Packs.SelectMany(p => p.Shares).Select(s => s.Element).Distinct().Order();
     public bool HasDecor => FromCatalog || Elements.Contains(PlaceElement.Decor);
     public IEnumerable<Guid> Ids => FromCatalog ? Decors.Select(d => d.Id) : Packs.SelectMany(p => p.Shares).Select(s => s.Id);

@@ -5,12 +5,14 @@
         <LangVersion>13.0</LangVersion>
         <AssemblyName>UmbraSync</AssemblyName>
         <RootNamespace>UmbraSync</RootNamespace>
-        <Version>4.0.0.1224</Version>
+        <Version>4.0.1.1226</Version>
     </PropertyGroup>
 
     <ItemGroup>
         <Compile Remove="PlayerData\Export\**" />
         <EmbeddedResource Remove="PlayerData\Export\**" />
+        <EmbeddedResource Include="Modules\ChatPlus\Images\targeting-eyes.png" LogicalName="UmbraSync.Modules.ChatPlus.Images.targeting-eyes.png" />
+        <EmbeddedResource Include="Modules\ChatPlus\Images\targeting-eye.png" LogicalName="UmbraSync.Modules.ChatPlus.Images.targeting-eye.png" />
         <None Remove="PlayerData\Export\**" />
     </ItemGroup>
 

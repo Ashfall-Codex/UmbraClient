@@ -33,9 +33,13 @@ public sealed class HousingLoadTracker
 {
     private readonly Lock _lock = new();
     private readonly List<Operation> _operations = new();
+    private long _endedAt = long.MinValue / 2;
 
     public CompletionSignal Completed { get; } = new();
     public bool CompletedOutdoor { get; private set; }
+
+    public bool IsActive => Current.Phase != HousingLoadPhase.None;
+    public long EndedAt => Interlocked.Read(ref _endedAt);
 
     public HousingLoadState Current
     {
@@ -68,6 +72,7 @@ public sealed class HousingLoadTracker
         lock (_lock)
         {
             if (!_operations.Remove(operation) || _operations.Count > 0) return;
+            Interlocked.Exchange(ref _endedAt, Environment.TickCount64);
             CompletedOutdoor = operation.State.Outdoor;
             Completed.Raise(Environment.TickCount64);
         }
@@ -75,7 +80,10 @@ public sealed class HousingLoadTracker
 
     private void End(Operation operation)
     {
-        lock (_lock) _operations.Remove(operation);
+        lock (_lock)
+        {
+            if (_operations.Remove(operation)) Interlocked.Exchange(ref _endedAt, Environment.TickCount64);
+        }
     }
 
     public sealed class Operation(HousingLoadTracker owner, bool outdoor) : IDisposable

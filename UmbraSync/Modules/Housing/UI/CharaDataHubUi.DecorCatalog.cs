@@ -25,6 +25,8 @@ public sealed partial class CharaDataHubUi
     private const float DecorCardMinWidth = 260f;
     private const float DecorCardGap = 12f;
     private const float DecorPublishPreviewWidth = 240f;
+    private const int DecorNameBufferSize = DecorCatalogManager.MaxNameLength * 4;
+    private static readonly PlaceTitleText NoDecorTitle = new(IsTitled: false, string.Empty, string.Empty);
 
     private readonly Dictionary<Guid, DecorCardText> _decorCardTexts = new();
     private IReadOnlyList<DecorCatalogEntryDto>? _decorCardTextsSource;
@@ -38,12 +40,12 @@ public sealed partial class CharaDataHubUi
     private int _decorPage;
     private int _decorTerritory;
     private Guid? _decorEditingId;
-    private string _decorEditName = string.Empty;
+    private PlaceTitleText _decorEditTitle = NoDecorTitle;
     private string _decorEditDescription = string.Empty;
     private string? _decorEditPreview;
     private bool _decorEditPreviewError;
     private string _decorPublishSelectedFilename = string.Empty;
-    private string _decorPublishName = string.Empty;
+    private PlaceTitleText _decorPublishTitle = NoDecorTitle;
     private string _decorPublishDescription = string.Empty;
     private byte[]? _decorPublishPreview;
     private Task<IDalamudTextureWrap>? _decorPublishPreviewTask;
@@ -395,12 +397,13 @@ public sealed partial class CharaDataHubUi
     {
         if (_decorCardTexts.TryGetValue(entry.Id, out var cached)) return cached;
 
-        string name = UiSharedService.TruncateToWidth(entry.Name, inner);
+        string fullName = PlaceTitleText.WithoutMark(entry.Name);
+        string name = UiSharedService.TruncateToWidth(fullName, inner);
         string description = UiSharedService.SanitizeOneLine(entry.Description);
-        if (string.Equals(description, entry.Name.Trim(), StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(description, fullName, StringComparison.OrdinalIgnoreCase))
             description = string.Empty;
         string shownDescription = UiSharedService.TruncateToWidth(description, inner);
-        var text = new DecorCardText(name, name.Length != entry.Name.Length, shownDescription, shownDescription.Length != description.Length);
+        var text = new DecorCardText(name, name.Length != fullName.Length, shownDescription, shownDescription.Length != description.Length);
         _decorCardTexts[entry.Id] = text;
         return text;
     }
@@ -433,7 +436,7 @@ public sealed partial class CharaDataHubUi
 
         ImGui.TextUnformatted(text.Name);
         if (text.NameTruncated)
-            UiSharedService.AttachToolTip(entry.Name);
+            UiSharedService.AttachToolTip(PlaceTitleText.WithoutMark(entry.Name));
 
         string byLine;
         if (entry.IsOwner)
@@ -574,7 +577,7 @@ public sealed partial class CharaDataHubUi
         }
 
         _decorEditingId = entry.Id;
-        _decorEditName = entry.Name;
+        _decorEditTitle = ReadDecorName(entry.Name);
         _decorEditDescription = entry.Description;
         _decorEditPreview = null;
         _decorEditPreviewError = false;
@@ -632,13 +635,10 @@ public sealed partial class CharaDataHubUi
         }
 
         float scale = ImGuiHelpers.GlobalScale;
-        UiSharedService.BeginSectionCard(Loc.Get("DecorCatalog.Edit.Title", entry.Name), FontAwesomeIcon.Edit);
+        UiSharedService.BeginSectionCard(Loc.Get("DecorCatalog.Edit.Title", PlaceTitleText.WithoutMark(entry.Name)), FontAwesomeIcon.Edit);
         using var pushId = ImRaii.PushId("decorEdit");
         float fieldWidth = MathF.Min(StageFieldWidth * scale, ImGui.GetContentRegionAvail().X);
-        DrawDecorFieldLabel(Loc.Get("DecorCatalog.Name"));
-        ImGui.SetNextItemWidth(fieldWidth);
-        ImGui.InputTextWithHint("##decorEditName", Loc.Get("DecorCatalog.Name.Hint"), ref _decorEditName, DecorCatalogManager.MaxNameLength);
-        ImGuiHelpers.ScaledDummy(4f);
+        DrawDecorNameFields(ref _decorEditTitle, (uint)Math.Max(0, entry.Territory), fieldWidth);
         DrawDecorFieldLabel(Loc.Get("DecorCatalog.Description"));
         ImGui.InputTextMultiline("##decorEditDescription", ref _decorEditDescription, DecorCatalogManager.MaxDescriptionLength, new Vector2(fieldWidth, 80f * scale));
         ImGuiHelpers.ScaledDummy(4f);
@@ -683,7 +683,7 @@ public sealed partial class CharaDataHubUi
             if (!losesNpcs) _decorEditNpcLoss = false;
             if (_decorEditNpcLoss)
             {
-                if (DrawNpcLossPrompt(entry.Name, !manager.IsBusy && !stages.IsBusy, out bool lossCancelled))
+                if (DrawNpcLossPrompt(PlaceTitleText.WithoutMark(entry.Name), !manager.IsBusy && !stages.IsBusy, out bool lossCancelled))
                 {
                     _ = manager.PublishAsync(source.Value, entry.Name, entry.Description, null, entry.Id, allowNpcLoss: true);
                     _decorEditingId = null;
@@ -736,15 +736,54 @@ public sealed partial class CharaDataHubUi
             _decorEditingId = null;
         ImGui.SameLine();
         ImGui.SetCursorPosY(pos.Y);
-        using (ImRaii.Disabled(manager.IsBusy || string.IsNullOrWhiteSpace(_decorEditName)))
+        string? nameProblem = DecorNameProblem(_decorEditTitle);
+        using (ImRaii.Disabled(manager.IsBusy || nameProblem != null))
         {
             if (CapsuleButton.Draw(saveLabel, FontAwesomeIcon.Save))
             {
-                _ = manager.UpdateAsync(entry.Id, _decorEditName, _decorEditDescription, _decorEditPreview);
+                _ = manager.UpdateAsync(entry.Id, DecorFullName(_decorEditTitle), _decorEditDescription, _decorEditPreview);
                 _decorEditingId = null;
             }
         }
+        if (nameProblem != null) UiSharedService.AttachToolTip(nameProblem);
     }
+
+    private void DrawDecorNameFields(ref PlaceTitleText title, uint territoryId, float fieldWidth)
+    {
+        DrawDecorFieldLabel(Loc.Get("DecorCatalog.Name"));
+        ImGui.SetNextItemWidth(fieldWidth);
+        string name = title.Name;
+        ImGui.InputTextWithHint("##decorName", Loc.Get("DecorCatalog.Name.Hint"), ref name, DecorNameBufferSize);
+        title = title with { Name = name };
+        bool isTitled = title.IsTitled;
+        if (ToggleSwitch.Draw(Loc.Get("Places.Ui.Title"), ref isTitled)) title = title.Toggle(isTitled);
+        UiSharedService.AttachToolTip(Loc.Get("DecorCatalog.Name.Title"));
+        if (_placeTitles != null && title.IsTitled) DrawDecorTitleFields(_placeTitles, ref title, territoryId, fieldWidth);
+        ImGuiHelpers.ScaledDummy(4f);
+    }
+
+    private static void DrawDecorTitleFields(PlaceTitleService titles, ref PlaceTitleText title, uint territoryId, float fieldWidth)
+    {
+        string fullName = title.Join();
+        string? problem = fullName.Length == 0 ? null : titles.ProblemOf(PlaceTitleText.WithoutMark(fullName));
+        ImGui.SameLine();
+        using (ImRaii.Disabled(fullName.Length == 0 || IsTitleUnreadable(problem)))
+        {
+            if (CapsuleButton.DrawInline(Loc.Get("Places.Ui.Title.Preview"))) titles.Preview(fullName, territoryId);
+        }
+        DrawTitleLook(ref title, fieldWidth, DecorNameBufferSize);
+        if (problem != null) UiSharedService.ColorTextWrapped(Loc.Get(problem), ImGuiColors.DalamudYellow, ImGui.GetCursorPosX() + fieldWidth);
+    }
+
+    private static PlaceTitleText ReadDecorName(string fullName)
+        => PlaceTitleText.Split(fullName) is { IsTitled: true } title ? title : NoDecorTitle with { Name = fullName };
+
+    private static string DecorFullName(PlaceTitleText title) => title.IsTitled ? title.Join() : PlaceTitleText.Typed(title.Name);
+
+    private static string? DecorNameProblem(PlaceTitleText title)
+        => title.IsTitled
+            ? NameProblem(PlaceTitleText.WithoutMark(title.Join()), DecorCatalogManager.MaxNameLength - PlaceTitleText.MaxMarkLength, hasRegionField: true)
+            : NameProblem(DecorFullName(title), DecorCatalogManager.MaxNameLength);
 
     private LocalStageDefinition? FindLocalStage(StageShareManager stages, string? sourcePath)
     {
@@ -798,8 +837,8 @@ public sealed partial class CharaDataHubUi
                         {
                             _decorPublishSelectedFilename = localStages[i].Filename;
                             ResetDecorNpcConsent();
-                            if (string.IsNullOrWhiteSpace(_decorPublishName))
-                                _decorPublishName = StageLabel(localStages[i]);
+                            if (string.IsNullOrWhiteSpace(_decorPublishTitle.Name))
+                                _decorPublishTitle = _decorPublishTitle with { Name = StageLabel(localStages[i]) };
                         }
                     }
                 }
@@ -816,10 +855,7 @@ public sealed partial class CharaDataHubUi
             }
 
             ImGuiHelpers.ScaledDummy(4f);
-            DrawDecorFieldLabel(Loc.Get("DecorCatalog.Name"));
-            ImGui.SetNextItemWidth(fieldWidth);
-            ImGui.InputTextWithHint("##decorPublishName", Loc.Get("DecorCatalog.Name.Hint"), ref _decorPublishName, DecorCatalogManager.MaxNameLength);
-            ImGuiHelpers.ScaledDummy(4f);
+            DrawDecorNameFields(ref _decorPublishTitle, CurrentStageLocation()?.TerritoryId ?? 0u, fieldWidth);
             DrawDecorFieldLabel(Loc.Get("DecorCatalog.Description"));
             ImGui.InputTextMultiline("##decorPublishDescription", ref _decorPublishDescription, DecorCatalogManager.MaxDescriptionLength, new Vector2(fieldWidth, 80f * scale));
         }
@@ -877,19 +913,21 @@ public sealed partial class CharaDataHubUi
         ImGuiHelpers.ScaledDummy(6f);
         bool busy = manager.IsBusy || stages.IsBusy;
         string? blockedHint = null;
+        string? nameProblem = DecorNameProblem(_decorPublishTitle);
         if (selectedIndex < 0) blockedHint = Loc.Get("DecorCatalog.Publish.Blocked.SelectStage");
         else if (selectedMissing) blockedHint = Loc.Get("DecorCatalog.Publish.Blocked.FileMissing");
-        else if (string.IsNullOrWhiteSpace(_decorPublishName)) blockedHint = Loc.Get("DecorCatalog.Publish.Blocked.Name");
+        else if (string.IsNullOrWhiteSpace(_decorPublishTitle.Name)) blockedHint = Loc.Get("DecorCatalog.Publish.Blocked.Name");
+        else if (nameProblem != null) blockedHint = nameProblem;
         else if (!npcConsent) blockedHint = Loc.Get("DecorNpc.Consent.Required");
         bool canPublish = blockedHint == null && !busy;
 
         if (DrawHubFormFooter(blockedHint, Loc.Get("DecorCatalog.Edit.Cancel"), Loc.Get("DecorCatalog.Publish"), FontAwesomeIcon.Upload,
                 canPublish, Loc.Get("DecorCatalog.Publish.Tooltip"), out bool cancelled))
         {
-            _ = manager.PublishAsync(localStages[selectedIndex], _decorPublishName, _decorPublishDescription, _decorPublishPreview,
+            _ = manager.PublishAsync(localStages[selectedIndex], DecorFullName(_decorPublishTitle), _decorPublishDescription, _decorPublishPreview,
                 npcConsent: _decorNpcConsent);
             ResetDecorNpcConsent();
-            _decorPublishName = string.Empty;
+            _decorPublishTitle = NoDecorTitle;
             _decorPublishDescription = string.Empty;
             ClearDecorPublishPreview();
             _decorPublishOpen = false;

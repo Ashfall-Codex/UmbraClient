@@ -150,7 +150,6 @@ public record HousingPlotLeftMessage : MessageBase;
 public record OutdoorAreaEnteredMessage(LocationInfo LocationInfo) : MessageBase;
 public record OutdoorAreaSettledMessage(LocationInfo LocationInfo) : MessageBase;
 public record OutdoorAreaLeftMessage : MessageBase;
-public record HousingNpcAddRequestMessage : MessageBase;
 public record HousingNpcWipeMessage : MessageBase;
 public record HousingNpcShareTestMessage : MessageBase;
 public record HousingPositionUpdateMessage(uint ServerId, uint TerritoryId, uint DivisionId, uint WardId, Vector3 Position) : MessageBase;

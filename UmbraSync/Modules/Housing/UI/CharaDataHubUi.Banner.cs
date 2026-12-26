@@ -28,7 +28,11 @@ public sealed partial class CharaDataHubUi
         _hubBannerFrame = frame;
 
         long now = Environment.TickCount64;
-        if (_housingLoads?.IsLoadShown(now) == true) status = null;
+        if (_housingLoads?.IsLoadShown(now) == true)
+        {
+            status = null;
+            if (success is { IsDisplay: true }) _hubBannerSuccess = success;
+        }
         if (status != null) _housingLoads?.MarkHubShown(now);
 
         _hubBanner.Update(DescribeHubActivity(icon, title, status, percent, success), ImGui.GetIO().DeltaTime);

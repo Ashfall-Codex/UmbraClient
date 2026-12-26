@@ -1,5 +1,8 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Text.Encodings.Web;
+using System.Text.Json;
 using System.Text.Json.Nodes;
+using System.Text.Json.Serialization.Metadata;
 
 namespace UmbraSync.Modules.Housing.Services;
 
@@ -8,13 +11,26 @@ public static class StageDefinitionRewriter
     public const string HashMarkerPrefix = "umbra://";
     private const string ModpacksProperty = "EmbeddedModpacks";
     private const string ResourcesProperty = "ModdedResources";
-    private const string TypeProperty = "Type";
+    private const string TypeProperty = "$type";
+    private const string LegacyTypeProperty = "Type";
     private const string DiskPathProperty = "SourceDiskPath";
     private const string DiskType = "Disk";
+    private const string EmbeddedType = "Embedded";
+    private const string GameType = "Game";
+    private const string GameSourceProperty = "SourceGamePath";
     private const string GamePathSuffix = "GamePath";
     private const string EmbeddedDataProperty = "CompressedDataBytes";
+    private const string CompressionProperty = "CompressionScheme";
+    private const string NoCompression = "None";
+    private static readonly JsonSerializerOptions CompactBase64 = new()
+    {
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+        TypeInfoResolver = new DefaultJsonTypeInfoResolver(),
+    };
 
     public readonly record struct ModResource(string ModpackId, string GamePath, JsonObject Node, string Type);
+
+    public readonly record struct ResolveResult(int Resolved, int Oversized, IReadOnlyList<string> Unresolved);
 
     public static IReadOnlyList<ModResource> EnumerateResources(JsonNode root)
     {
@@ -29,12 +45,24 @@ public static class StageDefinitionRewriter
             foreach (var (gamePath, resourceNode) in resources)
             {
                 if (resourceNode is not JsonObject resource) continue;
-                string type = resource[TypeProperty]?.GetValue<string>() ?? string.Empty;
-                result.Add(new ModResource(modpackId, gamePath, resource, type));
+                result.Add(new ModResource(modpackId, gamePath, resource, ReadType(resource)));
             }
         }
         return result;
     }
+
+    private static string ReadType(JsonObject resourceNode)
+    {
+        if (TryReadString(resourceNode[TypeProperty], out string? type)) return type;
+        return TryReadString(resourceNode[LegacyTypeProperty], out string? legacyType) ? legacyType : string.Empty;
+    }
+
+    public static bool IsGameSwap(ModResource resource) => string.Equals(resource.Type, GameType, StringComparison.Ordinal);
+
+    public static string? ReadGameSource(JsonObject resourceNode)
+        => TryReadString(resourceNode[GameSourceProperty], out string? path) ? path.Replace('\\', '/') : null;
+
+    public static string Serialize(JsonNode root) => root.ToJsonString(CompactBase64);
 
     public static void ReplaceWithMarker(JsonObject resourceNode, string hash)
     {
@@ -51,7 +79,7 @@ public static class StageDefinitionRewriter
 
     public static string? ReadMarker(JsonObject resourceNode)
     {
-        if (!string.Equals(resourceNode[TypeProperty]?.GetValue<string>(), DiskType, StringComparison.Ordinal)) return null;
+        if (!string.Equals(ReadType(resourceNode), DiskType, StringComparison.Ordinal)) return null;
         string? path = resourceNode[DiskPathProperty]?.GetValue<string>();
         if (path == null || !path.StartsWith(HashMarkerPrefix, StringComparison.Ordinal)) return null;
         string hash = path[HashMarkerPrefix.Length..];
@@ -70,25 +98,88 @@ public static class StageDefinitionRewriter
         return hashes;
     }
 
-    public static int ResolveMarkers(JsonNode root, Func<string, string?> resolvePath, out List<string> unresolved)
+    public static int RestoreResources(JsonNode root, IEnumerable<StageShareModRef> mods)
     {
-        unresolved = [];
-        int resolved = 0;
+        if (root is not JsonObject rootObject || rootObject[ModpacksProperty] is not JsonObject modpacks) return 0;
+
+        int restored = 0;
+        foreach (var mod in mods)
+        {
+            if (modpacks[mod.ModpackId] is not JsonObject modpack) continue;
+            if (modpack[ResourcesProperty] is not JsonObject resources)
+            {
+                resources = [];
+                modpack[ResourcesProperty] = resources;
+            }
+            if (resources.ContainsKey(mod.GamePath)) continue;
+
+            var resource = new JsonObject();
+            if (mod.IsFile)
+            {
+                ReplaceWithMarker(resource, mod.Hash);
+            }
+            else
+            {
+                resource[TypeProperty] = GameType;
+                resource[GameSourceProperty] = mod.SourceGamePath;
+            }
+            resources[mod.GamePath] = resource;
+            restored++;
+        }
+        return restored;
+    }
+
+    public static ResolveResult ResolveMarkers(JsonNode root, Func<string, string?> resolvePath, long maxBytes, CancellationToken ct = default)
+    {
+        var unresolved = new List<string>();
+        var found = new List<(ModResource Resource, string Hash, string Path)>();
+        long total = 0;
         foreach (var resource in EnumerateResources(root))
         {
             string? hash = ReadMarker(resource.Node);
             if (hash == null) continue;
             string? path = resolvePath(hash);
-            if (string.IsNullOrEmpty(path))
+            var file = string.IsNullOrEmpty(path) ? null : new FileInfo(path);
+            if (file is not { Exists: true })
             {
                 unresolved.Add(hash);
                 RemoveResource(resource);
                 continue;
             }
-            resource.Node[DiskPathProperty] = path;
-            resolved++;
+            total += file.Length;
+            found.Add((resource, hash, file.FullName));
         }
-        return resolved;
+
+        if (total > maxBytes)
+        {
+            foreach (var (resource, _, _) in found) RemoveResource(resource);
+            return new ResolveResult(0, found.Count, unresolved);
+        }
+
+        int resolved = 0;
+        foreach (var (resource, hash, path) in found)
+        {
+            ct.ThrowIfCancellationRequested();
+            try
+            {
+                ReplaceWithEmbedded(resource.Node, File.ReadAllBytes(path));
+                resolved++;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                unresolved.Add(hash);
+                RemoveResource(resource);
+            }
+        }
+        return new ResolveResult(resolved, 0, unresolved);
+    }
+
+    private static void ReplaceWithEmbedded(JsonObject resourceNode, byte[] data)
+    {
+        resourceNode.Clear();
+        resourceNode[TypeProperty] = EmbeddedType;
+        resourceNode[EmbeddedDataProperty] = Convert.ToBase64String(data);
+        resourceNode[CompressionProperty] = NoCompression;
     }
 
     public static bool IsReceivedDefinitionSafe(JsonNode? node, Func<string, bool> isUnrootedPath, Func<string, bool> isFileHash)

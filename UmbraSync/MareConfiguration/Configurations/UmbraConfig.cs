@@ -128,6 +128,7 @@ public class UmbraConfig : IMareConfiguration
     public ArrivalOfferMode ArrivalOfferMode { get; set; } = ArrivalOfferMode.Ask;
     public bool ArrivalOffersFromOthers { get; set; } = true;
     public bool ArrivalOffersFromCatalog { get; set; } = true;
+    public bool ShowPlaceTitles { get; set; } = true;
     public Dictionary<string, Guid> VisitSwitches { get; set; } = new(StringComparer.Ordinal);
     public string? StagehandStagesPathOverride { get; set; }
     public Dictionary<string, string> StageShareSourceFiles { get; set; } = new(StringComparer.Ordinal);
@@ -170,6 +171,10 @@ public class UmbraConfig : IMareConfiguration
     public TypingIndicatorNameplateStyle TypingIndicatorNameplateStyle { get; set; } = TypingIndicatorNameplateStyle.Side;
     public float TypingIndicatorNameplateOpacity { get; set; } = 1.0f;
     public float TypingIndicatorPartyOpacity { get; set; } = 0.9f;
+    public bool TargetingIndicatorEnabled { get; set; }
+    public TargetingIndicatorStyle TargetingIndicatorStyle { get; set; } = TargetingIndicatorStyle.Eyes;
+    public int TargetingIndicatorSize { get; set; } = 32;
+    public int TargetingIndicatorHeight { get; set; } = 40;
     public bool UmbraAPI { get; set; } = true;
     public bool ExperimentalExternalSyncReclaim { get; set; } = false;
     public bool EnableSlotNotifications { get; set; }

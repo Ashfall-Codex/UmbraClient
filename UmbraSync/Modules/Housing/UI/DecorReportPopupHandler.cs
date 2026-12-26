@@ -41,7 +41,7 @@ public sealed class DecorReportPopupHandler : IPopupHandler
         if (_entry == null) return;
 
         using (_uiSharedService.UidFont.Push())
-            UiSharedService.TextWrapped(string.Format(CultureInfo.CurrentCulture, Loc.Get("DecorCatalog.Report.Title"), _entry.Name));
+            UiSharedService.TextWrapped(string.Format(CultureInfo.CurrentCulture, Loc.Get("DecorCatalog.Report.Title"), PlaceTitleText.WithoutMark(_entry.Name)));
 
         ImGui.InputTextMultiline("##decorReportReason", ref _reason, DecorCatalogManager.MaxReasonLength,
             new Vector2(500f * ImGuiHelpers.GlobalScale - ImGui.GetStyle().ItemSpacing.X * 2, 180f * ImGuiHelpers.GlobalScale));

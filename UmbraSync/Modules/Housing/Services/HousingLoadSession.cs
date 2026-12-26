@@ -7,10 +7,11 @@ public enum HousingLoadKind
     Furniture,
     Npc,
     Decor,
+    Stage,
 }
 
 [StructLayout(LayoutKind.Auto)]
-public readonly record struct HousingLoadView(HousingLoadState State, HousingLoadKind Lead, bool Combined, bool DecorOnly, bool Outdoor, float? Fraction, bool Completed);
+public readonly record struct HousingLoadView(HousingLoadState State, HousingLoadKind Lead, bool Combined, bool DecorOnly, bool HasStage, bool Outdoor, float? Fraction, bool Completed);
 
 public sealed class HousingLoadSession
 {
@@ -22,9 +23,10 @@ public sealed class HousingLoadSession
     private long _lastActivity;
     private bool _announce;
 
-    public HousingLoadSession(HousingLoadTracker furniture, HousingLoadTracker npc, HousingLoadTracker decor)
+    public HousingLoadSession(HousingLoadTracker furniture, HousingLoadTracker npc, HousingLoadTracker decor, HousingLoadTracker stage)
     {
-        _parts = [new Part(HousingLoadKind.Furniture, furniture), new Part(HousingLoadKind.Npc, npc), new Part(HousingLoadKind.Decor, decor)];
+        _parts = [new Part(HousingLoadKind.Furniture, furniture), new Part(HousingLoadKind.Npc, npc),
+            new Part(HousingLoadKind.Decor, decor), new Part(HousingLoadKind.Stage, stage)];
     }
 
     public bool IsLoading => Array.Exists(_parts, p => p.IsLoading);
@@ -45,27 +47,29 @@ public sealed class HousingLoadSession
         var lead = Array.FindAll(_parts, p => p.Active).MinBy(p => p.State.Phase);
         var joined = Array.FindAll(_parts, p => p.Joined);
         if (joined.Length == 0) _announce = false;
-        if (lead == null && (!_announce || Array.Exists(_parts, p => p.Waiting))) return null;
+        if (lead == null && (!_announce || Array.Exists(_parts, p => p.Waiting || p.IsJustPlaced(nowMs)))) return null;
 
         _lastActivity = nowMs;
         bool combined = joined.Length > 1;
-        bool decorOnly = Array.TrueForAll(joined, p => p.Kind == HousingLoadKind.Decor);
+        bool decorOnly = Array.TrueForAll(joined, p => p.Kind is HousingLoadKind.Decor or HousingLoadKind.Stage);
+        bool hasStage = Array.Exists(joined, p => p.Kind == HousingLoadKind.Stage);
         bool outdoor = Array.Exists(joined, p => p.Outdoor);
         if (lead == null)
         {
             _announce = false;
             _peak = 0f;
-            return new HousingLoadView(HousingLoadState.Idle, joined[0].Kind, combined, decorOnly, outdoor, 1f, Completed: true);
+            return new HousingLoadView(HousingLoadState.Idle, joined[0].Kind, combined, decorOnly, hasStage, outdoor, 1f, Completed: true);
         }
 
         _peak = combined ? MathF.Max(_peak, joined.Average(p => p.Progress)) : 0f;
         float? fraction = combined ? _peak : lead.State.Fraction;
-        return new HousingLoadView(lead.State, lead.Kind, combined, decorOnly, outdoor, fraction > 0f ? fraction : null, Completed: false);
+        return new HousingLoadView(lead.State, lead.Kind, combined, decorOnly, hasStage, outdoor, fraction > 0f ? fraction : null, Completed: false);
     }
 
     private sealed class Part(HousingLoadKind kind, HousingLoadTracker tracker)
     {
         private bool _done;
+        private long _doneAt;
         private long _lastSeen;
 
         public HousingLoadKind Kind { get; } = kind;
@@ -76,6 +80,8 @@ public sealed class HousingLoadSession
         public bool Active => State.Phase != HousingLoadPhase.None;
         public bool Waiting => Joined && !_done && !Active;
         public bool IsLoading => tracker.Current.Phase != HousingLoadPhase.None;
+
+        public bool IsJustPlaced(long nowMs) => _done && Kind == HousingLoadKind.Stage && nowMs - _doneAt <= GapMs;
 
         public void Leave()
         {
@@ -106,6 +112,7 @@ public sealed class HousingLoadSession
                 Outdoor = tracker.CompletedOutdoor;
                 Progress = 1f;
                 _done = true;
+                _doneAt = nowMs;
                 return true;
             }
 

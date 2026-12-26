@@ -17,6 +17,7 @@ public sealed class PlaceManager : DisposableMediatorSubscriberBase
     public const int MaxNameLength = PlaceImportPolicy.MaxNameLength;
     private const int PairChangeDelayMs = 10_000;
     private const int NoSyncPlanned = -1;
+    private const int MaxFetchRetries = 5;
 
     private readonly ApiController _apiController;
     private readonly HousingShareManager _furniture;
@@ -35,7 +36,9 @@ public sealed class PlaceManager : DisposableMediatorSubscriberBase
     private int _audienceSyncSession = NoSyncPlanned;
     private volatile bool _pairsReady;
     private volatile bool _fetched;
+    private int _fetchRetries;
     private readonly HousingVisitScope _lifetime = new();
+    private readonly Dictionary<Guid, PlaceTitleText> _lastTitles = [];
 
     public PlaceManager(ILogger<PlaceManager> logger, MareMediator mediator, ApiController apiController,
         HousingShareManager furniture, HousingScenarioManager scenarios, StageShareManager stages,
@@ -69,6 +72,7 @@ public sealed class PlaceManager : DisposableMediatorSubscriberBase
     }
 
     public bool IsLoaded { get; private set; }
+    public bool IsFetched => _fetched;
     public bool IsSupported { get; private set; } = true;
     public bool IsBusy => Volatile.Read(ref _pending) > 0;
     public string? LastError { get; private set; }
@@ -134,7 +138,7 @@ public sealed class PlaceManager : DisposableMediatorSubscriberBase
             {
                 Id = Guid.NewGuid(),
                 Kind = kind,
-                Name = name.Trim(),
+                Name = PlaceTitleText.Typed(name),
                 Location = kind == PlaceKind.Outdoor ? PlaceKey.OutdoorArea(location) ?? default : location,
                 StageLocation = stageLocation,
                 IsActive = true,
@@ -151,18 +155,43 @@ public sealed class PlaceManager : DisposableMediatorSubscriberBase
             created = await SaveAsync(draft).ConfigureAwait(false);
             if (created == null) return;
             if (kind == PlaceKind.Indoor) await ApplyActivationAsync(created).ConfigureAwait(false);
-            LastSuccess = HubSuccess.For(Loc.Get("Places.Success.Created"), created.Name);
+            LastSuccess = HubSuccess.For(Loc.Get("Places.Success.Created"), PlaceTitleText.WithoutMark(created.Name));
         }).ConfigureAwait(false);
         return created;
     }
 
     public Task RenameAsync(Guid placeId, string name)
-        => string.IsNullOrWhiteSpace(name) ? Task.CompletedTask : UpdateAsync(placeId, p => p.Name = name.Trim(), null);
+    {
+        var renamed = PlaceTitleText.Split(PlaceTitleText.Typed(name));
+        return renamed.Name.Length == 0
+            ? Task.CompletedTask
+            : UpdateAsync(placeId, p => p.Name = (PlaceTitleText.Split(p.Name) with { Region = renamed.Region, Name = renamed.Name }).Join(), null);
+    }
 
-    public Task SetActiveAsync(Guid placeId, bool active) => UpdateAsync(placeId, p => p.IsActive = active, ApplyActivationAsync);
+    public Task SetTitleAsync(Guid placeId, PlaceTitleText title)
+        => string.IsNullOrWhiteSpace(title.Name)
+            ? Task.CompletedTask
+            : UpdateAsync(placeId, p => p.Name = (title with { IsTitled = PlaceTitleText.IsMarked(p.Name) }).Join(), null, announce: true);
+
+    public Task SetTitledAsync(Guid placeId, bool isTitled) => UpdateAsync(placeId, p =>
+    {
+        var title = PlaceTitleText.Split(p.Name);
+        if (title.IsTitled) _lastTitles[placeId] = title;
+        var last = _lastTitles.GetValueOrDefault(placeId, title);
+        p.Name = (title with { IsTitled = isTitled, Transparency = last.Transparency, Seconds = last.Seconds }).Join();
+    }, null);
+
+    public Task SetActiveAsync(Guid placeId, bool active)
+    {
+        if (active) _stages.EndSilence(placeId);
+        return UpdateAsync(placeId, p => p.IsActive = active, ApplyActivationAsync);
+    }
 
     public Task SetElementEnabledAsync(Guid placeId, PlaceElement element, bool enabled)
-        => UpdateAsync(placeId, p => SetElement(p, element, enabled), _ => ApplyHere());
+    {
+        if (enabled && element == PlaceElement.Decor) _stages.EndSilence(placeId);
+        return UpdateAsync(placeId, p => SetElement(p, element, enabled), _ => ApplyHere());
+    }
 
     public Task SetAudienceAsync(Guid placeId, PlaceAudience audience, IReadOnlyCollection<string> individuals, IReadOnlyCollection<string> syncshells)
         => UpdateAsync(placeId, p =>
@@ -204,7 +233,7 @@ public sealed class PlaceManager : DisposableMediatorSubscriberBase
             _stages.ForgetShares(decors);
             if (visible) RefreshShownScenes();
             await ApplyHere().ConfigureAwait(false);
-            LastSuccess = HubSuccess.For(Loc.Get("Places.Success.Deleted"), place.Name);
+            LastSuccess = HubSuccess.For(Loc.Get("Places.Success.Deleted"), PlaceTitleText.WithoutMark(place.Name));
         }).ConfigureAwait(false);
         if (deleted) await RefreshSharesAsync().ConfigureAwait(false);
     });
@@ -306,7 +335,7 @@ public sealed class PlaceManager : DisposableMediatorSubscriberBase
         }
 
         if (afterwards != null) await afterwards(saved).ConfigureAwait(false);
-        if (announce) LastSuccess = HubSuccess.For(Loc.Get("Places.Success.Updated"), saved.Name);
+        if (announce) LastSuccess = HubSuccess.For(Loc.Get("Places.Success.Updated"), PlaceTitleText.WithoutMark(saved.Name));
     });
 
     private async Task<bool> LoadAsync()
@@ -641,6 +670,7 @@ public sealed class PlaceManager : DisposableMediatorSubscriberBase
             SyncScenes();
         }, keepSuccess: true).ConfigureAwait(false);
         LastError = null;
+        if (!_fetched && IsSupported && _apiController.IsConnected && _fetchRetries++ < MaxFetchRetries) ScheduleAudienceSync(Random.Shared.Next(15000, 30000));
     }
 
     private Dictionary<PlaceKey, StrayGroup> CollectStrays(bool automatic)
@@ -777,6 +807,7 @@ public sealed class PlaceManager : DisposableMediatorSubscriberBase
             _session++;
             _places = [];
             _fetched = false;
+            _fetchRetries = 0;
             IsLoaded = false;
         }
         _pairsReady = false;

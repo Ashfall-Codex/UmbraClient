@@ -53,13 +53,13 @@ public sealed class HousingFurnitureRedrawService
         if (await _dalamudUtil.GetPlayerTransformAsync().ConfigureAwait(false) is not { } owner) return [];
 
         var furniture = await _dalamudUtil.RunOnFrameworkThread(() => PositionsOnFrameworkThread(target)).ConfigureAwait(false);
-        var spots = HousingShareSpots.OnPlotOf(owner.Position, ReadPlots(territoryId), furniture);
+        var spots = HousingShareSpots.OnPlotOf(owner.Position, ReadPlots(_gameData, territoryId), furniture);
         _logger.LogInformation("Position des meubles partagés : {Spots} point(s) retenu(s), {Placed} meuble(s) visé(s) dans le quartier", spots.Count, furniture.Count);
         return spots;
     }
 
-    private Vector3[] ReadPlots(uint territoryId)
-        => _gameData.GetSubrowExcelSheet<HousingMapMarkerRow>().GetRowOrDefault(territoryId) is { } plots
+    public static Vector3[] ReadPlots(IDataManager gameData, uint territoryId)
+        => gameData.GetSubrowExcelSheet<HousingMapMarkerRow>().GetRowOrDefault(territoryId) is { } plots
             ? [.. plots.Take(PlotsPerWard).Select(p => new Vector3(p.X, p.Y, p.Z))]
             : [];
 

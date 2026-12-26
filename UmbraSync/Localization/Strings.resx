@@ -3116,6 +3116,39 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
   <data name="Settings.EmoteHighlight.YellShoutColorKey" xml:space="preserve">
     <value>Narration color (/yell and /shout)</value>
   </data>
+  <data name="Settings.TargetingIndicator.Header" xml:space="preserve">
+    <value>Who is targeting you</value>
+  </data>
+  <data name="Settings.TargetingIndicator.Enable" xml:space="preserve">
+    <value>Show an icon above players who are targeting you</value>
+  </data>
+  <data name="Settings.TargetingIndicator.Enable.Help" xml:space="preserve">
+    <value>The icon disappears as soon as the player stops targeting you. NPCs are ignored. Nothing is shown in combat, PvP or GPose.</value>
+  </data>
+  <data name="Settings.TargetingIndicator.Style" xml:space="preserve">
+    <value>Icon</value>
+  </data>
+  <data name="Settings.TargetingIndicator.Style.Eyes" xml:space="preserve">
+    <value>Two eyes</value>
+  </data>
+  <data name="Settings.TargetingIndicator.Style.Eye" xml:space="preserve">
+    <value>One eye</value>
+  </data>
+  <data name="Settings.TargetingIndicator.Size" xml:space="preserve">
+    <value>Icon size</value>
+  </data>
+  <data name="Settings.TargetingIndicator.Height" xml:space="preserve">
+    <value>Height above the name</value>
+  </data>
+  <data name="Settings.TargetingIndicator.Preview" xml:space="preserve">
+    <value>Preview</value>
+  </data>
+  <data name="Settings.TargetingIndicator.HidePreview" xml:space="preserve">
+    <value>Hide preview</value>
+  </data>
+  <data name="Settings.TargetingIndicator.Preview.Help" xml:space="preserve">
+    <value>Shows the icon above your own character until you hide it or leave this page.</value>
+  </data>
   <data name="Settings.ChatTargetSound.Header" xml:space="preserve">
     <value>Target Sound Notification</value>
   </data>
@@ -8221,6 +8254,9 @@ Experimental: these hooks are low level; if anything goes wrong, turn this off (
   <data name="Stages.Error.TooLarge" xml:space="preserve">
     <value>This Stage is too large to be shared.</value>
   </data>
+  <data name="Stages.Error.ModsTooLarge" xml:space="preserve">
+    <value>The mods of this Stage are larger than {0} MiB. Remove some or use lighter textures.</value>
+  </data>
   <data name="Stages.Error.UploadFailed" xml:space="preserve">
     <value>{0} file(s) could not be uploaded.</value>
   </data>
@@ -10049,23 +10085,14 @@ UmbraSync enforces this limit: a modified plugin could bypass it. Only share wit
   <data name="DecorNpc.Editor.BackToHousing.Tooltip" xml:space="preserve">
     <value>Leaves this decor and shows your NPC scenes at this spot. Your changes are saved. If this decor is already published, republish it to share them.</value>
   </data>
-  <data name="DecorNpc.None" xml:space="preserve">
-    <value>No NPCs</value>
-  </data>
   <data name="DecorNpc.Count.One" xml:space="preserve">
     <value>{0} NPC</value>
   </data>
   <data name="DecorNpc.Count.Many" xml:space="preserve">
     <value>{0} NPCs</value>
   </data>
-  <data name="DecorNpc.Add" xml:space="preserve">
-    <value>Add NPCs</value>
-  </data>
   <data name="DecorNpc.Field.Tooltip" xml:space="preserve">
     <value>NPCs are published with the decor. They do not follow objects you move in Stagehand.</value>
-  </data>
-  <data name="DecorNpc.Field.Where" xml:space="preserve">
-    <value>NPCs are placed from "NPCs", on the page of a place (Indoor or Outdoor).</value>
   </data>
   <data name="DecorNpc.Show" xml:space="preserve">
     <value>Show NPCs</value>
@@ -10458,22 +10485,7 @@ UmbraSync enforces this limit: a modified plugin could bypass it. Only share wit
     <value>{0} items scanned</value>
   </data>
   <data name="Places.Ui.Npc.Intro" xml:space="preserve">
-    <value>Place your NPCs in a scene or in a Stagehand decor, then publish.</value>
-  </data>
-  <data name="Places.Ui.Npc.InPlace" xml:space="preserve">
-    <value>In this place</value>
-  </data>
-  <data name="Places.Ui.Npc.InDecors" xml:space="preserve">
-    <value>In your Stagehand decors</value>
-  </data>
-  <data name="Places.Ui.Npc.InDecors.Hint" xml:space="preserve">
-    <value>A decor appears here as soon as it is shown in Stagehand.</value>
-  </data>
-  <data name="Places.Ui.Npc.InDecors.NotPublished" xml:space="preserve">
-    <value>decor not published here</value>
-  </data>
-  <data name="Places.Ui.Npc.InDecors.Publish.Tooltip" xml:space="preserve">
-    <value>Opens "Stagehand decors" to publish this decor with its NPCs.</value>
+    <value>Place your NPCs in a scene, then publish.</value>
   </data>
   <data name="Places.Ui.Npc.Create" xml:space="preserve">
     <value>New scene</value>
@@ -10482,7 +10494,19 @@ UmbraSync enforces this limit: a modified plugin could bypass it. Only share wit
     <value>Go there to edit and publish these scenes.</value>
   </data>
   <data name="Places.Ui.Npc.NotOwner" xml:space="preserve">
-    <value>Only the owner of the home can place NPCs in it.</value>
+    <value>You must own this home, share it or have permissions on it to place NPCs here.</value>
+  </data>
+  <data name="Places.Ui.Npc.NotOwner.Outdoor" xml:space="preserve">
+    <value>Move closer to a house you own, share or have permissions on. NPCs can be placed up to {0} m around it, outside the neighbours' plots.</value>
+  </data>
+  <data name="Places.Ui.Ground.TooFar" xml:space="preserve">
+    <value>Publishing refused: some elements are too far from your house. The limit is {0} m around it, outside the neighbours' plots.</value>
+  </data>
+  <data name="Stages.Error.TooFar" xml:space="preserve">
+    <value>Publishing refused: this decor goes beyond the limit of {0} m around your house, outside the neighbours' plots. If it is meant for another area, go there before publishing it.</value>
+  </data>
+  <data name="HousingShare.Error.OffGround" xml:space="preserve">
+    <value>Move closer to your house to publish its furniture: the limit is {0} m around it, outside the neighbours' plots.</value>
   </data>
   <data name="Places.Ui.Npc.OnlyLatest" xml:space="preserve">
     <value>Your visitors see a single scene: the one marked "Visible".</value>
@@ -10614,7 +10638,16 @@ UmbraSync enforces this limit: a modified plugin could bypass it. Only share wit
     <value>Add "{0}"</value>
   </data>
   <data name="Places.Ui.Decor.Intro" xml:space="preserve">
-    <value>Turning this off hides your decors from your visitors. Stagehand keeps showing your own local decor.</value>
+    <value>Turning this off hides your shared decors from everyone, including you.</value>
+  </data>
+  <data name="Places.Ui.Decor.ShownByStagehand" xml:space="preserve">
+    <value>Stagehand already shows this decor: you see its version instead of the shared decor. Hide it in Stagehand to see what your visitors get.</value>
+  </data>
+  <data name="Places.Ui.Decor.BehindEditor" xml:space="preserve">
+    <value>The Stagehand editor is open: your shared decor comes back when you close it.</value>
+  </data>
+  <data name="Places.Ui.Decor.EditNpcs" xml:space="preserve">
+    <value>Edit the NPCs</value>
   </data>
   <data name="Places.Ui.Decor.Untitled" xml:space="preserve">
     <value>Untitled decor</value>
@@ -10722,7 +10755,7 @@ UmbraSync enforces this limit: a modified plugin could bypass it. Only share wit
     <value>Hides or shows the NPCs of your scenes for everyone, including you. Those in your decors follow the "Stagehand decors" switch.</value>
   </data>
   <data name="Places.Ui.Switch.Decor" xml:space="preserve">
-    <value>Hides or shows them for your visitors. Stagehand keeps showing your own local decor.</value>
+    <value>Hides or shows them for everyone, including you. Nothing is deleted.</value>
   </data>
   <data name="Places.Ui.Access" xml:space="preserve">
     <value>Visible to: {0}</value>
@@ -10822,5 +10855,95 @@ UmbraSync enforces this limit: a modified plugin could bypass it. Only share wit
   </data>
   <data name="EmptyState.DecorCatalog.Here.Hint" xml:space="preserve">
     <value>Nobody has published a decor for this area yet.</value>
+  </data>
+  <data name="HousingLoading.Decor" xml:space="preserve">
+    <value>Decor</value>
+  </data>
+  <data name="HousingLoading.Decor.Placing" xml:space="preserve">
+    <value>Displaying the decor</value>
+  </data>
+  <data name="Places.Ui.Region" xml:space="preserve">
+    <value>Region (optional)</value>
+  </data>
+  <data name="Places.Ui.Region.Hint" xml:space="preserve">
+    <value>By default, the one from the game</value>
+  </data>
+  <data name="Places.Ui.Region.Help" xml:space="preserve">
+    <value>It appears above the title.</value>
+  </data>
+  <data name="Places.Ui.Name.TooLong" xml:space="preserve">
+    <value>The name takes {0} characters, the maximum is {1}.</value>
+  </data>
+  <data name="Places.Ui.Title" xml:space="preserve">
+    <value>Title on arrival</value>
+  </data>
+  <data name="Places.Ui.Title.Preview" xml:space="preserve">
+    <value>Preview</value>
+  </data>
+  <data name="Places.Ui.Title.Shown" xml:space="preserve">
+    <value>The name shows in large letters on arrival</value>
+  </data>
+  <data name="Places.Ui.Title.Nothing" xml:space="preserve">
+    <value>It appears only when the place shows something</value>
+  </data>
+  <data name="Places.Ui.Title.Off" xml:space="preserve">
+    <value>The name does not show on arrival</value>
+  </data>
+  <data name="Places.Ui.Title.Unreadable" xml:space="preserve">
+    <value>The game's font lacks some letters of this name</value>
+  </data>
+  <data name="Places.Ui.Title.UnreadableRegion" xml:space="preserve">
+    <value>The game's font lacks some letters of the region</value>
+  </data>
+  <data name="Places.Ui.Title.Failed" xml:space="preserve">
+    <value>The title could not be created</value>
+  </data>
+  <data name="Arrival.PlaceTitle" xml:space="preserve">
+    <value>Place title</value>
+  </data>
+  <data name="Arrival.PlaceTitle.Show" xml:space="preserve">
+    <value>Show the name of the place in large letters</value>
+  </data>
+  <data name="Arrival.PlaceTitle.Help" xml:space="preserve">
+    <value>It shows for a few seconds on arrival, like the game's own title when you change area, in places whose author turned it on.</value>
+  </data>
+  <data name="Places.Ui.Name.TooLong.WithRegion" xml:space="preserve">
+    <value>The name and the region take {0} characters, the maximum is {1}.</value>
+  </data>
+  <data name="Places.Ui.Title.TooLong" xml:space="preserve">
+    <value>Shorten the name to turn the title on</value>
+  </data>
+  <data name="Places.Ui.Title.Intro" xml:space="preserve">
+    <value>Shows the name of the place in large letters on arrival, as when you change zones.</value>
+  </data>
+  <data name="Places.Ui.Title.Show" xml:space="preserve">
+    <value>Show the title</value>
+  </data>
+  <data name="Places.Ui.Title.Look" xml:space="preserve">
+    <value>Appearance</value>
+  </data>
+  <data name="Places.Ui.Title.Text" xml:space="preserve">
+    <value>Title</value>
+  </data>
+  <data name="Places.Ui.Title.Text.Help" xml:space="preserve">
+    <value>It is also the name of the place.</value>
+  </data>
+  <data name="Places.Ui.Title.Transparency" xml:space="preserve">
+    <value>Transparency: {0}%</value>
+  </data>
+  <data name="Places.Ui.Title.Transparency.Tooltip" xml:space="preserve">
+    <value>On the left, the scenery shows through the title. All the way to the right, it is opaque, as when you change zones.</value>
+  </data>
+  <data name="Places.Ui.Title.Duration" xml:space="preserve">
+    <value>Duration</value>
+  </data>
+  <data name="Places.Ui.Title.Duration.Tooltip" xml:space="preserve">
+    <value>Including fading in and out. 5 seconds is the usual length when you change zones.</value>
+  </data>
+  <data name="Places.Ui.Switch.Title" xml:space="preserve">
+    <value>Shows or hides the name of the place in large letters on arrival, for everyone, including you.</value>
+  </data>
+  <data name="DecorCatalog.Name.Title" xml:space="preserve">
+    <value>Shows the name of the decor in large letters on arrival, for people who display it from the catalogue.</value>
   </data>
 </root>

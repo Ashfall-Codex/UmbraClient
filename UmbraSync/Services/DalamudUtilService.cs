@@ -176,6 +176,7 @@ public class DalamudUtilService : IHostedService, IMediatorSubscriber
     public bool IsInCutscene { get; private set; }
     public bool IsInDuty { get; private set; }
     public bool IsInGpose { get; private set; }
+    public bool IsUiHidden => _gameGui.GameUiHidden || IsInCutscene;
     public bool IsLoggedIn { get; private set; }
     public bool IsOnFrameworkThread => _framework.IsInFrameworkUpdateThread;
 
@@ -212,6 +213,44 @@ public class DalamudUtilService : IHostedService, IMediatorSubscriber
         for (int i = 0; i < 3; i++)
             if (OwnsEstate(EstateType.SharedEstate, current, i)) return true;
         return false;
+    }
+
+    public Vector3? GetPlayerPosition()
+    {
+        EnsureIsOnFramework();
+        return LocalPlayer?.Position;
+    }
+
+    public unsafe int GetCurrentPlotIndex()
+    {
+        EnsureIsOnFramework();
+        var houseMan = HousingManager.Instance();
+        return houseMan == null ? -1 : Math.Max(-1, (int)houseMan->GetCurrentPlot());
+    }
+
+    public unsafe IReadOnlySet<int> GetOwnedPlotsHere(uint district, uint world)
+    {
+        EnsureIsOnFramework();
+        HashSet<int> plots = [];
+        var houseMan = HousingManager.Instance();
+        if (houseMan == null) return plots;
+
+        int current = GetCurrentPlotIndex();
+        if (current >= 0 && OwnsCurrentHouse()) plots.Add(current);
+
+        int ward = houseMan->GetCurrentWard();
+        AddOwned(EstateType.PersonalEstate);
+        AddOwned(EstateType.FreeCompanyEstate);
+        for (int i = 0; i < 3; i++) AddOwned(EstateType.SharedEstate, i);
+        return plots;
+
+        void AddOwned(EstateType type, int sharedEstateIndex = -1)
+        {
+            var owned = HousingManager.GetOwnedHouseId(type, sharedEstateIndex);
+            if (owned.Id == 0 || owned.IsApartment || owned.WardIndex != ward) return;
+            if (HousingDistricts.OutdoorTerritoryOf(owned.TerritoryTypeId) != district || (owned.WorldId != 0 && owned.WorldId != world)) return;
+            plots.Add(owned.PlotIndex);
+        }
     }
 
     private static unsafe bool OwnsEstate(EstateType type, HouseId current, int sharedEstateIndex = -1)

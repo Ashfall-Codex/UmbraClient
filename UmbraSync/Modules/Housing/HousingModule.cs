@@ -55,6 +55,7 @@ public sealed class HousingModule : IUmbraModule
         services.AddSingleton(sp => new DecorNpcStore(sp.GetRequiredService<ILogger<DecorNpcStore>>(),
             sp.GetRequiredService<IDalamudPluginInterface>().ConfigDirectory.FullName));
         services.AddSingleton<NpcPoseCatalog>();
+        services.AddSingleton<HousingGroundService>();
         services.AddSingleton<HousingNpcScenarioService>();
         services.AddSingleton<HousingOwnershipService>();
         services.AddSingleton<StageShareManager>();
@@ -66,6 +67,9 @@ public sealed class HousingModule : IUmbraModule
         services.AddSingleton<VisitShareSource>();
         services.AddSingleton<ArrivalOfferService>();
         services.AddSingleton<VisitDisplays>();
+        services.AddSingleton<PlaceTitleRenderer>();
+        services.AddSingleton<PlaceTitleSource>();
+        services.AddSingleton<PlaceTitleService>();
 
         services.AddHostedService(sp => sp.GetRequiredService<HousingFurnitureSyncService>());
         services.AddHostedService(sp => sp.GetRequiredService<HousingScenarioSyncService>());
@@ -74,11 +78,13 @@ public sealed class HousingModule : IUmbraModule
         services.AddHostedService(sp => sp.GetRequiredService<StageShareSyncService>());
         services.AddHostedService(sp => sp.GetRequiredService<DecorNpcService>());
         services.AddHostedService(sp => sp.GetRequiredService<ArrivalOfferService>());
+        services.AddHostedService(sp => sp.GetRequiredService<PlaceTitleService>());
 
         services.AddScoped<HousingNpcSceneEditorUi>();
         services.AddScoped<WindowMediatorSubscriberBase>(sp => sp.GetRequiredService<HousingNpcSceneEditorUi>());
         services.AddScoped<WindowMediatorSubscriberBase, HousingNpcGizmoOverlayUi>();
         services.AddScoped<WindowMediatorSubscriberBase, HousingLoadingOverlayUi>();
         services.AddScoped<WindowMediatorSubscriberBase, ArrivalOfferUi>();
+        services.AddScoped<WindowMediatorSubscriberBase, PlaceTitleOverlayUi>();
     }
 }

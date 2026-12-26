@@ -34,7 +34,7 @@ public static class HousingShareSpots
         return ArrivalRange.Thin(furniture.Where(f => plot >= 0 && PlotAt(plots, f) == plot).Prepend(owner));
     }
 
-    private static int PlotAt(IReadOnlyList<Vector3> plots, Vector3 point)
+    public static int PlotAt(IReadOnlyList<Vector3> plots, Vector3 point)
     {
         int nearest = -1;
         float shortest = float.MaxValue;

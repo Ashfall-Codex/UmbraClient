@@ -56,7 +56,8 @@ public sealed class HousingShareManager : IDisposable
     private string? _installedModDirName;
     private DateTime _appliedShareModifiedUtc;
     private bool _appliedNeedsReload;
-    private bool _recheckAfterCleanup;
+    private volatile bool _recheckAfterCleanup;
+    private readonly HousingGroundService _ground;
     private readonly HashSet<(Guid ShareId, DateTime ModifiedUtc)> _returnNotices = [];
     private Task? _currentTask;
     private CancellationTokenSource? _cleanupDelayCts;
@@ -64,17 +65,20 @@ public sealed class HousingShareManager : IDisposable
     private readonly HousingContentCache _contentCache;
     private PreparedShares? _preparedShares;
     private HousingLoadTracker.Operation? _pendingLoad;
+    private ShownFurniture? _shown;
 
     private sealed record ShareContent(IReadOnlyDictionary<string, string> Hashes, IReadOnlyCollection<string> UnavailablePaths, IReadOnlyList<Vector3> Spots);
     private sealed record PreparedShares(LocationInfo Location, List<HousingShareEntryDto> Shares, DateTime FetchedUtc);
+    public sealed record ShownFurniture(Guid ShareId, Guid? PlaceId, IReadOnlyList<Vector3> Spots);
 
     public HousingShareManager(ILogger<HousingShareManager> logger, ApiController apiController,
         HousingFurnitureScanner scanner, IpcCallerPenumbra penumbra, MareMediator mediator,
         DalamudUtilService dalamudUtil,
         FileCacheManager fileCacheManager, FileUploadManager fileUploadManager,
         FileDownloadManagerFactory fileDownloadManagerFactory, UmbraConfigService configService,
-        HousingFurnitureRedrawService furnitureRedraw, HousingContentStore contentStore, ArrivalConsent consent, NpcSceneFileResolver fileSizes)
+        HousingFurnitureRedrawService furnitureRedraw, HousingContentStore contentStore, ArrivalConsent consent, NpcSceneFileResolver fileSizes, HousingGroundService ground)
     {
+        _ground = ground;
         _contentCache = new HousingContentCache(contentStore, "furniture");
         _furnitureRedraw = furnitureRedraw;
         _consent = consent;
@@ -99,9 +103,11 @@ public sealed class HousingShareManager : IDisposable
     public Guid? AppliedShareId { get; private set; }
     public string? AppliedShareOwnerUid { get; private set; }
     public LocationInfo? AppliedLocation { get; private set; }
+    public ShownFurniture? Shown => IsApplied && !IsCleanupPending ? _shown : null;
     public void ClearError() => LastError = null;
     public IReadOnlyList<HousingShareEntryDto> AvailableHere => _offers.Available;
     public HousingLoadTracker Load { get; } = new();
+    public bool IsApplyDeferred => _recheckAfterCleanup;
     public string? ProgressStatus { get; private set; }
     public float ProgressPercent { get; private set; }
 
@@ -113,6 +119,13 @@ public sealed class HousingShareManager : IDisposable
             && a.WardId == b.WardId
             && a.HouseId == b.HouseId
             && a.RoomId == b.RoomId;
+    }
+
+    private async Task<bool> IsOffOwnGroundAsync()
+    {
+        if (!await _ground.IsOffOwnGroundAsync().ConfigureAwait(false)) return false;
+        LastError = Loc.Get("HousingShare.Error.OffGround", HousingGround.Reach);
+        return true;
     }
 
     public Task PublishAsync(LocationInfo location, string description, List<string> allowedIndividuals, List<string> allowedSyncshells, bool disableSourceMods = false,
@@ -133,6 +146,7 @@ public sealed class HousingShareManager : IDisposable
             }
 
             bool outdoor = OutdoorAreas.IsOutdoor(address);
+            if (outdoor && await IsOffOwnGroundAsync().ConfigureAwait(false)) return;
             var collectedPaths = _scanner.GetCollectedPaths();
             var modPaths = collectedPaths.Where(p => HousingSharePathPolicy.BelongsTo(p.Key, outdoor)).ToDictionary(StringComparer.Ordinal);
             if (modPaths.Count == 0)
@@ -237,6 +251,7 @@ public sealed class HousingShareManager : IDisposable
             // Sérialiser avec préfixe de version v1
             ProgressStatus = Loc.Get("HousingShare.Progress.Applying");
             ProgressPercent = 0.80f;
+            if (outdoor && await IsOffOwnGroundAsync().ConfigureAwait(false)) return;
             var spots = outdoor
                 ? await _furnitureRedraw.LocateOnPlotAsync(HousingRedrawTarget.Build(hashPaths.Keys, outdoor), address.TerritoryId).ConfigureAwait(false)
                 : [];
@@ -698,6 +713,9 @@ public sealed class HousingShareManager : IDisposable
         return (plaintext, null);
     }
 
+    private IReadOnlyList<Vector3> SpotsOf(HousingShareEntryDto share)
+        => _contentCache.Find(share.Id, 0, ModifiedUtcOf(share)) is { } cached ? ReadContent(cached.Content, share.Id)?.Spots ?? [] : [];
+
     private ShareContent? ReadContent(byte[] plaintext, Guid shareId)
     {
         if (plaintext.Length < 2 || plaintext[0] != PayloadVersionFileTransfer)
@@ -777,6 +795,7 @@ public sealed class HousingShareManager : IDisposable
         replacedTarget = replacedTarget.Without(redrawTarget);
         _appliedRedrawTarget = redrawTarget;
         _installedModDirName = modDirName;
+        _shown = new ShownFurniture(shareId, share.PlaceId, SpotsOf(share));
         IsApplied = true;
         AppliedShareId = shareId;
         AppliedShareOwnerUid = share.OwnerUid;

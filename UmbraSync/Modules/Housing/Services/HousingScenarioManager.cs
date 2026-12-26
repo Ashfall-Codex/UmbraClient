@@ -36,6 +36,7 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
     private volatile IReadOnlyList<HousingScenarioEntryDto> _ownShares = Array.Empty<HousingScenarioEntryDto>();
     private volatile IReadOnlyList<HousingScenarioEntryDto> _editableSharesHere = Array.Empty<HousingScenarioEntryDto>();
     private volatile IReadOnlyList<HousingScenarioEntryDto> _delegatedToMe = Array.Empty<HousingScenarioEntryDto>();
+    private IReadOnlyList<Vector3> _appliedSpots = [];
     private Task? _currentTask;
     private int _publishing;
     private CancellationTokenSource? _cleanupDelayCts;
@@ -47,6 +48,7 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
     private readonly ArrivalConsent _consent;
     private readonly FileCacheManager _fileCacheManager;
     private readonly NpcTextureLightener _textureLightener;
+    private readonly HousingGroundService _ground;
     private volatile bool _disposed;
     private PreparedShares? _preparedShares;
     private HousingLoadTracker.Operation? _pendingLoad;
@@ -69,8 +71,10 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
         HousingContentStore contentStore,
         ArrivalConsent consent,
         FileCacheManager fileCacheManager,
-        NpcTextureLightener textureLightener)
+        NpcTextureLightener textureLightener,
+        HousingGroundService ground)
     {
+        _ground = ground;
         _logger = logger;
         _apiController = apiController;
         _mediator = mediator;
@@ -162,9 +166,17 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
         return null;
     }
 
+    private async Task<bool> IsWithinGroundAsync(LocationInfo address, HousingNpcScenario scene, IEnumerable<HousingNpcEntry>? entries = null)
+    {
+        List<System.Numerics.Vector3> points = [.. (entries ?? scene.Entries.ToArray()).SelectMany(StageNpcTransform.Positions)];
+        if (await _ground.FindProblemAsync(PlaceKey.From(address), points, scene.LinkedShareIsDelegated).ConfigureAwait(false) is not { } problem) return true;
+        LastError = problem;
+        return false;
+    }
+
     private async Task<LightNpcs?> PrepareNpcsAsync(LocationInfo location, HousingNpcScenario scene)
     {
-        if (CheckPublishable(location, scene) == null) return null;
+        if (CheckPublishable(location, scene) is not { } address || !await IsWithinGroundAsync(address, scene).ConfigureAwait(false)) return null;
 
         ReportProgress(Localization.Loc.Get("DecorNpc.Progress.Preparing"), 0f);
         return await LightenAsync(scene, previous: null).ConfigureAwait(false);
@@ -205,6 +217,7 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
         bool allowRevisionRecovery = true, Guid? placeId = null)
     {
         if (CheckPublishable(location, scene) is not { } address) return;
+        if (!await IsWithinGroundAsync(address, scene).ConfigureAwait(false)) return;
         location = address;
 
         var sent = new HashSet<string>(StringComparer.Ordinal);
@@ -217,6 +230,7 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
             if (!await UploadNpcFilesAsync(toSend).ConfigureAwait(false)) return;
             sent.UnionWith(toSend);
         }
+        if (!await IsWithinGroundAsync(address, scene, npcs.Entries).ConfigureAwait(false)) return;
 
         ReportProgress(Localization.Loc.Get("Stages.Progress.Publishing"), 0f);
         string sceneJson = SerializeSceneForShare(scene, npcs);
@@ -488,9 +502,13 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
         {
             if (AvailableHere.FirstOrDefault(s => s.Id == shareId) is not { } share) return null;
             var read = await ReadSceneAsync(share, token).ConfigureAwait(false);
-            if (read.Scene != null) return ArrivalRange.Thin(read.Scene.Entries.SelectMany(StageNpcTransform.Positions));
+            if (read.Scene != null) return SpotsOf(read.Scene);
             return string.Equals(read.Error, UnavailableError, StringComparison.Ordinal) ? null : [];
         }, token);
+
+    public IReadOnlyList<Vector3>? ShownSpotsOf(Guid shareId) => IsApplied && AppliedShareId == shareId ? _appliedSpots : null;
+
+    private static IReadOnlyList<Vector3> SpotsOf(HousingNpcScenario scene) => ArrivalRange.Thin(scene.Entries.SelectMany(StageNpcTransform.Positions));
 
     private bool IsAlreadyApplied(HousingScenarioEntryDto share)
         => IsApplied && AppliedShareId == share.Id && _appliedRevision == share.ContentRevision;
@@ -804,6 +822,7 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
             return;
         }
 
+        _appliedSpots = SpotsOf(scene);
         IsApplied = true;
         AppliedShareId = shareId;
         _appliedRevision = share.ContentRevision;
