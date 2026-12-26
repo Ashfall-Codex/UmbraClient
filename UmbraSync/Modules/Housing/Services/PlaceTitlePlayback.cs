@@ -80,6 +80,24 @@ public readonly record struct PlaceTitleMotion(float Opacity, float Zoom)
         => FullOpacity * Math.Clamp(Math.Min(elapsedMs, durationMs - elapsedMs) / MathF.Min(FadeMs, durationMs / 4f), 0f, 1f);
 }
 
+public sealed class PlaceLoadWait
+{
+    public const long QuietMs = 3_000;
+    public const long PendingMs = 30_000;
+
+    private long _activeAt = -QuietMs;
+    private long? _pendingSince;
+
+    public void Touch(long atMs) => _activeAt = Math.Max(_activeAt, atMs);
+
+    public bool IsWaiting(bool isLoading, bool isPending, long nowMs)
+    {
+        if (isLoading) Touch(nowMs);
+        _pendingSince = isPending ? _pendingSince ?? nowMs : null;
+        return nowMs - _pendingSince < PendingMs || nowMs - _activeAt < QuietMs;
+    }
+}
+
 public sealed class PlaceTitleVisits
 {
     public const long NewVisitMs = 10 * 60 * 1000;
@@ -119,6 +137,11 @@ public sealed class PlaceTitleVisits
 
     public bool IsExpected(Guid place, long nowMs)
         => _visits.GetValueOrDefault(place) is { IsNear: true, IsSeen: false } visit && nowMs - visit.ArrivedAt <= PatienceMs;
+
+    public void Postpone(long nowMs)
+    {
+        foreach (var visit in _visits.Values.Where(v => v is { IsNear: true, IsSeen: false } && nowMs - v.ArrivedAt <= PatienceMs)) visit.ArrivedAt = nowMs;
+    }
 
     public void MarkSeen(Guid place)
     {

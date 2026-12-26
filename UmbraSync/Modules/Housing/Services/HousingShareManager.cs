@@ -56,7 +56,7 @@ public sealed class HousingShareManager : IDisposable
     private string? _installedModDirName;
     private DateTime _appliedShareModifiedUtc;
     private bool _appliedNeedsReload;
-    private bool _recheckAfterCleanup;
+    private volatile bool _recheckAfterCleanup;
     private readonly HashSet<(Guid ShareId, DateTime ModifiedUtc)> _returnNotices = [];
     private Task? _currentTask;
     private CancellationTokenSource? _cleanupDelayCts;
@@ -105,6 +105,7 @@ public sealed class HousingShareManager : IDisposable
     public void ClearError() => LastError = null;
     public IReadOnlyList<HousingShareEntryDto> AvailableHere => _offers.Available;
     public HousingLoadTracker Load { get; } = new();
+    public bool IsApplyDeferred => _recheckAfterCleanup;
     public string? ProgressStatus { get; private set; }
     public float ProgressPercent { get; private set; }
 

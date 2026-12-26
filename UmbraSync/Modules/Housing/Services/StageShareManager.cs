@@ -93,6 +93,7 @@ public sealed partial class StageShareManager : IDisposable
     private long _leftEpoch;
     private long _arrivedAt;
     private long _ownReadEpoch = -1;
+    private long _ownCheckedEpoch = -1;
     private string? _ownError;
     private volatile OwnDecorChoice _ownChoice = OwnDecorChoice.None;
     private bool _disposed;
@@ -133,6 +134,15 @@ public sealed partial class StageShareManager : IDisposable
     public IReadOnlyList<StageShareEntryDto> AvailableStages => _availableStages;
     public IReadOnlyList<StageShareEntryDto> OwnStagesHere => _stagehand.APIAvailable ? _ownStagesHere : [];
     public OwnDecorChoice OwnChoice => _stagehand.APIAvailable ? _ownChoice : OwnDecorChoice.None;
+    public bool IsOwnPending
+    {
+        get
+        {
+            long arrival = Interlocked.Read(ref _leftEpoch);
+            return _stagehand.APIAvailable && _apiController.IsConnected
+                && (Interlocked.Read(ref _ownReadEpoch) < arrival || (_ownStagesHere.Count > 0 && Interlocked.Read(ref _ownCheckedEpoch) < arrival));
+        }
+    }
     public bool IsOwnMasked => _appliedStages.Any(a => !a.Visible && IsOwnHere(a));
     public bool IsStagehandEditorOpen => _stagehand.IsEditorOpen();
     public bool ShowsOthersDecor => _appliedStages.Any(a => a.Visible && !IsOwnHere(a));
@@ -802,8 +812,8 @@ public sealed partial class StageShareManager : IDisposable
             return false;
         }
 
-        _ownReadEpoch = epoch;
         _ownStagesHere = [.. shares.Where(s => s is { IsOwner: true } && s.Location == location)];
+        Interlocked.Exchange(ref _ownReadEpoch, epoch);
         shares.RemoveAll(s => s == null
                               || s.Location != location
                               || s.IsOwner
@@ -847,10 +857,12 @@ public sealed partial class StageShareManager : IDisposable
             if (stage.IsVisible && ResolveLocalStagePath(stage) is { } path) visible[path] = stage.Name;
         }
 
+        bool isChecked = false;
         await _operationSemaphore.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            if (_disposed || !_stagehand.APIAvailable || !IsCurrentEpoch(epoch) || _ownReadEpoch < Interlocked.Read(ref _leftEpoch)) return true;
+            if (_disposed || !_stagehand.APIAvailable || !IsCurrentEpoch(epoch) || Interlocked.Read(ref _ownReadEpoch) < Interlocked.Read(ref _leftEpoch)) return true;
+            isChecked = true;
 
             var own = _ownStagesHere;
             var choice = OwnDecorPolicy.Choose(own.Where(s => s.StageFormatVersion <= SupportedFormatVersion)
@@ -878,6 +890,7 @@ public sealed partial class StageShareManager : IDisposable
         }
         finally
         {
+            if (isChecked && !ct.IsCancellationRequested) Interlocked.Exchange(ref _ownCheckedEpoch, epoch);
             ProgressStatus = null;
             ProgressPercent = 0f;
             _operationSemaphore.Release();

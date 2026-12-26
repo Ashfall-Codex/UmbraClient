@@ -44,6 +44,7 @@ public sealed class PlaceTitleService : IHostedService, IMediatorSubscriber, IDi
     private readonly IAddonLifecycle _addonLifecycle;
     private readonly Dictionary<string, long> _gameTitles = new(StringComparer.Ordinal);
     private readonly PlaceTitleVisits _visits = new();
+    private readonly PlaceLoadWait _loadWait = new();
     private readonly HousingVisitScope _lifetime = new();
     private readonly SemaphoreSlim _rendering = new(1, 1);
     private readonly Lock _lock = new();
@@ -54,6 +55,8 @@ public sealed class PlaceTitleService : IHostedService, IMediatorSubscriber, IDi
     private bool _isChecking;
     private long _coveredAt = -CoverMs;
     private long _checkedAt = -FreshMs;
+    private bool _isLoading;
+    private long _settledAt;
     private bool _stopped;
 
     private sealed class Title(TitledPlace place, PlaceTitleText text)
@@ -93,6 +96,10 @@ public sealed class PlaceTitleService : IHostedService, IMediatorSubscriber, IDi
     public Task StartAsync(CancellationToken cancellationToken)
     {
         Mediator.Subscribe<DelayedFrameworkUpdateMessage>(this, _ => Update());
+        Mediator.Subscribe<LocalSharesListedMessage>(this, _ => TouchLoad());
+        Mediator.Subscribe<StageAppliedMessage>(this, _ => TouchLoad());
+        Mediator.Subscribe<HousingPlotSettledMessage>(this, _ => OnSettled());
+        Mediator.Subscribe<OutdoorAreaSettledMessage>(this, _ => OnSettled());
         Mediator.Subscribe<DalamudLogoutMessage>(this, _ =>
         {
             lock (_lock)
@@ -162,6 +169,17 @@ public sealed class PlaceTitleService : IHostedService, IMediatorSubscriber, IDi
     private static PlaceTitleFrame FrameOf(Title title, IDalamudTextureWrap texture, PlaceTitleMotion motion, bool isPreview)
         => new(texture, motion with { Opacity = motion.Opacity * title.Opacity }, isPreview);
 
+    private void TouchLoad()
+    {
+        lock (_lock) _loadWait.Touch(Environment.TickCount64);
+    }
+
+    private void OnSettled()
+    {
+        Interlocked.Exchange(ref _settledAt, Environment.TickCount64);
+        TouchLoad();
+    }
+
     private void Update()
     {
         long now = Environment.TickCount64;
@@ -170,6 +188,8 @@ public sealed class PlaceTitleService : IHostedService, IMediatorSubscriber, IDi
         var area = PlaceKey.From(location)?.Area;
         var places = area is { } here ? _source.At(here) : null;
         var near = area is { } zone && places != null ? NearestFirst(places, zone) : [];
+        bool isPending = area is { } arrived && near.Count > 0
+            && (Interlocked.Read(ref _settledAt) < _dalamudUtil.LastAwayTick || _source.IsLoadPending(arrived, near.ConvertAll(p => p.Id)));
         Title? started;
         lock (_lock)
         {
@@ -178,6 +198,10 @@ public sealed class PlaceTitleService : IHostedService, IMediatorSubscriber, IDi
             if (_preview is { } preview && (preview.HasFailed || preview.Playback.IsOver(now))) Release(ref _preview);
 
             _visits.Follow(area, near.ConvertAll(p => p.Id), now);
+            bool isActive = _source.IsLoading;
+            _loadWait.Touch(_source.LoadEndedAt);
+            _isLoading = _loadWait.IsWaiting(isActive, isPending, now);
+            if (isActive) _visits.Postpone(now);
             if (_title is { Playback.IsRunning: true } running)
             {
                 bool isListed = isWanted && (places == null || places.Any(running.Place.HasSameTitle));
@@ -233,7 +257,7 @@ public sealed class PlaceTitleService : IHostedService, IMediatorSubscriber, IDi
     }
 
     private bool IsFree(long now)
-        => !_dalamudUtil.IsInCombatOrPerforming && !_dalamudUtil.IsInDuty && now - _dalamudUtil.LastAwayTick >= SettleMs
+        => !_isLoading && !_source.IsLoadShown(now) && !_dalamudUtil.IsInCombatOrPerforming && !_dalamudUtil.IsInDuty && now - _dalamudUtil.LastAwayTick >= SettleMs
             && now - Interlocked.Read(ref _coveredAt) >= CoverMs && _preview == null && !IsInterrupted(now);
 
     private bool IsInterrupted(long now)
@@ -362,10 +386,30 @@ public sealed record TitledPlace(Guid Id, string Title, IReadOnlyList<Vector3> S
     public bool HasSameTitle(TitledPlace other) => Id == other.Id && string.Equals(Title, other.Title, StringComparison.Ordinal);
 }
 
-public sealed class PlaceTitleSource(PlaceManager places, HousingShareManager furniture, StageShareManager stages, VisitShareSource visits)
+public sealed class PlaceTitleSource(PlaceManager places, HousingShareManager furniture, StageShareManager stages, HousingScenarioManager scenarios,
+    HousingLoads loads, VisitShareSource visits, DecorNpcService decorNpcs, ArrivalOfferService offers)
 {
     private readonly ConditionalWeakTable<StageShareEntryDto, Task<IReadOnlyList<Vector3>?>> _decorReadings = new();
     private readonly Dictionary<Guid, IReadOnlyList<Vector3>> _decorSpots = [];
+
+    private readonly HousingLoadTracker[] _trackers = [furniture.Load, loads.Npc, loads.Decor, loads.Stage];
+
+    public bool IsLoading => furniture.IsBusy || stages.IsBusy || scenarios.IsOperating || Array.Exists(_trackers, t => t.IsActive);
+    public long LoadEndedAt => _trackers.Max(t => t.EndedAt);
+
+    public bool IsLoadPending(PlaceKey here, IReadOnlyCollection<Guid> places)
+    {
+        try
+        {
+            return stages.IsOwnPending || furniture.IsApplyDeferred || decorNpcs.State.Status == DecorNpcStatus.Loading || offers.IsLoadPending(here, places);
+        }
+        catch (InvalidOperationException)
+        {
+            return true;
+        }
+    }
+
+    public bool IsLoadShown(long nowMs) => loads.IsLoadShown(nowMs);
 
     public IReadOnlyList<TitledPlace>? At(PlaceKey here)
     {
