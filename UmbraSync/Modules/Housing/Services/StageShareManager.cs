@@ -452,11 +452,11 @@ public sealed partial class StageShareManager : IDisposable
         if (published != null && !StageWorkingCopy.IsNeutral(stage.Translation, stage.Rotation, scale))
             return new BuildResult(null, path, 0, "Stages.Edit.Error.Moved");
 
-        List<Vector3> points = [.. StageSpots.ObjectsOf(root, stage.Translation, stage.Rotation, scale)];
-        if (published == null && _decorNpcStore.FindBySource(path)?.Scene is { } decorScene) points.AddRange(decorScene.Entries.ToArray().SelectMany(StageNpcTransform.Positions));
-        if (points.Count == 0) points.Add(stage.Translation);
-        if (await _ground.FindProblemAsync(location is { } at ? PlaceKey.From(at) : null, points, isDelegated,
-                isDelegated ? "Stages.Edit.Error.TooFar" : "Stages.Error.TooFar", published?.Spots, "Stages.Error.NotHere").ConfigureAwait(false) is { } problem)
+        List<GroundElement> elements = [.. StageSpots.ObjectsOf(root, stage.Translation, stage.Rotation, scale).Select(p => new GroundElement(string.Empty, [p]))];
+        if (published == null && _decorNpcStore.FindBySource(path)?.Scene is { } decorScene) elements.AddRange(decorScene.Entries.ToArray().Select(StageNpcTransform.ToGround));
+        if (elements.Count == 0) elements.Add(new GroundElement(string.Empty, [stage.Translation]));
+        if (await _ground.FindProblemAsync(location is { } at ? PlaceKey.From(at) : null, elements,
+                isDelegated ? "Stages.Edit.Error.TooFar" : null, published?.Spots, "Stages.Error.NotHere", "Stages.Error.OtherArea").ConfigureAwait(false) is { } problem)
             return new BuildResult(null, path, 0, null, problem);
 
         var npcs = published == null ? await BuildNpcsAsync(path, stage, location, ct).ConfigureAwait(false) : new NpcBuild(published.NpcBlock, [], 0, 0);

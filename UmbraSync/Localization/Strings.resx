@@ -10494,13 +10494,25 @@ UmbraSync enforces this limit: a modified plugin could bypass it. Only share wit
     <value>You must own this home, share it or have permissions on it to place NPCs here.</value>
   </data>
   <data name="Places.Ui.Npc.NotOwner.Outdoor" xml:space="preserve">
-    <value>Move closer to a house you own, share or have permissions on. NPCs can be placed up to {0} m around it, outside the neighbours' plots.</value>
+    <value>Move closer to a house you own, share or have permissions on. NPCs can be placed up to {0} m around it, street included, but not within {1} m of a neighbouring house.</value>
+  </data>
+  <data name="Places.Ui.Ground.Refused" xml:space="preserve">
+    <value>Publishing refused.</value>
+  </data>
+  <data name="Places.Ui.Ground.Neighbour" xml:space="preserve">
+    <value>Less than {0} m from a neighbouring house: {1}.</value>
+  </data>
+  <data name="Places.Ui.Ground.Others" xml:space="preserve">
+    <value>{0} more</value>
+  </data>
+  <data name="Places.Ui.Ground.Unnamed" xml:space="preserve">
+    <value>{0} decor object(s)</value>
   </data>
   <data name="Places.Ui.Ground.TooFar" xml:space="preserve">
-    <value>Publishing refused: some elements are too far from your house. The limit is {0} m around it, outside the neighbours' plots.</value>
+    <value>More than {0} m from your house: {1}.</value>
   </data>
-  <data name="Stages.Error.TooFar" xml:space="preserve">
-    <value>Publishing refused: this decor goes beyond the limit of {0} m around your house, outside the neighbours' plots. If it is meant for another area, go there before publishing it.</value>
+  <data name="Stages.Error.OtherArea" xml:space="preserve">
+    <value>If this decor is meant for another area, go there before publishing it.</value>
   </data>
   <data name="HousingShare.Error.OffGround" xml:space="preserve">
     <value>Move closer to your house to publish its furniture: the limit is {0} m around it, outside the neighbours' plots.</value>

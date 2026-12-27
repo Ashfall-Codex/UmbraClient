@@ -168,9 +168,9 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
 
     private async Task<bool> IsWithinGroundAsync(LocationInfo address, HousingNpcScenario scene, IReadOnlyList<Vector3>? published, IEnumerable<HousingNpcEntry>? entries = null)
     {
-        List<Vector3> points = [.. (entries ?? scene.Entries.ToArray()).SelectMany(StageNpcTransform.Positions)];
-        if (await _ground.FindProblemAsync(PlaceKey.From(address), points, scene.LinkedShareIsDelegated,
-                scene.LinkedShareIsDelegated ? "HousingScenario.Error.TooFar.Edited" : "Places.Ui.Ground.TooFar", published).ConfigureAwait(false) is not { } problem) return true;
+        List<GroundElement> elements = [.. (entries ?? scene.Entries.ToArray()).Select(StageNpcTransform.ToGround)];
+        if (await _ground.FindProblemAsync(PlaceKey.From(address), elements,
+                scene.LinkedShareIsDelegated ? "HousingScenario.Error.TooFar.Edited" : null, published).ConfigureAwait(false) is not { } problem) return true;
         LastError = problem;
         return false;
     }

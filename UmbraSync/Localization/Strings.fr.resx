@@ -10410,13 +10410,25 @@ C'est UmbraSync qui applique cette limite : un plugin modifié pourrait la conto
     <value>Vous devez être propriétaire, colocataire ou avoir des droits sur ce logement pour y placer des PNJ.</value>
   </data>
   <data name="Places.Ui.Npc.NotOwner.Outdoor" xml:space="preserve">
-    <value>Rapprochez-vous d'une maison dont vous êtes propriétaire, colocataire ou sur laquelle vous avez des droits. Les PNJ se placent à {0} m autour d'elle au maximum, hors du terrain des voisins.</value>
+    <value>Rapprochez-vous d'une maison dont vous êtes propriétaire, colocataire ou sur laquelle vous avez des droits. Les PNJ se placent jusqu'à {0} m autour d'elle, rue comprise, mais pas à moins de {1} m d'une maison voisine.</value>
+  </data>
+  <data name="Places.Ui.Ground.Refused" xml:space="preserve">
+    <value>Publication refusée.</value>
+  </data>
+  <data name="Places.Ui.Ground.Neighbour" xml:space="preserve">
+    <value>À moins de {0} m d'une maison voisine : {1}.</value>
+  </data>
+  <data name="Places.Ui.Ground.Others" xml:space="preserve">
+    <value>{0} autre(s)</value>
+  </data>
+  <data name="Places.Ui.Ground.Unnamed" xml:space="preserve">
+    <value>{0} objet(s) du décor</value>
   </data>
   <data name="Places.Ui.Ground.TooFar" xml:space="preserve">
-    <value>Publication refusée : des éléments sont trop loin de votre maison. La limite est de {0} m autour d'elle, hors du terrain des voisins.</value>
+    <value>À plus de {0} m de votre maison : {1}.</value>
   </data>
-  <data name="Stages.Error.TooFar" xml:space="preserve">
-    <value>Publication refusée : ce décor dépasse la limite de {0} m autour de votre maison, hors du terrain des voisins. S'il est prévu pour une autre zone, rendez-vous-y avant de le publier.</value>
+  <data name="Stages.Error.OtherArea" xml:space="preserve">
+    <value>Si ce décor est prévu pour une autre zone, rendez-vous-y avant de le publier.</value>
   </data>
   <data name="HousingShare.Error.OffGround" xml:space="preserve">
     <value>Rapprochez-vous de votre maison pour publier ses meubles : la limite est de {0} m autour d'elle, hors du terrain des voisins.</value>
