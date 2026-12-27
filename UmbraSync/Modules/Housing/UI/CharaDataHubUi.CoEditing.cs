@@ -171,7 +171,7 @@ public sealed partial class CharaDataHubUi
         else if (copy != null) state = Loc.Get("Places.Ui.CoEdit.Copy.Ready", Path.GetFileNameWithoutExtension(copy.Path));
         var session = manager.Session is { } current && current.ShareId == entry.Id ? current : null;
         bool needsAttention = newer || edited;
-        if (session != null) (state, needsAttention) = DescribeSession(session, manager.GetWorkingCopy(entry.Id)?.Path);
+        if (session != null) (state, needsAttention) = DescribeSession(manager, session, manager.GetWorkingCopy(entry.Id)?.Path);
 
         var action = DrawPlaceRow("decor" + id, new PlaceRow(FontAwesomeIcon.Cubes, DecorTitle(entry), missing ?? state)
         {
@@ -217,10 +217,11 @@ public sealed partial class CharaDataHubUi
         => PlaceKey.From(entry.Location) is { Kind: PlaceKind.Outdoor, IsResidential: true } ward
             && !HousingGroundService.IsInWard(ward, PlaceKey.From(_housingLocationPoll.Poll(_logger))) ? Loc.Get("Stages.Error.NotHere") : null;
 
-    private static (string Text, bool NeedsAttention) DescribeSession(DecorSession session, string? path)
+    private static (string Text, bool NeedsAttention) DescribeSession(StageShareManager manager, DecorSession session, string? path)
     {
         if (session.IsOffline) return (Loc.Get("Places.Ui.Session.Offline"), true);
         if (session.IsSyncing || (session.SyncedAt == null && !session.HasFailed)) return (Loc.Get("Places.Ui.Session.Syncing"), false);
+        if (manager.IsSessionAwaitingConfirmation) return (Loc.Get("Places.Ui.Session.Confirm"), true);
         if (session.HasFailed) return (Loc.Get("Places.Ui.Session.Failed"), true);
         if (session.IsWaitingForEditor) return (Loc.Get("Places.Ui.Session.Waiting"), true);
         if (session.NeedsSync) return (Loc.Get("Places.Ui.Session.Syncing"), false);

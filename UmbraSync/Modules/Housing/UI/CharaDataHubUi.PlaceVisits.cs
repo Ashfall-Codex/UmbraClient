@@ -140,7 +140,7 @@ public sealed partial class CharaDataHubUi
 
         bool trusted = IsVisitOwnerTrusted(pack.OwnerUid);
         DrawVisitPackHeading(pack, trusted);
-        DrawPlaceErrors(_housingScenarioManager!.LastError, _housingShareManager_housing!.LastError, _stageShareManager!.LastError);
+        DrawDecorStatus(_housingScenarioManager!.LastError, _housingShareManager_housing!.LastError);
 
         var npcs = _visitDisplays!.NpcsOf(pack);
         BeginPlainCard();

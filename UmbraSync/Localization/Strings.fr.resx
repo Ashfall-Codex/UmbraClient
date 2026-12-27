@@ -11196,7 +11196,7 @@ C'est UmbraSync qui applique cette limite : un plugin modifié pourrait la conto
     <value>Modifié des deux côtés</value>
   </data>
   <data name="Stages.Session.Overlap.Body" xml:space="preserve">
-    <value>{0}. Votre enregistrement a été gardé. Un objet supprimé d'un côté et modifié de l'autre est conservé.</value>
+    <value>Modifié en même temps par vous et par une autre personne : {0}. Votre version a été gardée. Un objet que l'un de vous a supprimé est conservé.</value>
   </data>
   <data name="Stages.Session.Touched.Title" xml:space="preserve">
     <value>Vos objets ont changé</value>
@@ -11226,6 +11226,21 @@ C'est UmbraSync qui applique cette limite : un plugin modifié pourrait la conto
     <value>Objets déplacés des deux côtés</value>
   </data>
   <data name="Stages.Session.Moved.Body" xml:space="preserve">
-    <value>{0}. Ces objets ont été groupés, dégroupés ou rangés ailleurs pendant qu'une autre personne les modifiait. Une seule version a été gardée : vérifiez-les.</value>
+    <value>Groupé, dégroupé ou rangé ailleurs pendant qu'une autre personne le modifiait : {0}. Une seule version a été gardée, à vérifier.</value>
+  </data>
+  <data name="Places.Ui.Session.Confirm" xml:space="preserve">
+    <value>Envoi à confirmer : répondez en haut de cette page</value>
+  </data>
+  <data name="Stages.Session.Confirm.Title" xml:space="preserve">
+    <value>Envoi à confirmer</value>
+  </data>
+  <data name="Stages.Session.Confirm.Body" xml:space="preserve">
+    <value>Votre décor n'est pas encore envoyé aux autres. {0} Confirmez l'envoi dans « Lieux ».</value>
+  </data>
+  <data name="Stages.Session.Restored.Title" xml:space="preserve">
+    <value>Suppression annulée</value>
+  </data>
+  <data name="Stages.Session.Restored.Body" xml:space="preserve">
+    <value>Supprimé par l'un de vous, mais groupé ou rangé ailleurs par l'autre : {0}. L'objet a été conservé. Supprimez-le de nouveau si besoin.</value>
   </data>
 </root>

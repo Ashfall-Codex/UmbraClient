@@ -11280,7 +11280,7 @@ UmbraSync enforces this limit: a modified plugin could bypass it. Only share wit
     <value>Edited on both sides</value>
   </data>
   <data name="Stages.Session.Overlap.Body" xml:space="preserve">
-    <value>{0}. Your save was kept. An object deleted on one side and edited on the other is kept.</value>
+    <value>Edited at the same time by you and someone else: {0}. Your version was kept. An object that one of you deleted is kept.</value>
   </data>
   <data name="Stages.Session.Touched.Title" xml:space="preserve">
     <value>Your objects changed</value>
@@ -11310,6 +11310,21 @@ UmbraSync enforces this limit: a modified plugin could bypass it. Only share wit
     <value>Objects moved on both sides</value>
   </data>
   <data name="Stages.Session.Moved.Body" xml:space="preserve">
-    <value>{0}. These objects were grouped, ungrouped or moved elsewhere while someone else was editing them. Only one version was kept: please check them.</value>
+    <value>Grouped, ungrouped or moved elsewhere while someone else was editing it: {0}. Only one version was kept, please check it.</value>
+  </data>
+  <data name="Places.Ui.Session.Confirm" xml:space="preserve">
+    <value>Waiting for your confirmation: answer at the top of this page</value>
+  </data>
+  <data name="Stages.Session.Confirm.Title" xml:space="preserve">
+    <value>Confirmation needed</value>
+  </data>
+  <data name="Stages.Session.Confirm.Body" xml:space="preserve">
+    <value>Your decor has not been sent to the others yet. {0} Confirm it in “Places”.</value>
+  </data>
+  <data name="Stages.Session.Restored.Title" xml:space="preserve">
+    <value>Deletion undone</value>
+  </data>
+  <data name="Stages.Session.Restored.Body" xml:space="preserve">
+    <value>Deleted by one of you, but grouped or moved elsewhere by the other: {0}. The object was kept. Delete it again if needed.</value>
   </data>
 </root>

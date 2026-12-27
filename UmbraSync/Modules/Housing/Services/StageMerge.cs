@@ -4,7 +4,7 @@ using System.Text.Json.Nodes;
 
 namespace UmbraSync.Modules.Housing.Services;
 
-public sealed record StageMergeResult(StageSharePlaintextV1 Content, IReadOnlyList<string> Overlaps, IReadOnlyList<string> Moved, IReadOnlySet<string> Relocated, bool AddsNothing, bool MatchesMine);
+public sealed record StageMergeResult(StageSharePlaintextV1 Content, IReadOnlyList<string> Overlaps, IReadOnlyList<string> Moved, IReadOnlyList<string> Restored, IReadOnlySet<string> Relocated, bool AddsNothing, bool MatchesMine);
 
 public static class StageMerge
 {
@@ -31,11 +31,15 @@ public static class StageMerge
             var (local, remote) = (Flatten(mine, string.Empty).ToList(), Flatten(online, string.Empty).ToList());
             var (inMine, inOnline) = (FindMoved(before, local), FindMoved(before, remote));
             var remotePaths = remote.Select(o => o.Path).ToHashSet(StringComparer.Ordinal);
+            var localPaths = local.Select(o => o.Path).ToHashSet(StringComparer.Ordinal);
             Mine = [.. inMine.Keys];
             Online = [.. inOnline.Keys, .. (relocated ?? new HashSet<string>(StringComparer.Ordinal)).Where(path => !remotePaths.Contains(path))];
             Relocated.UnionWith(inOnline.Keys);
             foreach (var (path, _, definition) in before)
             {
+                bool isDeletedHere = !localPaths.Contains(path) && !inMine.ContainsKey(path) && inOnline.ContainsKey(path);
+                bool isDeletedOnline = !Online.Contains(path) && !remotePaths.Contains(path) && inMine.ContainsKey(path);
+                if (isDeletedHere || isDeletedOnline) Restored.Add(NameOf(definition));
                 if (!inMine.TryGetValue(path, out string? added) || !Online.Contains(path)) continue;
                 Duplicates.Add(added);
                 Names.Add(NameOf(definition));
@@ -48,6 +52,7 @@ public static class StageMerge
         public HashSet<string> Duplicates { get; } = new(StringComparer.Ordinal);
         public HashSet<string> Relocated { get; } = new(StringComparer.Ordinal);
         public List<string> Names { get; } = [];
+        public List<string> Restored { get; } = [];
 
         private static Dictionary<string, string> FindMoved(List<(string Path, string Key, JsonObject Definition)> before, List<(string Path, string Key, JsonObject Definition)> after)
         {
@@ -62,22 +67,28 @@ public static class StageMerge
             HashSet<string> taken = new(StringComparer.Ordinal);
             Pair(gone, added, o => o.Key, moved, taken);
             Pair(gone, created, o => ContentOf(o.Definition), moved, taken);
-            Pair(gone, created, o => KindOf(o.Definition), moved, taken);
+            Pair(gone, created, o => KindOf(o.Definition), moved, taken, elsewhereOnly: true);
             return moved;
         }
 
         private static void Pair(List<(string Path, string Key, JsonObject Definition)> gone, List<(string Path, string Key, JsonObject Definition)> added,
-            Func<(string Path, string Key, JsonObject Definition), string> traitOf, Dictionary<string, string> moved, HashSet<string> taken)
+            Func<(string Path, string Key, JsonObject Definition), string> traitOf, Dictionary<string, string> moved, HashSet<string> taken, bool elsewhereOnly = false)
         {
             var candidates = added.Where(o => !taken.Contains(o.Path)).GroupBy(traitOf, StringComparer.Ordinal)
-                .ToDictionary(g => g.Key, g => new Queue<string>(g.Select(o => o.Path)), StringComparer.Ordinal);
+                .ToDictionary(g => g.Key, g => g.Select(o => o.Path).ToList(), StringComparer.Ordinal);
             foreach (var item in gone.Where(o => !moved.ContainsKey(o.Path)))
             {
-                if (!candidates.TryGetValue(traitOf(item), out var matches) || !matches.TryDequeue(out string? match)) continue;
+                if (!candidates.TryGetValue(traitOf(item), out var matches)) continue;
+                int index = matches.FindIndex(path => !elsewhereOnly || !string.Equals(ParentOf(path), ParentOf(item.Path), StringComparison.Ordinal));
+                if (index < 0) continue;
+                string match = matches[index];
+                matches.RemoveAt(index);
                 moved[item.Path] = match;
                 taken.Add(match);
             }
         }
+
+        private static string ParentOf(string path) => path[..(path.LastIndexOf(PathSeparator) + 1)];
 
         private static string KindOf(JsonObject definition) => string.Join('\n', KindProperties.Select(property => definition[property]?.ToJsonString()));
 
@@ -134,7 +145,7 @@ public static class StageMerge
             ModFiles = [.. files.Values.Where(f => modpacks.ContainsKey(f.ModpackId))],
         };
         if (Read(content, normalize) is not { } merged) return null;
-        return new StageMergeResult(content, [.. overlaps.Distinct(StringComparer.Ordinal)], [.. moves.Names.Distinct(StringComparer.Ordinal)], moves.Relocated,
+        return new StageMergeResult(content, [.. overlaps.Distinct(StringComparer.Ordinal)], [.. moves.Names.Distinct(StringComparer.Ordinal)], [.. moves.Restored.Distinct(StringComparer.Ordinal)], moves.Relocated,
             IsSame(merged, content, onlineVersion, online), IsSame(merged, content, mineVersion, mine));
     }
 

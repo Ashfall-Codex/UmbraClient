@@ -24,6 +24,9 @@ public sealed class DecorSession(Guid shareId, string scope)
 
     internal int OnlineRevision { get; set; }
     internal string? AcceptedProblem { get; set; }
+    internal string? AnnouncedProblem { get; set; }
+    internal string? PendingProblem { get; set; }
+    internal string? DismissedProblem { get; set; }
     internal HashSet<string> MyObjects { get; } = new(StringComparer.Ordinal);
     internal StageSharePlaintextV1? PreviousBase { get; set; }
     internal bool IsBaseUncertain { get; set; }
@@ -36,7 +39,6 @@ public sealed class DecorSession(Guid shareId, string scope)
     internal string? OwnPath { get; init; }
     internal string? Error { get; set; }
     internal HashSet<string> Relocated { get; } = new(StringComparer.Ordinal);
-    internal Func<Task>? Proposal { get; set; }
     internal int Beating;
     internal int Syncing;
 }
@@ -58,6 +60,22 @@ public sealed partial class StageShareManager
     private string? _displayError;
 
     public DecorSession? Session => _session;
+
+    public bool IsSessionAwaitingConfirmation => _session?.PendingProblem != null;
+
+    public string? ConfirmationMessage => PublishAnyway != null ? LastError : _session?.PendingProblem;
+
+    public Func<Task>? Confirmation => PublishAnyway ?? (_session is { PendingProblem: { } problem } session ? () => AcceptProblemAsync(session, problem) : null);
+
+    public void DismissConfirmation()
+    {
+        if (PublishAnyway != null) ClearError();
+        else if (_session is { PendingProblem: { } problem } session)
+        {
+            session.DismissedProblem = problem;
+            session.PendingProblem = null;
+        }
+    }
 
     public bool IsInSession(Guid shareId) => _session?.ShareId == shareId;
 
@@ -134,6 +152,7 @@ public sealed partial class StageShareManager
         try
         {
             if (session.NeedsSync && _apiController.IsConnected) await SyncSessionAsync(session, _lifetime.Token).ConfigureAwait(false);
+            if (session.PendingProblem is { } problem) LastError = problem;
         }
         finally
         {
@@ -211,6 +230,9 @@ public sealed partial class StageShareManager
     {
         if (_session is not { } session || FindLink(session.ShareId) is not { } link || !StageWorkingCopy.IsSamePath(link.Path, path)) return;
         session.Failures = 0;
+        session.AnnouncedProblem = null;
+        session.DismissedProblem = null;
+        session.PendingProblem = null;
         session.RetryAt = Environment.TickCount64 + SessionSaveDelayMs;
         session.NeedsSync = true;
     }
@@ -300,6 +322,7 @@ public sealed partial class StageShareManager
             {
                 if (session.Error != null && string.Equals(LastError, session.Error, StringComparison.Ordinal)) LastError = null;
                 session.Error = null;
+                session.PendingProblem = null;
                 session.Failures = 0;
                 session.SyncedAt = DateTime.Now;
             }
@@ -344,10 +367,21 @@ public sealed partial class StageShareManager
         long startedAt = EditTimestamp;
         var published = new PublishedDecor(share.IsOwner ? string.Empty : share.StageName, online.Content.NpcBlock, StageSpots.Of(online.Content), IsDelegated: !share.IsOwner);
         var build = await BuildPlaintextAsync(stage, share.Location, ct, published, session.AcceptedProblem).ConfigureAwait(false);
+        session.PendingProblem = null;
         if (build.Plaintext == null || build.Path == null)
         {
+            if (build is { CanOverride: true, ErrorDetail: { } problem })
+            {
+                if (session.Error != null && string.Equals(LastError, session.Error, StringComparison.Ordinal)) LastError = null;
+                session.Failures = SessionMaxFailures;
+                if (string.Equals(session.DismissedProblem, problem, StringComparison.Ordinal)) return false;
+                session.PendingProblem = problem;
+                if (!string.Equals(session.AnnouncedProblem, problem, StringComparison.Ordinal))
+                    Notify("Stages.Session.Confirm.Title", Loc.Get("Stages.Session.Confirm.Body", problem), NotificationType.Warning);
+                session.AnnouncedProblem = problem;
+                return false;
+            }
             LastError = build.ErrorDetail ?? Loc.Get(build.ErrorKey ?? "Stages.Error.ParseFailed");
-            if (build is { CanOverride: true, ErrorDetail: { } problem }) PublishAnyway = session.Proposal = () => AcceptProblemAsync(session, problem);
             return false;
         }
         if (build.Skipped > 0)
@@ -425,6 +459,8 @@ public sealed partial class StageShareManager
         session.Relocated.UnionWith(merge.Relocated);
         if (merge.Moved.Count > 0)
             Notify("Stages.Session.Moved.Title", Loc.Get("Stages.Session.Moved.Body", DescribeObjects(merge.Moved)), NotificationType.Warning);
+        if (merge.Restored.Count > 0)
+            Notify("Stages.Session.Restored.Title", Loc.Get("Stages.Session.Restored.Body", DescribeObjects(merge.Restored)), NotificationType.Warning);
         if (merge.Overlaps.Count > 0)
             Notify("Stages.Session.Overlap.Title", Loc.Get("Stages.Session.Overlap.Body", DescribeObjects(merge.Overlaps)), NotificationType.Warning);
         await InternalRefreshAsync().ConfigureAwait(false);
@@ -516,6 +552,8 @@ public sealed partial class StageShareManager
     private Task AcceptProblemAsync(DecorSession session, string problem)
     {
         session.AcceptedProblem = problem;
+        session.PendingProblem = null;
+        session.Failures = 0;
         return RunOperation(async () =>
         {
             if (_session == session) await SyncSessionAsync(session, _lifetime.Token).ConfigureAwait(false);
@@ -591,7 +629,6 @@ public sealed partial class StageShareManager
 
     private void ReleaseSession(DecorSession session)
     {
-        if (session.Proposal != null && PublishAnyway == session.Proposal) PublishAnyway = null;
         if (session.OwnPath is { } path && _unsentNpcs.ContainsKey(path)) MarkSourceEdited(path, EditTimestamp);
     }
 

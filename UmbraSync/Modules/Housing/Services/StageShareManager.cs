@@ -1627,7 +1627,7 @@ public sealed partial class StageShareManager : IDisposable
             finally
             {
                 if (isDisplay && !string.Equals(LastError, initialError, StringComparison.Ordinal)) _displayError = LastError;
-                if (_syncedSession is { HasFailed: true } failed) failed.Error = LastError;
+                if (_syncedSession is { HasFailed: true } failed && !string.Equals(LastError, initialError, StringComparison.Ordinal)) failed.Error = LastError;
                 ProgressStatus = null;
                 ProgressPercent = 0f;
                 _operationSemaphore.Release();

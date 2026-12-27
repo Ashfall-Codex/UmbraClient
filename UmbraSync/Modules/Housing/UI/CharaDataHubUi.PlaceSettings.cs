@@ -576,7 +576,7 @@ public sealed partial class CharaDataHubUi
         var decors = DelegatedDecors(kind);
         int entrusted = delegated.Count + decors.Count;
         if (entrusted > 0) DrawPlaceSubheading(Loc.Get("Places.Ui.Shared"), Loc.Get("Places.Ui.Shared.Intro"));
-        DrawPlaceErrors(manager.LastError, _stageShareManager!.LastError, _placeManager!.LastError);
+        DrawDecorStatus(manager.LastError, _placeManager!.LastError);
 
         if (entrusted > 0)
         {
@@ -839,7 +839,7 @@ public sealed partial class CharaDataHubUi
         var manager = _stageShareManager!;
         var snapshot = SnapshotOf(_placeManager!, place);
         if (DrawPlaceSettingsHeader(navigation, place, Loc.Get("Places.Ui.Decor"), Loc.Get("Places.Ui.Decor.Intro"))) return;
-        DrawPublicationStatus(manager.PublishAnyway, manager.ClearError, manager.IsBusy, manager.LastError);
+        DrawDecorStatus();
         var choice = manager.OwnChoice;
         bool isInStagehand = snapshot.Decors.Any(d => choice.InStagehand.Contains(d.Id));
         if (isInStagehand || snapshot.Decors.Any(d => choice.BehindEditor.Contains(d.Id)))
@@ -906,7 +906,7 @@ public sealed partial class CharaDataHubUi
         if (foreign) buttonTooltip = editor.Length == 0 ? Loc.Get("Places.Ui.CoEdit.Retrieve.Tooltip") : Loc.Get("Places.Ui.CoEdit.RetrieveVersion.Tooltip", editor);
         var session = manager.Session is { } current && current.ShareId == entry.Id ? current : null;
         bool needsAttention = pending || foreign;
-        if (session != null) (subtitle, needsAttention) = DescribeSession(session, manager.GetWorkingCopy(entry.Id)?.Path);
+        if (session != null) (subtitle, needsAttention) = DescribeSession(manager, session, manager.GetWorkingCopy(entry.Id)?.Path);
 
         var action = DrawPlaceRow(id, new PlaceRow(FontAwesomeIcon.Cubes, DecorTitle(entry), subtitle)
         {

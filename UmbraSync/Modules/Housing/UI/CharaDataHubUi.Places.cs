@@ -271,6 +271,13 @@ public sealed partial class CharaDataHubUi
         DrawHubPageStatus(null, error, null);
     }
 
+    private void DrawDecorStatus(params string?[] others)
+    {
+        var decors = _stageShareManager!;
+        DrawPlaceErrors(decors.PublishAnyway == null ? [.. others, decors.LastError] : others);
+        if (decors.Confirmation is { } confirmation) DrawPublicationStatus(confirmation, decors.DismissConfirmation, decors.IsBusy, decors.ConfirmationMessage);
+    }
+
     private static void DrawPublicationStatus(Func<Task>? publishAnyway, Action dismiss, bool busy, params string?[] errors)
     {
         string? message = Array.Find(errors, e => !string.IsNullOrEmpty(e));
@@ -431,7 +438,7 @@ public sealed partial class CharaDataHubUi
                 Loc.Get("Places.Ui.Refresh"), FontAwesomeIcon.Sync, out bool refresh, blocked))
             navigation.CreateOpen = !navigation.CreateOpen;
         if (refresh && !places.IsBusy) RefreshPlacesPage(places);
-        DrawPlaceErrors(places.LastError, _housingScenarioManager!.LastError, _housingShareManager_housing!.LastError, _stageShareManager!.LastError);
+        DrawDecorStatus(places.LastError, _housingScenarioManager!.LastError, _housingShareManager_housing!.LastError);
 
         if (navigation.CreateOpen && here is { } current) DrawPlaceCreateForm(places, navigation, kind, current);
 
