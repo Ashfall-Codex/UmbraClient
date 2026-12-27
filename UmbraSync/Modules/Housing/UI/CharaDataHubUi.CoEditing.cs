@@ -24,6 +24,7 @@ public sealed partial class CharaDataHubUi
 
     private Guid _placeEditorsDraftFor;
     private readonly List<string> _placeEditors = [];
+    private List<string> _placeEditorsKnown = [];
     private bool _placeEditorsNpcs;
     private bool _placeEditorsDecors;
     private readonly HashSet<Guid> _decorSendAccepted = [];
@@ -58,8 +59,16 @@ public sealed partial class CharaDataHubUi
             _placeEditorsDraftFor = place.Id;
             _placeEditors.Clear();
             _placeEditors.AddRange(place.AllowedEditors ?? []);
+            _placeEditorsKnown = [.. _placeEditors];
             _placeEditorsNpcs = place.EditorsCanEditNpcs || _placeEditors.Count == 0;
             _placeEditorsDecors = place.EditorsCanEditDecors || _placeEditors.Count == 0;
+        }
+        else if (place.AllowedEditors is { } online && !SameMembers(online, _placeEditorsKnown))
+        {
+            var merged = PlaceImportPolicy.MergeEditors(online, _placeEditorsKnown, _placeEditors);
+            _placeEditors.Clear();
+            _placeEditors.AddRange(merged);
+            _placeEditorsKnown = [.. online];
         }
 
         if (DrawPlaceSettingsHeader(navigation, place, Loc.Get("Places.Ui.CoEdit"),
@@ -101,7 +110,7 @@ public sealed partial class CharaDataHubUi
         bool confirmed = DrawHubFormFooter(complete ? null : Loc.Get("Places.Ui.CoEdit.NothingAllowed"), Loc.Get("Common.Cancel"), Loc.Get("Common.Save"),
             FontAwesomeIcon.Check, complete && !places.IsBusy, null, out bool cancelled);
         if (confirmed || cancelled) GoToPlaceView(navigation, PlaceView.Detail);
-        if (confirmed) _ = places.SetEditorsAsync(place.Id, _placeEditors.ToArray(), _placeEditorsNpcs, _placeEditorsDecors);
+        if (confirmed) _ = places.SetEditorsAsync(place.Id, _placeEditorsKnown.ToArray(), _placeEditors.ToArray(), _placeEditorsNpcs, _placeEditorsDecors);
     }
 
     private void DrawSceneEditors(IEnumerable<HousingScenarioEntryDto> shares, List<string> covered)
@@ -127,8 +136,7 @@ public sealed partial class CharaDataHubUi
                 _placeConfirm = id;
             using var indent = ImRaii.PushIndent(HubPagePadding * ImGuiHelpers.GlobalScale, false);
             if (DrawPlaceConfirm(id, Loc.Get("Places.Ui.CoEdit.SceneOnly.Confirm", name, ScenarioTitle(share)), Loc.Get("HousingScenario.Remove"), !manager.IsBusy))
-                _ = manager.UpdateVisibilityAsync(share.Id, share.Description, [.. share.AllowedIndividuals], [.. share.AllowedSyncshells],
-                    [.. share.AllowedEditors.Where(e => !string.Equals(e, uid, StringComparison.OrdinalIgnoreCase))]);
+                _ = manager.RemoveEditorAsync(share.Id, uid);
         }
         EndPlainCard();
     }

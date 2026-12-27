@@ -31,6 +31,13 @@ public static class PlaceImportPolicy
             .ThenByDescending(p => PlaceKey.From(p) == key)
             .FirstOrDefault();
 
+    public static List<string> MergeEditors(IEnumerable<string> current, IReadOnlyCollection<string> known, IReadOnlyCollection<string> wanted)
+    {
+        var kept = current.Where(e => !known.Contains(e, StringComparer.OrdinalIgnoreCase) || wanted.Contains(e, StringComparer.OrdinalIgnoreCase));
+        var added = wanted.Where(e => !string.IsNullOrWhiteSpace(e) && !known.Contains(e, StringComparer.OrdinalIgnoreCase));
+        return [.. kept.Concat(added).Distinct(StringComparer.OrdinalIgnoreCase)];
+    }
+
     public static Guid? LinkedShareOf(HousingNpcScenario scene)
         => Guid.TryParseExact(scene.LinkedShareId, "N", out var id) ? id : null;
 

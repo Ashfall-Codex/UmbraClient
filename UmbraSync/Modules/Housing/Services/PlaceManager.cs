@@ -207,7 +207,7 @@ public sealed class PlaceManager : DisposableMediatorSubscriberBase
 
     public bool SupportsCoEditing => Places.Any(p => p.AllowedEditors != null);
 
-    public Task SetEditorsAsync(Guid placeId, IReadOnlyCollection<string> editors, bool canEditNpcs, bool canEditDecors)
+    public Task SetEditorsAsync(Guid placeId, IReadOnlyCollection<string> known, IReadOnlyCollection<string> editors, bool canEditNpcs, bool canEditDecors)
     {
         if (Find(placeId) is not { AllowedEditors: not null })
         {
@@ -218,7 +218,7 @@ public sealed class PlaceManager : DisposableMediatorSubscriberBase
         {
             await UpdateAsync(placeId, p =>
             {
-                p.AllowedEditors = [.. editors.Where(e => !string.IsNullOrWhiteSpace(e)).Distinct(StringComparer.OrdinalIgnoreCase)];
+                p.AllowedEditors = PlaceImportPolicy.MergeEditors(p.AllowedEditors ?? [], known, editors);
                 p.EditorsCanEditNpcs = canEditNpcs;
                 p.EditorsCanEditDecors = canEditDecors;
             }, null, announce: true, withEditors: true).ConfigureAwait(false);
@@ -357,7 +357,12 @@ public sealed class PlaceManager : DisposableMediatorSubscriberBase
 
     private Task UpdateAsync(Guid placeId, Action<PlaceEntryDto> change, Func<PlaceEntryDto, Task>? afterwards, bool announce = false, bool withEditors = false) => RunAsync(async () =>
     {
-        if (Find(placeId) is not { } current) return;
+        if (withEditors && !await LoadAsync().ConfigureAwait(false)) return;
+        if (Find(placeId) is not { } current)
+        {
+            if (withEditors) LastError = Loc.Get("Places.Error.SaveFailed");
+            return;
+        }
         var updated = Clone(current);
         change(updated);
         Replace(updated);

@@ -361,6 +361,11 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
 
     private async Task MoveShareAsync(Guid shareId, HousingNpcScenario scene, LightNpcs npcs, LocationInfo newLocation, Guid? placeId)
     {
+        if (!await InternalRefreshAsync().ConfigureAwait(false))
+        {
+            LastError = Localization.Loc.Get("HousingScenario.Error.NoAnswer");
+            return;
+        }
         if (FindOwnShare(shareId) is not { } source) return;
 
         await PublishInternalAsync(newLocation, scene, npcs, source.Description,
@@ -1027,18 +1032,24 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
             MareConfiguration.Models.NotificationType.Info, TimeSpan.FromSeconds(10)));
     }
 
-    public Task UpdateVisibilityAsync(Guid shareId, string description, List<string> allowedIndividuals,
-        List<string> allowedSyncshells, List<string>? allowedEditors = null)
+    public Task RemoveEditorAsync(Guid shareId, string editorUid)
     {
         return RunOperation(async () =>
         {
+            if (!await InternalRefreshAsync().ConfigureAwait(false))
+            {
+                LastError = Localization.Loc.Get("HousingScenario.Error.NoAnswer");
+                return;
+            }
+            if (FindOwnShare(shareId) is not { } share) return;
+
             var dto = new HousingScenarioUpdateRequestDto
             {
                 ShareId = shareId,
-                Description = description,
-                AllowedIndividuals = allowedIndividuals,
-                AllowedSyncshells = allowedSyncshells,
-                AllowedEditors = allowedEditors ?? new List<string>(),
+                Description = share.Description,
+                AllowedIndividuals = [.. share.AllowedIndividuals],
+                AllowedSyncshells = [.. share.AllowedSyncshells],
+                AllowedEditors = [.. share.AllowedEditors.Where(e => !string.Equals(e, editorUid, StringComparison.OrdinalIgnoreCase))],
             };
 
             var updated = await _apiController.HousingScenarioUpdate(dto).ConfigureAwait(false);

@@ -309,7 +309,9 @@ public sealed partial class CharaDataHubUi
         string? publishBlocked = blocked ?? (scene.Entries.Count == 0 ? Loc.Get("HousingScenario.Error.EmptyScene") : null);
         string state = share == null ? Loc.Get("Places.Ui.NotPublished") : Loc.Get("Places.Ui.PublishedOn", FormatPlaceDate(share.UpdatedUtc ?? share.CreatedUtc));
         bool newer = share != null && manager.IsOnlineNewer(scene);
-        if (newer) state = Loc.Get("Places.Ui.CoEdit.Copy.Outdated");
+        string editor = FormatPairLabel(share?.LastEditorUid ?? string.Empty);
+        if (share != null && editor.Length > 0) state = Loc.Get("Places.Ui.CoEdit.EditedBy", editor, FormatPlaceDate(share.UpdatedUtc ?? share.CreatedUtc));
+        else if (newer) state = Loc.Get("Places.Ui.CoEdit.Copy.Outdated");
         string buttonLabel = Loc.Get(share == null ? "Places.Ui.Publish" : "Places.Ui.Update");
 
         var action = DrawPlaceRow(confirmId, new PlaceRow(FontAwesomeIcon.Users, scene.Title, FormatNpcCount(scene.Entries.Count) + " · " + state)
