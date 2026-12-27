@@ -599,6 +599,16 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
         return adopted;
     }
     
+    public Guid? LinkedShareOf(string sceneId)
+        => _store.GetScene(sceneId) is { LinkedShareIsDelegated: false } scene && Guid.TryParseExact(scene.LinkedShareId, "N", out var shareId) ? shareId : null;
+
+    public async Task<bool> ReplaceSceneContentAsync(string sceneId, HousingNpcScenario online, int revision)
+    {
+        if (!_store.ReplaceContent(sceneId, online, revision)) return false;
+        await RefreshLocalScenesAsync().ConfigureAwait(false);
+        return true;
+    }
+
     public async Task SetAllScenesEnabledAsync(bool enabled)
     {
         if (_currentLocation is not { } loc) return;
@@ -799,6 +809,16 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
             scene.LinkedShareRevision = null;
         }
         _store.SaveChanges();
+    }
+
+    public async Task UnlinkCopyAsync(HousingNpcScenario copy)
+    {
+        copy.LinkedShareId = string.Empty;
+        copy.LinkedShareRevision = null;
+        copy.LinkedShareScope = null;
+        copy.Enabled = false;
+        _store.SaveChanges();
+        await RefreshLocalScenesAsync().ConfigureAwait(false);
     }
 
     public bool IsShareHiddenByPlace(Guid shareId)

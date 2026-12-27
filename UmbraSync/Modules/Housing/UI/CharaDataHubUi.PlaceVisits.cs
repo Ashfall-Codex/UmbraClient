@@ -75,13 +75,15 @@ public sealed partial class CharaDataHubUi
         DrawVisitGroup(navigation, kind, "Places.Ui.Visit", [.. packs.Where(p => !visit.Away.Contains(p.Key))]);
         DrawVisitGroup(navigation, kind, "Places.Ui.Visit.Away", [.. packs.Where(p => visit.Away.Contains(p.Key))]);
 
-        var delegated = _housingScenarioManager!.GetEditableSharesHere();
-        if (delegated.Any(s => KindOf(s.Location) == kind))
+        bool hasScenes = _housingScenarioManager!.GetEditableSharesHere().Any(s => KindOf(s.Location) == kind);
+        var decors = _stageShareManager!.DelegatedToMe.Where(s => PlaceKey.From(s.Location)?.Area == key.Area).ToList();
+        if (hasScenes || decors.Count > 0)
         {
-            if (packs.Count == 0) ImGuiHelpers.ScaledDummy(10f);
+            DrawPlaceGroupTitle(Loc.Get("Places.Ui.Shared"), false, false);
             BeginPlainCard();
-            if (DrawPlaceRow("delegatedHere", new PlaceRow(FontAwesomeIcon.UserShield, Loc.Get("Places.Ui.Visit.Delegated"), Loc.Get("Places.Ui.Visit.Delegated.Subtitle")) { Openable = true }) == PlaceRowAction.Open)
+            if (hasScenes && DrawPlaceRow("delegatedHere", new PlaceRow(FontAwesomeIcon.UserShield, Loc.Get("Places.Ui.Visit.Delegated"), Loc.Get("Places.Ui.Visit.Delegated.Subtitle")) { Openable = true, Divided = decors.Count > 0 }) == PlaceRowAction.Open)
                 Mediator.Publish(new OpenHousingNpcEditorMessage(string.Empty));
+            for (int i = 0; i < decors.Count; i++) DrawDelegatedDecorRow(decors[i], i < decors.Count - 1);
             EndPlainCard();
         }
     }
@@ -97,11 +99,7 @@ public sealed partial class CharaDataHubUi
 
     private static string VisitPackTitle(VisitPack pack) => pack.Name.Length == 0 ? Loc.Get("Places.Ui.Untitled") : pack.Name;
 
-    private string FormatVisitOwner(VisitPack pack)
-    {
-        string label = FormatPairLabel(pack.OwnerUid);
-        return string.Equals(label, pack.OwnerUid, StringComparison.Ordinal) && pack.OwnerAlias.Length > 0 ? pack.OwnerAlias : label;
-    }
+    private string FormatVisitOwner(VisitPack pack) => FormatOwner(pack.OwnerUid, pack.OwnerAlias);
 
     private void DrawVisitPackRow(PlaceNavigation navigation, PlaceKind kind, VisitPack pack, bool divided)
     {
@@ -183,6 +181,7 @@ public sealed partial class CharaDataHubUi
 
     private string DescribeVisitShare(VisitShare share, bool on, bool off)
     {
+        if (share.Element == PlaceElement.Decor && _stageShareManager!.IsCoveredByCopy(share.Id)) return Loc.Get("Places.Ui.CoEdit.Covered");
         if (!on) return Loc.Get(off ? "Places.Ui.Visit.Off" : "Places.Ui.NotShown");
         if (IsVisitShareShown(share)) return Loc.Get("Places.Ui.Visit.Applied");
         return Loc.Get(IsVisitElementBusy(share.Element) ? "Places.Ui.Loading" : "Places.Ui.NotShown");

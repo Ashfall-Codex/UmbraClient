@@ -23,8 +23,6 @@ public sealed partial class CharaDataHubUi
     private const float TitleSliderWidth = 260f;
     private Guid _placeScanId;
     private bool _placeDisableSourceMods;
-    private Guid _placeEditorsShareId;
-    private readonly List<string> _placeEditors = [];
     private (Guid PlaceId, PlaceTitleText Title)? _placeTitleDraft;
     private Guid _placeAudienceDraftFor;
     private PlaceAudience _placeAudienceDraft;
@@ -249,10 +247,10 @@ public sealed partial class CharaDataHubUi
                 var scene = snapshot.Scenes[i];
                 var share = FindSceneShare(remaining, scene);
                 if (share != null) remaining.Remove(share);
-                DrawPlaceSceneRow(navigation, place, scene, share, blocked, share != null && share.Id == shown, i < snapshot.Scenes.Count - 1 || remaining.Count > 0);
+                DrawPlaceSceneRow(place, scene, share, blocked, share != null && share.Id == shown, i < snapshot.Scenes.Count - 1 || remaining.Count > 0);
             }
             for (int i = 0; i < remaining.Count; i++)
-                DrawPlaceRemoteSceneRow(navigation, place, remaining[i], remaining[i].Id == shown, i < remaining.Count - 1);
+                DrawPlaceRemoteSceneRow(place, remaining[i], remaining[i].Id == shown, i < remaining.Count - 1);
             EndPlainCard();
         }
 
@@ -303,15 +301,16 @@ public sealed partial class CharaDataHubUi
         }).ConfigureAwait(false);
     }
 
-    private void DrawPlaceSceneRow(PlaceNavigation navigation, PlaceEntryDto place, HousingNpcScenario scene, HousingScenarioEntryDto? share, string? blocked, bool shown, bool divided)
+    private void DrawPlaceSceneRow(PlaceEntryDto place, HousingNpcScenario scene, HousingScenarioEntryDto? share, string? blocked, bool shown, bool divided)
     {
         var manager = _housingScenarioManager!;
         string confirmId = "scene" + scene.Id;
-        string forceId = "force" + scene.Id;
         bool conflict = share != null && manager.ConflictShareId == share.Id && !string.IsNullOrEmpty(manager.LastError);
         string? publishBlocked = blocked ?? (scene.Entries.Count == 0 ? Loc.Get("HousingScenario.Error.EmptyScene") : null);
         string state = share == null ? Loc.Get("Places.Ui.NotPublished") : Loc.Get("Places.Ui.PublishedOn", FormatPlaceDate(share.UpdatedUtc ?? share.CreatedUtc));
-        string button = conflict ? Loc.Get("HousingNpc.Editor.ForceRepublish") : Loc.Get(share == null ? "Places.Ui.Publish" : "Places.Ui.Update");
+        bool newer = share != null && manager.IsOnlineNewer(scene);
+        if (newer) state = Loc.Get("Places.Ui.CoEdit.Copy.Outdated");
+        string buttonLabel = Loc.Get(share == null ? "Places.Ui.Publish" : "Places.Ui.Update");
 
         var action = DrawPlaceRow(confirmId, new PlaceRow(FontAwesomeIcon.Users, scene.Title, FormatNpcCount(scene.Entries.Count) + " · " + state)
         {
@@ -320,46 +319,45 @@ public sealed partial class CharaDataHubUi
             Muted = !scene.Enabled || scene.HiddenByPlace,
             Badge = shown ? Loc.Get("Places.Ui.Npc.Seen") : null,
             Tooltip = share == null ? null : DescribeShare(place, null, share.AllowedIndividuals, share.AllowedSyncshells),
-            Button = button,
-            ButtonRole = conflict ? CapsuleButtonRole.Warning : CapsuleButtonRole.Normal,
-            ButtonDisabled = publishBlocked != null || manager.IsBusy,
-            ButtonTooltip = publishBlocked,
-            Menu = () => DrawPlaceSceneMenu(navigation, scene, share, blocked, confirmId),
+            SubtitleColor = newer ? ImGuiColors.DalamudYellow : null,
+            Button = conflict ? null : newer ? Loc.Get("Places.Ui.CoEdit.RetrieveVersion") : buttonLabel,
+            ButtonDisabled = (!newer && publishBlocked != null) || manager.IsBusy,
+            ButtonTooltip = newer ? null : publishBlocked,
+            Menu = () =>
+            {
+                if (newer && !conflict && PlaceMenuRow(FontAwesomeIcon.Upload, buttonLabel, "update", publishBlocked == null && !manager.IsBusy, publishBlocked))
+                    PublishPlaceScene(place, scene, share, overwriteRemote: false);
+                DrawPlaceSceneMenu(scene, share, blocked, confirmId);
+            },
         });
 
         if (action == PlaceRowAction.Open) Mediator.Publish(new OpenHousingNpcEditorMessage(scene.Id));
-        else if (action == PlaceRowAction.Button && conflict) _placeConfirm = forceId;
+        else if (action == PlaceRowAction.Button && newer) _placeConfirm = SceneRetrieveId(scene.Id);
         else if (action == PlaceRowAction.Button) PublishPlaceScene(place, scene, share, overwriteRemote: false);
 
         using var indent = ImRaii.PushIndent(HubPagePadding * ImGuiHelpers.GlobalScale, false);
-        if (DrawPlaceConfirm(forceId, Loc.Get("Places.Ui.Npc.Force.Confirm"), Loc.Get("HousingNpc.Editor.ForceRepublish"), publishBlocked == null && !manager.IsBusy))
+        if (conflict && DrawSceneConflict(manager, scene.Id, scene.Title, publishBlocked == null))
             PublishPlaceScene(place, scene, share, overwriteRemote: true);
+        if (newer && !conflict) DrawSceneRetrieveConfirm(manager, scene.Id, scene.Title);
         if (DrawPlaceConfirm(confirmId, Loc.Get(share == null ? "Places.Ui.Npc.Delete.Confirm" : "Places.Ui.Npc.Delete.ConfirmPublished", scene.Title),
                 Loc.Get("Places.Ui.Delete"), !manager.IsBusy))
             _ = DeletePlaceSceneAsync(scene.Id, share?.Id);
         if (share != null) DrawScenarioUnpublishConfirm(share);
     }
 
-    private void DrawPlaceSceneMenu(PlaceNavigation navigation, HousingNpcScenario scene, HousingScenarioEntryDto? share, string? blocked, string confirmId)
+    private void DrawPlaceSceneMenu(HousingNpcScenario scene, HousingScenarioEntryDto? share, string? blocked, string confirmId)
     {
         bool idle = !_housingScenarioManager!.IsBusy;
         if (PlaceMenuRow(FontAwesomeIcon.Edit, Loc.Get("Places.Ui.Edit"), "edit", blocked == null, blocked))
             Mediator.Publish(new OpenHousingNpcEditorMessage(scene.Id));
-        if (share != null) DrawScenarioShareMenu(navigation, share, idle);
+        if (share != null) DrawScenarioShareMenu(share, idle);
         PopupMenu.Divider();
         if (PlaceMenuRow(FontAwesomeIcon.Trash, Loc.Get("Places.Ui.Npc.Delete"), "delete", idle, destructive: true))
             _placeConfirm = confirmId;
     }
 
-    private void DrawScenarioShareMenu(PlaceNavigation navigation, HousingScenarioEntryDto share, bool idle)
+    private void DrawScenarioShareMenu(HousingScenarioEntryDto share, bool idle)
     {
-        if (PlaceMenuRow(FontAwesomeIcon.UserEdit, Loc.Get("Places.Ui.Npc.Editors"), "editors"))
-        {
-            GoToPlaceView(navigation, PlaceView.NpcEditors);
-            _placeEditorsShareId = share.Id;
-            _placeEditors.Clear();
-            _placeEditors.AddRange(share.AllowedEditors);
-        }
         if (PlaceMenuRow(FontAwesomeIcon.EyeSlash, Loc.Get("Places.Ui.Unpublish"), "unpublish", idle))
             _placeConfirm = "unpublish" + share.Id.ToString("N");
     }
@@ -371,14 +369,14 @@ public sealed partial class CharaDataHubUi
             _ = manager.DeleteAsync(share.Id);
     }
 
-    private void DrawPlaceRemoteSceneRow(PlaceNavigation navigation, PlaceEntryDto place, HousingScenarioEntryDto share, bool shown, bool divided)
+    private void DrawPlaceRemoteSceneRow(PlaceEntryDto place, HousingScenarioEntryDto share, bool shown, bool divided)
     {
         DrawPlaceRow("remote" + share.Id.ToString("N"), new PlaceRow(FontAwesomeIcon.Cloud, ScenarioTitle(share), Loc.Get("Places.Ui.Npc.PublishedElsewhere"))
         {
             Divided = divided,
             Badge = shown ? Loc.Get("Places.Ui.Npc.Seen") : null,
             Tooltip = DescribeShare(place, Loc.Get("Places.Ui.Npc.PublishedElsewhere.Tooltip"), share.AllowedIndividuals, share.AllowedSyncshells),
-            Menu = () => DrawScenarioShareMenu(navigation, share, !_housingScenarioManager!.IsBusy),
+            Menu = () => DrawScenarioShareMenu(share, !_housingScenarioManager!.IsBusy),
         });
         using var indent = ImRaii.PushIndent(HubPagePadding * ImGuiHelpers.GlobalScale, false);
         DrawScenarioUnpublishConfirm(share);
@@ -407,32 +405,6 @@ public sealed partial class CharaDataHubUi
             }
             await _housingNpcScenarioService!.RemoveSceneAsync(sceneId).ConfigureAwait(false);
         }).ConfigureAwait(false);
-    }
-
-    private void DrawPlaceNpcEditors(PlaceNavigation navigation)
-    {
-        var manager = _housingScenarioManager!;
-        var share = manager.OwnShares.FirstOrDefault(s => s.Id == _placeEditorsShareId);
-        if (share == null || DrawPlaceBack(Loc.Get("Places.Ui.Npc")))
-        {
-            GoToPlaceView(navigation, PlaceView.Npc);
-            return;
-        }
-        DrawPlaceSubheading(Loc.Get("Places.Ui.Npc.Editors"), Loc.Get("HousingScenario.Editors.Help"));
-        DrawPlaceErrors(manager.LastError);
-
-        UiSharedService.BeginSectionCard(ScenarioTitle(share), FontAwesomeIcon.UserEdit);
-        DrawPairPicker("placeEditors", string.Empty, _placeEditors, uid => AddUnique(_placeEditors, uid));
-        if (_placeEditors.Count == 0) UiSharedService.ColorTextWrapped(Loc.Get("HousingScenario.Editors.None"), ImGuiColors.DalamudGrey);
-        DrawPlaceMembers(_placeEditors, FormatPairLabel);
-        ImGuiHelpers.ScaledDummy(6f);
-        if (DrawHubFormFooter(null, Loc.Get("Common.Cancel"), Loc.Get("Common.Save"), FontAwesomeIcon.Check, !manager.IsBusy, null, out bool cancelled))
-        {
-            GoToPlaceView(navigation, PlaceView.Npc);
-            _ = manager.UpdateVisibilityAsync(share.Id, share.Description, [.. share.AllowedIndividuals], [.. share.AllowedSyncshells], [.. _placeEditors]);
-        }
-        if (cancelled) GoToPlaceView(navigation, PlaceView.Npc);
-        UiSharedService.EndSectionCard();
     }
 
     private static void AddUnique(List<string> list, string value)
@@ -599,10 +571,12 @@ public sealed partial class CharaDataHubUi
             return;
         }
         var delegated = DelegatedScenarios(kind);
-        if (delegated.Count > 0) DrawPlaceSubheading(Loc.Get("Places.Ui.Shared"), Loc.Get("Places.Ui.Shared.Intro"));
-        DrawPlaceErrors(manager.LastError);
+        var decors = DelegatedDecors(kind);
+        int entrusted = delegated.Count + decors.Count;
+        if (entrusted > 0) DrawPlaceSubheading(Loc.Get("Places.Ui.Shared"), Loc.Get("Places.Ui.Shared.Intro"));
+        DrawPlaceErrors(manager.LastError, _stageShareManager!.LastError, _placeManager!.LastError);
 
-        if (delegated.Count > 0)
+        if (entrusted > 0)
         {
             var editable = manager.GetEditableSharesHere();
             BeginPlainCard();
@@ -610,29 +584,35 @@ public sealed partial class CharaDataHubUi
             {
                 var entry = delegated[i];
                 bool here = editable.Any(s => s.Id == entry.Id);
-                string owner = string.IsNullOrWhiteSpace(entry.OwnerAlias) ? FormatPairLabel(entry.OwnerUid) : entry.OwnerAlias;
-                string address = PlaceKey.From(entry.Location) is { } key ? _placeManager!.DescribeKey(key) : Loc.Get("Places.Ui.UnknownAddress");
-                if (DrawPlaceRow(entry.Id.ToString("N"), new PlaceRow(FontAwesomeIcon.UserShield, ScenarioTitle(entry), owner + " · " + address)
+                string leaveId = "leave" + entry.Id.ToString("N");
+                string owner = FormatOwner(entry.OwnerUid, entry.OwnerAlias);
+                string address = PlaceKey.From(entry.Location) is { } key ? _placeManager.DescribeKey(key) : Loc.Get("Places.Ui.UnknownAddress");
+                if (DrawPlaceRow(entry.Id.ToString("N"), new PlaceRow(FontAwesomeIcon.Users, ScenarioTitle(entry), owner + " · " + address)
                     {
-                        Divided = i < delegated.Count - 1,
+                        Divided = i < entrusted - 1,
                         Tooltip = Loc.Get("Places.Ui.UpdatedOn", FormatPlaceDate(entry.UpdatedUtc ?? entry.CreatedUtc)),
                         Button = Loc.Get("Places.Ui.Edit"),
                         ButtonDisabled = !here,
                         ButtonTooltip = here ? null : Loc.Get("HousingScenario.DelegatedGoThereTip"),
+                        Menu = entry.PlaceId == null ? null : () => DrawLeaveEditingMenu(entry.PlaceId, leaveId),
                     }) == PlaceRowAction.Button)
                     Mediator.Publish(new OpenHousingNpcEditorMessage(string.Empty));
+                using var indent = ImRaii.PushIndent(HubPagePadding * ImGuiHelpers.GlobalScale, false);
+                DrawLeaveEditingConfirm(leaveId, entry.PlaceId, entry.PlaceName);
             }
+            for (int i = 0; i < decors.Count; i++) DrawDelegatedDecorRow(decors[i], i < decors.Count - 1);
             EndPlainCard();
         }
 
         var loose = LooseScenarios(kind);
+        if (entrusted + loose.Count == 0) DrawPlaceSubheading(Loc.Get("Places.Ui.Shared"), Loc.Get("Places.Ui.Shared.Empty"));
         if (loose.Count == 0) return;
-        DrawPlaceGroupTitle(Loc.Get(LooseTitleKey(kind)), false, delegated.Count == 0);
+        DrawPlaceGroupTitle(Loc.Get(LooseTitleKey(kind)), false, entrusted == 0);
         BeginPlainCard();
         for (int i = 0; i < loose.Count; i++)
         {
             var share = loose[i];
-            string address = PlaceKey.From(share.Location) is { } key ? _placeManager!.DescribeKey(key) : Loc.Get("Places.Ui.UnknownAddress");
+            string address = PlaceKey.From(share.Location) is { } key ? _placeManager.DescribeKey(key) : Loc.Get("Places.Ui.UnknownAddress");
             if (DrawPlaceRow("loose" + share.Id.ToString("N"), new PlaceRow(FontAwesomeIcon.Cloud, ScenarioTitle(share), address)
                 {
                     Divided = i < loose.Count - 1,
@@ -645,6 +625,7 @@ public sealed partial class CharaDataHubUi
             DrawScenarioUnpublishConfirm(share);
         }
         EndPlainCard();
+        DrawSceneEditors(loose, []);
     }
 
     private static bool IsTitleUnreadable(string? problem) => string.Equals(problem, PlaceTitleService.UnreadableProblem, StringComparison.Ordinal);
@@ -914,24 +895,41 @@ public sealed partial class CharaDataHubUi
         string subtitle = pending
             ? Loc.Get("Places.Ui.Decor.Pending")
             : Loc.Get("Places.Ui.PublishedOn", FormatPlaceDate(entry.UpdatedUtc ?? entry.CreatedUtc));
+        string editor = FormatPairLabel(entry.LastEditorUid);
+        bool foreign = editor.Length > 0 && manager.GetWorkingCopy(entry.Id)?.BaseRevision != entry.ContentRevision;
+        if (editor.Length > 0 && (foreign || !pending)) subtitle = Loc.Get("Places.Ui.CoEdit.EditedBy", editor, FormatPlaceDate(entry.UpdatedUtc ?? entry.CreatedUtc));
         int npcs = CountDecorNpcs(entry);
         if (npcs > 0) subtitle = FormatNpcCount(npcs) + " · " + subtitle;
+        string buttonTooltip = source == null ? Loc.Get("Places.Ui.Decor.NoSource") : Loc.Get(pending ? "Stages.EditedLocally" : "Stages.Republish.Tooltip");
+        if (foreign) buttonTooltip = Loc.Get("Places.Ui.CoEdit.RetrieveVersion.Tooltip", editor);
 
         var action = DrawPlaceRow(id, new PlaceRow(FontAwesomeIcon.Cubes, DecorTitle(entry), subtitle)
         {
             Divided = divided,
             Tooltip = DescribeShare(place, entry.Description, entry.AllowedIndividuals, entry.AllowedSyncshells),
-            SubtitleColor = pending ? ImGuiColors.DalamudYellow : null,
-            Button = Loc.Get("Places.Ui.Update"),
-            ButtonRole = pending ? CapsuleButtonRole.Warning : CapsuleButtonRole.Normal,
-            ButtonDisabled = source == null || manager.IsBusy,
-            ButtonTooltip = missing ?? (source == null ? Loc.Get("Places.Ui.Decor.NoSource") : Loc.Get(pending ? "Stages.EditedLocally" : "Stages.Republish.Tooltip")),
-            Menu = () => DrawPlaceDecorMenu(manager, entry, confirmId),
+            SubtitleColor = pending || foreign ? ImGuiColors.DalamudYellow : null,
+            Button = Loc.Get(foreign ? "Places.Ui.CoEdit.RetrieveVersion" : "Places.Ui.Update"),
+            ButtonRole = pending && !foreign ? CapsuleButtonRole.Warning : CapsuleButtonRole.Normal,
+            ButtonDisabled = (foreign ? missing != null : source == null) || manager.IsBusy,
+            ButtonTooltip = missing ?? buttonTooltip,
+            Menu = () =>
+            {
+                if (foreign && source is { } local && PlaceMenuRow(FontAwesomeIcon.Upload, Loc.Get("Places.Ui.Update"), "update", !manager.IsBusy))
+                    RepublishPlaceDecor(manager, place, entry, local, allowNpcLoss: false);
+                DrawPlaceDecorMenu(manager, entry, confirmId);
+            },
         });
-        if (action == PlaceRowAction.Button && source is { } stage) RepublishPlaceDecor(manager, place, entry, stage, allowNpcLoss: false);
+        if (action == PlaceRowAction.Button && foreign) _ = manager.RetrieveAsync(entry.Id);
+        else if (action == PlaceRowAction.Button && source is { } stage) RepublishPlaceDecor(manager, place, entry, stage, allowNpcLoss: false);
 
         using var indent = ImRaii.PushIndent(HubPagePadding * ImGuiHelpers.GlobalScale, false);
         using var pushId = ImRaii.PushId(confirmId);
+        string conflict = editor.Length > 0 ? Loc.Get("Places.Ui.CoEdit.Conflict.By", editor) : Loc.Get("Places.Ui.CoEdit.Conflict");
+        if (DrawDecorEditPrompts(manager, entry, conflict, missing == null && !manager.IsBusy, source != null) && source is { } forced)
+        {
+            _decorOverwrite = (entry.Id, entry.ContentRevision);
+            RepublishPlaceDecor(manager, place, entry, forced, allowNpcLoss: false, overwrite: true);
+        }
         DrawPlaceNpcLoss(manager, place, entry, source);
         if (_placeDecorDescriptionId == entry.Id) DrawPlaceDecorDescription(manager, entry);
         if (DrawPlaceConfirm(confirmId, Loc.Get("Places.Ui.Decor.Unpublish.Confirm"), Loc.Get("Places.Ui.Unpublish"), !manager.IsBusy))
@@ -942,7 +940,7 @@ public sealed partial class CharaDataHubUi
     {
         if (!manager.IsNpcLossPending(entry.Id)) return;
         if (DrawNpcLossPrompt(DecorTitle(entry), source != null && !manager.IsBusy, out bool cancelled) && source is { } confirmed)
-            RepublishPlaceDecor(manager, place, entry, confirmed, allowNpcLoss: true);
+            RepublishPlaceDecor(manager, place, entry, confirmed, allowNpcLoss: true, overwrite: _decorOverwrite == (entry.Id, entry.ContentRevision));
         if (cancelled) manager.DismissNpcLoss(entry.Id);
     }
 
@@ -974,11 +972,11 @@ public sealed partial class CharaDataHubUi
         if (cancelled) _placeDecorDescriptionId = Guid.Empty;
     }
 
-    private void RepublishPlaceDecor(StageShareManager manager, PlaceEntryDto place, StageShareEntryDto entry, LocalStageDefinition source, bool allowNpcLoss)
+    private void RepublishPlaceDecor(StageShareManager manager, PlaceEntryDto place, StageShareEntryDto entry, LocalStageDefinition source, bool allowNpcLoss, bool overwrite = false)
     {
         var (individuals, syncshells) = PlacePublishAccess(place, entry.AllowedIndividuals, entry.AllowedSyncshells);
         _ = manager.PublishAsync(source, entry.Location, entry.Description, individuals, syncshells,
-            existingShareId: entry.Id, allowNpcLoss: allowNpcLoss, placeId: place.Id);
+            existingShareId: entry.Id, allowNpcLoss: allowNpcLoss, placeId: place.Id, overwrite: overwrite);
     }
 
     private void DrawPlaceDecorAdd(StageShareManager manager, PlaceEntryDto place)

@@ -23,12 +23,13 @@ public sealed class StageShareSyncService : IHostedService, IMediatorSubscriber
     private int _refreshesInFlight;
     private int _localStagesVersion;
     private readonly HousingVisitScope _ownDecors = new();
+    private readonly HousingVisitScope _lifetime = new();
     private OwnDecorsState? _ownDecorsState;
     private int _ownDecorsRetries;
     private long _ownDecorsRetryAt = long.MaxValue;
 
     private sealed record OwnDecorsState(IReadOnlyList<PlaceEntryDto> Places, IReadOnlyList<StageShareEntryDto> Shares, int LocalStages, long Epoch,
-        bool IsEditorOpen, bool ShowsOthersDecor, bool IsOwnMasked);
+        bool IsEditorOpen, bool ShowsOthersDecor, bool IsOwnMasked, IReadOnlyList<StageShareEntryDto> OthersHere, int Copies);
 
     public StageShareSyncService(ILogger<StageShareSyncService> logger, MareMediator mediator, StageShareManager manager, PlaceManager places)
     {
@@ -65,6 +66,7 @@ public sealed class StageShareSyncService : IHostedService, IMediatorSubscriber
         _mediator.UnsubscribeAll(this);
         CancelDebounce();
         _ownDecors.Stop();
+        _lifetime.Stop();
         _reader.Stop();
         _manager.NotifyLocationLeft();
         try
@@ -139,6 +141,11 @@ public sealed class StageShareSyncService : IHostedService, IMediatorSubscriber
 
     private void OnConnected()
     {
+        Fire(async () =>
+        {
+            await Task.Delay(Random.Shared.Next(2000, 8000), _lifetime.Token).ConfigureAwait(false);
+            await _manager.RefreshDelegationsAsync().ConfigureAwait(false);
+        }, "lecture des décors confiés");
         _ = Task.Run(async () =>
         {
             try
@@ -166,9 +173,13 @@ public sealed class StageShareSyncService : IHostedService, IMediatorSubscriber
 
     private void WatchOwnDecors()
     {
-        if (!_manager.IsStagehandAvailable || !_places.IsFetched) return;
+        if (!_manager.IsStagehandAvailable) return;
+        bool isEditorOpen = _manager.IsStagehandEditorOpen;
+        _manager.NoteEditorOpen(isEditorOpen);
+        if (!_places.IsFetched) return;
         var state = new OwnDecorsState(_places.Places, _manager.OwnStagesHere, Volatile.Read(ref _localStagesVersion), _manager.LocationEpoch,
-            _manager.OwnStagesHere.Count > 0 && _manager.IsStagehandEditorOpen, _manager.ShowsOthersDecor, _manager.IsOwnMasked);
+            isEditorOpen && (_manager.OwnStagesHere.Count > 0 || _manager.HasCopiesHere), _manager.ShowsOthersDecor, _manager.IsOwnMasked,
+            _manager.AvailableStages, _manager.CopiesVersion);
         bool isRetry = state == _ownDecorsState;
         if (isRetry && Environment.TickCount64 < Interlocked.Read(ref _ownDecorsRetryAt)) return;
         _ownDecorsRetries = isRetry ? _ownDecorsRetries + 1 : 0;

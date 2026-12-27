@@ -14,6 +14,12 @@ public sealed record HousingGround(IReadOnlyList<Vector3> Plots, IReadOnlySet<in
         return plots.Length == 0 || plots is [not null];
     }
 
+    public bool StaysOn(IReadOnlyCollection<Vector3> points, IEnumerable<Vector3> published)
+    {
+        HashSet<int> plots = [.. published.Select(PlotOf).OfType<int>()];
+        return plots.Count == 0 ? FitsOnePlot(points) : points.All(p => PlotOf(p) is { } plot && plots.Contains(plot));
+    }
+
     private int? PlotOf(Vector3 point)
     {
         if (!StageNpcTransform.IsFinite(point)) return null;

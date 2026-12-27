@@ -25,16 +25,19 @@ public sealed class HousingGroundService(ILogger<HousingGroundService> logger, I
 
     public bool Refuses(Vector3 from, Vector3 to) => Here().Ground is { } ground && ground.Allows(from) && !ground.Allows(to);
 
-    public async Task<string?> FindProblemAsync(PlaceKey? place, IReadOnlyCollection<Vector3> points, bool isDelegated = false, string problemKey = "Places.Ui.Ground.TooFar")
+    public static bool IsInWard(PlaceKey place, PlaceKey? here)
+        => here is { Kind: PlaceKind.Outdoor } area && area.World == place.World && area.District == place.District && area.Ward == place.Ward;
+
+    public async Task<string?> FindProblemAsync(PlaceKey? place, IReadOnlyCollection<Vector3> points, bool isDelegated = false, string problemKey = "Places.Ui.Ground.TooFar",
+        IReadOnlyList<Vector3>? published = null, string notHereKey = "Places.Ui.Npc.NotHere")
     {
         if (place is { Kind: PlaceKind.Indoor } or { IsResidential: false }) return null;
 
         var (area, ground) = await dalamudUtil.RunOnFrameworkThread(Here).ConfigureAwait(false);
-        if (place is { } expected && (area is not { } here || here.World != expected.World || here.District != expected.District || here.Ward != expected.Ward))
-            return Loc.Get("Places.Ui.Npc.NotHere");
+        if (place is { } expected && !IsInWard(expected, area)) return Loc.Get(notHereKey);
         if (ground == null) return null;
 
-        if (isDelegated ? ground.FitsOnePlot(points) : points.All(ground.Allows)) return null;
+        if (isDelegated ? ground.StaysOn(points, published ?? []) : points.All(ground.Allows)) return null;
         logger.LogInformation("Publication refusée : éléments hors du périmètre de la maison");
         return Loc.Get(problemKey, HousingGround.Reach);
     }

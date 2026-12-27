@@ -56,6 +56,7 @@ public sealed class HousingNpcScenarioStore
             if (scene == null) return false;
 
             if (!Matches(scene, loc)) scene.LeavePlace();
+            if (string.IsNullOrEmpty(scene.LinkedShareId)) scene.LinkedShareIsDelegated = false;
             scene.ServerId = loc.ServerId;
             scene.TerritoryId = loc.TerritoryId;
             scene.WardId = loc.WardId;
@@ -144,6 +145,19 @@ public sealed class HousingNpcScenarioStore
             _scenes.Add(scene);
             Save();
             return scene;
+        }
+    }
+
+    public bool ReplaceContent(string sceneId, HousingNpcScenario online, int revision)
+    {
+        lock (_lock)
+        {
+            if (_scenes.FirstOrDefault(s => string.Equals(s.Id, sceneId, StringComparison.Ordinal)) is not { } scene) return false;
+            scene.Entries = online.Entries;
+            scene.LightTextures = online.LightTextures;
+            scene.LinkedShareRevision = revision;
+            Save();
+            return true;
         }
     }
 

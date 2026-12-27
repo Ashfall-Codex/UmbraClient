@@ -33,10 +33,10 @@ public sealed partial class CharaDataHubUi
         Detail,
         Furniture,
         Npc,
-        NpcEditors,
         NpcElsewhere,
         Decor,
         Audience,
+        CoEditing,
         Title,
         SharedWithMe,
         StagehandOptions,
@@ -196,9 +196,6 @@ public sealed partial class CharaDataHubUi
                 case PlaceView.Npc:
                     DrawPlaceNpcs(places, navigation, place!);
                     break;
-                case PlaceView.NpcEditors:
-                    DrawPlaceNpcEditors(navigation);
-                    break;
                 case PlaceView.NpcElsewhere:
                     DrawPlaceNpcElsewhere(places, navigation, place!);
                     break;
@@ -207,6 +204,9 @@ public sealed partial class CharaDataHubUi
                     break;
                 case PlaceView.Audience:
                     DrawPlaceAudience(places, navigation, place!);
+                    break;
+                case PlaceView.CoEditing:
+                    DrawPlaceCoEditing(places, navigation, place!);
                     break;
                 case PlaceView.Title:
                     DrawPlaceTitlePage(places, navigation, place!);
@@ -394,6 +394,7 @@ public sealed partial class CharaDataHubUi
         _placeConfirm = string.Empty;
         _placeRenamingId = Guid.Empty;
         _placeAudienceDraftFor = Guid.Empty;
+        _placeEditorsDraftFor = Guid.Empty;
         _placeTitleDraft = null;
         _placeDecorAddOpen = false;
         _placeDecorDescriptionId = Guid.Empty;
@@ -596,7 +597,7 @@ public sealed partial class CharaDataHubUi
     private void DrawPlaceListFooter(PlaceNavigation navigation, PlaceKind kind)
     {
         ImGuiHelpers.ScaledDummy(8f);
-        int delegated = DelegatedScenarios(kind).Count;
+        int delegated = DelegatedScenarios(kind).Count + DelegatedDecors(kind).Count;
         if (delegated > 0 || LooseScenarios(kind).Count > 0)
         {
             string title = Loc.Get(delegated > 0 ? "Places.Ui.Shared" : LooseTitleKey(kind));
@@ -654,8 +655,9 @@ public sealed partial class CharaDataHubUi
 
         DrawPlaceTitleRow(places, navigation, place);
         BeginPlainCard();
-        if (DrawPlaceRow("audience", new PlaceRow(FontAwesomeIcon.UserFriends, Loc.Get("Places.Ui.Audience"), DescribeAudience(place)) { Openable = true }) == PlaceRowAction.Open)
+        if (DrawPlaceRow("audience", new PlaceRow(FontAwesomeIcon.UserFriends, Loc.Get("Places.Ui.Audience"), DescribeAudience(place)) { Openable = true, Divided = true }) == PlaceRowAction.Open)
             GoToPlaceView(navigation, PlaceView.Audience);
+        DrawPlaceCoEditingRow(navigation, place);
         EndPlainCard();
 
         if (snapshot.StrayCount > 0)
@@ -802,7 +804,7 @@ public sealed partial class CharaDataHubUi
         UiSharedService.EndSectionCard();
     }
 
-    private bool DrawPlaceConfirm(string id, string text, string confirmLabel, bool enabled)
+    private bool DrawPlaceConfirm(string id, string text, string confirmLabel, bool enabled, CapsuleButtonRole role = CapsuleButtonRole.Destructive)
     {
         if (!string.Equals(_placeConfirm, id, StringComparison.Ordinal)) return false;
 
@@ -814,7 +816,7 @@ public sealed partial class CharaDataHubUi
         CapsuleButton.ContinueRow(CapsuleButton.MeasureWidth(confirmLabel));
         bool confirmed;
         using (ImRaii.Disabled(!enabled))
-            confirmed = CapsuleButton.DrawInline(confirmLabel, role: CapsuleButtonRole.Destructive) && enabled;
+            confirmed = CapsuleButton.DrawInline(confirmLabel, role: role) && enabled;
         ImGuiHelpers.ScaledDummy(4f);
         if (confirmed) _placeConfirm = string.Empty;
         return confirmed;

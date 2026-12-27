@@ -9,6 +9,9 @@ public sealed record OwnDecorChoice(IReadOnlySet<Guid> Shown, IReadOnlySet<Guid>
 
 public static class OwnDecorPolicy
 {
+    public static IReadOnlySet<Guid> CoveredByCopies(IEnumerable<OwnDecor> copies, IReadOnlySet<string> visibleInStagehand, bool isEditorOpen)
+        => copies.Where(c => c.Path != null && (isEditorOpen || visibleInStagehand.Contains(c.Path))).Select(c => c.ShareId).ToHashSet();
+
     public static OwnDecorChoice Choose(IEnumerable<OwnDecor> decorsHere, IReadOnlySet<Guid> shownPlaces, IReadOnlySet<string> visibleInStagehand,
         bool isEditorOpen)
     {
