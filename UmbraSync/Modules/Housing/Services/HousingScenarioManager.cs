@@ -112,7 +112,22 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
     public bool DelegationQuerySupported { get; private set; }
     public bool IsBusy => Volatile.Read(ref _publishing) > 0 || IsOperating;
     public bool IsOperating => _currentTask is { IsCompleted: false };
-    public string? LastError { get; private set; }
+    private string? _lastError;
+    public string? LastError
+    {
+        get => _lastError;
+        private set
+        {
+            _lastError = value;
+            PublishAnyway = null;
+        }
+    }
+
+    public Func<Task>? PublishAnyway { get; private set; }
+    private string? _refusedSceneId;
+    private Func<Task>? _publication;
+    private string? _acceptedProblem;
+    public bool CanPublishAnyway(string sceneId) => PublishAnyway != null && string.Equals(_refusedSceneId, sceneId, StringComparison.Ordinal);
     public Guid? ConflictShareId { get; private set; }
     public HubSuccess? LastSuccess { get; private set; }
     public string? ProgressStatus { get; private set; }
@@ -170,8 +185,13 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
     {
         List<GroundElement> elements = [.. (entries ?? scene.Entries.ToArray()).Select(StageNpcTransform.ToGround)];
         if (await _ground.FindProblemAsync(PlaceKey.From(address), elements,
-                scene.LinkedShareIsDelegated ? "HousingScenario.Error.TooFar.Edited" : null, published).ConfigureAwait(false) is not { } problem) return true;
-        LastError = problem;
+                scene.LinkedShareIsDelegated ? "HousingScenario.Error.TooFar.Edited" : null, published, acceptedProblem: _acceptedProblem).ConfigureAwait(false) is not { } problem) return true;
+        LastError = problem.Message;
+        if (problem.CanOverride && _publication is { } publication)
+        {
+            _refusedSceneId = scene.Id;
+            PublishAnyway = () => RunPublication(publication, problem.Message);
+        }
         return false;
     }
 
@@ -1281,7 +1301,7 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
         }
     }
 
-    private async Task RunPublication(Func<Task> publish)
+    private async Task RunPublication(Func<Task> publish, string? acceptedProblem = null)
     {
         Interlocked.Increment(ref _publishing);
         await _publishSemaphore.WaitAsync().ConfigureAwait(false);
@@ -1290,6 +1310,8 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
             LastError = null;
             LastSuccess = null;
             ConflictShareId = null;
+            _publication = publish;
+            _acceptedProblem = acceptedProblem;
             await publish().ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (_disposed)
@@ -1303,6 +1325,8 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
         }
         finally
         {
+            _publication = null;
+            _acceptedProblem = null;
             ReportProgress(null, 0f);
             _publishSemaphore.Release();
             Interlocked.Decrement(ref _publishing);

@@ -20,44 +20,50 @@ public sealed class HousingGroundService(ILogger<HousingGroundService> logger, I
     public static string PlacementHint => Loc.Get("Places.Ui.Npc.NotOwner.Outdoor", HousingGround.Reach, HousingGround.NeighbourMargin);
 
     public bool IsOffOwnGround()
-        => Here().Ground is { } ground && (dalamudUtil.GetPlayerPosition() is not { } position || !ground.Allows(position));
+        => Here().Ground is { } ground && (dalamudUtil.GetPlayerPosition() is not { } position || !ground.IsWithinReach(position));
 
     public Task<bool> IsOffOwnSideAsync() => dalamudUtil.RunOnFrameworkThread(()
         => Here().Ground is { } ground && (dalamudUtil.GetPlayerPosition() is not { } position || !ground.IsOwnSide(position)));
 
     public Task<bool> IsOffOwnGroundAsync() => dalamudUtil.RunOnFrameworkThread(IsOffOwnGround);
 
-    public bool Refuses(Vector3 from, Vector3 to) => Here().Ground is { } ground && ground.Allows(from) && !ground.Allows(to);
+    public bool Refuses(Vector3 from, Vector3 to) => Here().Ground is { } ground && ground.IsWithinReach(from) && !ground.IsWithinReach(to);
 
     public static bool IsInWard(PlaceKey place, PlaceKey? here)
         => here is { Kind: PlaceKind.Outdoor } area && area.World == place.World && area.District == place.District && area.Ward == place.Ward;
 
-    public async Task<string?> FindProblemAsync(PlaceKey? place, IReadOnlyCollection<GroundElement> elements, string? delegatedKey = null,
-        IReadOnlyList<Vector3>? published = null, string notHereKey = "Places.Ui.Npc.NotHere", string? tooFarHintKey = null)
+    public async Task<GroundProblem?> FindProblemAsync(PlaceKey? place, IReadOnlyCollection<GroundElement> elements, string? delegatedKey = null,
+        IReadOnlyList<Vector3>? published = null, string notHereKey = "Places.Ui.Npc.NotHere", string? tooFarHintKey = null, string? acceptedProblem = null)
     {
         if (place is { Kind: PlaceKind.Indoor } or { IsResidential: false }) return null;
 
         var (area, ground) = await dalamudUtil.RunOnFrameworkThread(Here).ConfigureAwait(false);
-        if (place is { } expected && !IsInWard(expected, area)) return Loc.Get(notHereKey);
+        if (place is { } expected && !IsInWard(expected, area)) return new GroundProblem(Loc.Get(notHereKey));
         if (ground == null) return null;
 
         if (delegatedKey != null)
         {
             if (ground.StaysOn([.. elements.SelectMany(e => e.Points)], published ?? [])) return null;
             logger.LogInformation("Envoi refusé : éléments hors du terrain publié");
-            return Loc.Get(delegatedKey, HousingGround.Reach);
+            return new GroundProblem(Loc.Get(delegatedKey, HousingGround.Reach));
         }
 
-        var neighbour = elements.Where(e => e.Points.Any(p => ground.RefusalOf(p) == GroundRefusal.Neighbour)).ToList();
-        var tooFar = elements.Except(neighbour).Where(e => e.Points.Any(p => ground.RefusalOf(p) == GroundRefusal.TooFar)).ToList();
+        var tooFar = elements.Where(e => e.Points.Any(p => ground.RefusalOf(p) == GroundRefusal.TooFar)).ToList();
+        var neighbour = elements.Except(tooFar).Where(e => e.Points.Any(p => ground.RefusalOf(p) == GroundRefusal.Neighbour)).ToList();
         if (neighbour.Count == 0 && tooFar.Count == 0) return null;
+
+        if (tooFar.Count == 0)
+        {
+            string message = Loc.Get("Places.Ui.Ground.ToConfirm") + " " + Loc.Get("Places.Ui.Ground.Neighbour", HousingGround.NeighbourMargin, Describe(neighbour));
+            return string.Equals(message, acceptedProblem, StringComparison.Ordinal) ? null : new GroundProblem(message, CanOverride: true);
+        }
 
         logger.LogInformation("Publication refusée : {Neighbour} élément(s) trop près d'un voisin, {TooFar} trop loin de la maison", neighbour.Count, tooFar.Count);
         List<string> problems = [];
         if (neighbour.Count > 0) problems.Add(Loc.Get("Places.Ui.Ground.Neighbour", HousingGround.NeighbourMargin, Describe(neighbour)));
-        if (tooFar.Count > 0) problems.Add(Loc.Get("Places.Ui.Ground.TooFar", HousingGround.Reach, Describe(tooFar)));
-        if (tooFar.Count > 0 && tooFarHintKey != null) problems.Add(Loc.Get(tooFarHintKey));
-        return Loc.Get("Places.Ui.Ground.Refused") + " " + string.Join(' ', problems);
+        problems.Add(Loc.Get("Places.Ui.Ground.TooFar", HousingGround.Reach, Describe(tooFar)));
+        if (tooFarHintKey != null) problems.Add(Loc.Get(tooFarHintKey));
+        return new GroundProblem(Loc.Get("Places.Ui.Ground.Refused") + " " + string.Join(' ', problems));
     }
 
     private static string Describe(List<GroundElement> elements)

@@ -10494,7 +10494,7 @@ UmbraSync enforces this limit: a modified plugin could bypass it. Only share wit
     <value>You must own this home, share it or have permissions on it to place NPCs here.</value>
   </data>
   <data name="Places.Ui.Npc.NotOwner.Outdoor" xml:space="preserve">
-    <value>Move closer to a house you own, share or have permissions on. NPCs can be placed up to {0} m around it, street included, but not within {1} m of a neighbouring house.</value>
+    <value>Move closer to a house you own, share or have permissions on. NPCs can be placed up to {0} m around it, street included. Within {1} m of a neighbouring house, you will be asked to confirm when publishing.</value>
   </data>
   <data name="Places.Ui.Ground.Refused" xml:space="preserve">
     <value>Publishing refused.</value>
@@ -10507,6 +10507,12 @@ UmbraSync enforces this limit: a modified plugin could bypass it. Only share wit
   </data>
   <data name="Places.Ui.Ground.Unnamed" xml:space="preserve">
     <value>{0} decor object(s)</value>
+  </data>
+  <data name="Places.Ui.Ground.ToConfirm" xml:space="preserve">
+    <value>Please confirm before publishing.</value>
+  </data>
+  <data name="Places.Ui.Ground.PublishAnyway" xml:space="preserve">
+    <value>Publish anyway</value>
   </data>
   <data name="Places.Ui.Ground.TooFar" xml:space="preserve">
     <value>More than {0} m from your house: {1}.</value>

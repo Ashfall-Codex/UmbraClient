@@ -271,6 +271,19 @@ public sealed partial class CharaDataHubUi
         DrawHubPageStatus(null, error, null);
     }
 
+    private static void DrawPublishAnyway(Func<Task>? publish, Action dismiss, bool busy)
+    {
+        if (publish == null || busy) return;
+
+        using var pushId = ImRaii.PushId("publishAnyway");
+        using var indent = ImRaii.PushIndent(HubPagePadding * ImGuiHelpers.GlobalScale, false);
+        string label = Loc.Get("Places.Ui.Ground.PublishAnyway");
+        if (CapsuleButton.DrawInline(Loc.Get("Common.Cancel"))) dismiss();
+        CapsuleButton.ContinueRow(CapsuleButton.MeasureWidth(label));
+        if (CapsuleButton.DrawInline(label, role: CapsuleButtonRole.Warning)) _ = publish();
+        ImGuiHelpers.ScaledDummy(4f);
+    }
+
     private PlaceKey? CurrentPlaceKey(PlaceKind kind)
     {
         PlaceKey? key;

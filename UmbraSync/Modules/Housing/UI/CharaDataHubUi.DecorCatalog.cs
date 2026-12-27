@@ -101,6 +101,7 @@ public sealed partial class CharaDataHubUi
             UiSharedService.ColorTextWrapped(Loc.Get("DecorCatalog.StagehandMissing", missing), ImGuiColors.DalamudGrey);
         }
         DrawHubPageStatus(null, manager.LastError, null);
+        DrawPublishAnyway(manager.PublishAnyway, manager.ClearError, manager.IsBusy || stages.IsBusy);
 
         if (_decorPublishOpen && missing == null)
             DrawDecorPublish(manager, stages);

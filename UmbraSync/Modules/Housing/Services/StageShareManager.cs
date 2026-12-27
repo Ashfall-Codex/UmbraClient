@@ -57,7 +57,7 @@ public sealed partial class StageShareManager : IDisposable
     }
 
     internal sealed record BuildResult(StageSharePlaintextV1? Plaintext, string? Path, int Skipped, string? ErrorKey, string? ErrorDetail = null,
-        int NpcCount = 0, int NpcFileCount = 0, long NpcModBytes = 0, string FileHash = "");
+        int NpcCount = 0, int NpcFileCount = 0, long NpcModBytes = 0, string FileHash = "", bool CanOverride = false);
 
     private sealed record NpcBuild(byte[]? Block, IReadOnlyList<string> Hashes, int Count, long ModBytes, string? Error = null);
 
@@ -153,7 +153,18 @@ public sealed partial class StageShareManager : IDisposable
     public static long EditTimestamp => System.Diagnostics.Stopwatch.GetTimestamp();
     public StageLocationDto? AppliedLocation { get; private set; }
     public bool IsBusy => _currentTask is { IsCompleted: false };
-    public string? LastError { get; private set; }
+    private string? _lastError;
+    public string? LastError
+    {
+        get => _lastError;
+        private set
+        {
+            _lastError = value;
+            PublishAnyway = null;
+        }
+    }
+
+    public Func<Task>? PublishAnyway { get; private set; }
     public HubSuccess? LastSuccess { get; private set; }
     public string? ProgressStatus { get; private set; }
     public float ProgressPercent { get; private set; }
@@ -272,7 +283,7 @@ public sealed partial class StageShareManager : IDisposable
 
     public Task PublishAsync(LocalStageDefinition stage, StageLocationDto location, string description,
         List<string> allowedIndividuals, List<string> allowedSyncshells, Guid? existingShareId = null, bool allowNpcLoss = false,
-        Guid? placeId = null, bool overwrite = false, CancellationToken ct = default)
+        Guid? placeId = null, bool overwrite = false, string? acceptedProblem = null, CancellationToken ct = default)
     {
         return RunOperation(async () =>
         {
@@ -312,7 +323,8 @@ public sealed partial class StageShareManager : IDisposable
                 }
             }
 
-            await PublishInternalAsync(stage, request, published, ct).ConfigureAwait(false);
+            await PublishInternalAsync(stage, request, published, ct, acceptedProblem, problem => PublishAsync(stage, location, description, allowedIndividuals, allowedSyncshells,
+                existingShareId, allowNpcLoss, placeId, overwrite, problem, ct)).ConfigureAwait(false);
         });
     }
 
@@ -320,15 +332,17 @@ public sealed partial class StageShareManager : IDisposable
         => ResolveLocalStagePath(stage) is { } path && FindLink(shareId) is { IsRetrieved: true } link
             && StageWorkingCopy.IsSamePath(link.Path, path) && _decorNpcStore.FindBySource(path) == null;
 
-    private async Task PublishInternalAsync(LocalStageDefinition stage, StageShareUploadRequestDto request, PublishedDecor? published, CancellationToken ct)
+    private async Task PublishInternalAsync(LocalStageDefinition stage, StageShareUploadRequestDto request, PublishedDecor? published, CancellationToken ct,
+        string? acceptedProblem = null, Func<string, Task>? publishAnyway = null)
     {
         Guid shareId = request.ShareId;
         string scope = _apiController.AccountScope;
         long startedAt = EditTimestamp;
-        var build = await BuildPlaintextAsync(stage, request.Location, ct, published).ConfigureAwait(false);
+        var build = await BuildPlaintextAsync(stage, request.Location, ct, published, acceptedProblem).ConfigureAwait(false);
         if (build.Plaintext == null || build.Path == null)
         {
             LastError = build.ErrorDetail ?? Loc.Get(build.ErrorKey ?? "Stages.Error.ParseFailed");
+            if (build is { CanOverride: true, ErrorDetail: { } problem } && publishAnyway != null) PublishAnyway = () => publishAnyway(problem);
             return;
         }
 
@@ -417,7 +431,8 @@ public sealed partial class StageShareManager : IDisposable
     internal static NotificationType PublishedNotificationType(BuildResult build)
         => build.NpcModBytes > StageNpcLimits.WarnModBytes ? NotificationType.Warning : NotificationType.Info;
 
-    internal async Task<BuildResult> BuildPlaintextAsync(LocalStageDefinition stage, StageLocationDto? location, CancellationToken ct, PublishedDecor? published = null)
+    internal async Task<BuildResult> BuildPlaintextAsync(LocalStageDefinition stage, StageLocationDto? location, CancellationToken ct, PublishedDecor? published = null,
+        string? acceptedProblem = null)
     {
         if (!_stagehand.APIAvailable)
             return new BuildResult(null, null, 0, "Stages.Error.StagehandMissing");
@@ -456,8 +471,8 @@ public sealed partial class StageShareManager : IDisposable
         if (published == null && _decorNpcStore.FindBySource(path)?.Scene is { } decorScene) elements.AddRange(decorScene.Entries.ToArray().Select(StageNpcTransform.ToGround));
         if (elements.Count == 0) elements.Add(new GroundElement(string.Empty, [stage.Translation]));
         if (await _ground.FindProblemAsync(location is { } at ? PlaceKey.From(at) : null, elements,
-                isDelegated ? "Stages.Edit.Error.TooFar" : null, published?.Spots, "Stages.Error.NotHere", "Stages.Error.OtherArea").ConfigureAwait(false) is { } problem)
-            return new BuildResult(null, path, 0, null, problem);
+                isDelegated ? "Stages.Edit.Error.TooFar" : null, published?.Spots, "Stages.Error.NotHere", "Stages.Error.OtherArea", acceptedProblem).ConfigureAwait(false) is { } problem)
+            return new BuildResult(null, path, 0, null, problem.Message, CanOverride: problem.CanOverride);
 
         var npcs = published == null ? await BuildNpcsAsync(path, stage, location, ct).ConfigureAwait(false) : new NpcBuild(published.NpcBlock, [], 0, 0);
         if (npcs.Error != null)

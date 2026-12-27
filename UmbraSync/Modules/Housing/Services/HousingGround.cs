@@ -9,6 +9,8 @@ public enum GroundRefusal
     Neighbour,
 }
 
+public sealed record GroundProblem(string Message, bool CanOverride = false);
+
 public sealed record GroundElement(string Name, IReadOnlyList<Vector3> Points);
 
 public sealed record HousingGround(IReadOnlyList<Vector3> Plots, IReadOnlySet<int> Owned)
@@ -16,15 +18,15 @@ public sealed record HousingGround(IReadOnlyList<Vector3> Plots, IReadOnlySet<in
     public const float Reach = 200f;
     public const float NeighbourMargin = 20f;
 
-    public bool Allows(Vector3 point) => RefusalOf(point) == GroundRefusal.None;
+    public bool IsWithinReach(Vector3 point) => RefusalOf(point) != GroundRefusal.TooFar;
 
     public bool IsOwnSide(Vector3 point) => NearestTo(point) is { } plot && Owned.Contains(plot) && DistanceTo(plot, point) <= Reach;
 
     public GroundRefusal RefusalOf(Vector3 point)
     {
         if (NearestTo(point) is not { } nearest) return GroundRefusal.TooFar;
-        if (!Owned.Contains(nearest) && DistanceTo(nearest, point) < NeighbourMargin) return GroundRefusal.Neighbour;
-        return Owned.Any(plot => plot >= 0 && plot < Plots.Count && DistanceTo(plot, point) <= Reach) ? GroundRefusal.None : GroundRefusal.TooFar;
+        if (!Owned.Any(plot => plot >= 0 && plot < Plots.Count && DistanceTo(plot, point) <= Reach)) return GroundRefusal.TooFar;
+        return !Owned.Contains(nearest) && DistanceTo(nearest, point) < NeighbourMargin ? GroundRefusal.Neighbour : GroundRefusal.None;
     }
 
     public bool FitsOnePlot(IReadOnlyCollection<Vector3> points)

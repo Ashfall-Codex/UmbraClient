@@ -54,7 +54,19 @@ public sealed class DecorCatalogManager : IDisposable
     public int Page { get; private set; }
     public DecorCatalogListRequestDto LastRequest { get; private set; } = new() { PageSize = PageSize };
     public bool IsBusy => _currentTask is { IsCompleted: false };
-    public string? LastError { get; private set; }
+    private string? _lastError;
+    public string? LastError
+    {
+        get => _lastError;
+        private set
+        {
+            _lastError = value;
+            PublishAnyway = null;
+        }
+    }
+
+    public Func<Task>? PublishAnyway { get; private set; }
+    public void ClearError() => LastError = null;
     public HubSuccess? LastSuccess { get; private set; }
     public bool IsStagehandAvailable => _stageShareManager.IsStagehandAvailable;
 
@@ -142,13 +154,13 @@ public sealed class DecorCatalogManager : IDisposable
         => _configService.Current.DecorCatalogSourceFiles.TryGetValue(id.ToString(), out string? path) ? path : null;
 
     public Task PublishAsync(LocalStageDefinition stage, string name, string description, byte[]? preview, Guid? existingId = null,
-        bool npcConsent = false, bool allowNpcLoss = false, CancellationToken ct = default)
+        bool npcConsent = false, bool allowNpcLoss = false, string? acceptedProblem = null, CancellationToken ct = default)
     {
         return RunOperation(async () =>
         {
             try
             {
-                await PublishInternalAsync(stage, name, description, preview, existingId, npcConsent, allowNpcLoss, ct).ConfigureAwait(false);
+                await PublishInternalAsync(stage, name, description, preview, existingId, npcConsent, allowNpcLoss, acceptedProblem, ct).ConfigureAwait(false);
             }
             finally
             {
@@ -158,7 +170,7 @@ public sealed class DecorCatalogManager : IDisposable
     }
 
     private async Task PublishInternalAsync(LocalStageDefinition stage, string name, string description, byte[]? preview, Guid? existingId,
-        bool npcConsent, bool allowNpcLoss, CancellationToken ct)
+        bool npcConsent, bool allowNpcLoss, string? acceptedProblem, CancellationToken ct)
     {
         if (!IsStagehandAvailable)
         {
@@ -181,10 +193,12 @@ public sealed class DecorCatalogManager : IDisposable
 
         var location = await _stageShareManager.GetLocationAsync().ConfigureAwait(false);
         long startedAt = StageShareManager.EditTimestamp;
-        var build = await _stageShareManager.BuildPlaintextAsync(stage, location, ct).ConfigureAwait(false);
+        var build = await _stageShareManager.BuildPlaintextAsync(stage, location, ct, acceptedProblem: acceptedProblem).ConfigureAwait(false);
         if (build.Plaintext == null || build.Path == null)
         {
             LastError = build.ErrorDetail ?? Loc.Get(build.ErrorKey ?? "Stages.Error.ParseFailed");
+            if (build is { CanOverride: true, ErrorDetail: { } problem })
+                PublishAnyway = () => PublishAsync(stage, name, description, preview, existingId, npcConsent: npcConsent, allowNpcLoss: allowNpcLoss, acceptedProblem: problem, ct: ct);
             return;
         }
 

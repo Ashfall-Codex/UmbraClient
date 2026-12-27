@@ -484,6 +484,12 @@ public sealed class HousingNpcSceneEditorUi : WindowMediatorSubscriberBase
             {
                 UiSharedService.ColorTextWrapped(_scenarioManager.LastError, ImGuiColors.DalamudRed);
                 DrawConflictActions(current, placementBlocked);
+                if (_scenarioManager.CanPublishAnyway(current.Id) && _scenarioManager.PublishAnyway is { } publishAnyway && !_scenarioManager.IsBusy
+                    && _uiShared.IconTextButton(FontAwesomeIcon.ExclamationTriangle, Loc.Get("Places.Ui.Ground.PublishAnyway")))
+                {
+                    _service.PersistScenes();
+                    _ = publishAnyway();
+                }
             }
             else if (_scenarioManager.ProgressStatus is { } progress)
                 UiSharedService.ColorTextWrapped(progress, ImGuiColors.DalamudGrey);
