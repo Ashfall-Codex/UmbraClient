@@ -1219,13 +1219,13 @@ Veuillez conserver une copie de votre clé secrète au cas où vous auriez besoi
     <value>Emplacement</value>
   </data>
   <data name="SyncshellAdmin.Slot.Step1Outside" xml:space="preserve">
-    <value>Étape 1 : Capturer les coordonnées extérieures</value>
+    <value>Étape 1 (appartement seulement) : Capturer les coordonnées extérieures</value>
   </data>
   <data name="SyncshellAdmin.Slot.GetOutsidePos" xml:space="preserve">
     <value>Obtenir la position extérieure</value>
   </data>
   <data name="SyncshellAdmin.Slot.GetOutsidePosHelp" xml:space="preserve">
-    <value>Placez-vous devant l'entrée à l'extérieur et cliquez sur ce bouton.</value>
+    <value>Pour un appartement, placez-vous devant l'entrée à l'extérieur et cliquez sur ce bouton. Pour une maison, passez à l'étape 2 : la zone est placée au centre de la parcelle.</value>
   </data>
   <data name="SyncshellAdmin.Slot.Step2Inside" xml:space="preserve">
     <value>Étape 2 : Capturer les informations de housing</value>
@@ -1242,14 +1242,26 @@ Veuillez conserver une copie de votre clé secrète au cas où vous auriez besoi
   <data name="SyncshellAdmin.Slot.HousingSummary" xml:space="preserve">
     <value>Infos Housing : S:{0} | T:{1} | W:{2} | P:{3}</value>
   </data>
+  <data name="SyncshellAdmin.Slot.LocationCoords.Plot" xml:space="preserve">
+    <value>Centre de la parcelle : X : {0:F1} | Y : {1:F1} | Z : {2:F1}</value>
+  </data>
   <data name="SyncshellAdmin.Slot.LocationCoords" xml:space="preserve">
     <value>Coords : X: {0:F1} | Y: {1:F1} | Z: {2:F1}</value>
   </data>
-  <data name="SyncshellAdmin.Slot.Radius" xml:space="preserve">
-    <value>Rayon de détection (mètres)</value>
+  <data name="SyncshellAdmin.Slot.Radius.Small" xml:space="preserve">
+    <value>Rayon de détection : {0} m (petite maison)</value>
+  </data>
+  <data name="SyncshellAdmin.Slot.Radius.Medium" xml:space="preserve">
+    <value>Rayon de détection : {0} m (maison moyenne)</value>
+  </data>
+  <data name="SyncshellAdmin.Slot.Radius.Large" xml:space="preserve">
+    <value>Rayon de détection : {0} m (grande maison)</value>
+  </data>
+  <data name="SyncshellAdmin.Slot.Radius.Unknown" xml:space="preserve">
+    <value>Rayon de détection : {0} m (taille de la maison inconnue)</value>
   </data>
   <data name="SyncshellAdmin.Slot.RadiusHelp" xml:space="preserve">
-    <value>Le rayon autour des coordonnées où la popup apparaîtra (utile pour la détection à l'extérieur de la maison).</value>
+    <value>Distance autour du centre de la parcelle où l'invitation apparaît. Elle dépend de la taille de la maison : 20 m pour une petite, 25 m pour une moyenne, 30 m pour une grande.</value>
   </data>
   <data name="SyncshellAdmin.Slot.Save" xml:space="preserve">
     <value>Sauvegarder la configuration du Slot</value>
@@ -8110,6 +8122,18 @@ Expérimental : ces hooks sont bas niveau ; en cas de souci, désactivez l'optio
   <data name="Stages.HideAll.Tooltip" xml:space="preserve">
     <value>Retire les décors chargés à cet endroit. La liste reste disponible pour les réafficher.</value>
   </data>
+  <data name="Stages.Several" xml:space="preserve">
+    <value>Afficher jusqu'à {0} décors en même temps</value>
+  </data>
+  <data name="Stages.Several.Help" xml:space="preserve">
+    <value>Quand un décor de plus s'affiche, le plus éloigné de vous est retiré. Chaque décor garde ses propres mods, même si deux décors modifient le même objet du jeu. Plusieurs décors chargés demandent plus de mémoire et de puissance.</value>
+  </data>
+  <data name="Stages.Show.Several" xml:space="preserve">
+    <value>Afficher ce décor (si la limite est atteinte, le plus éloigné sera retiré)</value>
+  </data>
+  <data name="Places.Ui.Visit.Show.Several" xml:space="preserve">
+    <value>La limite de décors affichés est atteinte : le plus éloigné de vous sera retiré.</value>
+  </data>
   <data name="Stages.ShadowRange" xml:space="preserve">
     <value>Limiter la portée des ombres des lumières</value>
   </data>
@@ -10410,13 +10434,16 @@ C'est UmbraSync qui applique cette limite : un plugin modifié pourrait la conto
     <value>Vous devez être propriétaire, colocataire ou avoir des droits sur ce logement pour y placer des PNJ.</value>
   </data>
   <data name="Places.Ui.Npc.NotOwner.Outdoor" xml:space="preserve">
-    <value>Rapprochez-vous d'une maison dont vous êtes propriétaire, colocataire ou sur laquelle vous avez des droits. Les PNJ se placent jusqu'à {0} m autour d'elle, rue comprise. À moins de {1} m d'une maison voisine, une confirmation vous sera demandée à la publication.</value>
+    <value>Rapprochez-vous d'une maison dont vous êtes propriétaire, colocataire ou sur laquelle vous avez des droits. Les PNJ se placent jusqu'à {0} m autour d'elle selon sa taille (petite, moyenne, grande), rue comprise. Plus près d'un terrain voisin que du vôtre, la limite est plus courte selon le quartier et une confirmation vous sera demandée à la publication.</value>
   </data>
   <data name="Places.Ui.Ground.Refused" xml:space="preserve">
     <value>Publication refusée.</value>
   </data>
   <data name="Places.Ui.Ground.Neighbour" xml:space="preserve">
-    <value>À moins de {0} m d'une maison voisine : {1}.</value>
+    <value>Zone tolérée, plus près d'un terrain voisin que du vôtre (terrain {0}) : {1}.</value>
+  </data>
+  <data name="Places.Ui.Ground.Tolerated" xml:space="preserve">
+    <value>Zone tolérée : vous êtes plus près du terrain {0} que du vôtre. Une confirmation vous sera demandée à la publication.</value>
   </data>
   <data name="Places.Ui.Ground.Others" xml:space="preserve">
     <value>{0} autre(s)</value>
@@ -10430,6 +10457,9 @@ C'est UmbraSync qui applique cette limite : un plugin modifié pourrait la conto
   <data name="Places.Ui.Ground.PublishAnyway" xml:space="preserve">
     <value>Publier quand même</value>
   </data>
+  <data name="Places.Ui.Ground.TooFarAmongNeighbours" xml:space="preserve">
+    <value>À plus de {0} m de votre maison, du côté des voisins : {1}.</value>
+  </data>
   <data name="Places.Ui.Ground.TooFar" xml:space="preserve">
     <value>À plus de {0} m de votre maison : {1}.</value>
   </data>
@@ -10437,7 +10467,7 @@ C'est UmbraSync qui applique cette limite : un plugin modifié pourrait la conto
     <value>Si ce décor est prévu pour une autre zone, rendez-vous-y avant de le publier.</value>
   </data>
   <data name="HousingShare.Error.OffGround" xml:space="preserve">
-    <value>Rapprochez-vous de votre maison pour publier ses meubles : la limite est de {0} m autour d'elle, hors du terrain des voisins.</value>
+    <value>Rapprochez-vous de votre maison pour publier ses meubles : la limite est de {0} m autour d'elle selon sa taille (petite, moyenne, grande), hors du terrain des voisins.</value>
   </data>
   <data name="Places.Ui.Npc.OnlyLatest" xml:space="preserve">
     <value>Vos visiteurs voient une seule scène : celle marquée « Visible ».</value>
@@ -10953,7 +10983,7 @@ C'est UmbraSync qui applique cette limite : un plugin modifié pourrait la conto
     <value>{0} ressource(s) de ce décor sont illisibles. Rien n'a été envoyé, pour ne pas les retirer du décor de l'auteur.</value>
   </data>
   <data name="Stages.Edit.Error.TooFar" xml:space="preserve">
-    <value>Envoi refusé : le décor dépasse la limite de {0} m autour du terrain où il est publié.</value>
+    <value>Envoi refusé : le décor dépasse la limite autour du terrain où il est publié ({0} m pour une petite, moyenne ou grande maison).</value>
   </data>
   <data name="Stages.Edit.Error.CopyShown" xml:space="preserve">
     <value>Votre copie de ce décor est déjà affichée par Stagehand, ou son éditeur est ouvert. Le décor partagé reviendra ensuite.</value>
@@ -11091,7 +11121,7 @@ C'est UmbraSync qui applique cette limite : un plugin modifié pourrait la conto
     <value>Remplace cette scène par la version en ligne, sans sauvegarde : vos changements non publiés seront perdus. Maintenez CTRL pour confirmer.</value>
   </data>
   <data name="HousingScenario.Error.TooFar.Edited" xml:space="preserve">
-    <value>Envoi refusé : des PNJ sortent du terrain où cette scène est publiée, ou dépassent la limite de {0} m autour de lui.</value>
+    <value>Envoi refusé : des PNJ sortent du terrain où cette scène est publiée, ou dépassent la limite autour de lui ({0} m pour une petite, moyenne ou grande maison).</value>
   </data>
   <data name="Stages.Error.NotHere" xml:space="preserve">
     <value>Rendez-vous à l'extérieur, dans le secteur résidentiel de ce décor, pour l'envoyer.</value>

@@ -561,6 +561,8 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
 
     public bool IsOffOwnGround() => _ground.IsOffOwnGround();
 
+    public string? ToleratedNotice() => _ground.ToleratedNotice();
+
     private async Task<bool> IsRefusedByGroundAsync(HousingNpcScenario? scene)
     {
         if (scene?.LinkedShareIsDelegated == true || !await _ground.IsOffOwnGroundAsync().ConfigureAwait(false)) return false;

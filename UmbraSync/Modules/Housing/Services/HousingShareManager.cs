@@ -124,7 +124,7 @@ public sealed class HousingShareManager : IDisposable
     private async Task<bool> IsOffOwnGroundAsync()
     {
         if (!await _ground.IsOffOwnSideAsync().ConfigureAwait(false)) return false;
-        LastError = Loc.Get("HousingShare.Error.OffGround", HousingGround.Reach);
+        LastError = Loc.Get("HousingShare.Error.OffGround", HousingGroundService.ReachRange);
         return true;
     }
 

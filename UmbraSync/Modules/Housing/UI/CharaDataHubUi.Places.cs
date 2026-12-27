@@ -271,6 +271,13 @@ public sealed partial class CharaDataHubUi
         DrawHubPageStatus(null, error, null);
     }
 
+    private static void DrawPublicationStatus(Func<Task>? publishAnyway, Action dismiss, bool busy, params string?[] errors)
+    {
+        string? message = Array.Find(errors, e => !string.IsNullOrEmpty(e));
+        DrawHubPageStatus(null, publishAnyway == null ? message : null, null, publishAnyway == null ? null : message);
+        DrawPublishAnyway(publishAnyway, dismiss, busy);
+    }
+
     private static void DrawPublishAnyway(Func<Task>? publish, Action dismiss, bool busy)
     {
         if (publish == null || busy) return;

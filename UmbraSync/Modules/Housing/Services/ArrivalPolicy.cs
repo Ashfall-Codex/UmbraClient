@@ -15,6 +15,7 @@ public sealed record ArrivalPlan(IReadOnlyList<ArrivalPack> Automatic, IReadOnly
 public sealed record ArrivalRules(Func<string, bool> IsTrusted, ArrivalOfferMode TrustedMode, bool OffersFromOthers)
 {
     public IReadOnlySet<PlaceElement> Occupied { get; init; } = new HashSet<PlaceElement>();
+    public int DecorRoom { get; init; }
     public IReadOnlySet<PlaceElement> AskBefore { get; init; } = new HashSet<PlaceElement>();
     public IReadOnlySet<Guid> Refused { get; init; } = new HashSet<Guid>();
     public Func<VisitPack, PlaceElement, VisitShare?> Preferred { get; init; } = (pack, element) => pack.Latest(element);
@@ -32,9 +33,12 @@ public static class ArrivalPolicy
             var awaited = pack.Shares.Where(s => IsAwaited(pack, s)).Select(s => s.Element).ToHashSet();
             var takenElsewhere = packs.Where(other => !ReferenceEquals(other, pack))
                 .SelectMany(other => other.Shares.Where(s => IsTaken(s) || (IsAwaited(other, s) && !awaited.Contains(s.Element)))).Select(s => s.Element).ToHashSet();
-            if (!followed && takenElsewhere.Count > 0 && awaited.Count == 0) continue;
+            bool addsDecor = rules.DecorRoom > 0 && pack.Elements.Contains(PlaceElement.Decor);
+            if (rules.DecorRoom > 0) takenElsewhere.Remove(PlaceElement.Decor);
+            bool isBeside = !followed && takenElsewhere.Count > 0 && awaited.Count == 0;
+            if (isBeside && !addsDecor) continue;
 
-            var waiting = Enum.GetValues<PlaceElement>().Where(e => !rules.Occupied.Contains(e) && !takenElsewhere.Contains(e)).Select(e => PreferredOf(pack, e, rules, consent)).OfType<VisitShare>()
+            var waiting = Enum.GetValues<PlaceElement>().Where(e => !rules.Occupied.Contains(e) && !takenElsewhere.Contains(e) && (!isBeside || e == PlaceElement.Decor)).Select(e => PreferredOf(pack, e, rules, consent)).OfType<VisitShare>()
                 .Where(s => !consent.IsQuiet(s.Id) && !rules.Refused.Contains(s.Id) && (followed ? !IsAccepted(s) : !IsTaken(s))
                     && !pack.Shares.Any(o => o.Id != s.Id && o.Element == s.Element && IsTaken(o))).ToList();
             if (waiting.Count == 0) continue;
@@ -50,7 +54,7 @@ public static class ArrivalPolicy
                     break;
             }
         }
-        return new ArrivalPlan(OnePerElement(automatic), ask);
+        return new ArrivalPlan(OnePerElement(automatic, rules.DecorRoom), ask);
 
         bool IsAccepted(VisitShare share) => consent.IsAccepted(share.Id, share.ModifiedUtc);
 
@@ -68,13 +72,14 @@ public static class ArrivalPolicy
     private static VisitShare? PreferredOf(VisitPack pack, PlaceElement element, ArrivalRules rules, ArrivalConsent consent)
         => pack.Shares.Where(s => s.Element == element && consent.WasAccepted(s.Id)).MaxBy(s => s.CreatedUtc) ?? rules.Preferred(pack, element);
 
-    private static List<ArrivalPack> OnePerElement(List<ArrivalPack> packs)
+    private static List<ArrivalPack> OnePerElement(List<ArrivalPack> packs, int decorRoom)
     {
         var taken = new HashSet<PlaceElement>();
+        int decors = 0;
         List<ArrivalPack> kept = [];
         foreach (var pack in packs.OrderByDescending(p => p.LatestUtc))
         {
-            var shares = pack.Shares.Where(s => taken.Add(s.Element)).ToList();
+            var shares = pack.Shares.Where(s => s.Element == PlaceElement.Decor && decorRoom > 0 ? decors++ < decorRoom : taken.Add(s.Element)).ToList();
             if (shares.Count > 0) kept.Add(pack with { Shares = shares });
         }
         return kept;

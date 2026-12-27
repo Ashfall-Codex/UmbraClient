@@ -1219,7 +1219,7 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
                 LastError = Localization.Loc.Get(online.Error ?? UnavailableError);
                 return null;
             }
-            published = [.. online.Scene.Entries.SelectMany(StageNpcTransform.Positions)];
+            published = [.. online.Scene.Entries.SelectMany(StageNpcTransform.Route)];
         }
 
         return new EditedShare(shareId, location, description, individuals, syncshells, editors, published);

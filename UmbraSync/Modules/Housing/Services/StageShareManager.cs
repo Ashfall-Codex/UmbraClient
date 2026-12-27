@@ -51,6 +51,7 @@ public sealed partial class StageShareManager : IDisposable
         long Epoch = 0, ShownStageNpcs? Npcs = null, string ContentHash = "", DateTime ModifiedUtc = default, int Territory = 0)
     {
         public IReadOnlyList<Vector3> Spots { get; init; } = [];
+        public Guid? PlaceId { get; init; }
         public IReadOnlyList<string> SwitchKeys { get; init; } = [];
         public int MissingFiles { get; init; }
         public string? Title { get; init; }
@@ -89,7 +90,7 @@ public sealed partial class StageShareManager : IDisposable
     private FileDownloadManager? _fileDownloadManager;
     private Task? _currentTask;
     private string? _stagesFolderHint;
-    private volatile ShownStageNpcs? _shownNpcs;
+    private volatile IReadOnlyList<ShownStageNpcs> _shownNpcs = [];
     private long _locationEpoch;
     private long _leftEpoch;
     private long _arrivedAt;
@@ -126,14 +127,18 @@ public sealed partial class StageShareManager : IDisposable
 
     public IReadOnlyList<StageShareEntryDto> OwnShares => _ownShares;
     public IReadOnlyList<AppliedStage> AppliedStages => _appliedStages;
-    public ShownStageNpcs? ShownNpcs => _shownNpcs;
-    public AppliedStage? ShownStage
+    public IReadOnlyList<ShownStageNpcs> ShownNpcs => _shownNpcs;
+    public IReadOnlyList<AppliedStage> ShownStages
     {
         get
         {
-            lock (_stateLock) return _appliedStages.LastOrDefault(a => a.Visible && a.Epoch >= _leftEpoch);
+            lock (_stateLock) return [.. _appliedStages.Where(a => a.Visible && a.Epoch >= _leftEpoch)];
         }
     }
+    public event Action<Guid>? Displaced;
+    public bool ShowsSeveral => _configService.Current.StageShowSeveral;
+    public int MaxShown => ShowsSeveral ? DecorLimitPolicy.MaxShown : 1;
+    public bool HasRoomForOwn => ShowsSeveral ? _appliedStages.Count(a => a.Visible) < MaxShown : !ShowsOthersDecor;
     public long LocationEpoch => Interlocked.Read(ref _locationEpoch);
     public IReadOnlyList<StageShareEntryDto> AvailableStages => _availableStages;
     public IReadOnlyList<StageShareEntryDto> OwnStagesHere => _stagehand.APIAvailable ? _ownStagesHere : [];
@@ -178,7 +183,7 @@ public sealed partial class StageShareManager : IDisposable
         lock (_stateLock)
         {
             _leftEpoch = Interlocked.Increment(ref _locationEpoch);
-            _shownNpcs = null;
+            _shownNpcs = [];
         }
         _downloads.Renew();
         _mediator.Publish(new StageNpcsChangedMessage());
@@ -211,8 +216,8 @@ public sealed partial class StageShareManager : IDisposable
         {
             if (epoch != null && epoch.Value != _locationEpoch) return false;
             _appliedStages = update(_appliedStages);
-            var shown = _appliedStages.LastOrDefault(a => a.Visible && a.Npcs != null && a.Epoch >= _leftEpoch)?.Npcs;
-            changed = shown != _shownNpcs;
+            List<ShownStageNpcs> shown = [.. _appliedStages.Where(a => a.Visible && a.Epoch >= _leftEpoch).Select(a => a.Npcs).OfType<ShownStageNpcs>()];
+            changed = !shown.SequenceEqual(_shownNpcs);
             _shownNpcs = shown;
         }
         if (changed) _mediator.Publish(new StageNpcsChangedMessage());
@@ -895,7 +900,7 @@ public sealed partial class StageShareManager : IDisposable
                               || s.StageFormatVersion > SupportedFormatVersion
                               || IsDisabledForOwner(config, s.OwnerUid));
         _availableStages = shares;
-        if (RememberedDecorAt(location) is { } preferred)
+        if (!ShowsSeveral && RememberedDecorAt(location) is { } preferred)
         {
             foreach (var share in shares.Where(s => s.Id != preferred)) _consent.Release(share.Id);
         }
@@ -914,11 +919,17 @@ public sealed partial class StageShareManager : IDisposable
     {
         var shares = _availableStages;
         bool hasApproach = !IsIndoor(location) && OutdoorAreas.HasApproach(location.TerritoryId) && !_dalamudUtil.IsInDuty;
-        if (shares.Where(s => _consent.IsAccepted(s.Id, ModifiedUtcOf(s)) && (!hasApproach || _consent.IsReached(s.Id))).MaxBy(s => s.CreatedUtc) is not { } accepted) return true;
-        if (_covered.Contains(accepted.Id)) return true;
-        using var showing = _consent.LinkLoad(accepted.Id, ct);
-        return _appliedStages.Any(a => a.Visible && !IsOwnHere(a) && (a.ShareId != accepted.Id || (a.MissingFiles == 0 && a.ModifiedUtc == ModifiedUtcOf(accepted))))
-            || await ShowInternalAsync(accepted.Id, epoch, showing.Token).ConfigureAwait(false);
+        bool isSettled = true;
+        foreach (var accepted in shares.Where(s => _consent.IsAccepted(s.Id, ModifiedUtcOf(s)) && (!hasApproach || _consent.IsReached(s.Id)))
+                     .GroupBy(s => (s.OwnerUid, s.PlaceId)).Select(g => g.MaxBy(s => s.CreatedUtc)!).OrderByDescending(s => s.CreatedUtc).Take(MaxShown).ToList())
+        {
+            if (_covered.Contains(accepted.Id)) continue;
+            if (_appliedStages.Any(a => a.Visible && !IsOwnHere(a)
+                && (a.ShareId == accepted.Id ? a.MissingFiles == 0 && a.ModifiedUtc == ModifiedUtcOf(accepted) : !ShowsSeveral))) continue;
+            using var showing = _consent.LinkLoad(accepted.Id, ct);
+            isSettled &= await ShowInternalAsync(accepted.Id, epoch, showing.Token).ConfigureAwait(false);
+        }
+        return isSettled;
     }
 
     public bool IsOwnHere(AppliedStage applied)
@@ -958,7 +969,7 @@ public sealed partial class StageShareManager : IDisposable
 
             foreach (var applied in _appliedStages.Where(a => IsOwnHere(a) && !choice.Shown.Contains(a.ShareId)).ToList())
                 await RemoveAppliedInternalAsync(applied).ConfigureAwait(false);
-            if (ShowsOthersDecor) return isRestored;
+            if (!ShowsSeveral && ShowsOthersDecor) return isRestored;
 
             bool isComplete = isRestored;
             foreach (var share in own.Where(s => choice.Shown.Contains(s.Id) && !_consent.IsDeclinedSince(s.Id, Interlocked.Read(ref _arrivedAt))))
@@ -966,6 +977,7 @@ public sealed partial class StageShareManager : IDisposable
                 ct.ThrowIfCancellationRequested();
                 if (!IsCurrentEpoch(epoch)) return true;
                 var applied = _appliedStages.FirstOrDefault(a => a.ShareId == share.Id);
+                if (applied is not { Visible: true } && !HasRoomForOwn) continue;
                 if (applied == null || applied.MissingFiles > 0 || applied.ModifiedUtc != ModifiedUtcOf(share)) await ApplyShareAsync(share, epoch, ct).ConfigureAwait(false);
                 else if (!applied.Visible && await ShowAgainAsync(applied, epoch).ConfigureAwait(false))
                     _mediator.Publish(new StageAppliedMessage(applied.ShareId, applied.OwnerUid, applied.StageName));
@@ -1070,11 +1082,12 @@ public sealed partial class StageShareManager : IDisposable
         List<Guid> others = [.. _availableStages.Select(s => s.Id), .. _appliedStages.Select(a => a.ShareId)];
         if (_availableStages.FirstOrDefault(s => s.Id == shareId) is { } share)
         {
-            if (PlaceKey.From(share.Location) is { } place) _consent.AcceptStage(place.Area, shareId, ModifiedUtcOf(share));
+            if (PlaceKey.From(share.Location) is { } place) _consent.AcceptStage(place.Area, shareId, ModifiedUtcOf(share), keepOthers: ShowsSeveral);
             else _consent.Accept(shareId, ModifiedUtcOf(share));
             if (RememberedDecorAt(share.Location) is { } remembered) others.Add(remembered);
         }
         else _consent.EndSilence(shareId);
+        if (ShowsSeveral) return;
         foreach (var other in others.Where(id => id != shareId)) _consent.Release(other);
     }
 
@@ -1092,7 +1105,9 @@ public sealed partial class StageShareManager : IDisposable
 
         ct.ThrowIfCancellationRequested();
         _consent.Reach(shareId);
-        await HideOthersAsync(shareId).ConfigureAwait(false);
+        await MakeRoomAsync(new ShownDecor(shareId, entry.OwnerUid, entry.PlaceId, FromCatalog: false, await SpotsBesideCatalogAsync(entry).ConfigureAwait(false))).ConfigureAwait(false);
+        ct.ThrowIfCancellationRequested();
+        if (!IsCurrentEpoch(epoch)) return true;
 
         var applied = _appliedStages.FirstOrDefault(a => a.ShareId == shareId);
         if (applied != null && applied.ModifiedUtc == ModifiedUtcOf(entry))
@@ -1121,7 +1136,7 @@ public sealed partial class StageShareManager : IDisposable
             if (target.Territory > 0 && !_consent.IsDecorAccepted(target.Territory, id, target.ModifiedUtc)) return;
 
             AgreeTo(id);
-            await HideOthersAsync(id).ConfigureAwait(false);
+            await MakeRoomAsync(Describe(target) with { Spots = StageSpots.Of(plaintext) }).ConfigureAwait(false);
 
             string contentHash = StageSharePayloadCodec.Fingerprint(plaintext);
             var applied = _appliedStages.FirstOrDefault(a => a.ShareId == id);
@@ -1149,7 +1164,7 @@ public sealed partial class StageShareManager : IDisposable
     {
         long epoch = LocationEpoch;
         AgreeTo(id);
-        if (_appliedStages.FirstOrDefault(a => a.ShareId == id) is { Territory: > 0 } kept) _consent.AcceptDecor(kept.Territory, id, kept.ModifiedUtc);
+        if (_appliedStages.FirstOrDefault(a => a.ShareId == id) is { Territory: > 0 } kept) _consent.AcceptDecor(kept.Territory, id, kept.ModifiedUtc, keepOthers: ShowsSeveral);
         return RunDisplayAsync(async () =>
         {
             var applied = _appliedStages.FirstOrDefault(a => a.ShareId == id);
@@ -1157,17 +1172,58 @@ public sealed partial class StageShareManager : IDisposable
             if (applied.Source == AppliedStageSource.Location && _availableStages.Any(s => s.Id == id))
                 return await ShowInternalAsync(id, epoch, CancellationToken.None).ConfigureAwait(false);
 
-            await HideOthersAsync(id).ConfigureAwait(false);
+            await MakeRoomAsync(Describe(applied)).ConfigureAwait(false);
             await ShowAgainAsync(applied, epoch).ConfigureAwait(false);
             return true;
         }, epoch, CancellationToken.None);
     }
 
-    private async Task HideOthersAsync(Guid keep)
+    public Task ApplyShownLimitAsync()
     {
-        foreach (var other in _appliedStages.Where(a => a.Visible && a.ShareId != keep).ToList())
+        if (ShowsSeveral) return Task.CompletedTask;
+        return RunOperation(async () =>
         {
-            await HideAppliedAsync(other).ConfigureAwait(false);
+            var shown = _appliedStages.Where(a => a.Visible && !IsOwnHere(a)).ToList();
+            if (shown.Count == 0) return;
+            var position = await ReadPositionAsync().ConfigureAwait(false);
+            var kept = DecorLimitPolicy.Nearest([.. shown.Select(Describe)], position);
+            foreach (var id in _consent.AcceptedDecorsAt(AppliedLocation?.TerritoryId ?? 0).Where(id => id != kept.Id)) _consent.Release(id);
+            AgreeTo(kept.Id);
+            await MakeRoomAsync(kept).ConfigureAwait(false);
+        });
+    }
+
+    private async Task<Vector3?> ReadPositionAsync()
+        => await _dalamudUtil.GetPlayerTransformAsync().ConfigureAwait(false) is { } player ? player.Position : null;
+
+    private static ShownDecor Describe(AppliedStage applied)
+        => new(applied.ShareId, applied.OwnerUid, applied.PlaceId, applied.Source == AppliedStageSource.Catalog, applied.Spots);
+
+    private async Task<IReadOnlyList<Vector3>> SpotsBesideCatalogAsync(StageShareEntryDto share)
+    {
+        if (!ShowsSeveral || !_appliedStages.Any(a => a is { Visible: true, Source: AppliedStageSource.Catalog } && string.Equals(a.OwnerUid, share.OwnerUid, StringComparison.Ordinal))) return [];
+        var (plaintext, _) = await FetchAsync(share).ConfigureAwait(false);
+        return plaintext == null ? [] : StageSpots.Of(plaintext);
+    }
+
+    private async Task MakeRoomAsync(ShownDecor incoming)
+    {
+        var shown = _appliedStages.Where(a => a.Visible).ToList();
+        int limit = MaxShown;
+        var position = limit > 1 && shown.Count > 0 ? await ReadPositionAsync().ConfigureAwait(false) : null;
+        foreach (var id in DecorLimitPolicy.ToRemove([.. shown.Select(Describe)], incoming, limit, position))
+        {
+            var other = shown.First(a => a.ShareId == id);
+            if (limit <= 1 || IsOwnHere(other))
+            {
+                await HideAppliedAsync(other).ConfigureAwait(false);
+                continue;
+            }
+
+            _logger.LogDebug("Stage {ShareId} retiré pour laisser la place à {Incoming}", id, incoming.Id);
+            await RemoveAppliedInternalAsync(other).ConfigureAwait(false);
+            _consent.Release(id);
+            Displaced?.Invoke(id);
         }
     }
 
@@ -1199,7 +1255,7 @@ public sealed partial class StageShareManager : IDisposable
     public Task HideAllAsync()
     {
         List<Guid> unwanted = [.. _appliedStages.Select(a => a.ShareId), .. _ownStagesHere.Select(s => s.Id), .. _availableStages.Where(s => _consent.IsAccepted(s.Id, ModifiedUtcOf(s))).Select(s => s.Id)];
-        if (AppliedLocation is { } here && RememberedDecorAt(here) is { } remembered) unwanted.Add(remembered);
+        if (AppliedLocation is { } here && !IsIndoor(here)) unwanted.AddRange(_consent.AcceptedDecorsAt(here.TerritoryId));
         foreach (var id in unwanted) _consent.Decline(id);
         AbandonDisplays();
         return RemoveAllAppliedAsync("demande manuelle");
@@ -1239,6 +1295,7 @@ public sealed partial class StageShareManager : IDisposable
         string stageName = string.IsNullOrWhiteSpace(plaintext.StageName) ? share.StageName : plaintext.StageName;
         var target = new AppliedStage(share.Id, share.OwnerUid, stageName, true, ModifiedUtc: ModifiedUtcOf(share))
         {
+            PlaceId = share.PlaceId,
             SwitchKeys = PlaceKey.From(share.Location) is { } place ? VisitSwitches.KeysOf(place.Area, share.OwnerUid, share.PlaceId, share.Id) : [],
         };
         await ApplyPlaintextAsync(target, plaintext, new Vector3(t[0], t[1], t[2]), epoch, null, ct).ConfigureAwait(false);

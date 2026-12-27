@@ -34,7 +34,7 @@ public sealed class VisitShareSource(HousingShareManager furniture, HousingScena
     {
         PlaceElement.Furniture => furniture is { IsApplied: true, IsCleanupPending: false } && furniture.AppliedShareId != share.Id,
         PlaceElement.Npc => scenarios.IsApplied && scenarios.AppliedShareId != share.Id,
-        _ => stages.AppliedStages.Any(a => a.Visible && a.ShareId != share.Id),
+        _ => stages.AppliedStages.Count(a => a.Visible && a.ShareId != share.Id) >= stages.MaxShown,
     };
 
     public bool ShowsFurnitureOf(string uid)

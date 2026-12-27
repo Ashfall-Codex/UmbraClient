@@ -14,7 +14,7 @@ public sealed class VisitDisplays(ArrivalOfferService offers, VisitShareSource v
 
     public IReadOnlySet<VisitSwitch> OffIn(VisitPack pack) => _all.Where(which => switches.IsOff(pack, which)).ToHashSet();
 
-    public VisitNpcs NpcsOf(VisitPack pack) => VisitNpcs.Of(pack, decorNpcs.State, visits.IsShown);
+    public VisitNpcs NpcsOf(VisitPack pack) => VisitNpcs.Of(pack, decorNpcs.StateOf(pack.Shares.Where(s => s.Element == PlaceElement.Decor).Select(s => s.Id)), visits.IsShown);
 
     public VisitPlan PlanOf(VisitPack pack, IReadOnlySet<VisitSwitch> off)
     {

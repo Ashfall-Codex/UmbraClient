@@ -9,7 +9,9 @@ public sealed class ArrivalRange
 
     private readonly Lock _lock = new();
     private readonly Dictionary<Guid, IReadOnlyList<Vector3>> _spots = [];
+    private readonly Dictionary<Guid, int?> _homes = [];
     private readonly HashSet<Guid> _near = [];
+    private HousingGround? _ground;
     private ArrivalReach _reach = ArrivalReach.Area;
     private Vector3? _position;
 
@@ -21,12 +23,14 @@ public sealed class ArrivalRange
         }
     }
 
-    public void Enter(ArrivalReach reach)
+    public void Enter(ArrivalReach reach, HousingGround? ground = null)
     {
         lock (_lock)
         {
             _reach = reach;
+            _ground = ground;
             _spots.Clear();
+            _homes.Clear();
             _near.Clear();
             _position = null;
         }
@@ -36,6 +40,7 @@ public sealed class ArrivalRange
     {
         lock (_lock)
         {
+            if (!ReferenceEquals(_spots.GetValueOrDefault(id), points)) _homes[id] = _ground?.HomeOf(points);
             _spots[id] = points;
             if (_position is { } position) Update(id, points, position);
         }
@@ -60,6 +65,11 @@ public sealed class ArrivalRange
     public bool IsTracked(Guid id)
     {
         lock (_lock) return _spots.ContainsKey(id);
+    }
+
+    public Vector3? CenterOf(Guid id)
+    {
+        lock (_lock) return StageSpots.CenterOf(_spots.GetValueOrDefault(id) ?? []);
     }
 
     public bool IsPlaceless(Guid id)
@@ -95,12 +105,16 @@ public sealed class ArrivalRange
 
     public bool IsSameSpot(Vector3 first, Vector3 second)
     {
-        lock (_lock) return AreWithin(first, second, _reach.SameSpot);
+        lock (_lock) return AreWithin(first, second, _reach.SameSpot) || (_ground?.HomeOf(first) is { } home && home == _ground.HomeOf(second));
     }
 
     public bool IsSameSpot(IEnumerable<Guid> ids, Vector3 point)
     {
-        lock (_lock) return ids.Any(id => _spots.GetValueOrDefault(id)?.Any(p => AreWithin(p, point, _reach.SameSpot)) == true);
+        lock (_lock)
+        {
+            int? home = _ground?.HomeOf(point);
+            return ids.Any(id => (home != null && _homes.GetValueOrDefault(id) == home) || _spots.GetValueOrDefault(id)?.Any(p => AreWithin(p, point, _reach.SameSpot)) == true);
+        }
     }
 
     public IReadOnlySet<Guid> ReachedFrom(IReadOnlyList<Vector3> from, IReadOnlyCollection<Guid> ids)
@@ -151,6 +165,9 @@ public sealed class ArrivalRange
     private bool Update(Guid id, IReadOnlyList<Vector3> points, Vector3 position)
     {
         float distance = _near.Contains(id) ? _reach.Leave : _reach.Enter;
-        return points.Any(p => AreWithin(p, position, distance)) ? _near.Add(id) : _near.Remove(id);
+        bool isNear = _ground != null && _homes.GetValueOrDefault(id) is { } home
+            ? _ground.IsFreeFor(home, position, distance - _reach.Enter)
+            : points.Any(p => AreWithin(p, position, distance));
+        return isNear ? _near.Add(id) : _near.Remove(id);
     }
 }

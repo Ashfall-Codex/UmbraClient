@@ -248,10 +248,12 @@ public sealed class PlaceTitleService : IHostedService, IMediatorSubscriber, IDi
     {
         if (places.Count == 0 || _dalamudUtil.GetPlayerCharacter()?.Position is not { } position) return [];
 
-        float reach = (here.IsResidential ? ArrivalReach.Residential : ArrivalReach.Area).Leave;
+        var reach = here.IsResidential ? ArrivalReach.Residential : ArrivalReach.Area;
+        var ground = here is { IsResidential: true, Kind: PlaceKind.Outdoor } ? HousingGroundService.GroundOf(_dalamudUtil, here.District) : null;
         return [.. places
             .Select(p => (Place: p, Distance: p.Spots.Count == 0 ? 0f : p.Spots.Min(spot => Vector3.Distance(spot, position))))
-            .Where(p => here.Kind == PlaceKind.Indoor || p.Distance <= reach)
+            .Where(p => here.Kind == PlaceKind.Indoor
+                || (ground?.HomeOf(p.Place.Spots) is { } home ? ground.IsFreeFor(home, position, reach.Leave - reach.Enter) : p.Distance <= reach.Leave))
             .OrderBy(p => p.Distance)
             .Select(p => p.Place)];
     }
@@ -401,7 +403,7 @@ public sealed class PlaceTitleSource(PlaceManager places, HousingShareManager fu
     {
         try
         {
-            return stages.IsOwnPending || furniture.IsApplyDeferred || decorNpcs.State.Status == DecorNpcStatus.Loading || offers.IsLoadPending(here, places);
+            return stages.IsOwnPending || furniture.IsApplyDeferred || decorNpcs.IsLoading || offers.IsLoadPending(here, places);
         }
         catch (InvalidOperationException)
         {
@@ -466,7 +468,7 @@ public sealed class PlaceTitleSource(PlaceManager places, HousingShareManager fu
             .Select(g => new TitledPlace(g.Key, g.First().Share.Title!, [.. g.SelectMany(s => s.Spots!)]));
 
     private IEnumerable<TitledPlace> CatalogDecors()
-        => stages.ShownStage is { Title: { } title } decor ? [new TitledPlace(decor.ShareId, title, decor.Spots)] : [];
+        => stages.ShownStages.Where(d => d.Title != null).Select(d => new TitledPlace(d.ShareId, d.Title!, d.Spots));
 }
 
 public sealed class PlaceTitleRenderer(IDataManager gameData, ITextureProvider textureProvider)

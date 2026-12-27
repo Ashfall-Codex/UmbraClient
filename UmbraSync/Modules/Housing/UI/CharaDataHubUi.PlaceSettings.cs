@@ -232,8 +232,7 @@ public sealed partial class CharaDataHubUi
         var snapshot = SnapshotOf(places, place);
         string intro = Loc.Get("Places.Ui.Npc.Intro") + " " + Loc.Get("DecorNpc.Crowded", StageNpcLimits.CrowdedCount);
         if (DrawPlaceSettingsHeader(navigation, place, Loc.Get("Places.Ui.Npc"), intro)) return;
-        DrawPlaceErrors(manager.LastError);
-        DrawPublishAnyway(manager.PublishAnyway, manager.ClearError, manager.IsBusy);
+        DrawPublicationStatus(manager.PublishAnyway, manager.ClearError, manager.IsBusy, manager.LastError);
 
         string? blocked = PlaceNpcBlockedReason(place);
         var areaPlaces = PlacesSharingArea(places, place, PlaceElement.Npc);
@@ -473,8 +472,7 @@ public sealed partial class CharaDataHubUi
         if (service == null) return;
         if (DrawPlaceSettingsHeader(navigation, place, Loc.Get("Places.Ui.Npc.Elsewhere"), Loc.Get("Places.Ui.Npc.Elsewhere.Intro"), PlaceView.Npc, Loc.Get("Places.Ui.Npc"))) return;
         string? blocked = PlaceNpcBlockedReason(place);
-        DrawPlaceErrors(manager.LastError, blocked);
-        DrawPublishAnyway(manager.PublishAnyway, manager.ClearError, manager.IsBusy);
+        DrawPublicationStatus(manager.PublishAnyway, manager.ClearError, manager.IsBusy, manager.LastError, blocked);
 
         var elsewhere = ElsewhereOf(service, place);
         var scenes = elsewhere.Scenes;
@@ -841,8 +839,7 @@ public sealed partial class CharaDataHubUi
         var manager = _stageShareManager!;
         var snapshot = SnapshotOf(_placeManager!, place);
         if (DrawPlaceSettingsHeader(navigation, place, Loc.Get("Places.Ui.Decor"), Loc.Get("Places.Ui.Decor.Intro"))) return;
-        DrawPlaceErrors(manager.LastError);
-        DrawPublishAnyway(manager.PublishAnyway, manager.ClearError, manager.IsBusy);
+        DrawPublicationStatus(manager.PublishAnyway, manager.ClearError, manager.IsBusy, manager.LastError);
         var choice = manager.OwnChoice;
         bool isInStagehand = snapshot.Decors.Any(d => choice.InStagehand.Contains(d.Id));
         if (isInStagehand || snapshot.Decors.Any(d => choice.BehindEditor.Contains(d.Id)))

@@ -228,6 +228,23 @@ public class DalamudUtilService : IHostedService, IMediatorSubscriber
         return houseMan == null ? -1 : Math.Max(-1, (int)houseMan->GetCurrentPlot());
     }
 
+    public IReadOnlyList<HouseSize> GetHouseSizes(uint territoryId)
+        => HousingDistricts.LandSetOf(HousingDistricts.OutdoorTerritoryOf(territoryId)) is { } row
+            && _gameData.GetExcelSheet<Lumina.Excel.Sheets.HousingLandSet>().GetRowOrDefault(row) is { } ward
+            ? [.. ward.LandSet.Select(land => (HouseSize)land.PlotSize)]
+            : [];
+
+    public HouseSize? GetHouseSize(uint territoryId, uint houseId)
+        => GetHouseSizes(territoryId) is var sizes && houseId >= 1 && houseId <= sizes.Count ? sizes[(int)houseId - 1] : null;
+
+    public Vector3? GetPlotCenter(uint territoryId, uint houseId)
+        => GetPlotCenters(territoryId) is var centers && houseId >= 1 && houseId <= centers.Count ? centers[(int)houseId - 1] : null;
+
+    public IReadOnlyList<Vector3> GetPlotCenters(uint territoryId)
+        => _gameData.GetSubrowExcelSheet<Lumina.Excel.Sheets.HousingMapMarkerInfo>().GetRowOrDefault(HousingDistricts.OutdoorTerritoryOf(territoryId)) is { } plots
+            ? [.. plots.Take(GetHouseSizes(territoryId).Count).Select(p => new Vector3(p.X, p.Y, p.Z))]
+            : [];
+
     public unsafe IReadOnlySet<int> GetOwnedPlotsHere(uint district, uint world)
     {
         EnsureIsOnFramework();

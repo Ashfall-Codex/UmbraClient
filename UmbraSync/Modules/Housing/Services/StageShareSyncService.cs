@@ -29,7 +29,7 @@ public sealed class StageShareSyncService : IHostedService, IMediatorSubscriber
     private long _ownDecorsRetryAt = long.MaxValue;
 
     private sealed record OwnDecorsState(IReadOnlyList<PlaceEntryDto> Places, IReadOnlyList<StageShareEntryDto> Shares, int LocalStages, long Epoch,
-        bool IsEditorOpen, bool ShowsOthersDecor, bool IsOwnMasked, IReadOnlyList<StageShareEntryDto> OthersHere, int Copies);
+        bool IsEditorOpen, bool HasRoom, bool IsOwnMasked, IReadOnlyList<StageShareEntryDto> OthersHere, int Copies);
 
     public StageShareSyncService(ILogger<StageShareSyncService> logger, MareMediator mediator, StageShareManager manager, PlaceManager places)
     {
@@ -178,7 +178,7 @@ public sealed class StageShareSyncService : IHostedService, IMediatorSubscriber
         _manager.NoteEditorOpen(isEditorOpen);
         if (!_places.IsFetched) return;
         var state = new OwnDecorsState(_places.Places, _manager.OwnStagesHere, Volatile.Read(ref _localStagesVersion), _manager.LocationEpoch,
-            isEditorOpen && (_manager.OwnStagesHere.Count > 0 || _manager.HasCopiesHere), _manager.ShowsOthersDecor, _manager.IsOwnMasked,
+            isEditorOpen && (_manager.OwnStagesHere.Count > 0 || _manager.HasCopiesHere), _manager.HasRoomForOwn, _manager.IsOwnMasked,
             _manager.AvailableStages, _manager.CopiesVersion);
         bool isRetry = state == _ownDecorsState;
         if (isRetry && Environment.TickCount64 < Interlocked.Read(ref _ownDecorsRetryAt)) return;

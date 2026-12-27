@@ -125,6 +125,7 @@ public class UmbraConfig : IMareConfiguration
     public string? ArrScenariosPathOverride { get; set; }
     public bool DefaultDisableStages { get; set; }
     public bool StageClampShadowRanges { get; set; } = true;
+    public bool StageShowSeveral { get; set; }
     public ArrivalOfferMode ArrivalOfferMode { get; set; } = ArrivalOfferMode.Ask;
     public bool ArrivalOffersFromOthers { get; set; } = true;
     public bool ArrivalOffersFromCatalog { get; set; } = true;

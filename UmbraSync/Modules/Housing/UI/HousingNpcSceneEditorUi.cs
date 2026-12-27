@@ -430,10 +430,11 @@ public sealed class HousingNpcSceneEditorUi : WindowMediatorSubscriberBase
         }
 
         string? placementBlocked = GroundBlockedReason(current);
-        if (placementBlocked != null)
+        string? placementNotice = placementBlocked ?? (current.LinkedShareIsDelegated ? null : _service.ToleratedNotice());
+        if (placementNotice != null)
         {
             ImGuiHelpers.ScaledDummy(2f);
-            UiSharedService.DrawNotice(placementBlocked, ImGuiColors.DalamudYellow);
+            UiSharedService.DrawNotice(placementNotice, placementBlocked == null ? ImGuiColors.DalamudOrange : ImGuiColors.DalamudYellow);
         }
 
         var edit = new SceneEdit(current, IsDecor: false, placementBlocked, placementBlocked);
@@ -482,7 +483,7 @@ public sealed class HousingNpcSceneEditorUi : WindowMediatorSubscriberBase
             // l'on republie, et le hub housing n'est pas forcément ouvert.
             if (!string.IsNullOrEmpty(_scenarioManager.LastError))
             {
-                UiSharedService.ColorTextWrapped(_scenarioManager.LastError, ImGuiColors.DalamudRed);
+                UiSharedService.ColorTextWrapped(_scenarioManager.LastError, _scenarioManager.CanPublishAnyway(current.Id) ? ImGuiColors.DalamudOrange : ImGuiColors.DalamudRed);
                 DrawConflictActions(current, placementBlocked);
                 if (_scenarioManager.CanPublishAnyway(current.Id) && _scenarioManager.PublishAnyway is { } publishAnyway && !_scenarioManager.IsBusy
                     && _uiShared.IconTextButton(FontAwesomeIcon.ExclamationTriangle, Loc.Get("Places.Ui.Ground.PublishAnyway")))

@@ -117,7 +117,7 @@ public sealed partial class CharaDataHubUi
             Detail = FormatVisitOwner(pack),
             Button = button,
             ButtonDisabled = plan.CanShow && plan.Active.Any(IsVisitElementBusy),
-            ButtonTooltip = Loc.Get(plan.CanShow && plan.Missing.Any(_visitShares!.Replaces) ? "Places.Ui.Visit.Show.Tooltip" : "Places.Ui.Visit.Switch.Tooltip"),
+            ButtonTooltip = plan.CanShow ? VisitSwitchTooltip(plan.Missing.OrderByDescending(m => m.Element != PlaceElement.Decor).FirstOrDefault(_visitShares!.Replaces)) : Loc.Get("Places.Ui.Visit.Switch.Tooltip"),
         });
         if (action == PlaceRowAction.Open)
         {
@@ -188,7 +188,10 @@ public sealed partial class CharaDataHubUi
     }
 
     private string VisitSwitchTooltip(VisitShare? toShow)
-        => Loc.Get(toShow != null && _visitShares!.Replaces(toShow) ? "Places.Ui.Visit.Show.Tooltip" : "Places.Ui.Visit.Switch.Tooltip");
+        => Loc.Get(toShow != null && _visitShares!.Replaces(toShow) ? ReplacedTooltipKey(toShow.Element) : "Places.Ui.Visit.Switch.Tooltip");
+
+    private string ReplacedTooltipKey(PlaceElement element)
+        => element == PlaceElement.Decor && _stageShareManager!.ShowsSeveral ? "Places.Ui.Visit.Show.Several" : "Places.Ui.Visit.Show.Tooltip";
 
     private string? VisitShareNote(VisitShare share)
         => share.Element == PlaceElement.Decor && _stageShareManager!.AvailableStages.FirstOrDefault(s => s.Id == share.Id)?.Description is { Length: > 0 } note ? note : null;
