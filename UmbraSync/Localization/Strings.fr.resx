@@ -8170,6 +8170,9 @@ Expérimental : ces hooks sont bas niveau ; en cas de souci, désactivez l'optio
   <data name="Stages.Error.TooLarge" xml:space="preserve">
     <value>Ce décor est trop volumineux pour être partagé.</value>
   </data>
+  <data name="Stages.Error.ModFileTooLarge" xml:space="preserve">
+    <value>Le fichier de mod « {0} » dépasse {1} Mio. Retirez-le ou choisissez une texture plus légère.</value>
+  </data>
   <data name="Stages.Error.ModsTooLarge" xml:space="preserve">
     <value>Les mods de ce décor dépassent {0} Mio. Retirez-en ou choisissez des textures plus légères.</value>
   </data>

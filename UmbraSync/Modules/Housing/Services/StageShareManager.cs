@@ -34,7 +34,8 @@ public sealed partial class StageShareManager : IDisposable
     public const int MaxDescriptionLength = 1024;
     private const int MaxDefinitionJsonBytes = 8 * 1024 * 1024;
     private const int MaxFileCount = 2048;
-    private const long MaxModBytes = 64L << 20;
+    private const long MaxModBytes = 500L << 20;
+    private const long MaxModFileBytes = 118L << 20;
     private const int MaxCipherBytes = 16 * 1024 * 1024;
     private const string DefaultStagesFolderName = "Stages";
     private const string UnavailableError = "Stages.Error.Unavailable";
@@ -470,6 +471,8 @@ public sealed partial class StageShareManager : IDisposable
 
         if (files.Count > MaxFileCount)
             return new BuildResult(null, path, skipped, "Stages.Error.TooLarge");
+        if (files.Find(f => f.Size > MaxModFileBytes) is { } largeFile)
+            return new BuildResult(null, path, skipped, null, Loc.Get("Stages.Error.ModFileTooLarge", Path.GetFileName(largeFile.GamePath), MaxModFileBytes >> 20));
         if (files.Sum(f => f.Size) > MaxModBytes)
             return new BuildResult(null, path, skipped, null, Loc.Get("Stages.Error.ModsTooLarge", MaxModBytes >> 20));
 
@@ -947,7 +950,7 @@ public sealed partial class StageShareManager : IDisposable
     }
 
     private static List<StageShareModRef> ModFilesOf(StageSharePlaintextV1 plaintext)
-        => [.. (plaintext.ModFiles ?? []).Where(f => f is { ModpackId: not null, Size: >= 0 and <= MaxModBytes } && IsSafeGamePath(f.GamePath)
+        => [.. (plaintext.ModFiles ?? []).Where(f => f is { ModpackId: not null, Size: >= 0 and <= MaxModFileBytes } && IsSafeGamePath(f.GamePath)
             && (f.SourceGamePath is { } source ? IsSafeGamePath(source) : GamePathPolicy.IsFileHash(f.Hash))).Take(MaxFileCount)];
 
     private static IEnumerable<FileReplacementData> NpcFilesOf(StageSharePlaintextV1 plaintext)

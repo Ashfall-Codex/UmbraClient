@@ -8254,6 +8254,9 @@ Experimental: these hooks are low level; if anything goes wrong, turn this off (
   <data name="Stages.Error.TooLarge" xml:space="preserve">
     <value>This Stage is too large to be shared.</value>
   </data>
+  <data name="Stages.Error.ModFileTooLarge" xml:space="preserve">
+    <value>The mod file “{0}” is larger than {1} MiB. Remove it or use a lighter texture.</value>
+  </data>
   <data name="Stages.Error.ModsTooLarge" xml:space="preserve">
     <value>The mods of this Stage are larger than {0} MiB. Remove some or use lighter textures.</value>
   </data>
