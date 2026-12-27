@@ -11216,4 +11216,16 @@ C'est UmbraSync qui applique cette limite : un plugin modifié pourrait la conto
   <data name="Stages.Session.AndOthers" xml:space="preserve">
     <value>{0} et {1} autre(s)</value>
   </data>
+  <data name="Places.Ui.Session.NoNpcs" xml:space="preserve">
+    <value>Les PNJ ne se modifient pas pendant une session à plusieurs. Quittez la session d'abord.</value>
+  </data>
+  <data name="Stages.Session.Error.LeaveFirst" xml:space="preserve">
+    <value>Quittez d'abord la session à plusieurs sur ce décor.</value>
+  </data>
+  <data name="Stages.Session.Moved.Title" xml:space="preserve">
+    <value>Objets déplacés des deux côtés</value>
+  </data>
+  <data name="Stages.Session.Moved.Body" xml:space="preserve">
+    <value>{0}. Ces objets ont été groupés, dégroupés ou rangés ailleurs pendant qu'une autre personne les modifiait. Une seule version a été gardée : vérifiez-les.</value>
+  </data>
 </root>

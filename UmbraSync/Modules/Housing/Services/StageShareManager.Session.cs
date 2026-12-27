@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Stagehand.Definitions;
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text;
 using UmbraSync.API.Data;
@@ -14,12 +15,12 @@ public sealed class DecorSession(Guid shareId, string scope)
     public Guid ShareId { get; } = shareId;
     public string Scope { get; } = scope;
     public IReadOnlyList<UserData> Participants { get; internal set; } = [];
-    public string LastEditorUid { get; internal set; } = string.Empty;
     public DateTime? SyncedAt { get; internal set; }
     public bool IsWaitingForEditor { get; internal set; }
     public bool IsOffline { get; internal set; }
     public bool HasFailed { get; internal set; }
     public bool NeedsSync { get; internal set; }
+    public bool IsSyncing { get; internal set; }
 
     internal int OnlineRevision { get; set; }
     internal string? AcceptedProblem { get; set; }
@@ -32,6 +33,10 @@ public sealed class DecorSession(Guid shareId, string scope)
     internal long RetryAt { get; set; }
     internal int Failures { get; set; }
     internal bool HasBackup { get; set; }
+    internal string? OwnPath { get; init; }
+    internal string? Error { get; set; }
+    internal HashSet<string> Relocated { get; } = new(StringComparer.Ordinal);
+    internal Func<Task>? Proposal { get; set; }
     internal int Beating;
     internal int Syncing;
 }
@@ -47,7 +52,10 @@ public sealed partial class StageShareManager
     private const int EditorOpeningMs = 3_000;
     private const int MaxOverlapNames = 3;
 
+    private readonly ConcurrentDictionary<string, long> _unsentNpcs = new(StringComparer.OrdinalIgnoreCase);
     private volatile DecorSession? _session;
+    private DecorSession? _syncedSession;
+    private string? _displayError;
 
     public DecorSession? Session => _session;
 
@@ -59,12 +67,12 @@ public sealed partial class StageShareManager
         {
             if (IsInSession(shareId)) return;
             DismissEditPrompts(shareId);
+            _pendingNpcLoss.TryRemove(shareId, out _);
             if (!_stagehand.APIAvailable)
             {
                 LastError = Loc.Get("Stages.Error.StagehandMissing");
                 return;
             }
-            if (_session is { } previous) await CloseSessionAsync(previous).ConfigureAwait(false);
             if (!await InternalRefreshAsync().ConfigureAwait(false))
             {
                 LastError = Loc.Get(NoAnswerError);
@@ -75,6 +83,11 @@ public sealed partial class StageShareManager
                 LastError = Loc.Get(NoLongerError);
                 return;
             }
+            if (_session is { } previous)
+            {
+                await FinishSessionAsync(previous).ConfigureAwait(false);
+                if (LastError != null) return;
+            }
 
             var joined = await _apiController.StageEditTryJoin(shareId).ConfigureAwait(false);
             if (joined is not { IsOpen: true })
@@ -83,22 +96,28 @@ public sealed partial class StageShareManager
                 LastError = Loc.Get(_apiController.StageEditUnsupported ? "Stages.Session.Error.Unsupported" : error);
                 return;
             }
-            if (!await PrepareSessionCopyAsync(share, ct).ConfigureAwait(false))
+            bool isReady = false;
+            try
             {
-                await _apiController.StageEditLeave(shareId).ConfigureAwait(false);
-                return;
+                isReady = await PrepareSessionCopyAsync(share, ct).ConfigureAwait(false);
             }
+            finally
+            {
+                if (!isReady) await _apiController.StageEditLeave(shareId).ConfigureAwait(false);
+            }
+            if (!isReady) return;
 
             var session = new DecorSession(shareId, _apiController.AccountScope)
             {
                 WasEditorOpen = _isEditorOpen,
-                NextBeatAt = Environment.TickCount64 + SessionBeatMs,
+                NextBeatAt = Environment.TickCount64,
+                OwnPath = share.IsOwner ? FindLink(shareId)?.Path : null,
             };
             ApplySession(session, joined);
             _session = session;
             _logger.LogInformation("Décor {ShareId} : session à plusieurs ouverte, {Count} participant(s)", shareId, joined.Participants?.Count ?? 0);
             await SyncSessionAsync(session, ct).ConfigureAwait(false);
-            if (LastError == null) LastSuccess = HubSuccess.For(Loc.Get("Stages.Session.Joined"), share.StageName);
+            if (LastError == null) LastSuccess = HubSuccess.For(_retrieveWarning ?? Loc.Get("Stages.Session.Joined"), share.StageName);
         });
     }
 
@@ -106,10 +125,33 @@ public sealed partial class StageShareManager
     {
         return RunOperation(async () =>
         {
-            if (_session is not { } session) return;
-            if (session.NeedsSync && _apiController.IsConnected) await SyncSessionAsync(session, CancellationToken.None).ConfigureAwait(false);
-            await CloseSessionAsync(session).ConfigureAwait(false);
+            if (_session is { } session) await FinishSessionAsync(session).ConfigureAwait(false);
         });
+    }
+
+    private async Task FinishSessionAsync(DecorSession session)
+    {
+        try
+        {
+            if (session.NeedsSync && _apiController.IsConnected) await SyncSessionAsync(session, _lifetime.Token).ConfigureAwait(false);
+        }
+        finally
+        {
+            await CloseSessionAsync(session).ConfigureAwait(false);
+        }
+    }
+
+    public void RetrySession()
+    {
+        if (_session is not { NeedsSync: true } session) return;
+        session.Failures = 0;
+        session.RetryAt = Environment.TickCount64 + SessionSaveDelayMs;
+    }
+
+    public void MarkNpcsEdited(string path, long changedAt)
+    {
+        MarkSourceEdited(path, changedAt);
+        _unsentNpcs[path] = changedAt;
     }
 
     public bool UpdateSession(StageEditSessionDto update)
@@ -153,6 +195,7 @@ public sealed partial class StageShareManager
         if (session.IsOffline)
         {
             session.IsOffline = false;
+            session.Failures = 0;
             session.NextBeatAt = now + Random.Shared.Next(2000, 8000);
         }
         if (now >= session.NextBeatAt)
@@ -177,7 +220,6 @@ public sealed partial class StageShareManager
         session.Participants = [.. (update.Participants ?? []).Where(p => p is { UID.Length: > 0 })];
         if (update.ContentRevision <= session.OnlineRevision) return;
         session.OnlineRevision = update.ContentRevision;
-        session.LastEditorUid = update.LastEditorUid ?? string.Empty;
         session.Failures = 0;
         session.NeedsSync = true;
     }
@@ -226,7 +268,7 @@ public sealed partial class StageShareManager
     {
         try
         {
-            await RunOperation(() => SyncSessionAsync(session, _lifetime.Token)).ConfigureAwait(false);
+            await RunOperation(() => SyncSessionAsync(session, _lifetime.Token), keepsMessages: true).ConfigureAwait(false);
         }
         finally
         {
@@ -237,7 +279,14 @@ public sealed partial class StageShareManager
     private async Task SyncSessionAsync(DecorSession session, CancellationToken ct)
     {
         if (_session != session) return;
+        if (!CanSync(session))
+        {
+            session.NeedsSync = true;
+            return;
+        }
         session.NeedsSync = false;
+        session.IsSyncing = true;
+        _syncedSession = session;
         bool isDone = false;
         try
         {
@@ -245,9 +294,12 @@ public sealed partial class StageShareManager
         }
         finally
         {
+            session.IsSyncing = false;
             session.HasFailed = !isDone;
             if (isDone)
             {
+                if (session.Error != null && string.Equals(LastError, session.Error, StringComparison.Ordinal)) LastError = null;
+                session.Error = null;
                 session.Failures = 0;
                 session.SyncedAt = DateTime.Now;
             }
@@ -260,17 +312,22 @@ public sealed partial class StageShareManager
         }
     }
 
+    private bool CanSync(DecorSession session)
+        => _apiController.IsConnected && string.Equals(session.Scope, _apiController.AccountScope, StringComparison.Ordinal);
+
     private async Task<bool> ExchangeAsync(DecorSession session, CancellationToken ct)
     {
         if (FindShared(session.ShareId) is not { } share || FindLink(session.ShareId) is not { IsRetrieved: true } link || !File.Exists(link.Path))
         {
+            if (!CanSync(session)) return false;
             EndSession(session, "Stages.Session.Ended.NoCopy");
             return true;
         }
 
+        var stamp = StampOf(link.Path);
         string text = await File.ReadAllTextAsync(link.Path, ct).ConfigureAwait(false);
         return string.Equals(StageWorkingCopy.HashOf(text), link.FileHash, StringComparison.Ordinal)
-            ? await PullAsync(session, link, text, null, ct).ConfigureAwait(false)
+            ? await PullAsync(session, link, text, stamp, null, ct).ConfigureAwait(false)
             : await PushAsync(session, share, link, ct).ConfigureAwait(false);
     }
 
@@ -290,7 +347,7 @@ public sealed partial class StageShareManager
         if (build.Plaintext == null || build.Path == null)
         {
             LastError = build.ErrorDetail ?? Loc.Get(build.ErrorKey ?? "Stages.Error.ParseFailed");
-            if (build is { CanOverride: true, ErrorDetail: { } problem }) PublishAnyway = () => AcceptProblemAsync(session, problem);
+            if (build is { CanOverride: true, ErrorDetail: { } problem }) PublishAnyway = session.Proposal = () => AcceptProblemAsync(session, problem);
             return false;
         }
         if (build.Skipped > 0)
@@ -309,7 +366,7 @@ public sealed partial class StageShareManager
         {
             ct.ThrowIfCancellationRequested();
             var remote = online.Content!;
-            merge = await Task.Run(() => StageMerge.Merge(known, build.Plaintext, remote, Normalize), ct).ConfigureAwait(false);
+            merge = await Task.Run(() => StageMerge.Merge(known, build.Plaintext, remote, Normalize, session.Relocated), ct).ConfigureAwait(false);
             if (merge == null) return Fail("Stages.Error.ParseFailed");
             if (merge.AddsNothing)
             {
@@ -365,6 +422,9 @@ public sealed partial class StageShareManager
         session.PreviousBase = null;
         _logger.LogInformation("Décor {ShareId} : enregistrement fusionné et envoyé (révision {Revision}, {Overlaps} objet(s) modifié(s) des deux côtés)", shareId, current, merge.Overlaps.Count);
 
+        session.Relocated.UnionWith(merge.Relocated);
+        if (merge.Moved.Count > 0)
+            Notify("Stages.Session.Moved.Title", Loc.Get("Stages.Session.Moved.Body", DescribeObjects(merge.Moved)), NotificationType.Warning);
         if (merge.Overlaps.Count > 0)
             Notify("Stages.Session.Overlap.Title", Loc.Get("Stages.Session.Overlap.Body", DescribeObjects(merge.Overlaps)), NotificationType.Warning);
         await InternalRefreshAsync().ConfigureAwait(false);
@@ -375,16 +435,17 @@ public sealed partial class StageShareManager
             return true;
         }
         if (FindLink(shareId) is not { } saved || !File.Exists(saved.Path)) return true;
+        var stamp = StampOf(saved.Path);
         string text = await File.ReadAllTextAsync(saved.Path, ct).ConfigureAwait(false);
         if (!string.Equals(StageWorkingCopy.HashOf(text), saved.FileHash, StringComparison.Ordinal))
         {
             session.NeedsSync = true;
             return true;
         }
-        return await PullAsync(session, saved, text, new OnlineDecor(merge.Content, current, null), ct).ConfigureAwait(false);
+        return await PullAsync(session, saved, text, stamp, new OnlineDecor(merge.Content, current, null), ct).ConfigureAwait(false);
     }
 
-    private async Task<bool> PullAsync(DecorSession session, StageShareLink link, string text, OnlineDecor? online, CancellationToken ct)
+    private async Task<bool> PullAsync(DecorSession session, StageShareLink link, string text, (DateTime, long) stamp, OnlineDecor? online, CancellationToken ct)
     {
         Guid shareId = session.ShareId;
         if (online == null && link.BaseRevision == session.OnlineRevision)
@@ -404,13 +465,21 @@ public sealed partial class StageShareManager
         if (await BuildCopyAsync(shareId, online.Content, ct, known == null ? null : (text, known)).ConfigureAwait(false) is not { } updated) return false;
 
         bool wasEditorOpen = false;
+        bool wasEdited = false;
         bool isWritten = await TryWriteCopyAsync(shareId, link.Path, updated, ct, backsUp: !session.HasBackup, canReplace: () =>
         {
             wasEditorOpen = _stagehand.IsEditorOpen();
-            return !wasEditorOpen;
+            wasEdited = StampOf(link.Path) != stamp;
+            return !wasEditorOpen && !wasEdited;
         }).ConfigureAwait(false);
         if (!isWritten)
         {
+            if (wasEdited)
+            {
+                session.RetryAt = Environment.TickCount64 + SessionSaveDelayMs;
+                session.NeedsSync = true;
+                return true;
+            }
             if (!wasEditorOpen) return Fail("Stages.Edit.Error.Write");
             WaitForEditor(session);
             return true;
@@ -418,6 +487,7 @@ public sealed partial class StageShareManager
 
         session.WrittenAt = Environment.TickCount64;
         session.HasBackup = true;
+        session.Relocated.Clear();
         session.PreviousBase = known;
         session.IsBaseUncertain = false;
         session.IsWaitingForEditor = false;
@@ -446,7 +516,24 @@ public sealed partial class StageShareManager
     private Task AcceptProblemAsync(DecorSession session, string problem)
     {
         session.AcceptedProblem = problem;
-        return RunOperation(() => SyncSessionAsync(session, _lifetime.Token));
+        return RunOperation(async () =>
+        {
+            if (_session == session) await SyncSessionAsync(session, _lifetime.Token).ConfigureAwait(false);
+            else LastError = problem;
+        });
+    }
+
+    private static (DateTime, long) StampOf(string path)
+    {
+        var file = new FileInfo(path);
+        return file.Exists ? (file.LastWriteTimeUtc, file.Length) : default;
+    }
+
+    private bool RefuseInSession(Guid shareId)
+    {
+        if (!IsInSession(shareId)) return false;
+        LastError = Loc.Get("Stages.Session.Error.LeaveFirst");
+        return true;
     }
 
     private bool Fail(string key)
@@ -459,6 +546,7 @@ public sealed partial class StageShareManager
 
     private async Task<bool> PrepareSessionCopyAsync(StageShareEntryDto share, CancellationToken ct)
     {
+        _retrieveWarning = null;
         if (FindLink(share.Id) is { IsRetrieved: true } link && File.Exists(link.Path))
         {
             if (await ReadBaseAsync(link).ConfigureAwait(false) != null) return true;
@@ -481,6 +569,7 @@ public sealed partial class StageShareManager
     private async Task CloseSessionAsync(DecorSession session)
     {
         if (_session == session) _session = null;
+        ReleaseSession(session);
         await _apiController.StageEditLeave(session.ShareId).ConfigureAwait(false);
         _logger.LogInformation("Décor {ShareId} : session à plusieurs quittée", session.ShareId);
     }
@@ -489,8 +578,21 @@ public sealed partial class StageShareManager
     {
         if (_session != session) return;
         _session = null;
-        _logger.LogInformation("Décor {ShareId} : session à plusieurs terminée ({Reason})", session.ShareId, reasonKey ?? "autre compte");
+        ReleaseSession(session);
+        FireSession(session, () => IsInSession(session.ShareId) ? Task.CompletedTask : _apiController.StageEditLeave(session.ShareId), "départ");
+        _logger.LogInformation("Décor {ShareId} : session à plusieurs terminée ({Reason})", session.ShareId, reasonKey ?? "sans avis");
         if (reasonKey != null) Notify("Stages.Session.Ended.Title", Loc.Get(reasonKey), NotificationType.Warning);
+    }
+
+    private void EndSessionOf(Guid shareId)
+    {
+        if (_session is { } session && session.ShareId == shareId) EndSession(session, null);
+    }
+
+    private void ReleaseSession(DecorSession session)
+    {
+        if (session.Proposal != null && PublishAnyway == session.Proposal) PublishAnyway = null;
+        if (session.OwnPath is { } path && _unsentNpcs.ContainsKey(path)) MarkSourceEdited(path, EditTimestamp);
     }
 
     private static StageSharePlaintextV1 ClosestTo(StageSharePlaintextV1 mine, StageSharePlaintextV1 current, StageSharePlaintextV1 previous)
@@ -558,10 +660,11 @@ public sealed partial class StageShareManager
     private void DeleteBases(Guid shareId, string? exceptHash)
     {
         if (!Directory.Exists(BaseFolder)) return;
-        string? kept = exceptHash == null ? null : BaseName(shareId, exceptHash);
+        var kept = _configService.Current.StageShareLinks.Where(l => l.ShareId == shareId).Select(l => BaseName(shareId, l.FileHash)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (exceptHash != null) kept.Add(BaseName(shareId, exceptHash));
         foreach (string file in Directory.EnumerateFiles(BaseFolder, BasePrefix(shareId) + "*.bin").ToList())
         {
-            if (!string.Equals(Path.GetFileName(file), kept, StringComparison.OrdinalIgnoreCase)) DeleteQuietly(file);
+            if (!kept.Contains(Path.GetFileName(file))) DeleteQuietly(file);
         }
     }
 }

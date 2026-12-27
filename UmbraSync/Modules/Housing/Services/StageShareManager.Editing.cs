@@ -31,6 +31,7 @@ public sealed partial class StageShareManager
 
     private readonly ConcurrentDictionary<Guid, byte> _conflicts = new();
     private readonly ConcurrentDictionary<Guid, byte> _localChanges = new();
+    private string? _retrieveWarning;
     private readonly HousingVisitScope _lifetime = new();
     private volatile IReadOnlyList<StageShareEntryDto> _delegatedToMe = [];
     private volatile IReadOnlySet<Guid> _covered = new HashSet<Guid>();
@@ -120,7 +121,11 @@ public sealed partial class StageShareManager
         if (!known.SetEquals(config.KnownDelegatedStages) || revoked.Count > 0)
         {
             config.KnownDelegatedStages = known;
-            foreach (var link in revoked) RemoveLink(link.ShareId, scope);
+            foreach (var link in revoked)
+            {
+                EndSessionOf(link.ShareId);
+                RemoveLink(link.ShareId, scope);
+            }
             _configService.Save();
         }
 
@@ -225,6 +230,7 @@ public sealed partial class StageShareManager
         return RunOperation(async () =>
         {
             DismissEditPrompts(shareId);
+            if (RefuseInSession(shareId)) return;
             if (FindLink(shareId) is not { IsDelegated: true } link)
             {
                 LastError = Loc.Get("Stages.Edit.Error.NoCopy");
@@ -293,7 +299,7 @@ public sealed partial class StageShareManager
     }
 
     public Task RetrieveAsync(Guid shareId, bool discardLocalChanges = false, CancellationToken ct = default)
-        => RunOperation(() => RetrieveInternalAsync(shareId, discardLocalChanges, ct));
+        => RunOperation(() => RefuseInSession(shareId) ? Task.CompletedTask : RetrieveInternalAsync(shareId, discardLocalChanges, ct));
 
     private async Task RetrieveInternalAsync(Guid shareId, bool discardLocalChanges, CancellationToken ct)
     {
@@ -374,6 +380,7 @@ public sealed partial class StageShareManager
         }
         if (keepsLocalNpcs && current == null) _decorNpcStore.CopyScene(previous!, saved.Path);
         string message = Loc.Get(current == null ? "Stages.Edit.Success.Retrieved" : "Stages.Edit.Success.Replaced");
+        _retrieveWarning = listed == null ? Loc.Get("Stages.Edit.Success.NotListed") : hasLocalNpcs && !keepsLocalNpcs ? Loc.Get("Stages.Edit.Success.OnlineNpcs") : null;
         LastSuccess = HubSuccess.For(listed == null ? Loc.Get("Stages.Edit.Success.NotListed") : message, Path.GetFileName(path),
             hasLocalNpcs && !keepsLocalNpcs ? Loc.Get("Stages.Edit.Success.OnlineNpcs") : null);
     }

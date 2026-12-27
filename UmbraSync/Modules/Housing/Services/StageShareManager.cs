@@ -305,6 +305,7 @@ public sealed partial class StageShareManager : IDisposable
             PublishedDecor? published = null;
             if (existingShareId is { } existing)
             {
+                if (RefuseInSession(existing)) return;
                 DismissEditPrompts(existing);
                 _pendingNpcLoss.TryRemove(existing, out _);
                 if (!await PrepareOwnUpdateAsync(request, stage, overwrite).ConfigureAwait(false)) return;
@@ -381,6 +382,7 @@ public sealed partial class StageShareManager : IDisposable
             IsRetrieved = isSameFile && link!.IsRetrieved,
         });
         MarkPublished(shareId, build.Path, startedAt);
+        if (published == null && _unsentNpcs.TryGetValue(build.Path, out long npcsChangedAt) && npcsChangedAt <= startedAt) _unsentNpcs.TryRemove(new(build.Path, npcsChangedAt));
         await SaveBaseAsync(shareId, build.FileHash, build.Plaintext).ConfigureAwait(false);
 
         await InternalRefreshAsync().ConfigureAwait(false);
@@ -800,6 +802,7 @@ public sealed partial class StageShareManager : IDisposable
                 return;
             }
 
+            EndSessionOf(shareId);
             _configService.Current.StageShareSourceFiles.Remove(shareId.ToString());
             RemoveLink(shareId, _apiController.AccountScope);
             _configService.Save();
@@ -835,6 +838,7 @@ public sealed partial class StageShareManager : IDisposable
         bool changed = false;
         foreach (Guid id in shareIds)
         {
+            EndSessionOf(id);
             changed |= _configService.Current.StageShareSourceFiles.Remove(id.ToString());
             changed |= RemoveLink(id, _apiController.AccountScope);
             ForgetEdits(id);
@@ -855,7 +859,7 @@ public sealed partial class StageShareManager : IDisposable
         return true;
     }
 
-    public async Task<bool> RefreshAvailableAsync(StageLocationDto location, CancellationToken ct = default)
+    public async Task<bool> RefreshAvailableAsync(StageLocationDto location, CancellationToken ct = default, bool keepsMessages = false)
     {
         long epoch = LocationEpoch;
         bool isSettled = false;
@@ -869,7 +873,7 @@ public sealed partial class StageShareManager : IDisposable
             {
                 _mediator.Publish(new LocalSharesListedMessage(PlaceElement.Decor));
             }
-        }).ConfigureAwait(false);
+        }, keepsMessages, isDisplay: true).ConfigureAwait(false);
         return isSettled;
     }
 
@@ -1080,7 +1084,7 @@ public sealed partial class StageShareManager : IDisposable
     private async Task RunDisplayAsync(Func<Task<bool>> display, long epoch, CancellationToken ct)
     {
         bool isSettled = false;
-        await RunOperation(async () => isSettled = await display().ConfigureAwait(false)).ConfigureAwait(false);
+        await RunOperation(async () => isSettled = await display().ConfigureAwait(false), isDisplay: true).ConfigureAwait(false);
         if (!isSettled && IsCurrentEpoch(epoch) && !ct.IsCancellationRequested) _mediator.Publish(new ShareUnsettledMessage(PlaceElement.Decor));
     }
 
@@ -1588,16 +1592,20 @@ public sealed partial class StageShareManager : IDisposable
         }
     }
 
-    private Task RunOperation(Func<Task> operation)
+    private Task RunOperation(Func<Task> operation, bool keepsMessages = false, bool isDisplay = false)
     {
         async Task Wrapper()
         {
             await _operationSemaphore.WaitAsync().ConfigureAwait(false);
+            string? initialError = null;
             try
             {
                 if (_disposed) return;
-                LastError = null;
-                LastSuccess = null;
+                _syncedSession = null;
+                if (!keepsMessages || (isDisplay && _displayError != null && string.Equals(LastError, _displayError, StringComparison.Ordinal))) LastError = null;
+                if (LastError == null) _displayError = null;
+                if (!keepsMessages) LastSuccess = null;
+                initialError = LastError;
                 ProgressStatus = null;
                 ProgressPercent = 0f;
                 await operation().ConfigureAwait(false);
@@ -1618,6 +1626,8 @@ public sealed partial class StageShareManager : IDisposable
             }
             finally
             {
+                if (isDisplay && !string.Equals(LastError, initialError, StringComparison.Ordinal)) _displayError = LastError;
+                if (_syncedSession is { HasFailed: true } failed) failed.Error = LastError;
                 ProgressStatus = null;
                 ProgressPercent = 0f;
                 _operationSemaphore.Release();

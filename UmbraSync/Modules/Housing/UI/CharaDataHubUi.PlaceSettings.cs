@@ -897,13 +897,13 @@ public sealed partial class CharaDataHubUi
         string subtitle = pending
             ? Loc.Get("Places.Ui.Decor.Pending")
             : Loc.Get("Places.Ui.PublishedOn", FormatPlaceDate(entry.UpdatedUtc ?? entry.CreatedUtc));
-        string editor = FormatPairLabel(entry.LastEditorUid);
-        bool foreign = editor.Length > 0 && manager.GetWorkingCopy(entry.Id)?.BaseRevision != entry.ContentRevision;
-        if (editor.Length > 0 && (foreign || !pending)) subtitle = Loc.Get("Places.Ui.CoEdit.EditedBy", editor, FormatPlaceDate(entry.UpdatedUtc ?? entry.CreatedUtc));
+        string editor = string.Equals(entry.LastEditorUid, _apiController.UID, StringComparison.Ordinal) ? string.Empty : FormatPairLabel(entry.LastEditorUid);
+        bool foreign = entry.LastEditorUid is { Length: > 0 } && manager.GetWorkingCopy(entry.Id)?.BaseRevision != entry.ContentRevision;
+        if (foreign) subtitle = editor.Length == 0 ? Loc.Get("Places.Ui.CoEdit.Copy.Outdated") : Loc.Get("Places.Ui.CoEdit.EditedBy", editor, FormatPlaceDate(entry.UpdatedUtc ?? entry.CreatedUtc));
         int npcs = CountDecorNpcs(entry);
         if (npcs > 0) subtitle = FormatNpcCount(npcs) + " · " + subtitle;
         string buttonTooltip = source == null ? Loc.Get("Places.Ui.Decor.NoSource") : Loc.Get(pending ? "Stages.EditedLocally" : "Stages.Republish.Tooltip");
-        if (foreign) buttonTooltip = Loc.Get("Places.Ui.CoEdit.RetrieveVersion.Tooltip", editor);
+        if (foreign) buttonTooltip = editor.Length == 0 ? Loc.Get("Places.Ui.CoEdit.Retrieve.Tooltip") : Loc.Get("Places.Ui.CoEdit.RetrieveVersion.Tooltip", editor);
         var session = manager.Session is { } current && current.ShareId == entry.Id ? current : null;
         bool needsAttention = pending || foreign;
         if (session != null) (subtitle, needsAttention) = DescribeSession(session, manager.GetWorkingCopy(entry.Id)?.Path);
@@ -930,14 +930,14 @@ public sealed partial class CharaDataHubUi
 
         using var indent = ImRaii.PushIndent(HubPagePadding * ImGuiHelpers.GlobalScale, false);
         using var pushId = ImRaii.PushId(confirmId);
-        if (session != null || place is { EditorsCanEditDecors: true, AllowedEditors.Count: > 0 }) DrawDecorSession(manager, entry.Id, session, missing == null && !manager.IsBusy);
+        if (session != null || place is { EditorsCanEditDecors: true, AllowedEditors.Count: > 0 }) DrawDecorSession(manager, entry.Id, session, missing == null && !manager.IsBusy, AwayFrom(entry));
         string conflict = editor.Length > 0 ? Loc.Get("Places.Ui.CoEdit.Conflict.By", editor) : Loc.Get("Places.Ui.CoEdit.Conflict");
-        if (DrawDecorEditPrompts(manager, entry, conflict, missing == null && !manager.IsBusy, source != null) && source is { } forced)
+        if (session == null && DrawDecorEditPrompts(manager, entry, conflict, missing == null && !manager.IsBusy, source != null) && source is { } forced)
         {
             _decorOverwrite = (entry.Id, entry.ContentRevision);
             RepublishPlaceDecor(manager, place, entry, forced, allowNpcLoss: false, overwrite: true);
         }
-        DrawPlaceNpcLoss(manager, place, entry, source);
+        if (session == null) DrawPlaceNpcLoss(manager, place, entry, source);
         if (_placeDecorDescriptionId == entry.Id) DrawPlaceDecorDescription(manager, entry);
         if (DrawPlaceConfirm(confirmId, Loc.Get("Places.Ui.Decor.Unpublish.Confirm"), Loc.Get("Places.Ui.Unpublish"), !manager.IsBusy))
             _ = manager.DeleteAsync(entry.Id);
@@ -960,7 +960,7 @@ public sealed partial class CharaDataHubUi
             _placeDecorDescriptionEdit = entry.Description;
         }
         if (CountDecorNpcs(entry) > 0 && manager.GetSourceFile(entry.Id) is { } source
-            && PlaceMenuRow(FontAwesomeIcon.Users, Loc.Get("Places.Ui.Decor.EditNpcs"), "npcs", manager.IsStagehandAvailable))
+            && PlaceMenuRow(FontAwesomeIcon.Users, Loc.Get("Places.Ui.Decor.EditNpcs"), "npcs", manager.IsStagehandAvailable && !manager.IsInSession(entry.Id), manager.IsInSession(entry.Id) ? Loc.Get("Places.Ui.Session.NoNpcs") : null))
             Mediator.Publish(new OpenDecorNpcEditorMessage(source, DecorTitle(entry)));
         PopupMenu.Divider();
         if (PlaceMenuRow(FontAwesomeIcon.Trash, Loc.Get("Places.Ui.Unpublish"), "delete", idle, destructive: true))

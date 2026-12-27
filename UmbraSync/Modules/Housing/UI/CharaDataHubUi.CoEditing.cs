@@ -164,8 +164,7 @@ public sealed partial class CharaDataHubUi
         bool canSend = copy != null && !newer;
         string? missing = MissingPluginFor(PlaceElement.Decor);
         bool idle = missing == null && !manager.IsBusy;
-        string? away = PlaceKey.From(entry.Location) is { Kind: PlaceKind.Outdoor, IsResidential: true } ward
-            && !HousingGroundService.IsInWard(ward, PlaceKey.From(_housingLocationPoll.Poll(_logger))) ? Loc.Get("Stages.Error.NotHere") : null;
+        string? away = AwayFrom(entry);
         string state = Loc.Get("Places.Ui.CoEdit.Copy.None");
         if (newer) state = Loc.Get("Places.Ui.CoEdit.Copy.Outdated");
         else if (edited) state = Loc.Get("Places.Ui.CoEdit.Copy.Edited");
@@ -204,34 +203,44 @@ public sealed partial class CharaDataHubUi
 
         using var indent = ImRaii.PushIndent(HubPagePadding * ImGuiHelpers.GlobalScale, false);
         using var pushId = ImRaii.PushId("prompts" + id);
-        DrawDecorSession(manager, entry.Id, session, idle);
-        if (DrawPlaceConfirm(sendId, Loc.Get("Places.Ui.CoEdit.Send.Confirm", owner), Loc.Get("Places.Ui.CoEdit.Send"), idle && away == null, CapsuleButtonRole.Normal))
+        DrawDecorSession(manager, entry.Id, session, idle, away);
+        if (session == null && DrawPlaceConfirm(sendId, Loc.Get("Places.Ui.CoEdit.Send.Confirm", owner), Loc.Get("Places.Ui.CoEdit.Send"), idle && away == null, CapsuleButtonRole.Normal))
         {
             _decorSendAccepted.Add(entry.Id);
             _ = manager.PublishEditedAsync(entry.Id);
         }
-        if (DrawDecorEditPrompts(manager, entry, Loc.Get("Places.Ui.CoEdit.Conflict"), idle, away == null)) _ = manager.PublishEditedAsync(entry.Id, overwrite: true);
+        if (session == null && DrawDecorEditPrompts(manager, entry, Loc.Get("Places.Ui.CoEdit.Conflict"), idle, away == null)) _ = manager.PublishEditedAsync(entry.Id, overwrite: true);
         DrawLeaveEditingConfirm(leaveId, entry.PlaceId, entry.PlaceName);
     }
+
+    private string? AwayFrom(StageShareEntryDto entry)
+        => PlaceKey.From(entry.Location) is { Kind: PlaceKind.Outdoor, IsResidential: true } ward
+            && !HousingGroundService.IsInWard(ward, PlaceKey.From(_housingLocationPoll.Poll(_logger))) ? Loc.Get("Stages.Error.NotHere") : null;
 
     private static (string Text, bool NeedsAttention) DescribeSession(DecorSession session, string? path)
     {
         if (session.IsOffline) return (Loc.Get("Places.Ui.Session.Offline"), true);
-        if (session.IsWaitingForEditor) return (Loc.Get("Places.Ui.Session.Waiting"), true);
+        if (session.IsSyncing || (session.SyncedAt == null && !session.HasFailed)) return (Loc.Get("Places.Ui.Session.Syncing"), false);
         if (session.HasFailed) return (Loc.Get("Places.Ui.Session.Failed"), true);
+        if (session.IsWaitingForEditor) return (Loc.Get("Places.Ui.Session.Waiting"), true);
         if (session.NeedsSync) return (Loc.Get("Places.Ui.Session.Syncing"), false);
         return (Loc.Get("Places.Ui.Session.Live", Path.GetFileNameWithoutExtension(path ?? string.Empty), session.SyncedAt?.ToShortTimeString() ?? string.Empty), false);
     }
 
-    private void DrawDecorSession(StageShareManager manager, Guid shareId, DecorSession? session, bool idle)
+    private void DrawDecorSession(StageShareManager manager, Guid shareId, DecorSession? session, bool idle, string? away)
     {
         if (session == null)
         {
-            using (ImRaii.Disabled(!idle))
+            bool canJoin = idle && away == null;
+            using (ImRaii.Disabled(!canJoin))
             {
-                if (CapsuleButton.DrawInline(Loc.Get("Places.Ui.Session.Join"), FontAwesomeIcon.Users) && idle) _ = manager.JoinSessionAsync(shareId);
+                if (CapsuleButton.DrawInline(Loc.Get("Places.Ui.Session.Join"), FontAwesomeIcon.Users) && canJoin)
+                {
+                    _placeConfirm = string.Empty;
+                    _ = manager.JoinSessionAsync(shareId);
+                }
             }
-            UiSharedService.AttachToolTip(Loc.Get(manager.Session == null ? "Places.Ui.Session.Join.Tooltip" : "Places.Ui.Session.Join.Switch"));
+            UiSharedService.AttachToolTip(away ?? Loc.Get(manager.Session == null ? "Places.Ui.Session.Join.Tooltip" : "Places.Ui.Session.Join.Switch"));
             ImGuiHelpers.ScaledDummy(4f);
             return;
         }

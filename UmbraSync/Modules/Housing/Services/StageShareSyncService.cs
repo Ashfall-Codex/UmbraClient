@@ -50,9 +50,9 @@ public sealed class StageShareSyncService : IHostedService, IMediatorSubscriber
         _mediator.Subscribe<StagehandLocalStageEditedMessage>(this, msg => _manager.MarkLocalStageEdited(msg.FullPath));
         _mediator.Subscribe<StageEditSessionMessage>(this, msg =>
         {
-            if (_manager.UpdateSession(msg.Session)) ReapplyCurrent();
+            if (_manager.UpdateSession(msg.Session)) ReapplyCurrent(keepsMessages: true);
         });
-        _mediator.Subscribe<DecorNpcSceneChangedMessage>(this, msg => _manager.MarkSourceEdited(msg.SourceFile, msg.ChangedAt));
+        _mediator.Subscribe<DecorNpcSceneChangedMessage>(this, msg => _manager.MarkNpcsEdited(msg.SourceFile, msg.ChangedAt));
         _mediator.Subscribe<ConnectedMessage>(this, _ => OnConnected());
         _mediator.Subscribe<DisconnectedMessage>(this, _ => OnDisconnected());
         _mediator.Subscribe<StageSyncPreferenceChangedMessage>(this, _ => ReapplyCurrent());
@@ -88,6 +88,7 @@ public sealed class StageShareSyncService : IHostedService, IMediatorSubscriber
         _manager.NotifyLocationLeft();
         if (_currentLocation != msg.Location) _manager.NotifyArrival();
         _currentLocation = msg.Location;
+        _manager.RetrySession();
         ScheduleLocationSync(msg.Location);
     }
 
@@ -168,11 +169,11 @@ public sealed class StageShareSyncService : IHostedService, IMediatorSubscriber
         });
     }
 
-    private void ReapplyCurrent()
+    private void ReapplyCurrent(bool keepsMessages = false)
     {
         var location = _currentLocation ?? _manager.AppliedLocation;
         if (location == null) return;
-        Fire(() => RefreshAsync(location.Value), "rafraîchissement des Stages");
+        Fire(() => RefreshAsync(location.Value, keepsMessages: keepsMessages), "rafraîchissement des Stages");
     }
 
     private void WatchOwnDecors()
@@ -233,15 +234,15 @@ public sealed class StageShareSyncService : IHostedService, IMediatorSubscriber
         await RefreshAsync(location.Value).ConfigureAwait(false);
     }
 
-    private Task RefreshAsync(StageLocationDto location, CancellationToken ct = default, bool hasFailed = false)
-        => _reader.ReadAsync(() => ReadAsync(location, ct), () => _currentLocation == location, ct, hasFailed);
+    private Task RefreshAsync(StageLocationDto location, CancellationToken ct = default, bool hasFailed = false, bool keepsMessages = false)
+        => _reader.ReadAsync(() => ReadAsync(location, ct, keepsMessages), () => _currentLocation == location, ct, hasFailed);
 
-    private async Task<bool> ReadAsync(StageLocationDto location, CancellationToken ct)
+    private async Task<bool> ReadAsync(StageLocationDto location, CancellationToken ct, bool keepsMessages)
     {
         Interlocked.Increment(ref _refreshesInFlight);
         try
         {
-            return await _manager.RefreshAvailableAsync(location, ct).ConfigureAwait(false);
+            return await _manager.RefreshAvailableAsync(location, ct, keepsMessages).ConfigureAwait(false);
         }
         finally
         {

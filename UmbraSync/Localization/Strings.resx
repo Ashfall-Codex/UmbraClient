@@ -11300,4 +11300,16 @@ UmbraSync enforces this limit: a modified plugin could bypass it. Only share wit
   <data name="Stages.Session.AndOthers" xml:space="preserve">
     <value>{0} and {1} more</value>
   </data>
+  <data name="Places.Ui.Session.NoNpcs" xml:space="preserve">
+    <value>NPCs cannot be edited during a shared session. Leave the session first.</value>
+  </data>
+  <data name="Stages.Session.Error.LeaveFirst" xml:space="preserve">
+    <value>Leave the shared session on this decor first.</value>
+  </data>
+  <data name="Stages.Session.Moved.Title" xml:space="preserve">
+    <value>Objects moved on both sides</value>
+  </data>
+  <data name="Stages.Session.Moved.Body" xml:space="preserve">
+    <value>{0}. These objects were grouped, ungrouped or moved elsewhere while someone else was editing them. Only one version was kept: please check them.</value>
+  </data>
 </root>
