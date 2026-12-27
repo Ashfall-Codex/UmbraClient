@@ -84,6 +84,7 @@ public sealed partial class StageShareManager
         var kept = StageWorkingCopy.Without(_configService.Current.StageShareLinks, shareId, scope);
         if (kept.Count == _configService.Current.StageShareLinks.Count) return false;
         _configService.Current.StageShareLinks = kept;
+        DeleteBases(shareId, null);
         Interlocked.Increment(ref _copiesVersion);
         return true;
     }
@@ -292,88 +293,89 @@ public sealed partial class StageShareManager
     }
 
     public Task RetrieveAsync(Guid shareId, bool discardLocalChanges = false, CancellationToken ct = default)
+        => RunOperation(() => RetrieveInternalAsync(shareId, discardLocalChanges, ct));
+
+    private async Task RetrieveInternalAsync(Guid shareId, bool discardLocalChanges, CancellationToken ct)
     {
-        return RunOperation(async () =>
+        DismissEditPrompts(shareId);
+        if (!_stagehand.APIAvailable)
         {
-            DismissEditPrompts(shareId);
-            if (!_stagehand.APIAvailable)
-            {
-                LastError = Loc.Get("Stages.Error.StagehandMissing");
-                return;
-            }
-            if (!await InternalRefreshAsync().ConfigureAwait(false))
-            {
-                LastError = Loc.Get(NoAnswerError);
-                return;
-            }
-            string scope = _apiController.AccountScope;
-            if (_ownShares.Concat(_delegatedToMe).FirstOrDefault(s => s.Id == shareId) is not { } share || scope.Length == 0)
-            {
-                LastError = Loc.Get(NoLongerError);
-                return;
-            }
-            if (await FindCopyFolderAsync().ConfigureAwait(false) is not { } folder)
-            {
-                LastError = Loc.Get("Stages.Edit.Error.NeedFolder");
-                return;
-            }
+            LastError = Loc.Get("Stages.Error.StagehandMissing");
+            return;
+        }
+        if (!await InternalRefreshAsync().ConfigureAwait(false))
+        {
+            LastError = Loc.Get(NoAnswerError);
+            return;
+        }
+        string scope = _apiController.AccountScope;
+        if (_ownShares.Concat(_delegatedToMe).FirstOrDefault(s => s.Id == shareId) is not { } share || scope.Length == 0)
+        {
+            LastError = Loc.Get(NoLongerError);
+            return;
+        }
+        if (await FindCopyFolderAsync().ConfigureAwait(false) is not { } folder)
+        {
+            LastError = Loc.Get("Stages.Edit.Error.NeedFolder");
+            return;
+        }
 
-            var link = FindLink(shareId);
-            string? current = link is { IsRetrieved: true } && StageWorkingCopy.IsInside(folder, link.Path) && File.Exists(link.Path) ? link.Path : null;
-            if (current != null && !await CanReplaceAsync(link!, discardLocalChanges, ct).ConfigureAwait(false)) return;
+        var link = FindLink(shareId);
+        string? current = link is { IsRetrieved: true } && StageWorkingCopy.IsInside(folder, link.Path) && File.Exists(link.Path) ? link.Path : null;
+        if (current != null && !await CanReplaceAsync(link!, discardLocalChanges, ct).ConfigureAwait(false)) return;
 
-            ProgressStatus = Loc.Get("Stages.Progress.Downloading");
-            ProgressPercent = 0.10f;
-            var online = await ReadOnlineAsync(shareId).ConfigureAwait(false);
-            if (online.Content == null || online.Revision == null)
-            {
-                LastError = Loc.Get(online.Error ?? UnsupportedError);
-                return;
-            }
-            if (await BuildCopyAsync(shareId, online.Content, ct).ConfigureAwait(false) is not { } text) return;
+        ProgressStatus = Loc.Get("Stages.Progress.Downloading");
+        ProgressPercent = 0.10f;
+        var online = await ReadOnlineAsync(shareId).ConfigureAwait(false);
+        if (online.Content == null || online.Revision == null)
+        {
+            LastError = Loc.Get(online.Error ?? UnsupportedError);
+            return;
+        }
+        if (await BuildCopyAsync(shareId, online.Content, ct).ConfigureAwait(false) is not { } text) return;
 
-            string? previous = share.IsOwner ? current ?? GetSourceFile(shareId) : null;
-            bool hasLocalNpcs = previous != null && _decorNpcStore.FindBySource(previous) != null;
-            bool keepsLocalNpcs = hasLocalNpcs && StageWorkingCopy.HasSameNpcs(link, online.Content.NpcBlock);
-            string? replaced = hasLocalNpcs && !keepsLocalNpcs ? current : null;
-            if (replaced != null) current = null;
-            if (current != null && !await CanReplaceAsync(link!, discardLocalChanges, ct).ConfigureAwait(false)) return;
+        string? previous = share.IsOwner ? current ?? GetSourceFile(shareId) : null;
+        bool hasLocalNpcs = previous != null && _decorNpcStore.FindBySource(previous) != null;
+        bool keepsLocalNpcs = hasLocalNpcs && StageWorkingCopy.HasSameNpcs(link, online.Content.NpcBlock);
+        string? replaced = hasLocalNpcs && !keepsLocalNpcs ? current : null;
+        if (replaced != null) current = null;
+        if (current != null && !await CanReplaceAsync(link!, discardLocalChanges, ct).ConfigureAwait(false)) return;
 
-            ProgressStatus = Loc.Get("Stages.Edit.Progress.Writing");
-            ProgressPercent = 0.90f;
-            string? path = current ?? StageWorkingCopy.NewPath(folder, StageWorkingCopy.FileNameFor(share.StageName, shareId), File.Exists);
-            if (path == null || !await TryWriteCopyAsync(shareId, path, text, ct).ConfigureAwait(false))
-            {
-                LastError = Loc.Get("Stages.Edit.Error.Write");
-                return;
-            }
+        ProgressStatus = Loc.Get("Stages.Edit.Progress.Writing");
+        ProgressPercent = 0.90f;
+        string? path = current ?? StageWorkingCopy.NewPath(folder, StageWorkingCopy.FileNameFor(share.StageName, shareId), File.Exists);
+        if (path == null || !await TryWriteCopyAsync(shareId, path, text, ct).ConfigureAwait(false))
+        {
+            LastError = Loc.Get("Stages.Edit.Error.Write");
+            return;
+        }
 
-            var saved = new StageShareLink
-            {
-                ShareId = shareId,
-                Scope = scope,
-                Path = path,
-                OriginalPath = replaced ?? (link is { IsRetrieved: true } ? link.OriginalPath : previous),
-                FileHash = StageWorkingCopy.HashOf(text),
-                NpcHash = StageWorkingCopy.NpcHashOf(online.Content.NpcBlock),
-                BaseRevision = online.Revision,
-                IsDelegated = !share.IsOwner,
-                IsRetrieved = true,
-            };
+        var saved = new StageShareLink
+        {
+            ShareId = shareId,
+            Scope = scope,
+            Path = path,
+            OriginalPath = replaced ?? (link is { IsRetrieved: true } ? link.OriginalPath : previous),
+            FileHash = StageWorkingCopy.HashOf(text),
+            NpcHash = StageWorkingCopy.NpcHashOf(online.Content.NpcBlock),
+            BaseRevision = online.Revision,
+            IsDelegated = !share.IsOwner,
+            IsRetrieved = true,
+        };
+        SaveLink(saved);
+        ForgetEdits(shareId);
+        await SaveBaseAsync(shareId, saved.FileHash, online.Content).ConfigureAwait(false);
+
+        string? listed = await WaitForListingAsync(path).ConfigureAwait(false);
+        if (listed != null && !string.Equals(listed, path, StringComparison.Ordinal))
+        {
+            saved = saved with { Path = listed };
             SaveLink(saved);
-            ForgetEdits(shareId);
-
-            string? listed = await WaitForListingAsync(path).ConfigureAwait(false);
-            if (listed != null && !string.Equals(listed, path, StringComparison.Ordinal))
-            {
-                saved = saved with { Path = listed };
-                SaveLink(saved);
-            }
-            if (keepsLocalNpcs && current == null) _decorNpcStore.CopyScene(previous!, saved.Path);
-            string message = Loc.Get(current == null ? "Stages.Edit.Success.Retrieved" : "Stages.Edit.Success.Replaced");
-            LastSuccess = HubSuccess.For(listed == null ? Loc.Get("Stages.Edit.Success.NotListed") : message, Path.GetFileName(path),
-                hasLocalNpcs && !keepsLocalNpcs ? Loc.Get("Stages.Edit.Success.OnlineNpcs") : null);
-        });
+        }
+        if (keepsLocalNpcs && current == null) _decorNpcStore.CopyScene(previous!, saved.Path);
+        string message = Loc.Get(current == null ? "Stages.Edit.Success.Retrieved" : "Stages.Edit.Success.Replaced");
+        LastSuccess = HubSuccess.For(listed == null ? Loc.Get("Stages.Edit.Success.NotListed") : message, Path.GetFileName(path),
+            hasLocalNpcs && !keepsLocalNpcs ? Loc.Get("Stages.Edit.Success.OnlineNpcs") : null);
     }
 
     private async Task<bool> CanReplaceAsync(StageShareLink link, bool discardLocalChanges, CancellationToken ct)
@@ -401,7 +403,7 @@ public sealed partial class StageShareManager
         return library == null ? null : Path.Combine(library, StageWorkingCopy.FolderName);
     }
 
-    private async Task<string?> BuildCopyAsync(Guid shareId, StageSharePlaintextV1 content, CancellationToken ct)
+    private async Task<string?> BuildCopyAsync(Guid shareId, StageSharePlaintextV1 content, CancellationToken ct, (string Text, StageSharePlaintextV1 Content)? local = null)
     {
         try
         {
@@ -419,6 +421,11 @@ public sealed partial class StageShareManager
                 _logger.LogWarning("Stage {ShareId} non récupéré : {Problem}", shareId, problem);
                 LastError = DescribeCopyProblem(problem);
                 return null;
+            }
+            if (local is { } copy && JsonNode.Parse(copy.Text) is { } source)
+            {
+                var hashes = ModFilesOf(copy.Content).Where(f => f.IsFile).DistinctBy(f => (f.ModpackId, f.GamePath)).ToDictionary(f => (f.ModpackId, f.GamePath), f => f.Hash);
+                StageDefinitionRewriter.ReuseEmbedded(root, source, hashes);
             }
             return await EmbedFilesAsync(shareId, root, ct).ConfigureAwait(false);
         }
@@ -479,15 +486,28 @@ public sealed partial class StageShareManager
         _ => Loc.Get("Stages.Edit.Error.Unsafe"),
     };
 
-    private async Task<bool> TryWriteCopyAsync(Guid shareId, string path, string text, CancellationToken ct)
+    private async Task<bool> TryWriteCopyAsync(Guid shareId, string path, string text, CancellationToken ct, bool backsUp = true, Func<bool>? canReplace = null)
     {
         string temp = $"{path}.{Guid.NewGuid():N}.tmp";
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             await File.WriteAllTextAsync(temp, text, ct).ConfigureAwait(false);
-            if (File.Exists(path)) BackUp(shareId, path);
-            File.Move(temp, path, overwrite: true);
+            if (backsUp && File.Exists(path)) BackUp(shareId, path);
+            if (canReplace == null)
+            {
+                File.Move(temp, path, overwrite: true);
+            }
+            else if (!await _dalamudUtil.RunOnFrameworkThread(() =>
+                {
+                    if (!canReplace()) return false;
+                    File.Move(temp, path, overwrite: true);
+                    return true;
+                }).ConfigureAwait(false))
+            {
+                return false;
+            }
+            File.SetLastWriteTimeUtc(path, DateTime.UtcNow);
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

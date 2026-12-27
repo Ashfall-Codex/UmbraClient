@@ -48,6 +48,10 @@ public sealed class StageShareSyncService : IHostedService, IMediatorSubscriber
         _mediator.Subscribe<ZoneSwitchStartMessage>(this, _ => OnZoneSwitchStart());
         _mediator.Subscribe<StagehandAvailabilityChangedMessage>(this, OnAvailabilityChanged);
         _mediator.Subscribe<StagehandLocalStageEditedMessage>(this, msg => _manager.MarkLocalStageEdited(msg.FullPath));
+        _mediator.Subscribe<StageEditSessionMessage>(this, msg =>
+        {
+            if (_manager.UpdateSession(msg.Session)) ReapplyCurrent();
+        });
         _mediator.Subscribe<DecorNpcSceneChangedMessage>(this, msg => _manager.MarkSourceEdited(msg.SourceFile, msg.ChangedAt));
         _mediator.Subscribe<ConnectedMessage>(this, _ => OnConnected());
         _mediator.Subscribe<DisconnectedMessage>(this, _ => OnDisconnected());
@@ -176,6 +180,7 @@ public sealed class StageShareSyncService : IHostedService, IMediatorSubscriber
         if (!_manager.IsStagehandAvailable) return;
         bool isEditorOpen = _manager.IsStagehandEditorOpen;
         _manager.NoteEditorOpen(isEditorOpen);
+        _manager.WatchSession(isEditorOpen);
         if (!_places.IsFetched) return;
         var state = new OwnDecorsState(_places.Places, _manager.OwnStagesHere, Volatile.Read(ref _localStagesVersion), _manager.LocationEpoch,
             isEditorOpen && (_manager.OwnStagesHere.Count > 0 || _manager.HasCopiesHere), _manager.HasRoomForOwn, _manager.IsOwnMasked,

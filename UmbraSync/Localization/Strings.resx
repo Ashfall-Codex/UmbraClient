@@ -11213,4 +11213,91 @@ UmbraSync enforces this limit: a modified plugin could bypass it. Only share wit
   <data name="Stages.Edit.Success.OnlineNpcs" xml:space="preserve">
     <value>Your local NPCs do not match the online version: they stay with your previous file. This new file keeps the online NPCs.</value>
   </data>
+  <data name="Places.Ui.Session.Join" xml:space="preserve">
+    <value>Edit together</value>
+  </data>
+  <data name="Places.Ui.Session.Join.Tooltip" xml:space="preserve">
+    <value>Each save in Stagehand is sent, then merged with everyone else's. You work on a copy, with the people listed under “Co-editing”.</value>
+  </data>
+  <data name="Places.Ui.Session.Join.Switch" xml:space="preserve">
+    <value>You will leave the session open on the other decor.</value>
+  </data>
+  <data name="Places.Ui.Session.Leave" xml:space="preserve">
+    <value>Leave session</value>
+  </data>
+  <data name="Places.Ui.Session.Leave.Tooltip" xml:space="preserve">
+    <value>Your saves will no longer be sent automatically. Your copy stays on your computer.</value>
+  </data>
+  <data name="Places.Ui.Session.Alone" xml:space="preserve">
+    <value>Nobody else in the session right now.</value>
+  </data>
+  <data name="Places.Ui.Session.With" xml:space="preserve">
+    <value>In the session with you: {0}</value>
+  </data>
+  <data name="Places.Ui.Session.Live" xml:space="preserve">
+    <value>Up to date at {1}. Open it in Stagehand: {0}</value>
+  </data>
+  <data name="Places.Ui.Session.Syncing" xml:space="preserve">
+    <value>Sending and merging</value>
+  </data>
+  <data name="Places.Ui.Session.Waiting" xml:space="preserve">
+    <value>Changes are waiting for you: save, then close the Stagehand editor</value>
+  </data>
+  <data name="Places.Ui.Session.Failed" xml:space="preserve">
+    <value>The last exchange failed: save again in Stagehand to retry</value>
+  </data>
+  <data name="Places.Ui.Session.Offline" xml:space="preserve">
+    <value>Offline: your saves will be sent when you reconnect</value>
+  </data>
+  <data name="Stages.Session.Joined" xml:space="preserve">
+    <value>Session open: open the copy in Stagehand.</value>
+  </data>
+  <data name="Stages.Session.Progress.Merging" xml:space="preserve">
+    <value>Merging with the online version</value>
+  </data>
+  <data name="Stages.Session.Error.Unsupported" xml:space="preserve">
+    <value>This server does not support editing a decor together yet.</value>
+  </data>
+  <data name="Stages.Session.Error.PublishFirst" xml:space="preserve">
+    <value>Your file has unpublished changes. Update the decor, then open the session.</value>
+  </data>
+  <data name="Stages.Session.Error.NoBase" xml:space="preserve">
+    <value>The starting version of your copy is missing, so your changes cannot be merged. Leave the session, then retrieve the decor again.</value>
+  </data>
+  <data name="Stages.Session.Error.Busy" xml:space="preserve">
+    <value>Other people are saving at the same time. Trying again shortly.</value>
+  </data>
+  <data name="Stages.Session.Ended.Title" xml:space="preserve">
+    <value>Session ended</value>
+  </data>
+  <data name="Stages.Session.Ended.Refused" xml:space="preserve">
+    <value>You can no longer edit this decor with others. Your copy is kept.</value>
+  </data>
+  <data name="Stages.Session.Ended.NoCopy" xml:space="preserve">
+    <value>Your copy of the decor is missing. Open the session again to get a new one.</value>
+  </data>
+  <data name="Stages.Session.Overlap.Title" xml:space="preserve">
+    <value>Edited on both sides</value>
+  </data>
+  <data name="Stages.Session.Overlap.Body" xml:space="preserve">
+    <value>{0}. Your save was kept. An object deleted on one side and edited on the other is kept.</value>
+  </data>
+  <data name="Stages.Session.Touched.Title" xml:space="preserve">
+    <value>Your objects changed</value>
+  </data>
+  <data name="Stages.Session.Touched.Body" xml:space="preserve">
+    <value>Someone else edited these after you: {0}.</value>
+  </data>
+  <data name="Stages.Session.Waiting.Title" xml:space="preserve">
+    <value>Changes received</value>
+  </data>
+  <data name="Stages.Session.Waiting.Body" xml:space="preserve">
+    <value>Save, then close the Stagehand editor to see everyone else's work.</value>
+  </data>
+  <data name="Stages.Session.Unnamed" xml:space="preserve">
+    <value>unnamed object</value>
+  </data>
+  <data name="Stages.Session.AndOthers" xml:space="preserve">
+    <value>{0} and {1} more</value>
+  </data>
 </root>

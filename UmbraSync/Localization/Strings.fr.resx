@@ -11129,4 +11129,91 @@ C'est UmbraSync qui applique cette limite : un plugin modifié pourrait la conto
   <data name="Stages.Edit.Success.OnlineNpcs" xml:space="preserve">
     <value>Vos PNJ locaux ne correspondent pas à la version en ligne : ils restent avec votre ancien fichier. Ce nouveau fichier garde les PNJ en ligne.</value>
   </data>
+  <data name="Places.Ui.Session.Join" xml:space="preserve">
+    <value>Modifier à plusieurs</value>
+  </data>
+  <data name="Places.Ui.Session.Join.Tooltip" xml:space="preserve">
+    <value>Chaque enregistrement dans Stagehand est envoyé, puis fusionné avec celui des autres. Vous travaillez sur une copie, avec les mêmes personnes que dans « Co-édition ».</value>
+  </data>
+  <data name="Places.Ui.Session.Join.Switch" xml:space="preserve">
+    <value>Vous quitterez la session ouverte sur l'autre décor.</value>
+  </data>
+  <data name="Places.Ui.Session.Leave" xml:space="preserve">
+    <value>Quitter la session</value>
+  </data>
+  <data name="Places.Ui.Session.Leave.Tooltip" xml:space="preserve">
+    <value>Vos enregistrements ne seront plus envoyés automatiquement. Votre copie reste sur votre ordinateur.</value>
+  </data>
+  <data name="Places.Ui.Session.Alone" xml:space="preserve">
+    <value>Personne d'autre dans la session pour le moment.</value>
+  </data>
+  <data name="Places.Ui.Session.With" xml:space="preserve">
+    <value>Dans la session avec vous : {0}</value>
+  </data>
+  <data name="Places.Ui.Session.Live" xml:space="preserve">
+    <value>À jour à {1}. À ouvrir dans Stagehand : {0}</value>
+  </data>
+  <data name="Places.Ui.Session.Syncing" xml:space="preserve">
+    <value>Envoi et fusion en cours</value>
+  </data>
+  <data name="Places.Ui.Session.Waiting" xml:space="preserve">
+    <value>Des changements vous attendent : enregistrez, puis fermez l'éditeur Stagehand</value>
+  </data>
+  <data name="Places.Ui.Session.Failed" xml:space="preserve">
+    <value>Dernier échange non abouti : enregistrez de nouveau dans Stagehand pour réessayer</value>
+  </data>
+  <data name="Places.Ui.Session.Offline" xml:space="preserve">
+    <value>Hors ligne : vos enregistrements partiront à la reconnexion</value>
+  </data>
+  <data name="Stages.Session.Joined" xml:space="preserve">
+    <value>Session ouverte : ouvrez la copie dans Stagehand.</value>
+  </data>
+  <data name="Stages.Session.Progress.Merging" xml:space="preserve">
+    <value>Fusion avec la version en ligne</value>
+  </data>
+  <data name="Stages.Session.Error.Unsupported" xml:space="preserve">
+    <value>Ce serveur ne permet pas encore de modifier un décor à plusieurs.</value>
+  </data>
+  <data name="Stages.Session.Error.PublishFirst" xml:space="preserve">
+    <value>Votre fichier contient des changements non publiés. Mettez le décor à jour, puis ouvrez la session.</value>
+  </data>
+  <data name="Stages.Session.Error.NoBase" xml:space="preserve">
+    <value>La version de départ de votre copie est introuvable : vos changements ne peuvent pas être fusionnés. Quittez la session, puis récupérez de nouveau le décor.</value>
+  </data>
+  <data name="Stages.Session.Error.Busy" xml:space="preserve">
+    <value>D'autres personnes enregistrent en même temps. Nouvel essai dans un instant.</value>
+  </data>
+  <data name="Stages.Session.Ended.Title" xml:space="preserve">
+    <value>Session terminée</value>
+  </data>
+  <data name="Stages.Session.Ended.Refused" xml:space="preserve">
+    <value>Vous ne pouvez plus modifier ce décor avec les autres. Votre copie est conservée.</value>
+  </data>
+  <data name="Stages.Session.Ended.NoCopy" xml:space="preserve">
+    <value>Votre copie du décor est introuvable. Rouvrez la session pour en récupérer une.</value>
+  </data>
+  <data name="Stages.Session.Overlap.Title" xml:space="preserve">
+    <value>Modifié des deux côtés</value>
+  </data>
+  <data name="Stages.Session.Overlap.Body" xml:space="preserve">
+    <value>{0}. Votre enregistrement a été gardé. Un objet supprimé d'un côté et modifié de l'autre est conservé.</value>
+  </data>
+  <data name="Stages.Session.Touched.Title" xml:space="preserve">
+    <value>Vos objets ont changé</value>
+  </data>
+  <data name="Stages.Session.Touched.Body" xml:space="preserve">
+    <value>Une autre personne a modifié après vous : {0}.</value>
+  </data>
+  <data name="Stages.Session.Waiting.Title" xml:space="preserve">
+    <value>Changements reçus</value>
+  </data>
+  <data name="Stages.Session.Waiting.Body" xml:space="preserve">
+    <value>Enregistrez, puis fermez l'éditeur Stagehand pour voir le travail des autres.</value>
+  </data>
+  <data name="Stages.Session.Unnamed" xml:space="preserve">
+    <value>objet sans nom</value>
+  </data>
+  <data name="Stages.Session.AndOthers" xml:space="preserve">
+    <value>{0} et {1} autre(s)</value>
+  </data>
 </root>

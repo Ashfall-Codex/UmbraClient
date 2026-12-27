@@ -136,6 +136,22 @@ public static class StageDefinitionRewriter
         return restored;
     }
 
+    public static int ReuseEmbedded(JsonNode root, JsonNode source, IReadOnlyDictionary<(string Pack, string Path), string> knownHashes)
+    {
+        var available = EnumerateResources(source).Where(r => string.Equals(r.Type, EmbeddedType, StringComparison.Ordinal)).ToDictionary(r => (r.ModpackId, r.GamePath), r => r);
+        int reused = 0;
+        foreach (var resource in EnumerateResources(root))
+        {
+            var key = (resource.ModpackId, resource.GamePath);
+            if (ReadMarker(resource.Node) is not { } hash || !available.TryGetValue(key, out var local)
+                || !string.Equals(knownHashes.GetValueOrDefault(key), hash, StringComparison.OrdinalIgnoreCase)
+                || resource.Node.Parent is not JsonObject resources || !RemoveResource(local)) continue;
+            resources[resource.GamePath] = local.Node;
+            reused++;
+        }
+        return reused;
+    }
+
     public static ResolveResult ResolveMarkers(JsonNode root, Func<string, string?> resolvePath, long maxBytes, CancellationToken ct = default, bool forEditing = false)
     {
         var unresolved = new List<string>();

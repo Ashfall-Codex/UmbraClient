@@ -170,29 +170,41 @@ public sealed partial class CharaDataHubUi
         if (newer) state = Loc.Get("Places.Ui.CoEdit.Copy.Outdated");
         else if (edited) state = Loc.Get("Places.Ui.CoEdit.Copy.Edited");
         else if (copy != null) state = Loc.Get("Places.Ui.CoEdit.Copy.Ready", Path.GetFileNameWithoutExtension(copy.Path));
+        var session = manager.Session is { } current && current.ShareId == entry.Id ? current : null;
+        bool needsAttention = newer || edited;
+        if (session != null) (state, needsAttention) = DescribeSession(session, manager.GetWorkingCopy(entry.Id)?.Path);
 
         var action = DrawPlaceRow("decor" + id, new PlaceRow(FontAwesomeIcon.Cubes, DecorTitle(entry), missing ?? state)
         {
             Divided = divided,
             Unavailable = missing != null,
-            SubtitleColor = missing == null && (newer || edited) ? ImGuiColors.DalamudYellow : null,
+            SubtitleColor = missing == null && needsAttention ? ImGuiColors.DalamudYellow : null,
             Detail = owner + " · " + address,
             Tooltip = Loc.Get("Places.Ui.UpdatedOn", FormatPlaceDate(entry.UpdatedUtc ?? entry.CreatedUtc)),
-            Button = Loc.Get(canSend ? "Places.Ui.CoEdit.Send" : "Places.Ui.CoEdit.Retrieve"),
-            ButtonDisabled = !idle || (canSend && away != null),
-            ButtonTooltip = missing ?? (canSend ? away : null) ?? Loc.Get(canSend ? "Places.Ui.CoEdit.Send.Tooltip" : "Places.Ui.CoEdit.Retrieve.Tooltip"),
+            Button = session != null ? Loc.Get("Places.Ui.Session.Leave") : Loc.Get(canSend ? "Places.Ui.CoEdit.Send" : "Places.Ui.CoEdit.Retrieve"),
+            ButtonDisabled = session != null ? manager.IsBusy : !idle || (canSend && away != null),
+            ButtonTooltip = session != null
+                ? Loc.Get("Places.Ui.Session.Leave.Tooltip")
+                : missing ?? (canSend ? away : null) ?? Loc.Get(canSend ? "Places.Ui.CoEdit.Send.Tooltip" : "Places.Ui.CoEdit.Retrieve.Tooltip"),
             Menu = () =>
             {
+                if (session != null)
+                {
+                    DrawLeaveEditingMenu(entry.PlaceId, leaveId);
+                    return;
+                }
                 if (canSend && PlaceMenuRow(FontAwesomeIcon.Download, Loc.Get("Places.Ui.CoEdit.RetrieveAgain"), "retrieve", idle)) _ = manager.RetrieveAsync(entry.Id);
                 if (newer && PlaceMenuRow(FontAwesomeIcon.PaperPlane, Loc.Get("Places.Ui.CoEdit.Send"), "send", idle && away == null, away)) SendDelegatedDecor(manager, entry.Id, sendId);
                 DrawLeaveEditingMenu(entry.PlaceId, leaveId);
             },
         });
-        if (action == PlaceRowAction.Button && canSend) SendDelegatedDecor(manager, entry.Id, sendId);
+        if (action == PlaceRowAction.Button && session != null) _ = manager.LeaveSessionAsync();
+        else if (action == PlaceRowAction.Button && canSend) SendDelegatedDecor(manager, entry.Id, sendId);
         else if (action == PlaceRowAction.Button) _ = manager.RetrieveAsync(entry.Id);
 
         using var indent = ImRaii.PushIndent(HubPagePadding * ImGuiHelpers.GlobalScale, false);
         using var pushId = ImRaii.PushId("prompts" + id);
+        DrawDecorSession(manager, entry.Id, session, idle);
         if (DrawPlaceConfirm(sendId, Loc.Get("Places.Ui.CoEdit.Send.Confirm", owner), Loc.Get("Places.Ui.CoEdit.Send"), idle && away == null, CapsuleButtonRole.Normal))
         {
             _decorSendAccepted.Add(entry.Id);
@@ -200,6 +212,35 @@ public sealed partial class CharaDataHubUi
         }
         if (DrawDecorEditPrompts(manager, entry, Loc.Get("Places.Ui.CoEdit.Conflict"), idle, away == null)) _ = manager.PublishEditedAsync(entry.Id, overwrite: true);
         DrawLeaveEditingConfirm(leaveId, entry.PlaceId, entry.PlaceName);
+    }
+
+    private static (string Text, bool NeedsAttention) DescribeSession(DecorSession session, string? path)
+    {
+        if (session.IsOffline) return (Loc.Get("Places.Ui.Session.Offline"), true);
+        if (session.IsWaitingForEditor) return (Loc.Get("Places.Ui.Session.Waiting"), true);
+        if (session.HasFailed) return (Loc.Get("Places.Ui.Session.Failed"), true);
+        if (session.NeedsSync) return (Loc.Get("Places.Ui.Session.Syncing"), false);
+        return (Loc.Get("Places.Ui.Session.Live", Path.GetFileNameWithoutExtension(path ?? string.Empty), session.SyncedAt?.ToShortTimeString() ?? string.Empty), false);
+    }
+
+    private void DrawDecorSession(StageShareManager manager, Guid shareId, DecorSession? session, bool idle)
+    {
+        if (session == null)
+        {
+            using (ImRaii.Disabled(!idle))
+            {
+                if (CapsuleButton.DrawInline(Loc.Get("Places.Ui.Session.Join"), FontAwesomeIcon.Users) && idle) _ = manager.JoinSessionAsync(shareId);
+            }
+            UiSharedService.AttachToolTip(Loc.Get(manager.Session == null ? "Places.Ui.Session.Join.Tooltip" : "Places.Ui.Session.Join.Switch"));
+            ImGuiHelpers.ScaledDummy(4f);
+            return;
+        }
+
+        List<string> others = [.. session.Participants.Where(p => !string.Equals(p.UID, _apiController.UID, StringComparison.Ordinal)).Select(p => FormatOwner(p.UID, p.Alias ?? string.Empty))];
+        UiSharedService.ColorTextWrapped(others.Count == 0 ? Loc.Get("Places.Ui.Session.Alone") : Loc.Get("Places.Ui.Session.With", string.Join(", ", others)),
+            others.Count == 0 ? ImGuiColors.DalamudGrey : ImGuiColors.HealerGreen,
+            ImGui.GetCursorPosX() + ImGui.GetContentRegionAvail().X - HubPagePadding * ImGuiHelpers.GlobalScale);
+        ImGuiHelpers.ScaledDummy(4f);
     }
 
     private void SendDelegatedDecor(StageShareManager manager, Guid shareId, string confirmId)

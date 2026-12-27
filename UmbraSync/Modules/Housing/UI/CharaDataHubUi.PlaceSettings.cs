@@ -904,28 +904,33 @@ public sealed partial class CharaDataHubUi
         if (npcs > 0) subtitle = FormatNpcCount(npcs) + " · " + subtitle;
         string buttonTooltip = source == null ? Loc.Get("Places.Ui.Decor.NoSource") : Loc.Get(pending ? "Stages.EditedLocally" : "Stages.Republish.Tooltip");
         if (foreign) buttonTooltip = Loc.Get("Places.Ui.CoEdit.RetrieveVersion.Tooltip", editor);
+        var session = manager.Session is { } current && current.ShareId == entry.Id ? current : null;
+        bool needsAttention = pending || foreign;
+        if (session != null) (subtitle, needsAttention) = DescribeSession(session, manager.GetWorkingCopy(entry.Id)?.Path);
 
         var action = DrawPlaceRow(id, new PlaceRow(FontAwesomeIcon.Cubes, DecorTitle(entry), subtitle)
         {
             Divided = divided,
             Tooltip = DescribeShare(place, entry.Description, entry.AllowedIndividuals, entry.AllowedSyncshells),
-            SubtitleColor = pending || foreign ? ImGuiColors.DalamudYellow : null,
-            Button = Loc.Get(foreign ? "Places.Ui.CoEdit.RetrieveVersion" : "Places.Ui.Update"),
-            ButtonRole = pending && !foreign ? CapsuleButtonRole.Warning : CapsuleButtonRole.Normal,
-            ButtonDisabled = (foreign ? missing != null : source == null) || manager.IsBusy,
-            ButtonTooltip = missing ?? buttonTooltip,
+            SubtitleColor = needsAttention ? ImGuiColors.DalamudYellow : null,
+            Button = session != null ? Loc.Get("Places.Ui.Session.Leave") : Loc.Get(foreign ? "Places.Ui.CoEdit.RetrieveVersion" : "Places.Ui.Update"),
+            ButtonRole = session == null && pending && !foreign ? CapsuleButtonRole.Warning : CapsuleButtonRole.Normal,
+            ButtonDisabled = (session == null && (foreign ? missing != null : source == null)) || manager.IsBusy,
+            ButtonTooltip = session != null ? Loc.Get("Places.Ui.Session.Leave.Tooltip") : missing ?? buttonTooltip,
             Menu = () =>
             {
-                if (foreign && source is { } local && PlaceMenuRow(FontAwesomeIcon.Upload, Loc.Get("Places.Ui.Update"), "update", !manager.IsBusy))
+                if (session == null && foreign && source is { } local && PlaceMenuRow(FontAwesomeIcon.Upload, Loc.Get("Places.Ui.Update"), "update", !manager.IsBusy))
                     RepublishPlaceDecor(manager, place, entry, local, allowNpcLoss: false);
                 DrawPlaceDecorMenu(manager, entry, confirmId);
             },
         });
-        if (action == PlaceRowAction.Button && foreign) _ = manager.RetrieveAsync(entry.Id);
+        if (action == PlaceRowAction.Button && session != null) _ = manager.LeaveSessionAsync();
+        else if (action == PlaceRowAction.Button && foreign) _ = manager.RetrieveAsync(entry.Id);
         else if (action == PlaceRowAction.Button && source is { } stage) RepublishPlaceDecor(manager, place, entry, stage, allowNpcLoss: false);
 
         using var indent = ImRaii.PushIndent(HubPagePadding * ImGuiHelpers.GlobalScale, false);
         using var pushId = ImRaii.PushId(confirmId);
+        if (session != null || place is { EditorsCanEditDecors: true, AllowedEditors.Count: > 0 }) DrawDecorSession(manager, entry.Id, session, missing == null && !manager.IsBusy);
         string conflict = editor.Length > 0 ? Loc.Get("Places.Ui.CoEdit.Conflict.By", editor) : Loc.Get("Places.Ui.CoEdit.Conflict");
         if (DrawDecorEditPrompts(manager, entry, conflict, missing == null && !manager.IsBusy, source != null) && source is { } forced)
         {

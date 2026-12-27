@@ -133,6 +133,8 @@ public class RgpdDataService : DisposableMediatorSubscriberBase
 
     private string StageBackupDirectory => Path.Combine(_configDirectory, "stage_backups");
 
+    private string StageBaseDirectory => Path.Combine(_configDirectory, "stage_bases");
+
     private string ResolveExportDirectory()
         => !string.IsNullOrEmpty(_configService.Current.ExportFolder)
             ? _configService.Current.ExportFolder
@@ -207,6 +209,7 @@ public class RgpdDataService : DisposableMediatorSubscriberBase
                 },
                 ["decor_working_copies"] = _configService.Current.StageShareLinks,
                 ["decor_copy_backups"] = DescribeFiles(StageBackupDirectory, "*.json"),
+                ["decor_copy_bases"] = DescribeFiles(StageBaseDirectory, "*.bin"),
                 ["slots"] = new Dictionary<string, object?>(StringComparer.Ordinal)
                 {
                     ["last_joined"] = _transientConfigService.Current.LastJoinedSlotSyncshellPerUid,
@@ -356,6 +359,7 @@ public class RgpdDataService : DisposableMediatorSubscriberBase
             DeleteFiles(EventLogDirectory, "*");
             DeleteFiles(NetworkDiagnosticDirectory, "*");
             DeleteFiles(StageBackupDirectory, "*.json");
+            DeleteFiles(StageBaseDirectory, "*.bin");
             DeletePreviousExports();
 
             RevokeRgpdConsent();

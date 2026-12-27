@@ -71,6 +71,40 @@ public sealed partial class ApiController
         }
     }
 
+    public bool StageEditUnsupported { get; private set; }
+
+    public async Task<StageEditSessionDto> StageEditJoin(Guid shareId) => await StageEditTryJoin(shareId).ConfigureAwait(false) ?? new StageEditSessionDto { ShareId = shareId };
+
+    public async Task<StageEditSessionDto?> StageEditTryJoin(Guid shareId)
+    {
+        if (!IsConnected) return null;
+        try
+        {
+            var session = await _mareHub!.InvokeAsync<StageEditSessionDto?>(nameof(StageEditJoin), shareId, _connectionCancellationTokenSource.Token).ConfigureAwait(false);
+            StageEditUnsupported = false;
+            return session;
+        }
+        catch (Exception ex)
+        {
+            StageEditUnsupported = IsMissingHubMethod(ex);
+            Logger.Log(StageEditUnsupported ? LogLevel.Debug : LogLevel.Warning, ex, "{method} en échec", nameof(StageEditJoin));
+            return null;
+        }
+    }
+
+    public async Task StageEditLeave(Guid shareId)
+    {
+        if (!IsConnected) return;
+        try
+        {
+            await _mareHub!.InvokeAsync(nameof(StageEditLeave), shareId, _connectionCancellationTokenSource.Token).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "{method} en échec", nameof(StageEditLeave));
+        }
+    }
+
     public async Task<StageSharePayloadDto?> StageShareDownload(Guid shareId)
     {
         if (!IsConnected) return null;

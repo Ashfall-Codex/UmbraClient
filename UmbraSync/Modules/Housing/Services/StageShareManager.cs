@@ -265,6 +265,7 @@ public sealed partial class StageShareManager : IDisposable
         }
 
         MarkSourceEdited(fullPath, EditTimestamp);
+        NoteSessionEdit(fullPath);
     }
 
     public void MarkSourceEdited(string fullPath, long changedAt)
@@ -354,30 +355,7 @@ public sealed partial class StageShareManager : IDisposable
         ProgressStatus = Loc.Get("Stages.Progress.Publishing");
         ProgressPercent = 0.80f;
 
-        byte[] dataBytes = StageSharePayloadCodec.Encode(build.Plaintext);
-        if (dataBytes.Length > MaxCipherBytes)
-        {
-            LastError = Loc.Get("Stages.Error.TooLarge");
-            return;
-        }
-
-        byte[] salt = RandomNumberGenerator.GetBytes(16);
-        byte[] nonce = RandomNumberGenerator.GetBytes(12);
-        byte[] key = ShareCryptoHelper.DeriveKey(shareId, salt);
-        byte[] cipher = new byte[dataBytes.Length];
-        byte[] tag = new byte[16];
-        using (var aes = new AesGcm(key, 16))
-        {
-            aes.Encrypt(nonce, dataBytes, cipher, tag);
-        }
-
-        request.Description = Truncate(request.Description, MaxDescriptionLength);
-        request.CipherData = cipher;
-        request.Nonce = nonce;
-        request.Salt = salt;
-        request.Tag = tag;
-        request.StageName = build.Plaintext.StageName;
-        request.StageFormatVersion = build.Plaintext.StageFormatVersion;
+        if (!TrySeal(request, build.Plaintext)) return;
 
         ct.ThrowIfCancellationRequested();
         var result = await SendAsync(request).ConfigureAwait(false);
@@ -403,6 +381,7 @@ public sealed partial class StageShareManager : IDisposable
             IsRetrieved = isSameFile && link!.IsRetrieved,
         });
         MarkPublished(shareId, build.Path, startedAt);
+        await SaveBaseAsync(shareId, build.FileHash, build.Plaintext).ConfigureAwait(false);
 
         await InternalRefreshAsync().ConfigureAwait(false);
         string message = build.Skipped > 0
@@ -411,6 +390,35 @@ public sealed partial class StageShareManager : IDisposable
         string npcs = DescribePublishedNpcs(build);
         LastSuccess = HubSuccess.For(message, build.Plaintext.StageName, npcs);
         _mediator.Publish(new NotificationMessage(Loc.Get("Stages.Notification.Title"), message + npcs, PublishedNotificationType(build)));
+    }
+
+    private bool TrySeal(StageShareUploadRequestDto request, StageSharePlaintextV1 plaintext)
+    {
+        byte[] dataBytes = StageSharePayloadCodec.Encode(plaintext);
+        if (dataBytes.Length > MaxCipherBytes)
+        {
+            LastError = Loc.Get("Stages.Error.TooLarge");
+            return false;
+        }
+
+        byte[] salt = RandomNumberGenerator.GetBytes(16);
+        byte[] nonce = RandomNumberGenerator.GetBytes(12);
+        byte[] key = ShareCryptoHelper.DeriveKey(request.ShareId, salt);
+        byte[] cipher = new byte[dataBytes.Length];
+        byte[] tag = new byte[16];
+        using (var aes = new AesGcm(key, 16))
+        {
+            aes.Encrypt(nonce, dataBytes, cipher, tag);
+        }
+
+        request.Description = Truncate(request.Description, MaxDescriptionLength);
+        request.CipherData = cipher;
+        request.Nonce = nonce;
+        request.Salt = salt;
+        request.Tag = tag;
+        request.StageName = plaintext.StageName;
+        request.StageFormatVersion = plaintext.StageFormatVersion;
+        return true;
     }
 
     public bool IsNpcLossPending(Guid shareId) => _pendingNpcLoss.ContainsKey(shareId);

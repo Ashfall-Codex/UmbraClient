@@ -7,6 +7,7 @@ using UmbraSync.API.Dto;
 using UmbraSync.API.Dto.CharaData;
 using UmbraSync.API.Dto.Establishment;
 using UmbraSync.API.Dto.Group;
+using UmbraSync.API.Dto.StageShare;
 using UmbraSync.API.Dto.User;
 using UmbraSync.MareConfiguration.Models;
 using UmbraSync.Services.Mediator;
@@ -390,6 +391,20 @@ public partial class ApiController
         Logger.LogDebug("Client_GposeLobbyPushWorldData: {dto}", userData);
         ExecuteSafely(() => Mediator.Publish(new GPoseLobbyReceiveWorldData(userData, worldData)));
         return Task.CompletedTask;
+    }
+
+    public Task Client_StageEditSessionUpdate(StageEditSessionDto session)
+    {
+        if (session == null) return Task.CompletedTask;
+        Logger.LogDebug("Client_StageEditSessionUpdate: {share} révision {revision}", session.ShareId, session.ContentRevision);
+        ExecuteSafely(() => Mediator.Publish(new StageEditSessionMessage(session)));
+        return Task.CompletedTask;
+    }
+
+    public void OnStageEditSessionUpdate(Action<StageEditSessionDto> act)
+    {
+        if (_initialized) return;
+        _mareHub!.On(nameof(Client_StageEditSessionUpdate), act);
     }
 
     public void OnDownloadReady(Action<Guid> act)
