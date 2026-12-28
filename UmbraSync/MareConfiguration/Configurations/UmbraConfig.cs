@@ -125,6 +125,7 @@ public class UmbraConfig : IMareConfiguration
     public string? ArrScenariosPathOverride { get; set; }
     public bool DefaultDisableStages { get; set; }
     public bool StageClampShadowRanges { get; set; } = true;
+    public bool StageShowSeveral { get; set; }
     public ArrivalOfferMode ArrivalOfferMode { get; set; } = ArrivalOfferMode.Ask;
     public bool ArrivalOffersFromOthers { get; set; } = true;
     public bool ArrivalOffersFromCatalog { get; set; } = true;
@@ -132,6 +133,8 @@ public class UmbraConfig : IMareConfiguration
     public Dictionary<string, Guid> VisitSwitches { get; set; } = new(StringComparer.Ordinal);
     public string? StagehandStagesPathOverride { get; set; }
     public Dictionary<string, string> StageShareSourceFiles { get; set; } = new(StringComparer.Ordinal);
+    public List<StageShareLink> StageShareLinks { get; set; } = [];
+    public HashSet<string> KnownDelegatedStages { get; set; } = new(StringComparer.Ordinal);
     public Dictionary<string, string> DecorCatalogSourceFiles { get; set; } = new(StringComparer.Ordinal);
     public Dictionary<string, SyncOverrideEntry> PairSyncOverrides { get; set; } = new(StringComparer.Ordinal);
     public Dictionary<string, SyncOverrideEntry> GroupSyncOverrides { get; set; } = new(StringComparer.Ordinal);

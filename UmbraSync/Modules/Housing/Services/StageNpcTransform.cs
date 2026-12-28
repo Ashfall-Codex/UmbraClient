@@ -8,6 +8,8 @@ public static class StageNpcTransform
 {
     private const float MinScale = 0.0001f;
     private const float MaxScale = 10_000f;
+    private const float RouteStep = 5f;
+    private const int MaxRouteSteps = 200;
 
     public static bool IsValid(Vector3 translation, Quaternion rotation, float scale)
     {
@@ -74,6 +76,22 @@ public static class StageNpcTransform
                 foreach (var point in (path.Points ?? []).OfType<NpcPathPoint>())
                     yield return new Vector3(point.X, point.Y, point.Z);
             }
+        }
+    }
+
+    public static GroundElement ToGround(HousingNpcEntry entry) => new(entry.DisplayName, [.. Route(entry)]);
+
+    public static IEnumerable<Vector3> Route(HousingNpcEntry entry)
+    {
+        List<Vector3> stops = [.. Positions(entry)];
+        if (entry.Looping && stops.Count > 2) stops.Add(stops[1]);
+        yield return stops[0];
+        for (int i = 1; i < stops.Count; i++)
+        {
+            float length = Vector3.Distance(stops[i - 1], stops[i]);
+            int steps = float.IsFinite(length) ? (int)Math.Clamp(MathF.Ceiling(length / RouteStep), 1f, MaxRouteSteps) : 1;
+            for (int step = 1; step < steps; step++) yield return Vector3.Lerp(stops[i - 1], stops[i], step / (float)steps);
+            yield return stops[i];
         }
     }
 

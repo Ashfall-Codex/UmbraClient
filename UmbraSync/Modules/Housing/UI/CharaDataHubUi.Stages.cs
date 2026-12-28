@@ -111,7 +111,8 @@ public sealed partial class CharaDataHubUi
                 else _ = stages.ShowStageAsync(id);
             }
         }
-        UiSharedService.AttachToolTip(visible ? Loc.Get("Stages.Hide") : Loc.Get("Stages.Show"));
+        string showTooltip = stages.ShowsSeveral ? "Stages.Show.Several" : "Stages.Show";
+        UiSharedService.AttachToolTip(Loc.Get(visible ? "Stages.Hide" : showTooltip));
     }
 
     private void DrawAppliedStageRows(StageShareManager stages, bool catalogOnly)
@@ -132,8 +133,8 @@ public sealed partial class CharaDataHubUi
     {
         var service = _decorNpcService;
         if (service == null) return;
-        var state = service.State;
-        if (state.ShareId != shareId || state.Status == DecorNpcStatus.None) return;
+        var state = service.StateOf(shareId);
+        if (state.Status == DecorNpcStatus.None) return;
 
         using var pushId = ImRaii.PushId("npcs" + shareId.ToString("N"));
         using var indent = ImRaii.PushIndent();
@@ -240,6 +241,17 @@ public sealed partial class CharaDataHubUi
     {
         UiSharedService.BeginSectionCard(Loc.Get("Stages.Options"), FontAwesomeIcon.SlidersH);
         using var disabled = ImRaii.Disabled(!enabled);
+
+        bool showSeveral = _mareConfigService.Current.StageShowSeveral;
+        if (ToggleSwitch.Draw(Loc.Get("Stages.Several", DecorLimitPolicy.MaxShown), ref showSeveral))
+        {
+            _mareConfigService.Current.StageShowSeveral = showSeveral;
+            _mareConfigService.Save();
+            if (_stageShareManager != null) _ = _stageShareManager.ApplyShownLimitAsync();
+            _arrivalOffers?.Reconsider();
+        }
+        UiSharedService.ColorTextWrapped(Loc.Get("Stages.Several.Help"), ImGuiColors.DalamudGrey);
+        ImGuiHelpers.ScaledDummy(6f);
 
         bool clampShadowRanges = _mareConfigService.Current.StageClampShadowRanges;
         if (ToggleSwitch.Draw(Loc.Get("Stages.ShadowRange"), ref clampShadowRanges))

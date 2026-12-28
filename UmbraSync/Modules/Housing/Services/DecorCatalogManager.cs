@@ -54,7 +54,19 @@ public sealed class DecorCatalogManager : IDisposable
     public int Page { get; private set; }
     public DecorCatalogListRequestDto LastRequest { get; private set; } = new() { PageSize = PageSize };
     public bool IsBusy => _currentTask is { IsCompleted: false };
-    public string? LastError { get; private set; }
+    private string? _lastError;
+    public string? LastError
+    {
+        get => _lastError;
+        private set
+        {
+            _lastError = value;
+            PublishAnyway = null;
+        }
+    }
+
+    public Func<Task>? PublishAnyway { get; private set; }
+    public void ClearError() => LastError = null;
     public HubSuccess? LastSuccess { get; private set; }
     public bool IsStagehandAvailable => _stageShareManager.IsStagehandAvailable;
 
@@ -109,6 +121,22 @@ public sealed class DecorCatalogManager : IDisposable
         return found;
     }
 
+    public async Task<IReadOnlyList<DecorCatalogEntryDto>?> ListMineAsync(CancellationToken token)
+    {
+        List<DecorCatalogEntryDto> found = [];
+        for (int page = 0; page < MaxPagesPerZone; page++)
+        {
+            token.ThrowIfCancellationRequested();
+            var response = await _apiController.DecorCatalogList(new DecorCatalogListRequestDto { OnlyMine = true, Page = page, PageSize = ZonePageSize }).ConfigureAwait(false);
+            if (response.TotalCount < 0) return null;
+
+            var entries = (response.Entries ?? []).Where(e => e is { IsOwner: true }).ToList();
+            found.AddRange(entries);
+            if (entries.Count == 0 || (page + 1) * ZonePageSize >= response.TotalCount) break;
+        }
+        return found;
+    }
+
     public ProfileImage TryGetPreview(DecorCatalogEntryDto entry)
     {
         if (string.IsNullOrEmpty(entry.PreviewHash)) return ProfileImage.Empty;
@@ -142,13 +170,13 @@ public sealed class DecorCatalogManager : IDisposable
         => _configService.Current.DecorCatalogSourceFiles.TryGetValue(id.ToString(), out string? path) ? path : null;
 
     public Task PublishAsync(LocalStageDefinition stage, string name, string description, byte[]? preview, Guid? existingId = null,
-        bool npcConsent = false, bool allowNpcLoss = false, CancellationToken ct = default)
+        bool npcConsent = false, bool allowNpcLoss = false, string? acceptedProblem = null, CancellationToken ct = default)
     {
         return RunOperation(async () =>
         {
             try
             {
-                await PublishInternalAsync(stage, name, description, preview, existingId, npcConsent, allowNpcLoss, ct).ConfigureAwait(false);
+                await PublishInternalAsync(stage, name, description, preview, existingId, npcConsent, allowNpcLoss, acceptedProblem, ct).ConfigureAwait(false);
             }
             finally
             {
@@ -158,7 +186,7 @@ public sealed class DecorCatalogManager : IDisposable
     }
 
     private async Task PublishInternalAsync(LocalStageDefinition stage, string name, string description, byte[]? preview, Guid? existingId,
-        bool npcConsent, bool allowNpcLoss, CancellationToken ct)
+        bool npcConsent, bool allowNpcLoss, string? acceptedProblem, CancellationToken ct)
     {
         if (!IsStagehandAvailable)
         {
@@ -181,10 +209,12 @@ public sealed class DecorCatalogManager : IDisposable
 
         var location = await _stageShareManager.GetLocationAsync().ConfigureAwait(false);
         long startedAt = StageShareManager.EditTimestamp;
-        var build = await _stageShareManager.BuildPlaintextAsync(stage, location, ct).ConfigureAwait(false);
+        var build = await _stageShareManager.BuildPlaintextAsync(stage, location, ct, acceptedProblem: acceptedProblem).ConfigureAwait(false);
         if (build.Plaintext == null || build.Path == null)
         {
             LastError = build.ErrorDetail ?? Loc.Get(build.ErrorKey ?? "Stages.Error.ParseFailed");
+            if (build is { CanOverride: true, ErrorDetail: { } problem })
+                PublishAnyway = () => PublishAsync(stage, name, description, preview, existingId, npcConsent: npcConsent, allowNpcLoss: allowNpcLoss, acceptedProblem: problem, ct: ct);
             return;
         }
 
@@ -221,6 +251,9 @@ public sealed class DecorCatalogManager : IDisposable
             AnchorY = anchor.Y,
             AnchorZ = anchor.Z,
             AnchorTerritory = location?.TerritoryId ?? 0,
+            AnchorWorld = (int)(location?.WorldId ?? 0),
+            AnchorWard = Math.Max(0, location?.WardId ?? 0),
+            AnchorDivision = Math.Max(0, location?.DivisionId ?? 0),
             StageFormatVersion = build.Plaintext.StageFormatVersion,
             FileCount = mods.Count + build.NpcFileCount,
             TotalBytes = mods.Sum(f => f.Size) + build.NpcModBytes,

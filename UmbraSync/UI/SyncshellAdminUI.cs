@@ -78,7 +78,6 @@ public class SyncshellAdminUI : WindowMediatorSubscriberBase
     private float _slotX;
     private float _slotY;
     private float _slotZ;
-    private float _slotRadius = 10f;
     private bool _slotLoading = false;
     private readonly DalamudUtilService _dalamudUtilService;
     private readonly FileDialogManager _fileDialogManager;
@@ -787,7 +786,6 @@ public class SyncshellAdminUI : WindowMediatorSubscriberBase
                     _slotX = slot.Location?.X ?? 0;
                     _slotY = slot.Location?.Y ?? 0;
                     _slotZ = slot.Location?.Z ?? 0;
-                    _slotRadius = slot.Location?.Radius ?? 25f;
                 }
                 UiSharedService.AttachToolTip(Loc.Get("SyncshellAdmin.Slot.EditTooltip"));
                 ImGui.SameLine();
@@ -828,7 +826,6 @@ public class SyncshellAdminUI : WindowMediatorSubscriberBase
                 _slotX = 0;
                 _slotY = 0;
                 _slotZ = 0;
-                _slotRadius = 10f;
             }
         }
         else
@@ -844,11 +841,6 @@ public class SyncshellAdminUI : WindowMediatorSubscriberBase
             ImGui.TextUnformatted(Loc.Get("SyncshellAdmin.Slot.SlotDescription"));
             ImGui.InputTextMultiline("##slotdesc", ref _slotDescription, 500, new Vector2(-1, 60));
             _uiSharedService.DrawHelpText(Loc.Get("SyncshellAdmin.Slot.SlotDescriptionHelp"));
-
-            ImGuiHelpers.ScaledDummy(5);
-            ImGui.TextUnformatted(Loc.Get("SyncshellAdmin.Slot.Radius"));
-            ThemedSlider.Float("##slotradius", ref _slotRadius, 5f, 50f, "%.1f m", step: 0.5f);
-            _uiSharedService.DrawHelpText(Loc.Get("SyncshellAdmin.Slot.RadiusHelp"));
 
             ImGuiHelpers.ScaledDummy(5);
             ImGui.TextUnformatted(Loc.Get("SyncshellAdmin.Slot.Location"));
@@ -872,7 +864,10 @@ public class SyncshellAdminUI : WindowMediatorSubscriberBase
                 }
             }
             _uiSharedService.DrawHelpText(Loc.Get("SyncshellAdmin.Slot.GetOutsidePosHelp"));
-            ImGui.TextUnformatted(string.Format(CultureInfo.CurrentCulture, Loc.Get("SyncshellAdmin.Slot.LocationCoords"), _slotX, _slotY, _slotZ));
+            var plotCenter = _dalamudUtilService.GetPlotCenter(_slotTerritoryId, _slotPlotId);
+            var slotPosition = plotCenter ?? new Vector3(_slotX, _slotY, _slotZ);
+            ImGui.TextUnformatted(string.Format(CultureInfo.CurrentCulture, Loc.Get(plotCenter == null ? "SyncshellAdmin.Slot.LocationCoords" : "SyncshellAdmin.Slot.LocationCoords.Plot"),
+                slotPosition.X, slotPosition.Y, slotPosition.Z));
 
             ImGuiHelpers.ScaledDummy(5);
             ImGui.TextUnformatted(Loc.Get("SyncshellAdmin.Slot.Step2Inside"));
@@ -889,6 +884,8 @@ public class SyncshellAdminUI : WindowMediatorSubscriberBase
                     _slotDivisionId = currentMapData.DivisionId;
                     _slotWardId = currentMapData.WardId;
                     _slotPlotId = currentMapData.HouseId;
+                    var district = HousingDistricts.OutdoorTerritoryOf(currentMapData.TerritoryId);
+                    if (HousingDistricts.LandSetOf(district) != null) _slotTerritoryId = district;
                     _logger.LogInformation("Captured housing info: S:{s} T:{t} D:{d} W:{w} P:{p}", _slotServerId, _slotTerritoryId, _slotDivisionId, _slotWardId, _slotPlotId);
                 }
             }
@@ -908,8 +905,20 @@ public class SyncshellAdminUI : WindowMediatorSubscriberBase
                 ImGui.TextUnformatted(string.Format(CultureInfo.CurrentCulture, Loc.Get("SyncshellAdmin.Slot.HousingSummary"), _slotServerId, _slotTerritoryId, _slotWardId, _slotPlotId));
             }
 
+            var houseSize = _dalamudUtilService.GetHouseSize(_slotTerritoryId, _slotPlotId);
+            float slotRadius = SlotRadiusOf(houseSize);
+            ImGuiHelpers.ScaledDummy(5);
+            ImGui.TextUnformatted(string.Format(CultureInfo.CurrentCulture, Loc.Get(houseSize switch
+            {
+                HouseSize.Small => "SyncshellAdmin.Slot.Radius.Small",
+                HouseSize.Medium => "SyncshellAdmin.Slot.Radius.Medium",
+                HouseSize.Large => "SyncshellAdmin.Slot.Radius.Large",
+                _ => "SyncshellAdmin.Slot.Radius.Unknown",
+            }), slotRadius));
+            _uiSharedService.DrawHelpText(Loc.Get("SyncshellAdmin.Slot.RadiusHelp"));
+
             ImGuiHelpers.ScaledDummy(10);
-            using (ImRaii.Disabled(string.IsNullOrWhiteSpace(_slotName) || (_slotPlotId == 0 && _slotRadius < 0.001f)))
+            using (ImRaii.Disabled(string.IsNullOrWhiteSpace(_slotName)))
             {
                 if (_uiSharedService.IconTextButton(FontAwesomeIcon.Save, Loc.Get("SyncshellAdmin.Slot.Save")))
                 {
@@ -929,14 +938,14 @@ public class SyncshellAdminUI : WindowMediatorSubscriberBase
                                 DivisionId = _slotDivisionId,
                                 WardId = _slotWardId,
                                 PlotId = _slotPlotId,
-                                X = _slotX,
-                                Y = _slotY,
-                                Z = _slotZ,
-                                Radius = _slotRadius
+                                X = slotPosition.X,
+                                Y = slotPosition.Y,
+                                Z = slotPosition.Z,
+                                Radius = slotRadius
                             }
                         };
                         _logger.LogInformation("Saving slot: Name={name}, Server={server}, Territory={territory}, Division={division}, Ward={ward}, Plot={plot}, Pos=({x},{y},{z}), Radius={radius}",
-                            _slotName, _slotServerId, _slotTerritoryId, _slotDivisionId, _slotWardId, _slotPlotId, _slotX, _slotY, _slotZ, _slotRadius);
+                            _slotName, _slotServerId, _slotTerritoryId, _slotDivisionId, _slotWardId, _slotPlotId, slotPosition.X, slotPosition.Y, slotPosition.Z, slotRadius);
                         var success = await _apiController.SlotUpdate(request).ConfigureAwait(false);
                         if (success)
                         {
@@ -959,6 +968,13 @@ public class SyncshellAdminUI : WindowMediatorSubscriberBase
             }
         }
     }
+
+    private static float SlotRadiusOf(HouseSize? size) => size switch
+    {
+        HouseSize.Large => 30f,
+        HouseSize.Medium => 25f,
+        _ => 20f,
+    };
 
     private void DrawProfileTab()
     {

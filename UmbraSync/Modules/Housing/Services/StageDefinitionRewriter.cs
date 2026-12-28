@@ -1,4 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
+using System.IO.Compression;
+using System.Security.Cryptography;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -22,6 +24,11 @@ public static class StageDefinitionRewriter
     private const string EmbeddedDataProperty = "CompressedDataBytes";
     private const string CompressionProperty = "CompressionScheme";
     private const string NoCompression = "None";
+    private const string ZlibCompression = "Zlib";
+    private const string InfoProperty = "Info";
+    private const string NameProperty = "Name";
+    private const string ModDirectoryProperty = "PenumbraSourceModDirectory";
+    private const int Sha1HashLength = 40;
     private static readonly JsonSerializerOptions CompactBase64 = new()
     {
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
@@ -129,7 +136,23 @@ public static class StageDefinitionRewriter
         return restored;
     }
 
-    public static ResolveResult ResolveMarkers(JsonNode root, Func<string, string?> resolvePath, long maxBytes, CancellationToken ct = default)
+    public static int ReuseEmbedded(JsonNode root, JsonNode source, IReadOnlyDictionary<(string Pack, string Path), string> knownHashes)
+    {
+        var available = EnumerateResources(source).Where(r => string.Equals(r.Type, EmbeddedType, StringComparison.Ordinal)).ToDictionary(r => (r.ModpackId, r.GamePath), r => r);
+        int reused = 0;
+        foreach (var resource in EnumerateResources(root))
+        {
+            var key = (resource.ModpackId, resource.GamePath);
+            if (ReadMarker(resource.Node) is not { } hash || !available.TryGetValue(key, out var local)
+                || !string.Equals(knownHashes.GetValueOrDefault(key), hash, StringComparison.OrdinalIgnoreCase)
+                || resource.Node.Parent is not JsonObject resources || !RemoveResource(local)) continue;
+            resources[resource.GamePath] = local.Node;
+            reused++;
+        }
+        return reused;
+    }
+
+    public static ResolveResult ResolveMarkers(JsonNode root, Func<string, string?> resolvePath, long maxBytes, CancellationToken ct = default, bool forEditing = false)
     {
         var unresolved = new List<string>();
         var found = new List<(ModResource Resource, string Hash, string Path)>();
@@ -162,7 +185,14 @@ public static class StageDefinitionRewriter
             ct.ThrowIfCancellationRequested();
             try
             {
-                ReplaceWithEmbedded(resource.Node, File.ReadAllBytes(path));
+                byte[] data = File.ReadAllBytes(path);
+                if (forEditing && !HasHash(data, hash))
+                {
+                    unresolved.Add(hash);
+                    RemoveResource(resource);
+                    continue;
+                }
+                ReplaceWithEmbedded(resource.Node, data, forEditing);
                 resolved++;
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -174,12 +204,41 @@ public static class StageDefinitionRewriter
         return new ResolveResult(resolved, 0, unresolved);
     }
 
-    private static void ReplaceWithEmbedded(JsonObject resourceNode, byte[] data)
+    private static bool HasHash(byte[] data, string hash)
+        => hash.Length != Sha1HashLength || string.Equals(Convert.ToHexString(SHA1.HashData(data)), hash, StringComparison.OrdinalIgnoreCase);
+
+    private static byte[] Compress(byte[] data)
+    {
+        using var output = new MemoryStream();
+        using (var zlib = new ZLibStream(output, CompressionLevel.Optimal, leaveOpen: true)) zlib.Write(data);
+        return output.ToArray();
+    }
+
+    public static bool IsSelfContained(JsonNode root)
+        => EnumerateResources(root).All(r => r.Type is EmbeddedType or GameType);
+
+    public static void DropUnsafeModDirectories(JsonNode root)
+    {
+        if ((root as JsonObject)?[ModpacksProperty] is not JsonObject modpacks) return;
+        foreach (var modpack in modpacks.Select(m => m.Value).OfType<JsonObject>())
+        {
+            if (TryReadString(modpack[ModDirectoryProperty], out string? directory)
+                && (directory.Contains("..", StringComparison.Ordinal) || directory.AsSpan().ContainsAny('/', '\\', ':')))
+                modpack[ModDirectoryProperty] = string.Empty;
+        }
+    }
+
+    public static void WriteStageName(JsonNode root, string name)
+    {
+        if ((root as JsonObject)?[InfoProperty] is JsonObject info) info[NameProperty] = name;
+    }
+
+    private static void ReplaceWithEmbedded(JsonObject resourceNode, byte[] data, bool isCompressed)
     {
         resourceNode.Clear();
         resourceNode[TypeProperty] = EmbeddedType;
-        resourceNode[EmbeddedDataProperty] = Convert.ToBase64String(data);
-        resourceNode[CompressionProperty] = NoCompression;
+        resourceNode[EmbeddedDataProperty] = Convert.ToBase64String(isCompressed ? Compress(data) : data);
+        resourceNode[CompressionProperty] = isCompressed ? ZlibCompression : NoCompression;
     }
 
     public static bool IsReceivedDefinitionSafe(JsonNode? node, Func<string, bool> isUnrootedPath, Func<string, bool> isFileHash)
@@ -232,7 +291,7 @@ public static class StageDefinitionRewriter
     }
 
     public static string ReadStageName(JsonNode root)
-        => (root as JsonObject)?["Info"]?["Name"]?.GetValue<string>() ?? string.Empty;
+        => (root as JsonObject)?[InfoProperty]?[NameProperty]?.GetValue<string>() ?? string.Empty;
 
     public static int ReadFormatVersion(JsonNode root)
     {

@@ -131,6 +131,10 @@ public class RgpdDataService : DisposableMediatorSubscriberBase
 
     private string EventLogDirectory => Path.Combine(_configDirectory, "eventlog");
 
+    private string StageBackupDirectory => Path.Combine(_configDirectory, "stage_backups");
+
+    private string StageBaseDirectory => Path.Combine(_configDirectory, "stage_bases");
+
     private string ResolveExportDirectory()
         => !string.IsNullOrEmpty(_configService.Current.ExportFolder)
             ? _configService.Current.ExportFolder
@@ -203,6 +207,9 @@ public class RgpdDataService : DisposableMediatorSubscriberBase
                     ["delegated_scenarios"] = _configService.Current.KnownDelegatedScenarios,
                     ["visit_switches"] = _configService.Current.VisitSwitches,
                 },
+                ["decor_working_copies"] = _configService.Current.StageShareLinks,
+                ["decor_copy_backups"] = DescribeFiles(StageBackupDirectory, "*.json"),
+                ["decor_copy_bases"] = DescribeFiles(StageBaseDirectory, "*.bin"),
                 ["slots"] = new Dictionary<string, object?>(StringComparer.Ordinal)
                 {
                     ["last_joined"] = _transientConfigService.Current.LastJoinedSlotSyncshellPerUid,
@@ -223,6 +230,7 @@ public class RgpdDataService : DisposableMediatorSubscriberBase
                     "server.json : clés secrètes de connexion, volontairement exclues de l'export",
                     "housing_npc_scenarios.json : scènes PNJ que vous avez créées, conservées sur place",
                     "decor_npc_scenes.json et ses copies .bak : PNJ de vos décors, conservés sur place",
+                    "dossier UmbraSync de votre bibliothèque Stagehand : copies de travail des décors, conservées sur place",
                 },
             };
 
@@ -340,6 +348,7 @@ public class RgpdDataService : DisposableMediatorSubscriberBase
             _configService.Current.PairTargetSoundOverrides.Clear();
             _configService.Current.AutoDetectBlockedUids.Clear();
             _configService.Current.KnownDelegatedScenarios.Clear();
+            _configService.Current.StageShareLinks = [];
             _configService.Current.VisitSwitches = new(StringComparer.Ordinal);
 
             _notificationTracker.Reset();
@@ -349,6 +358,8 @@ public class RgpdDataService : DisposableMediatorSubscriberBase
             DeleteCaches();
             DeleteFiles(EventLogDirectory, "*");
             DeleteFiles(NetworkDiagnosticDirectory, "*");
+            DeleteFiles(StageBackupDirectory, "*.json");
+            DeleteFiles(StageBaseDirectory, "*.bin");
             DeletePreviousExports();
 
             RevokeRgpdConsent();

@@ -1,5 +1,12 @@
 namespace UmbraSync.Services;
 
+public enum HouseSize : byte
+{
+    Small,
+    Medium,
+    Large,
+}
+
 public static class HousingDistricts
 {
     public static uint OutdoorTerritoryOf(uint territoryId) => territoryId switch
@@ -10,5 +17,15 @@ public static class HousingDistricts
         649 or 650 or 651 or 652 or 653 or 654 or 655 => 641,
         980 or 981 or 982 or 983 or 984 or 985 or 999 => 979,
         _ => territoryId,
+    };
+
+    public static uint? LandSetOf(uint district) => district switch
+    {
+        339 => 0,
+        340 => 1,
+        341 => 2,
+        641 => 3,
+        979 => 4,
+        _ => null,
     };
 }

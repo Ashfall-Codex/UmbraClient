@@ -205,6 +205,40 @@ public sealed class PlaceManager : DisposableMediatorSubscriberBase
             };
         }, null, announce: true);
 
+    public bool SupportsCoEditing => Places.Any(p => p.AllowedEditors != null);
+
+    public Task SetEditorsAsync(Guid placeId, IReadOnlyCollection<string> known, IReadOnlyCollection<string> editors, bool canEditNpcs, bool canEditDecors)
+    {
+        if (Find(placeId) is not { AllowedEditors: not null })
+        {
+            LastError = Loc.Get("Places.Error.CoEditingUnsupported");
+            return Task.CompletedTask;
+        }
+        return TrackAsync(async () =>
+        {
+            await UpdateAsync(placeId, p =>
+            {
+                p.AllowedEditors = PlaceImportPolicy.MergeEditors(p.AllowedEditors ?? [], known, editors);
+                p.EditorsCanEditNpcs = canEditNpcs;
+                p.EditorsCanEditDecors = canEditDecors;
+            }, null, announce: true, withEditors: true).ConfigureAwait(false);
+            await RefreshSharesAsync().ConfigureAwait(false);
+        });
+    }
+
+    public Task LeaveEditingAsync(Guid placeId) => TrackAsync(async () =>
+    {
+        bool left = false;
+        await RunAsync(async () =>
+        {
+            left = await _apiController.PlaceLeaveEditing(placeId).ConfigureAwait(false);
+            EnsureSameSession();
+            if (left) LastSuccess = HubSuccess.For(Loc.Get("Places.Success.LeftEditing"));
+            else LastError = Loc.Get(_apiController.CoEditingUnsupported ? "Places.Error.CoEditingUnsupported" : "Places.Error.LeaveEditingFailed");
+        }).ConfigureAwait(false);
+        if (left) await RefreshSharesAsync(announceRevoked: false).ConfigureAwait(false);
+    });
+
     public Task DeleteAsync(Guid placeId) => TrackAsync(async () =>
     {
         bool deleted = false;
@@ -321,13 +355,18 @@ public sealed class PlaceManager : DisposableMediatorSubscriberBase
         }
     }
 
-    private Task UpdateAsync(Guid placeId, Action<PlaceEntryDto> change, Func<PlaceEntryDto, Task>? afterwards, bool announce = false) => RunAsync(async () =>
+    private Task UpdateAsync(Guid placeId, Action<PlaceEntryDto> change, Func<PlaceEntryDto, Task>? afterwards, bool announce = false, bool withEditors = false) => RunAsync(async () =>
     {
-        if (Find(placeId) is not { } current) return;
+        if (withEditors && !await LoadAsync().ConfigureAwait(false)) return;
+        if (Find(placeId) is not { } current)
+        {
+            if (withEditors) LastError = Loc.Get("Places.Error.SaveFailed");
+            return;
+        }
         var updated = Clone(current);
         change(updated);
         Replace(updated);
-        var saved = await SaveAsync(updated).ConfigureAwait(false);
+        var saved = await SaveAsync(updated, withEditors).ConfigureAwait(false);
         if (saved == null)
         {
             Replace(current);
@@ -356,7 +395,7 @@ public sealed class PlaceManager : DisposableMediatorSubscriberBase
         return true;
     }
 
-    private async Task<PlaceEntryDto?> SaveAsync(PlaceEntryDto place)
+    private async Task<PlaceEntryDto?> SaveAsync(PlaceEntryDto place, bool withEditors = false)
     {
         var saved = await _apiController.PlaceSave(new PlaceSaveRequestDto
         {
@@ -372,6 +411,9 @@ public sealed class PlaceManager : DisposableMediatorSubscriberBase
             Audience = place.Audience,
             AllowedIndividuals = place.AllowedIndividuals ?? [],
             AllowedSyncshells = place.AllowedSyncshells ?? [],
+            AllowedEditors = withEditors ? place.AllowedEditors : null,
+            EditorsCanEditNpcs = withEditors ? place.EditorsCanEditNpcs : null,
+            EditorsCanEditDecors = withEditors ? place.EditorsCanEditDecors : null,
         }).ConfigureAwait(false);
         if (saved == null)
         {
@@ -591,11 +633,11 @@ public sealed class PlaceManager : DisposableMediatorSubscriberBase
         return attached;
     }
 
-    private async Task<bool> RefreshSharesAsync()
+    private async Task<bool> RefreshSharesAsync(bool announceRevoked = true)
     {
         bool furniture = await _furniture.RefreshSilentlyAsync().ConfigureAwait(false);
-        bool scenarios = await _scenarios.RefreshSilentlyAsync().ConfigureAwait(false);
-        bool stages = await _stages.RefreshSilentlyAsync().ConfigureAwait(false);
+        bool scenarios = await _scenarios.RefreshSilentlyAsync(announceRevoked).ConfigureAwait(false);
+        bool stages = await _stages.RefreshSilentlyAsync(announceRevoked).ConfigureAwait(false);
         return furniture && scenarios && stages;
     }
 
@@ -758,6 +800,15 @@ public sealed class PlaceManager : DisposableMediatorSubscriberBase
     private static string InDivision(PlaceKey key, string address)
         => key.IsSubdivision ? Loc.Get("Places.DefaultName.Subdivision", address) : address;
 
+    public (List<string> Individuals, List<string> Syncshells) PublishAccessOf(PlaceEntryDto place, IReadOnlyList<string>? individuals, IReadOnlyList<string>? syncshells)
+        => place.Audience switch
+        {
+            PlaceAudience.Everyone => ([], []),
+            PlaceAudience.Chosen => ([.. place.AllowedIndividuals], [.. place.AllowedSyncshells]),
+            PlaceAudience.AsPublished when individuals != null && syncshells != null => ([.. individuals], [.. syncshells]),
+            _ => CurrentPairsAndSyncshells(),
+        };
+
     private (List<string> Individuals, List<string> Syncshells) CurrentPairsAndSyncshells()
         => (_pairManager.DirectPairs.Select(p => p.UserData.UID).ToList(), _pairManager.Groups.Values.Select(g => g.GID).ToList());
 
@@ -778,6 +829,9 @@ public sealed class PlaceManager : DisposableMediatorSubscriberBase
         Audience = place.Audience,
         AllowedIndividuals = [.. place.AllowedIndividuals ?? []],
         AllowedSyncshells = [.. place.AllowedSyncshells ?? []],
+        AllowedEditors = place.AllowedEditors == null ? null : [.. place.AllowedEditors],
+        EditorsCanEditNpcs = place.EditorsCanEditNpcs,
+        EditorsCanEditDecors = place.EditorsCanEditDecors,
         CreatedUtc = place.CreatedUtc,
         UpdatedUtc = place.UpdatedUtc,
     };

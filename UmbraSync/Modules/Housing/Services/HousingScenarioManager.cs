@@ -54,7 +54,7 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
     private HousingLoadTracker.Operation? _pendingLoad;
 
     private sealed record PreparedShares(LocationInfo Location, List<HousingScenarioEntryDto> Shares, DateTime FetchedUtc);
-    private sealed record EditedShare(Guid Id, LocationInfo Location, string Description, List<string> Individuals, List<string> Syncshells, List<string>? Editors);
+    private sealed record EditedShare(Guid Id, LocationInfo Location, string Description, List<string> Individuals, List<string> Syncshells, List<string>? Editors, IReadOnlyList<Vector3>? Published);
     private sealed record LoadedScene(HousingNpcScenario Scene, IReadOnlyDictionary<string, string> Files);
 
     private sealed record SceneRead(HousingNpcScenario? Scene, HousingContentCache.Entry? Content, string? Error);
@@ -112,7 +112,22 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
     public bool DelegationQuerySupported { get; private set; }
     public bool IsBusy => Volatile.Read(ref _publishing) > 0 || IsOperating;
     public bool IsOperating => _currentTask is { IsCompleted: false };
-    public string? LastError { get; private set; }
+    private string? _lastError;
+    public string? LastError
+    {
+        get => _lastError;
+        private set
+        {
+            _lastError = value;
+            PublishAnyway = null;
+        }
+    }
+
+    public Func<Task>? PublishAnyway { get; private set; }
+    private string? _refusedSceneId;
+    private Func<Task>? _publication;
+    private string? _acceptedProblem;
+    public bool CanPublishAnyway(string sceneId) => PublishAnyway != null && string.Equals(_refusedSceneId, sceneId, StringComparison.Ordinal);
     public Guid? ConflictShareId { get; private set; }
     public HubSuccess? LastSuccess { get; private set; }
     public string? ProgressStatus { get; private set; }
@@ -166,17 +181,23 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
         return null;
     }
 
-    private async Task<bool> IsWithinGroundAsync(LocationInfo address, HousingNpcScenario scene, IEnumerable<HousingNpcEntry>? entries = null)
+    private async Task<bool> IsWithinGroundAsync(LocationInfo address, HousingNpcScenario scene, IReadOnlyList<Vector3>? published, IEnumerable<HousingNpcEntry>? entries = null)
     {
-        List<System.Numerics.Vector3> points = [.. (entries ?? scene.Entries.ToArray()).SelectMany(StageNpcTransform.Positions)];
-        if (await _ground.FindProblemAsync(PlaceKey.From(address), points, scene.LinkedShareIsDelegated).ConfigureAwait(false) is not { } problem) return true;
-        LastError = problem;
+        List<GroundElement> elements = [.. (entries ?? scene.Entries.ToArray()).Select(StageNpcTransform.ToGround)];
+        if (await _ground.FindProblemAsync(PlaceKey.From(address), elements,
+                scene.LinkedShareIsDelegated ? "HousingScenario.Error.TooFar.Edited" : null, published, acceptedProblem: _acceptedProblem).ConfigureAwait(false) is not { } problem) return true;
+        LastError = problem.Message;
+        if (problem.CanOverride && _publication is { } publication)
+        {
+            _refusedSceneId = scene.Id;
+            PublishAnyway = () => RunPublication(publication, problem.Message);
+        }
         return false;
     }
 
-    private async Task<LightNpcs?> PrepareNpcsAsync(LocationInfo location, HousingNpcScenario scene)
+    private async Task<LightNpcs?> PrepareNpcsAsync(LocationInfo location, HousingNpcScenario scene, IReadOnlyList<Vector3>? published = null)
     {
-        if (CheckPublishable(location, scene) is not { } address || !await IsWithinGroundAsync(address, scene).ConfigureAwait(false)) return null;
+        if (CheckPublishable(location, scene) is not { } address || !await IsWithinGroundAsync(address, scene, published).ConfigureAwait(false)) return null;
 
         ReportProgress(Localization.Loc.Get("DecorNpc.Progress.Preparing"), 0f);
         return await LightenAsync(scene, previous: null).ConfigureAwait(false);
@@ -214,15 +235,17 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
     private async Task PublishInternalAsync(LocationInfo location, HousingNpcScenario scene, LightNpcs npcs, string description,
         List<string> allowedIndividuals, List<string> allowedSyncshells, List<string>? allowedEditors = null,
         Guid? existingShareId = null, int? baseContentRevision = null, HousingNpcScenario? workingCopy = null,
-        bool allowRevisionRecovery = true, Guid? placeId = null)
+        Guid? placeId = null, IReadOnlyList<Vector3>? published = null)
     {
         if (CheckPublishable(location, scene) is not { } address) return;
-        if (!await IsWithinGroundAsync(address, scene).ConfigureAwait(false)) return;
+        if (!await IsWithinGroundAsync(address, scene, published).ConfigureAwait(false)) return;
         location = address;
 
         var sent = new HashSet<string>(StringComparer.Ordinal);
+        string fingerprint;
         while (true)
         {
+            fingerprint = SceneEdits.FingerprintOf(scene);
             npcs = await LightenAsync(scene, npcs).ConfigureAwait(false);
             var toSend = CollectModHashes(npcs.Entries);
             toSend.ExceptWith(sent);
@@ -230,7 +253,7 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
             if (!await UploadNpcFilesAsync(toSend).ConfigureAwait(false)) return;
             sent.UnionWith(toSend);
         }
-        if (!await IsWithinGroundAsync(address, scene, npcs.Entries).ConfigureAwait(false)) return;
+        if (!await IsWithinGroundAsync(address, scene, published, npcs.Entries).ConfigureAwait(false)) return;
 
         ReportProgress(Localization.Loc.Get("Stages.Progress.Publishing"), 0f);
         string sceneJson = SerializeSceneForShare(scene, npcs);
@@ -273,6 +296,7 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
             AllowedSyncshells = allowedSyncshells,
             AllowedEditors = allowedEditors ?? new List<string>(),
             BaseContentRevision = baseContentRevision,
+            IsDelegated = existingShareId != null && scene.LinkedShareIsDelegated && !_ownShares.Any(s => s.Id == shareId),
             PlaceId = scene.LinkedShareIsDelegated ? null : placeId ?? scene.PlaceId ?? _ownShares.FirstOrDefault(s => s.Id == shareId)?.PlaceId,
         };
 
@@ -282,24 +306,8 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
         {
             _logger.LogWarning("Republication du scénario {ShareId} refusée : révision locale {Local}, révision serveur {Remote}",
                 shareId, baseContentRevision, result.ContentRevision);
-            
+
             await InternalRefreshAsync().ConfigureAwait(false);
-
-            if (allowRevisionRecovery && workingCopy != null && IsSoleEditorOf(shareId))
-            {
-
-                _logger.LogInformation("Aucun éditeur tiers sur {ShareId}, recalage sur la révision {Remote} et nouvelle tentative",
-                    shareId, result.ContentRevision);
-
-                workingCopy.LinkedShareRevision = result.ContentRevision;
-                _npcService.PersistScenes();
-
-                await PublishInternalAsync(location, scene, npcs, description, allowedIndividuals, allowedSyncshells,
-                    allowedEditors, shareId, result.ContentRevision, workingCopy,
-                    allowRevisionRecovery: false, placeId: placeId).ConfigureAwait(false);
-                return;
-            }
-
             LastError = Localization.Loc.Get("HousingScenario.Error.Conflict");
             ConflictShareId = shareId;
             return;
@@ -312,13 +320,29 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
             return;
         }
         
-        if (workingCopy != null && result != null)
+        if (result?.Status == HousingScenarioUploadStatus.NotFound)
         {
+            LastError = Localization.Loc.Get("HousingScenario.Error.NotFound");
+            _logger.LogWarning("Publication du scénario {ShareId} refusée : partage introuvable", shareId);
+            if (uploadDto.IsDelegated) return;
+            _npcService.UnlinkShare(shareId);
+            await InternalRefreshAsync().ConfigureAwait(false);
+            return;
+        }
 
+        if (result is not { Status: HousingScenarioUploadStatus.Success })
+        {
+            LastError = Localization.Loc.Get("HousingScenario.Error.NoAnswer");
+            _logger.LogWarning("Publication du scénario {ShareId} sans réponse exploitable du serveur", shareId);
+            return;
+        }
+
+        if (workingCopy != null)
+        {
             workingCopy.LinkedShareId = shareId.ToString("N");
             workingCopy.LinkedShareRevision = result.ContentRevision;
             if (!workingCopy.LinkedShareIsDelegated && uploadDto.PlaceId is { } publishedPlaceId) workingCopy.PlaceId = publishedPlaceId;
-            _npcService.PersistScenes();
+            _npcService.MarkScenePublished(workingCopy, fingerprint);
         }
 
         await InternalRefreshAsync().ConfigureAwait(false);
@@ -359,6 +383,11 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
 
     private async Task MoveShareAsync(Guid shareId, HousingNpcScenario scene, LightNpcs npcs, LocationInfo newLocation, Guid? placeId)
     {
+        if (!await InternalRefreshAsync().ConfigureAwait(false))
+        {
+            LastError = Localization.Loc.Get("HousingScenario.Error.NoAnswer");
+            return;
+        }
         if (FindOwnShare(shareId) is not { } source) return;
 
         await PublishInternalAsync(newLocation, scene, npcs, source.Description,
@@ -924,12 +953,12 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
         });
     }
 
-    public async Task<bool> RefreshSilentlyAsync()
+    public async Task<bool> RefreshSilentlyAsync(bool announceRevoked = true)
     {
         await _operationSemaphore.WaitAsync().ConfigureAwait(false);
         try
         {
-            return await InternalRefreshAsync().ConfigureAwait(false);
+            return await InternalRefreshAsync(announceRevoked).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -942,7 +971,7 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
         }
     }
 
-    private async Task<bool> InternalRefreshAsync()
+    private async Task<bool> InternalRefreshAsync(bool announceRevoked = true)
     {
         var shares = await _apiController.HousingScenarioGetOwn().ConfigureAwait(false);
         if (shares != null) _ownShares = shares.ToList();
@@ -963,11 +992,11 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
                 NotifyDelegation(share);
         }
 
-        await PurgeRevokedDelegationsAsync(delegatedList, scope).ConfigureAwait(false);
+        await PurgeRevokedDelegationsAsync(delegatedList, scope, announceRevoked).ConfigureAwait(false);
         return shares != null;
     }
     
-    private async Task PurgeRevokedDelegationsAsync(List<HousingScenarioEntryDto> delegated, string scope)
+    private async Task PurgeRevokedDelegationsAsync(List<HousingScenarioEntryDto> delegated, string scope, bool announceRevoked)
     {
         var stillGranted = delegated
             .Select(d => d.Id.ToString("N", System.Globalization.CultureInfo.InvariantCulture))
@@ -981,7 +1010,7 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
 
         foreach (var scene in revoked)
         {
-            _logger.LogInformation("Délégation retirée sur le partage {ShareId}, la copie de travail locale est supprimée", scene.LinkedShareId);
+            _logger.LogInformation("Délégation retirée sur le partage {ShareId}, la copie de travail locale est conservée et déliée", scene.LinkedShareId);
             knownChanged |= known.Remove(scene.LinkedShareId);
 
             if (IsApplied && AppliedShareId is { } applied
@@ -991,21 +1020,11 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
                 await RemoveAppliedInternalAsync().ConfigureAwait(false);
             }
 
-            await _npcService.RemoveSceneAsync(scene.Id).ConfigureAwait(false);
-            NotifyRevoked(scene.Title);
+            await _npcService.UnlinkCopyAsync(scene).ConfigureAwait(false);
+            if (announceRevoked) NotifyRevoked(scene.Title);
         }
 
         if (knownChanged) _configService.Save();
-    }
-
-    /// <summary>
-    /// Vrai quand l'appelant est le seul à pouvoir publier ce partage : il en est propriétaire et
-    /// n'a délégué l'édition à personne. Un conflit de version n'a alors aucun tiers pour cause.
-    /// </summary>
-    private bool IsSoleEditorOf(Guid shareId)
-    {
-        var share = _ownShares.FirstOrDefault(s => s.Id == shareId);
-        return share is { IsOwner: true } && share.AllowedEditors.Count == 0;
     }
 
     private void NotifyRevoked(string title)
@@ -1035,18 +1054,24 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
             MareConfiguration.Models.NotificationType.Info, TimeSpan.FromSeconds(10)));
     }
 
-    public Task UpdateVisibilityAsync(Guid shareId, string description, List<string> allowedIndividuals,
-        List<string> allowedSyncshells, List<string>? allowedEditors = null)
+    public Task RemoveEditorAsync(Guid shareId, string editorUid)
     {
         return RunOperation(async () =>
         {
+            if (!await InternalRefreshAsync().ConfigureAwait(false))
+            {
+                LastError = Localization.Loc.Get("HousingScenario.Error.NoAnswer");
+                return;
+            }
+            if (FindOwnShare(shareId) is not { } share) return;
+
             var dto = new HousingScenarioUpdateRequestDto
             {
                 ShareId = shareId,
-                Description = description,
-                AllowedIndividuals = allowedIndividuals,
-                AllowedSyncshells = allowedSyncshells,
-                AllowedEditors = allowedEditors ?? new List<string>(),
+                Description = share.Description,
+                AllowedIndividuals = [.. share.AllowedIndividuals],
+                AllowedSyncshells = [.. share.AllowedSyncshells],
+                AllowedEditors = [.. share.AllowedEditors.Where(e => !string.Equals(e, editorUid, StringComparison.OrdinalIgnoreCase))],
             };
 
             var updated = await _apiController.HousingScenarioUpdate(dto).ConfigureAwait(false);
@@ -1070,12 +1095,17 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
     }
 
     private HousingScenarioEntryDto? FindEditable(Guid shareId)
-        => _editableSharesHere.FirstOrDefault(s => s.Id == shareId) ?? _delegatedToMe.FirstOrDefault(s => s.Id == shareId);
+        => _delegatedToMe.Concat(_editableSharesHere).Where(s => s.Id == shareId).MaxBy(s => s.ContentRevision);
+
+    public bool IsOnlineNewer(HousingNpcScenario scene)
+        => scene.LinkedShareRevision is { } known && Guid.TryParseExact(scene.LinkedShareId, "N", out var shareId)
+            && (scene.LinkedShareIsDelegated ? FindEditable(shareId) : _ownShares.FirstOrDefault(s => s.Id == shareId))?.ContentRevision > known;
 
     public Task ImportSharedSceneForEditingAsync(Guid shareId)
     {
         return RunOperation(async () =>
         {
+            await InternalRefreshAsync().ConfigureAwait(false);
             var entry = FindEditable(shareId);
             if (entry == null)
             {
@@ -1099,20 +1129,45 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
         });
     }
     
+    public Task RetrieveOwnSceneAsync(string sceneId)
+    {
+        return RunOperation(async () =>
+        {
+            if (!await InternalRefreshAsync().ConfigureAwait(false))
+            {
+                LastError = Localization.Loc.Get("HousingScenario.Error.NoAnswer");
+                return;
+            }
+            if (_npcService.LinkedShareOf(sceneId) is not { } shareId || FindOwnShare(shareId) is not { } share)
+            {
+                LastError ??= Localization.Loc.Get("HousingScenario.Error.NotLinked");
+                return;
+            }
+            if (await DownloadAndDecryptSceneAsync(shareId).ConfigureAwait(false) is not { } online) return;
+
+            if (!await _npcService.ReplaceSceneContentAsync(sceneId, online, share.ContentRevision).ConfigureAwait(false))
+            {
+                LastError = Localization.Loc.Get("HousingScenario.Error.NotLinked");
+                return;
+            }
+            LastSuccess = HubSuccess.For(Localization.Loc.Get("HousingScenario.Success.Retrieved"), share.Description);
+        });
+    }
+
     public Task RepublishEditedSceneAsync(HousingNpcScenario scene, bool overwriteRemote = false, Guid? placeId = null)
     {
         return RunPublication(async () =>
         {
             EditedShare? target = null;
             await RunOperation(async () => target = await FindEditedShareAsync(scene).ConfigureAwait(false)).ConfigureAwait(false);
-            if (target == null || await PrepareNpcsAsync(target.Location, scene).ConfigureAwait(false) is not { } npcs) return;
+            if (target == null || await PrepareNpcsAsync(target.Location, scene, target.Published).ConfigureAwait(false) is not { } npcs) return;
 
             await RunOperation(async () =>
             {
                 if (await FindEditedShareAsync(scene).ConfigureAwait(false) is not { } share) return;
                 await PublishInternalAsync(share.Location, scene, npcs, share.Description,
                     share.Individuals, share.Syncshells, share.Editors, share.Id,
-                    overwriteRemote ? null : scene.LinkedShareRevision, scene, placeId: placeId).ConfigureAwait(false);
+                    overwriteRemote ? null : scene.LinkedShareRevision, scene, placeId, share.Published).ConfigureAwait(false);
             }).ConfigureAwait(false);
         });
     }
@@ -1157,7 +1212,19 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
         var syncshells = owned?.AllowedSyncshells.ToList() ?? new List<string>();
         var editors = owned?.AllowedEditors.ToList();
 
-        return new EditedShare(shareId, location, description, individuals, syncshells, editors);
+        IReadOnlyList<Vector3>? published = null;
+        if (scene.LinkedShareIsDelegated && entry != null && OutdoorAreas.IsResidential(location))
+        {
+            var online = await ReadSceneAsync(entry, CancellationToken.None).ConfigureAwait(false);
+            if (online.Scene == null)
+            {
+                LastError = Localization.Loc.Get(online.Error ?? UnavailableError);
+                return null;
+            }
+            published = [.. online.Scene.Entries.SelectMany(StageNpcTransform.Route)];
+        }
+
+        return new EditedShare(shareId, location, description, individuals, syncshells, editors, published);
     }
 
     public Task DeleteAsync(Guid shareId)
@@ -1236,7 +1303,7 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
         }
     }
 
-    private async Task RunPublication(Func<Task> publish)
+    private async Task RunPublication(Func<Task> publish, string? acceptedProblem = null)
     {
         Interlocked.Increment(ref _publishing);
         await _publishSemaphore.WaitAsync().ConfigureAwait(false);
@@ -1245,6 +1312,8 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
             LastError = null;
             LastSuccess = null;
             ConflictShareId = null;
+            _publication = publish;
+            _acceptedProblem = acceptedProblem;
             await publish().ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (_disposed)
@@ -1258,6 +1327,8 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
         }
         finally
         {
+            _publication = null;
+            _acceptedProblem = null;
             ReportProgress(null, 0f);
             _publishSemaphore.Release();
             Interlocked.Decrement(ref _publishing);

@@ -47,12 +47,18 @@ public sealed class DecorNpcService : DisposableMediatorSubscriberBase, IHostedS
     private string _editedTitle = string.Empty;
     private int _editVersion;
 
-    private volatile DecodedDecor? _decoded;
-    private DecorNpcInputs _lastInputs;
-    private DecorLoad? _load;
-    private PlacedDecor? _placed;
-    private int _interruptions;
-    private volatile DecorNpcState _state = DecorNpcState.None;
+    private readonly Dictionary<Guid, TrackedDecor> _tracked = [];
+    private volatile IReadOnlyList<DecorNpcState> _states = [];
+
+    private sealed class TrackedDecor
+    {
+        public DecodedDecor? Decoded { get; set; }
+        public DecorNpcInputs LastInputs { get; set; }
+        public DecorLoad? Load { get; set; }
+        public PlacedDecor? Placed { get; set; }
+        public int Interruptions { get; set; }
+        public DecorNpcState State { get; set; } = DecorNpcState.None;
+    }
 
     private sealed record DecodedDecor(ShownStageNpcs Shown, StageNpcDecodeResult? Content)
     {
@@ -105,7 +111,15 @@ public sealed class DecorNpcService : DisposableMediatorSubscriberBase, IHostedS
         Mediator.Subscribe<DelayedFrameworkUpdateMessage>(this, _ => CheckInputs());
     }
 
-    public DecorNpcState State => _state;
+    public bool IsLoading => _states.Any(s => s.Status == DecorNpcStatus.Loading);
+
+    public DecorNpcState StateOf(Guid shareId) => StateOf([shareId]);
+
+    public DecorNpcState StateOf(IEnumerable<Guid> shareIds)
+    {
+        var states = _states;
+        return states.Count == 0 ? DecorNpcState.None : states.FirstOrDefault(s => s.Status != DecorNpcStatus.None && shareIds.Contains(s.ShareId)) ?? DecorNpcState.None;
+    }
 
     public HousingNpcScenario? EditedScene
     {
@@ -153,7 +167,7 @@ public sealed class DecorNpcService : DisposableMediatorSubscriberBase, IHostedS
             else _hidden.Remove(shareId);
         }
         if (hidden) CancelLoad(load => load.Shown.ShareId == shareId);
-        else if (_stageShares.ShownNpcs is { } shown && shown.ShareId == shareId) _switches.TurnOn(shown.SwitchKeys, VisitSwitch.DecorNpc);
+        else if (_stageShares.ShownNpcs.FirstOrDefault(s => s.ShareId == shareId) is { } shown) _switches.TurnOn(shown.SwitchKeys, VisitSwitch.DecorNpc);
         Signal();
     }
 
@@ -242,7 +256,7 @@ public sealed class DecorNpcService : DisposableMediatorSubscriberBase, IHostedS
     private void OnShownNpcsChanged()
     {
         var shown = _stageShares.ShownNpcs;
-        CancelLoad(load => !IsSameContent(load.Shown, shown));
+        CancelLoad(load => !shown.Any(s => IsSameContent(load.Shown, s)));
         Signal();
     }
 
@@ -275,10 +289,13 @@ public sealed class DecorNpcService : DisposableMediatorSubscriberBase, IHostedS
     {
         lock (_lock)
         {
-            _load?.Scope.Cancel();
-            _load = null;
-            _placed = null;
-            _interruptions = 0;
+            foreach (var tracked in _tracked.Values)
+            {
+                tracked.Load?.Scope.Cancel();
+                tracked.Load = null;
+                tracked.Placed = null;
+                tracked.Interruptions = 0;
+            }
         }
         OnTransition();
     }
@@ -287,7 +304,7 @@ public sealed class DecorNpcService : DisposableMediatorSubscriberBase, IHostedS
     {
         lock (_lock)
         {
-            if (_load != null && match(_load)) _load.Scope.Cancel();
+            foreach (var load in _tracked.Values.Select(t => t.Load).OfType<DecorLoad>().Where(l => match(l))) load.Scope.Cancel();
         }
     }
 
@@ -308,22 +325,25 @@ public sealed class DecorNpcService : DisposableMediatorSubscriberBase, IHostedS
         bool changed = awayTick != _checkedAwayTick || _scenarioService.HasGroupsToRepair;
         if (awayTick != _checkedAwayTick) Interlocked.CompareExchange(ref _placeState, PlaceToCheck, PlaceKnown);
         _checkedAwayTick = awayTick;
-        if (!changed && _stageShares.ShownNpcs is { } shown)
+        if (!changed && _stageShares.ShownNpcs is { Count: > 0 } shown)
         {
-            lock (_lock)
-            {
-                var current = ReadInputs(shown) with { Readable = _lastInputs.Readable, Previewed = _lastInputs.Previewed };
-                changed = current != _lastInputs || HasRoomAgain();
-            }
+            lock (_lock) changed = shown.Any(HasChanged);
         }
         if (changed) Signal();
     }
 
-    private bool NeedsRepair()
-        => _placed != null && _scenarioService.NeedsRepair(NpcGroupKey.ForDecor(_placed.Shown.ShareId));
+    private bool HasChanged(ShownStageNpcs shown)
+    {
+        if (!_tracked.TryGetValue(shown.ShareId, out var tracked)) return true;
+        var known = tracked.LastInputs;
+        return ReadInputs(shown) with { Readable = known.Readable, Previewed = known.Previewed } != known || HasRoomAgain(tracked);
+    }
 
-    private bool HasRoomAgain()
-        => _placed is { State.Status: DecorNpcStatus.LimitReached } placed
+    private bool NeedsRepair(TrackedDecor tracked)
+        => tracked.Placed != null && _scenarioService.NeedsRepair(NpcGroupKey.ForDecor(tracked.Placed.Shown.ShareId));
+
+    private bool HasRoomAgain(TrackedDecor tracked)
+        => tracked.Placed is { State.Status: DecorNpcStatus.LimitReached } placed
             && _scenarioService.HasRoomFor(NpcGroupKey.ForDecor(placed.Shown.ShareId), placed.State.Expected);
 
     private async Task RunAsync(CancellationToken token)
@@ -355,7 +375,7 @@ public sealed class DecorNpcService : DisposableMediatorSubscriberBase, IHostedS
         bool waiting = await RefreshPlaceAsync(settled).ConfigureAwait(false);
         await RefreshLocalStagesAsync().ConfigureAwait(false);
         waiting |= ReconcilePreviews(settled, out var previewedSources);
-        waiting |= ReconcileDecor(settled, previewedSources);
+        waiting |= ReconcileDecors(settled, previewedSources);
         return waiting;
     }
 
@@ -427,10 +447,38 @@ public sealed class DecorNpcService : DisposableMediatorSubscriberBase, IHostedS
         return false;
     }
 
-    private bool ReconcileDecor(bool settled, HashSet<string> previewedSources)
+    private bool ReconcileDecors(bool settled, HashSet<string> previewedSources)
     {
         var shown = _stageShares.ShownNpcs;
-        var decoded = shown == null ? null : Decode(shown);
+        List<(ShownStageNpcs? Shown, TrackedDecor Tracked)> decors = [];
+        lock (_lock)
+        {
+            foreach (var gone in _tracked.Where(t => shown.All(s => s.ShareId != t.Key)).ToList())
+            {
+                _tracked.Remove(gone.Key);
+                decors.Add((null, gone.Value));
+            }
+            foreach (var decor in shown)
+            {
+                if (!_tracked.TryGetValue(decor.ShareId, out var tracked)) _tracked[decor.ShareId] = tracked = new TrackedDecor();
+                decors.Add((decor, tracked));
+            }
+        }
+
+        bool waiting = false;
+        foreach (var (decor, tracked) in decors) waiting |= ReconcileDecor(decor, tracked, settled, previewedSources);
+        PublishStates();
+        return waiting;
+    }
+
+    private void PublishStates()
+    {
+        lock (_lock) _states = [.. _tracked.Values.Select(t => t.State)];
+    }
+
+    private bool ReconcileDecor(ShownStageNpcs? shown, TrackedDecor tracked, bool settled, HashSet<string> previewedSources)
+    {
+        var decoded = shown == null ? null : Decode(shown, tracked);
         var outdated = new HashSet<NpcGroupKey>();
         DecorLoad? started = null;
         bool waiting = false;
@@ -440,49 +488,49 @@ public sealed class DecorNpcService : DisposableMediatorSubscriberBase, IHostedS
             var inputs = shown == null || decoded == null
                 ? default
                 : ReadInputs(shown) with { Readable = decoded.Readable, Previewed = IsPreviewed(shown, previewedSources) };
-            _lastInputs = inputs;
+            tracked.LastInputs = inputs;
             var status = DecorNpcPolicy.Decide(inputs);
             bool held = status == DecorNpcStatus.OutOfReach;
             bool place = held || status == DecorNpcStatus.Loading;
 
-            if (_load != null && (!place || held || _load.Scope.Token.IsCancellationRequested || !IsSameContent(_load.Shown, shown)))
+            if (tracked.Load != null && (!place || held || tracked.Load.Scope.Token.IsCancellationRequested || !IsSameContent(tracked.Load.Shown, shown)))
             {
-                _load.Scope.Cancel();
-                outdated.Add(_load.Key);
-                _load = null;
+                tracked.Load.Scope.Cancel();
+                outdated.Add(tracked.Load.Key);
+                tracked.Load = null;
             }
-            if (_placed != null && (!place || !IsSameContent(_placed.Shown, shown) || NeedsRepair() || (!held && (CanBeCompleted(_placed, shown) || HasRoomAgain()))))
+            if (tracked.Placed != null && (!place || !IsSameContent(tracked.Placed.Shown, shown) || NeedsRepair(tracked) || (!held && (CanBeCompleted(tracked.Placed, shown) || HasRoomAgain(tracked)))))
             {
-                outdated.Add(NpcGroupKey.ForDecor(_placed.Shown.ShareId));
-                _placed = null;
-                _interruptions = 0;
+                outdated.Add(NpcGroupKey.ForDecor(tracked.Placed.Shown.ShareId));
+                tracked.Placed = null;
+                tracked.Interruptions = 0;
             }
 
             if (shown == null || decoded == null)
             {
-                _state = DecorNpcState.None;
+                tracked.State = DecorNpcState.None;
             }
             else if (!place)
             {
                 int placedCount = status == DecorNpcStatus.Shown ? decoded.Expected : 0;
-                _state = new DecorNpcState(shown.ShareId, status, decoded.Expected, placedCount, 0, decoded.ModBytes)
+                tracked.State = new DecorNpcState(shown.ShareId, status, decoded.Expected, placedCount, 0, decoded.ModBytes)
                 {
                     Previewed = inputs.Previewed,
                 };
             }
-            else if (_placed != null)
+            else if (tracked.Placed != null)
             {
-                _state = _placed.State;
+                tracked.State = tracked.Placed.State;
             }
             else if (held)
             {
-                _state = new DecorNpcState(shown.ShareId, status, decoded.Expected, 0, 0, decoded.ModBytes);
+                tracked.State = new DecorNpcState(shown.ShareId, status, decoded.Expected, 0, 0, decoded.ModBytes);
             }
             else
             {
-                _state = new DecorNpcState(shown.ShareId, DecorNpcStatus.Loading, decoded.Expected, 0, 0, decoded.ModBytes);
-                waiting = _load == null && !settled;
-                if (_load == null && settled) _load = started = new DecorLoad(shown, decoded);
+                tracked.State = new DecorNpcState(shown.ShareId, DecorNpcStatus.Loading, decoded.Expected, 0, 0, decoded.ModBytes);
+                waiting = tracked.Load == null && !settled;
+                if (tracked.Load == null && settled) tracked.Load = started = new DecorLoad(shown, decoded);
             }
         }
 
@@ -492,12 +540,12 @@ public sealed class DecorNpcService : DisposableMediatorSubscriberBase, IHostedS
         return waiting;
     }
 
-    private DecodedDecor Decode(ShownStageNpcs shown)
+    private DecodedDecor Decode(ShownStageNpcs shown, TrackedDecor tracked)
     {
-        if (_decoded is { } known && IsSameContent(known.Shown, shown)) return known;
+        if (tracked.Decoded is { } known && IsSameContent(known.Shown, shown)) return known;
         var decoded = new DecodedDecor(shown, StageNpcCodec.Decode(shown.Block, shown.Translation, shown.Rotation, shown.Scale));
         if (!decoded.Readable) Logger.LogWarning("PNJ du décor {ShareId} illisibles, le décor reste affiché", shown.ShareId);
-        _decoded = decoded;
+        tracked.Decoded = decoded;
         return decoded;
     }
 
@@ -546,9 +594,9 @@ public sealed class DecorNpcService : DisposableMediatorSubscriberBase, IHostedS
         bool retry;
         lock (_lock)
         {
-            if (!ReferenceEquals(_load, load)) return;
-            retry = ++_interruptions < MaxInterruptions;
-            if (retry) _load = null;
+            if (!_tracked.TryGetValue(load.Shown.ShareId, out var tracked) || !ReferenceEquals(tracked.Load, load)) return;
+            retry = ++tracked.Interruptions < MaxInterruptions;
+            if (retry) tracked.Load = null;
         }
 
         if (retry) Signal();
@@ -559,12 +607,13 @@ public sealed class DecorNpcService : DisposableMediatorSubscriberBase, IHostedS
     {
         lock (_lock)
         {
-            if (!ReferenceEquals(_load, load) || load.Scope.Token.IsCancellationRequested) return;
-            _load = null;
-            _interruptions = 0;
-            _state = new DecorNpcState(load.Shown.ShareId, status, load.Decoded.Expected, placed, missingFiles, load.Decoded.ModBytes);
-            _placed = new PlacedDecor(load.Shown, _state);
+            if (!_tracked.TryGetValue(load.Shown.ShareId, out var tracked) || !ReferenceEquals(tracked.Load, load) || load.Scope.Token.IsCancellationRequested) return;
+            tracked.Load = null;
+            tracked.Interruptions = 0;
+            tracked.State = new DecorNpcState(load.Shown.ShareId, status, load.Decoded.Expected, placed, missingFiles, load.Decoded.ModBytes);
+            tracked.Placed = new PlacedDecor(load.Shown, tracked.State);
         }
+        PublishStates();
         Signal();
     }
 

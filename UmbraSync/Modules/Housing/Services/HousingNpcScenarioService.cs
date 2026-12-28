@@ -505,6 +505,7 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
     public uint CurrentInteriorTerritoryId => _currentInteriorTerritoryId;
 
     public string SelectedEntryId { get; set; } = string.Empty;
+    public bool IsEditorOpen { get; set; }
     public nint TryGetSpawnedAddress(string entryId)
     {
         lock (_stateLock)
@@ -561,6 +562,8 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
 
     public bool IsOffOwnGround() => _ground.IsOffOwnGround();
 
+    public string? ToleratedNotice() => _ground.ToleratedNotice();
+
     private async Task<bool> IsRefusedByGroundAsync(HousingNpcScenario? scene)
     {
         if (scene?.LinkedShareIsDelegated == true || !await _ground.IsOffOwnGroundAsync().ConfigureAwait(false)) return false;
@@ -599,6 +602,16 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
         return adopted;
     }
     
+    public Guid? LinkedShareOf(string sceneId)
+        => _store.GetScene(sceneId) is { LinkedShareIsDelegated: false } scene && Guid.TryParseExact(scene.LinkedShareId, "N", out var shareId) ? shareId : null;
+
+    public async Task<bool> ReplaceSceneContentAsync(string sceneId, HousingNpcScenario online, int revision)
+    {
+        if (!_store.ReplaceContent(sceneId, online, revision)) return false;
+        await RefreshLocalScenesAsync().ConfigureAwait(false);
+        return true;
+    }
+
     public async Task SetAllScenesEnabledAsync(bool enabled)
     {
         if (_currentLocation is not { } loc) return;
@@ -768,6 +781,8 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
 
     public void PersistScenes() => _store.SaveChanges();
 
+    public void MarkScenePublished(HousingNpcScenario scene, string fingerprint) => _store.MarkPublished(scene, fingerprint);
+
     public void PersistScene(string sceneId, bool changed = true, long? changedAt = null)
     {
         if (!IsDecorScene(sceneId))
@@ -799,6 +814,16 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
             scene.LinkedShareRevision = null;
         }
         _store.SaveChanges();
+    }
+
+    public async Task UnlinkCopyAsync(HousingNpcScenario copy)
+    {
+        copy.LinkedShareId = string.Empty;
+        copy.LinkedShareRevision = null;
+        copy.LinkedShareScope = null;
+        copy.Enabled = false;
+        _store.SaveChanges();
+        await RefreshLocalScenesAsync().ConfigureAwait(false);
     }
 
     public bool IsShareHiddenByPlace(Guid shareId)

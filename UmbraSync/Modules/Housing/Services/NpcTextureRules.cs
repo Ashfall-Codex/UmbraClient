@@ -16,6 +16,9 @@ public static class NpcTextureRules
             .SelectMany(kind => kind.Value)
             .Where(file => string.IsNullOrEmpty(file.FileSwapPath) && !string.IsNullOrEmpty(file.Hash));
 
+    public static List<FileReplacementData> Files(IEnumerable<StageShareModRef> mods, IReadOnlySet<string>? untouched = null)
+        => [.. mods.Where(mod => mod.IsFile && untouched?.Contains(mod.Hash) != true).Select(mod => new FileReplacementData { Hash = mod.Hash, GamePaths = [mod.GamePath] })];
+
     public static List<NpcTexture> Select(IEnumerable<FileReplacementData> files, Func<string, bool> isFinal, Func<string, bool> isReduced)
     {
         var textures = new List<NpcTexture>();
@@ -56,6 +59,16 @@ public static class NpcTextureRules
             if (!light.TryGetValue(file.Hash, out var replacement)) continue;
             file.Hash = replacement.Sha1;
             file.Blake3 = replacement.Blake3;
+        }
+    }
+
+    public static void Replace(IEnumerable<StageShareModRef> mods, IReadOnlySet<string> untouched, IReadOnlyDictionary<string, FileHashes> light, Func<string, long?> sizeOf)
+    {
+        foreach (var mod in mods.Where(mod => mod.IsFile && !untouched.Contains(mod.Hash)))
+        {
+            if (!light.TryGetValue(mod.Hash, out var replacement) || sizeOf(replacement.Sha1) is not { } size) continue;
+            mod.Hash = replacement.Sha1;
+            mod.Size = size;
         }
     }
 

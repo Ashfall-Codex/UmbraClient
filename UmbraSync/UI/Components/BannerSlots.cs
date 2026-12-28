@@ -6,6 +6,7 @@ public enum BannerLane
 {
     Places,
     Publishing,
+    Updates,
     PairRequests,
     PairNotes,
 }

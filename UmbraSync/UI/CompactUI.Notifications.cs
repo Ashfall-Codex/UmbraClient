@@ -197,6 +197,10 @@ public partial class CompactUi
                     _activeSection = CompactUiSection.Social;
                     _socialSubSection = SocialSubSection.Syncshells;
                 };
+            case NotificationCategory.Place when _uiSharedService.Modules.IsEnabled(ModuleId.Housing):
+                return entry.Id.StartsWith(NotificationEntry.EditedInCatalogPrefix, StringComparison.Ordinal)
+                    ? () => Mediator.Publish(new OpenArrivalHubMessage(Catalog: true, Outdoor: false))
+                    : () => Mediator.Publish(new OpenStagesHubMessage());
             case NotificationCategory.System or NotificationCategory.Connection
                 when entry.Id is NotificationEntry.ClientOutdatedId or NotificationEntry.ClientIncompatibleId:
                 return _uiSharedService.OpenPluginUpdates;
@@ -220,6 +224,7 @@ public partial class CompactUi
             NotificationCategory.Profile => FontAwesomeIcon.UserCircle,
             NotificationCategory.System => FontAwesomeIcon.Server,
             NotificationCategory.Establishment => FontAwesomeIcon.Building,
+            NotificationCategory.Place => FontAwesomeIcon.Upload,
             _ => FontAwesomeIcon.ExclamationCircle,
         };
     }

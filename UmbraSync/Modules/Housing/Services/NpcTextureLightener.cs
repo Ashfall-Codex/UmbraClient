@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using UmbraSync.API.Data;
 using UmbraSync.FileCache;
 using UmbraSync.Services.CharaData;
 using UmbraSync.Services.CharaData.Models;
@@ -41,20 +42,64 @@ public sealed class NpcTextureLightener : IDisposable
         return await Task.Run(() => LightenCopiesAsync(copies, knownLight, playerOnly, progress, previous, linked.Token), linked.Token).ConfigureAwait(false);
     }
 
+    public async Task<List<string>?> LightenModsAsync(IReadOnlyList<StageShareModRef> mods, IReadOnlySet<string> untouched, Action<UfcProgress> progress, CancellationToken token)
+    {
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, _lifetime);
+        return await Task.Run(async () =>
+        {
+            var files = NpcTextureRules.Files(mods, untouched);
+            var (light, _) = await LightenFilesAsync(files, null, progress, null, linked.Token).ConfigureAwait(false);
+            NpcTextureRules.Replace(mods, untouched, light, SizeOf);
+            var produced = light.Values.Select(l => l.Sha1).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            return NpcTextureRules.Marks(NpcTextureRules.Files(mods), hash => produced.Contains(hash) || _memory.IsLight(hash));
+        }, linked.Token).ConfigureAwait(false);
+    }
+
+    public void RememberLight(StageSharePlaintextV1 content)
+    {
+        var marked = content.GetLightMarks().Where(hash => !_memory.IsLight(hash)).ToList();
+        if (marked.Count == 0) return;
+        foreach (string hash in marked) _memory.Remember(hash, normalMap: false, hash);
+        _memory.Save();
+    }
+
+    private long? SizeOf(string hash)
+    {
+        try
+        {
+            string? path = _fileCacheManager.GetFileCacheByHash(hash)?.ResolvedFilepath;
+            return path != null && File.Exists(path) ? new FileInfo(path).Length : null;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "Taille de la texture allégée {Hash} illisible", hash);
+            return null;
+        }
+    }
+
     private async Task<LightNpcs> LightenCopiesAsync(List<HousingNpcEntry> copies, IReadOnlyCollection<string>? knownLight,
         bool playerOnly, Action<UfcProgress> progress, LightNpcs? previous, CancellationToken token)
     {
         var marked = new HashSet<string>(knownLight ?? [], StringComparer.OrdinalIgnoreCase);
-        var light = new Dictionary<string, FileHashes>(StringComparer.OrdinalIgnoreCase);
-        var converted = previous == null ? [] : new Dictionary<(string Hash, bool NormalMap), FileHashes?>(previous.Converted);
-        var pending = new List<NpcTexture>();
-        bool IsLight(string hash) => marked.Contains(hash) || _memory.IsLight(hash);
+        var (light, converted) = await LightenFilesAsync(NpcTextureRules.Files(copies, playerOnly), marked, progress, previous?.Converted, token).ConfigureAwait(false);
+        NpcTextureRules.Replace(copies, playerOnly, light);
+        marked.UnionWith(light.Values.Select(l => l.Sha1));
+        return new LightNpcs(copies, NpcTextureRules.Marks(NpcTextureRules.Files(copies, playerOnly), hash => marked.Contains(hash) || _memory.IsLight(hash)), converted);
+    }
 
-        string workDir = Path.Combine(Path.GetTempPath(), "umbra_npc_" + Guid.NewGuid().ToString("N"));
+    private async Task<(Dictionary<string, FileHashes> Light, Dictionary<(string Hash, bool NormalMap), FileHashes?> Converted)> LightenFilesAsync(
+        IEnumerable<FileReplacementData> files, IReadOnlySet<string>? marked, Action<UfcProgress> progress,
+        IReadOnlyDictionary<(string Hash, bool NormalMap), FileHashes?>? previous, CancellationToken token)
+    {
+        var light = new Dictionary<string, FileHashes>(StringComparer.OrdinalIgnoreCase);
+        var converted = previous == null ? [] : new Dictionary<(string Hash, bool NormalMap), FileHashes?>(previous);
+        var pending = new List<NpcTexture>();
+
+        string workDir = Path.Combine(Path.GetTempPath(), "umbra_tex_" + Guid.NewGuid().ToString("N"));
         int failed = 0;
         try
         {
-            foreach (var texture in NpcTextureRules.Select(NpcTextureRules.Files(copies, playerOnly), _memory.IsLight, marked.Contains))
+            foreach (var texture in NpcTextureRules.Select(files, _memory.IsLight, hash => marked?.Contains(hash) == true))
             {
                 token.ThrowIfCancellationRequested();
                 if (converted.TryGetValue((texture.Hash, texture.NormalMap), out var known) || TryReuse(texture, out known))
@@ -83,13 +128,11 @@ public sealed class NpcTextureLightener : IDisposable
             TryDeleteDirectory(workDir);
         }
 
-        if (failed > 0) _logger.LogWarning("Textures de PNJ : {Count} allègement(s) incomplet(s)", failed);
+        if (failed > 0) _logger.LogWarning("Textures de mods : {Count} allègement(s) incomplet(s)", failed);
         if (previous == null || pending.Count > 0)
-            _logger.LogInformation("Textures de PNJ : {Light} allégée(s), dont {Converted} traitée(s) à l'instant", light.Count, pending.Count);
+            _logger.LogInformation("Textures de mods : {Light} allégée(s), dont {Converted} traitée(s) à l'instant", light.Count, pending.Count);
 
-        NpcTextureRules.Replace(copies, playerOnly, light);
-        marked.UnionWith(light.Values.Select(l => l.Sha1));
-        return new LightNpcs(copies, NpcTextureRules.Marks(NpcTextureRules.Files(copies, playerOnly), IsLight), converted);
+        return (light, converted);
     }
 
     private bool TryReuse(NpcTexture texture, out FileHashes? light)

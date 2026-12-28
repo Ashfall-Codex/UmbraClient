@@ -66,6 +66,7 @@ public abstract class PromptBannerUi<T> : WindowMediatorSubscriberBase where T :
         bool isPending = FindCurrent() != null;
         if (!isPending && _opacity <= 0f)
         {
+            LogHidden();
             _shown = null;
             _visibleFor = 0f;
         }
@@ -89,6 +90,8 @@ public abstract class PromptBannerUi<T> : WindowMediatorSubscriberBase where T :
         {
             if (_shown == null || !HasSameContent(_shown, current))
             {
+                LogHidden();
+                _logger.LogInformation("Bandeau affiché : {Lane}", _lane);
                 _visibleFor = 0f;
                 _shownCount++;
             }
@@ -98,7 +101,11 @@ public abstract class PromptBannerUi<T> : WindowMediatorSubscriberBase where T :
         else
         {
             _opacity = MathF.Max(0f, _opacity - elapsed / FadeOutSeconds);
-            if (_opacity <= 0f) _shown = null;
+            if (_opacity <= 0f)
+            {
+                LogHidden();
+                _shown = null;
+            }
         }
         if (_shown is not { } shown) return;
 
@@ -106,6 +113,7 @@ public abstract class PromptBannerUi<T> : WindowMediatorSubscriberBase where T :
         if (current == null) return;
         if (answer is not PromptAnswer.None)
         {
+            _logger.LogInformation("Bandeau : {Lane}, réponse {Answer}", _lane, answer);
             Answer(shown, answer);
             return;
         }
@@ -113,6 +121,11 @@ public abstract class PromptBannerUi<T> : WindowMediatorSubscriberBase where T :
 
         _visibleFor += elapsed;
         if (_visibleFor >= _lifetimeSeconds) Expire(shown);
+    }
+
+    private void LogHidden()
+    {
+        if (_shown != null) _logger.LogInformation("Bandeau retiré : {Lane}, après {Seconds:0.0} s", _lane, _visibleFor);
     }
 
     private PromptAnswer DrawPrompt(T prompt)

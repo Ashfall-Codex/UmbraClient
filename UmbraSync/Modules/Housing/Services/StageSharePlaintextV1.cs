@@ -1,4 +1,5 @@
 using MessagePack;
+using UmbraSync.Utils;
 
 namespace UmbraSync.Modules.Housing.Services;
 
@@ -14,6 +15,14 @@ public class StageSharePlaintextV1
     [Key(6)] public List<StageShareFileRef> Files { get; set; } = [];
     [Key(7)] public byte[]? NpcBlock { get; set; }
     [Key(8)] public List<StageShareModRef> ModFiles { get; set; } = [];
+    [Key(9)] public List<string>? LightTextures { get; set; }
+
+    public HashSet<string> GetLightMarks()
+    {
+        var marks = new HashSet<string>(LightTextures ?? [], StringComparer.OrdinalIgnoreCase);
+        marks.IntersectWith((ModFiles ?? []).Where(mod => mod.IsFile && FileHash.IsAccepted(mod.Hash)).Select(mod => mod.Hash));
+        return marks;
+    }
 }
 
 [MessagePackObject]

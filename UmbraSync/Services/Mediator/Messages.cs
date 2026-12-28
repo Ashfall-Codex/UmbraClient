@@ -167,6 +167,7 @@ public record StagehandAvailabilityChangedMessage(bool Available) : MessageBase;
 public record StagehandLocationChangedMessage(StageLocationDto Location) : MessageBase;
 public record StagehandLocalStagesChangedMessage : MessageBase;
 public record StagehandLocalStageEditedMessage(string FullPath) : MessageBase;
+public record StageEditSessionMessage(StageEditSessionDto Session) : MessageBase;
 public record StageAppliedMessage(Guid ShareId, string OwnerUid, string StageName) : MessageBase;
 public record StageRemovedMessage(Guid ShareId) : MessageBase;
 public record OpenDecorNpcEditorMessage(string SourceFile, string Title) : MessageBase;

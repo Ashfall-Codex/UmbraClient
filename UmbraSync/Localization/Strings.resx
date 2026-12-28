@@ -1313,13 +1313,13 @@ Click to change.</value>
     <value>Location</value>
   </data>
   <data name="SyncshellAdmin.Slot.Step1Outside" xml:space="preserve">
-    <value>Step 1: Capture outside coordinates</value>
+    <value>Step 1 (apartments only): Capture outside coordinates</value>
   </data>
   <data name="SyncshellAdmin.Slot.GetOutsidePos" xml:space="preserve">
     <value>Get Outside Position</value>
   </data>
   <data name="SyncshellAdmin.Slot.GetOutsidePosHelp" xml:space="preserve">
-    <value>Stand in front of the entrance outside and click this button.</value>
+    <value>For an apartment, stand in front of the entrance outside and click this button. For a house, go to step 2: the area is placed at the center of the plot.</value>
   </data>
   <data name="SyncshellAdmin.Slot.Step2Inside" xml:space="preserve">
     <value>Step 2: Capture housing information</value>
@@ -1336,14 +1336,26 @@ Click to change.</value>
   <data name="SyncshellAdmin.Slot.HousingSummary" xml:space="preserve">
     <value>Housing Info: S:{0} | T:{1} | W:{2} | P:{3}</value>
   </data>
+  <data name="SyncshellAdmin.Slot.LocationCoords.Plot" xml:space="preserve">
+    <value>Plot center: X: {0:F1} | Y: {1:F1} | Z: {2:F1}</value>
+  </data>
   <data name="SyncshellAdmin.Slot.LocationCoords" xml:space="preserve">
     <value>Coords: X: {0:F1} | Y: {1:F1} | Z: {2:F1}</value>
   </data>
-  <data name="SyncshellAdmin.Slot.Radius" xml:space="preserve">
-    <value>Detection Radius (meters)</value>
+  <data name="SyncshellAdmin.Slot.Radius.Small" xml:space="preserve">
+    <value>Detection radius: {0} m (small house)</value>
+  </data>
+  <data name="SyncshellAdmin.Slot.Radius.Medium" xml:space="preserve">
+    <value>Detection radius: {0} m (medium house)</value>
+  </data>
+  <data name="SyncshellAdmin.Slot.Radius.Large" xml:space="preserve">
+    <value>Detection radius: {0} m (large house)</value>
+  </data>
+  <data name="SyncshellAdmin.Slot.Radius.Unknown" xml:space="preserve">
+    <value>Detection radius: {0} m (house size unknown)</value>
   </data>
   <data name="SyncshellAdmin.Slot.RadiusHelp" xml:space="preserve">
-    <value>The radius around the coordinates where the popup will appear (useful for detection outside the house).</value>
+    <value>Distance around the center of the plot where the invitation appears. It depends on the size of the house: 20 m for a small one, 25 m for a medium one, 30 m for a large one.</value>
   </data>
   <data name="SyncshellAdmin.Slot.Save" xml:space="preserve">
     <value>Save Slot Configuration</value>
@@ -6595,13 +6607,13 @@ The server is ready, awaiting integration with A Quest Reborn.</value>
     <value>NPC scenario entrusted to you</value>
   </data>
   <data name="HousingScenario.Delegated.NotifBody" xml:space="preserve">
-    <value>{0} lets you edit their scene "{1}". Find it in Data hub ▸ Places, "Scenes entrusted to you".</value>
+    <value>{0} lets you edit their scene "{1}". Find it in Data hub ▸ Places, "Entrusted to you".</value>
   </data>
   <data name="HousingScenario.Delegated.RevokedTitle" xml:space="preserve">
     <value>Access revoked</value>
   </data>
   <data name="HousingScenario.Delegated.RevokedBody" xml:space="preserve">
-    <value>The owner revoked your access to "{0}". The local working copy has been removed.</value>
+    <value>You can no longer edit "{0}". Your copy is kept on this computer, turned off, but it is no longer linked to the share.</value>
   </data>
   <data name="HousingScenario.Delegated.Untitled" xml:space="preserve">
     <value>untitled</value>
@@ -7063,19 +7075,13 @@ The server is ready, awaiting integration with A Quest Reborn.</value>
     <value>Send back to owner</value>
   </data>
   <data name="HousingNpc.Editor.DelegatedRepublishTip" xml:space="preserve">
-    <value>Sends your version of the scene: every visitor will see it.&#x0A;Location and permissions stay the owner's.</value>
+    <value>Sends your version of the scene: every visitor will see it.&#x0A;Location and permissions stay the owner's. Your content and its mods are shared under their name.</value>
   </data>
   <data name="HousingNpc.Editor.DelegatedBadge" xml:space="preserve">
     <value>delegated</value>
   </data>
   <data name="HousingNpc.Editor.DelegatedBadgeTip" xml:space="preserve">
     <value>Working copy of a scene shared by someone else.&#x0A;It does not spawn NPCs at your place: the NPCs you see come from the share itself.</value>
-  </data>
-  <data name="HousingScenario.Editors.Help" xml:space="preserve">
-    <value>These players can change the scene's content and republish it. They cannot delete it, move it, or change who sees it.</value>
-  </data>
-  <data name="HousingScenario.Editors.None" xml:space="preserve">
-    <value>Nobody else can edit this scene.</value>
   </data>
   <data name="HousingScenario.Error.Conflict" xml:space="preserve">
     <value>Someone else changed this scene while you were working on it. Your changes were not sent: pull the latest version to start from it, or publish anyway to impose yours.</value>
@@ -8200,6 +8206,18 @@ Experimental: these hooks are low level; if anything goes wrong, turn this off (
   <data name="Stages.HideAll.Tooltip" xml:space="preserve">
     <value>Removes the Stages loaded at this place. The list stays available to display them again.</value>
   </data>
+  <data name="Stages.Several" xml:space="preserve">
+    <value>Display up to {0} Stages at the same time</value>
+  </data>
+  <data name="Stages.Several.Help" xml:space="preserve">
+    <value>When one more Stage is displayed, the one farthest from you is removed. Each Stage keeps its own mods, even if two Stages change the same game object. Several loaded Stages need more memory and processing power.</value>
+  </data>
+  <data name="Stages.Show.Several" xml:space="preserve">
+    <value>Display this Stage (if the limit is reached, the farthest one will be removed)</value>
+  </data>
+  <data name="Places.Ui.Visit.Show.Several" xml:space="preserve">
+    <value>The limit of displayed Stages is reached: the one farthest from you will be removed.</value>
+  </data>
   <data name="Stages.ShadowRange" xml:space="preserve">
     <value>Limit the shadow range of lights</value>
   </data>
@@ -8253,6 +8271,9 @@ Experimental: these hooks are low level; if anything goes wrong, turn this off (
   </data>
   <data name="Stages.Error.TooLarge" xml:space="preserve">
     <value>This Stage is too large to be shared.</value>
+  </data>
+  <data name="Stages.Error.ModFileTooLarge" xml:space="preserve">
+    <value>The mod file “{0}” is larger than {1} MiB. Remove it or use a lighter texture.</value>
   </data>
   <data name="Stages.Error.ModsTooLarge" xml:space="preserve">
     <value>The mods of this Stage are larger than {0} MiB. Remove some or use lighter textures.</value>
@@ -10497,16 +10518,40 @@ UmbraSync enforces this limit: a modified plugin could bypass it. Only share wit
     <value>You must own this home, share it or have permissions on it to place NPCs here.</value>
   </data>
   <data name="Places.Ui.Npc.NotOwner.Outdoor" xml:space="preserve">
-    <value>Move closer to a house you own, share or have permissions on. NPCs can be placed up to {0} m around it, outside the neighbours' plots.</value>
+    <value>Move closer to a house you own, share or have permissions on. NPCs can be placed up to {0} m around it depending on its size (small, medium, large), street included. Closer to a neighbouring plot than to yours, the limit is shorter depending on the district and you will be asked to confirm when publishing.</value>
+  </data>
+  <data name="Places.Ui.Ground.Refused" xml:space="preserve">
+    <value>Publishing refused.</value>
+  </data>
+  <data name="Places.Ui.Ground.Neighbour" xml:space="preserve">
+    <value>Tolerated area, closer to a neighbouring plot than to yours (plot {0}): {1}.</value>
+  </data>
+  <data name="Places.Ui.Ground.Tolerated" xml:space="preserve">
+    <value>Tolerated area: you are closer to plot {0} than to yours. You will be asked to confirm when publishing.</value>
+  </data>
+  <data name="Places.Ui.Ground.Others" xml:space="preserve">
+    <value>{0} more</value>
+  </data>
+  <data name="Places.Ui.Ground.Unnamed" xml:space="preserve">
+    <value>{0} decor object(s)</value>
+  </data>
+  <data name="Places.Ui.Ground.ToConfirm" xml:space="preserve">
+    <value>Please confirm before publishing.</value>
+  </data>
+  <data name="Places.Ui.Ground.PublishAnyway" xml:space="preserve">
+    <value>Publish anyway</value>
+  </data>
+  <data name="Places.Ui.Ground.TooFarAmongNeighbours" xml:space="preserve">
+    <value>More than {0} m from your house, on the neighbours' side: {1}.</value>
   </data>
   <data name="Places.Ui.Ground.TooFar" xml:space="preserve">
-    <value>Publishing refused: some elements are too far from your house. The limit is {0} m around it, outside the neighbours' plots.</value>
+    <value>More than {0} m from your house: {1}.</value>
   </data>
-  <data name="Stages.Error.TooFar" xml:space="preserve">
-    <value>Publishing refused: this decor goes beyond the limit of {0} m around your house, outside the neighbours' plots. If it is meant for another area, go there before publishing it.</value>
+  <data name="Stages.Error.OtherArea" xml:space="preserve">
+    <value>If this decor is meant for another area, go there before publishing it.</value>
   </data>
   <data name="HousingShare.Error.OffGround" xml:space="preserve">
-    <value>Move closer to your house to publish its furniture: the limit is {0} m around it, outside the neighbours' plots.</value>
+    <value>Move closer to your house to publish its furniture: the limit is {0} m around it depending on its size (small, medium, large), outside the neighbours' plots.</value>
   </data>
   <data name="Places.Ui.Npc.OnlyLatest" xml:space="preserve">
     <value>Your visitors see a single scene: the one marked "Visible".</value>
@@ -10523,9 +10568,6 @@ UmbraSync enforces this limit: a modified plugin could bypass it. Only share wit
   <data name="Places.Ui.Npc.UntitledShare" xml:space="preserve">
     <value>Untitled scene</value>
   </data>
-  <data name="Places.Ui.Npc.Editors" xml:space="preserve">
-    <value>Who can edit</value>
-  </data>
   <data name="Places.Ui.Npc.Delete" xml:space="preserve">
     <value>Delete scene</value>
   </data>
@@ -10537,9 +10579,6 @@ UmbraSync enforces this limit: a modified plugin could bypass it. Only share wit
   </data>
   <data name="Places.Ui.Npc.Unpublish.Confirm" xml:space="preserve">
     <value>Your visitors will no longer see this scene.</value>
-  </data>
-  <data name="Places.Ui.Npc.Force.Confirm" xml:space="preserve">
-    <value>Your version will replace the one published by another editor.</value>
   </data>
   <data name="Places.Ui.Npc.Elsewhere" xml:space="preserve">
     <value>Recover scenes</value>
@@ -10575,13 +10614,13 @@ UmbraSync enforces this limit: a modified plugin could bypass it. Only share wit
     <value>These NPCs are hidden. Turn them on in the hub, on the Outdoor page.</value>
   </data>
   <data name="Places.Ui.Shared" xml:space="preserve">
-    <value>Scenes entrusted to you</value>
+    <value>Entrusted to you</value>
   </data>
   <data name="Places.Ui.Shared.Count" xml:space="preserve">
     <value>That others let you edit: {0}</value>
   </data>
   <data name="Places.Ui.Shared.Intro" xml:space="preserve">
-    <value>Go to the address shown to edit the scene.</value>
+    <value>NPCs: go to the address shown to edit the scene. Decors: retrieve them, then open them in Stagehand. To send back the decor of an outdoor place in a residential district, go to its ward.</value>
   </data>
   <data name="Places.Ui.Loose" xml:space="preserve">
     <value>Published without an indoor place</value>
@@ -10945,5 +10984,377 @@ UmbraSync enforces this limit: a modified plugin could bypass it. Only share wit
   </data>
   <data name="DecorCatalog.Name.Title" xml:space="preserve">
     <value>Shows the name of the decor in large letters on arrival, for people who display it from the catalogue.</value>
+  </data>
+  <data name="Stages.Edit.Granted.Title" xml:space="preserve">
+    <value>Decor entrusted to you</value>
+  </data>
+  <data name="Stages.Edit.Granted.Body" xml:space="preserve">
+    <value>{0} lets you edit their decor “{1}”. Find it in Data Hub ▸ Places, “Entrusted to you”.</value>
+  </data>
+  <data name="Stages.Edit.Revoked.Title" xml:space="preserve">
+    <value>Access removed</value>
+  </data>
+  <data name="Stages.Edit.Revoked.Body" xml:space="preserve">
+    <value>You can no longer edit the decor “{0}”. Your file is kept, but it is no longer linked to the share.</value>
+  </data>
+  <data name="Stages.Edit.Progress.Writing" xml:space="preserve">
+    <value>Writing the file...</value>
+  </data>
+  <data name="Stages.Edit.Success.Retrieved" xml:space="preserve">
+    <value>Decor retrieved. Open it from the Stagehand library.</value>
+  </data>
+  <data name="Stages.Edit.Success.Replaced" xml:space="preserve">
+    <value>Decor updated in your Stagehand library. If it was displayed, hide it and show it again.</value>
+  </data>
+  <data name="Stages.Edit.Success.NotListed" xml:space="preserve">
+    <value>File written, but Stagehand does not list it yet. If it does not appear, restart Stagehand and check the decor folder.</value>
+  </data>
+  <data name="Stages.Edit.Error.NoAnswer" xml:space="preserve">
+    <value>The server did not answer, so the operation could not be confirmed. Try again.</value>
+  </data>
+  <data name="Stages.Edit.Error.Unsupported" xml:space="preserve">
+    <value>This server does not support co-editing yet.</value>
+  </data>
+  <data name="Stages.Edit.Error.NoLonger" xml:space="preserve">
+    <value>This decor no longer exists, or you are no longer allowed to edit it.</value>
+  </data>
+  <data name="Stages.Edit.Error.NotFound" xml:space="preserve">
+    <value>This decor is no longer published. Your local files are intact.</value>
+  </data>
+  <data name="Stages.Edit.Error.Forbidden" xml:space="preserve">
+    <value>The server refused the upload: you are not (or no longer) allowed to edit this decor.</value>
+  </data>
+  <data name="Stages.Edit.Error.Invalid" xml:space="preserve">
+    <value>The server refused this decor: its content is invalid or too large.</value>
+  </data>
+  <data name="Stages.Edit.Error.Conflict" xml:space="preserve">
+    <value>The online version has changed since you last retrieved it. Nothing was sent: retrieve the online version, or publish anyway to replace it.</value>
+  </data>
+  <data name="Stages.Edit.Error.LocalChanges" xml:space="preserve">
+    <value>Your file contains changes that were not sent. Confirm to replace it with the online version; a backup copy will be kept.</value>
+  </data>
+  <data name="Stages.Edit.Error.EditorOpen" xml:space="preserve">
+    <value>Close the Stagehand editor before replacing this file.</value>
+  </data>
+  <data name="Stages.Edit.Error.NoCopy" xml:space="preserve">
+    <value>Retrieve this decor before sending it.</value>
+  </data>
+  <data name="Stages.Edit.Error.NotListed" xml:space="preserve">
+    <value>Stagehand does not list your copy of this decor. Check that it is still in its library.</value>
+  </data>
+  <data name="Stages.Edit.Error.NeedFolder" xml:space="preserve">
+    <value>The Stagehand decor folder is unknown. Set it in the hub's Stagehand options, then try again.</value>
+  </data>
+  <data name="Stages.Edit.Error.Write" xml:space="preserve">
+    <value>The file could not be written to the decor folder.</value>
+  </data>
+  <data name="Stages.Edit.Error.NewerFormat" xml:space="preserve">
+    <value>This decor was made with a newer version of Stagehand. Update Stagehand and UmbraSync.</value>
+  </data>
+  <data name="Stages.Edit.Error.Unsafe" xml:space="preserve">
+    <value>This decor contains invalid data, so it was not saved.</value>
+  </data>
+  <data name="Stages.Edit.Error.Moved" xml:space="preserve">
+    <value>This decor was moved, rotated or scaled as a whole: it cannot be co-edited without losing its position.</value>
+  </data>
+  <data name="Stages.Edit.Error.Incomplete" xml:space="preserve">
+    <value>Some of this decor's mods are unreadable. Nothing was saved, so they are not lost when sending it back.</value>
+  </data>
+  <data name="Stages.Edit.Error.MissingFiles" xml:space="preserve">
+    <value>{0} mod file(s) of this decor could not be retrieved. Nothing was saved, so they are not lost when sending it back.</value>
+  </data>
+  <data name="Stages.Edit.Error.UnreadableResources" xml:space="preserve">
+    <value>{0} resource(s) of this decor are unreadable. Nothing was sent, so they are not removed from the author's decor.</value>
+  </data>
+  <data name="Stages.Edit.Error.TooFar" xml:space="preserve">
+    <value>Upload refused: the decor exceeds the limit around the plot where it is published ({0} m for a small, medium or large house).</value>
+  </data>
+  <data name="Stages.Edit.Error.CopyShown" xml:space="preserve">
+    <value>Your copy of this decor is already displayed by Stagehand, or its editor is open. The shared decor will come back afterwards.</value>
+  </data>
+  <data name="HousingScenario.Error.NotFound" xml:space="preserve">
+    <value>This scene is no longer published: nothing was sent.</value>
+  </data>
+  <data name="HousingScenario.Error.NoAnswer" xml:space="preserve">
+    <value>The server did not confirm the operation. Try again.</value>
+  </data>
+  <data name="HousingScenario.Success.Retrieved" xml:space="preserve">
+    <value>Online version retrieved.</value>
+  </data>
+  <data name="Places.Error.CoEditingUnsupported" xml:space="preserve">
+    <value>This server does not support co-editing yet.</value>
+  </data>
+  <data name="Places.Error.LeaveEditingFailed" xml:space="preserve">
+    <value>Your access could not be removed. Try again.</value>
+  </data>
+  <data name="Places.Success.LeftEditing" xml:space="preserve">
+    <value>You no longer edit this place.</value>
+  </data>
+  <data name="Places.Ui.Shared.Empty" xml:space="preserve">
+    <value>Nobody has entrusted you with content yet.</value>
+  </data>
+  <data name="Places.Ui.CoEdit" xml:space="preserve">
+    <value>Co-editing</value>
+  </data>
+  <data name="Places.Ui.CoEdit.Nobody" xml:space="preserve">
+    <value>Nobody yet</value>
+  </data>
+  <data name="Places.Ui.CoEdit.People.One" xml:space="preserve">
+    <value>{0} person</value>
+  </data>
+  <data name="Places.Ui.CoEdit.People.Many" xml:space="preserve">
+    <value>{0} people</value>
+  </data>
+  <data name="Places.Ui.CoEdit.Intro.Indoor" xml:space="preserve">
+    <value>These people edit the content of this interior with you, taking turns.</value>
+  </data>
+  <data name="Places.Ui.CoEdit.Intro.Outdoor" xml:space="preserve">
+    <value>These people edit the content of this outdoor place with you, taking turns.</value>
+  </data>
+  <data name="Places.Ui.CoEdit.Who" xml:space="preserve">
+    <value>Who can edit</value>
+  </data>
+  <data name="Places.Ui.CoEdit.CopyWarning" xml:space="preserve">
+    <value>Anyone you add can keep a copy of your decors, mods included, even after you remove them. Only add people you trust.</value>
+  </data>
+  <data name="Places.Ui.CoEdit.Npc.Subtitle" xml:space="preserve">
+    <value>Edit this place's NPC scenes and republish them</value>
+  </data>
+  <data name="Places.Ui.CoEdit.Decor.Subtitle" xml:space="preserve">
+    <value>Retrieve this place's decors and send back their version</value>
+  </data>
+  <data name="Places.Ui.CoEdit.Reserved" xml:space="preserve">
+    <value>Only you can delete, move and rename this content, and choose who sees and edits it. NPCs included in a decor cannot be edited by others.</value>
+  </data>
+  <data name="Places.Ui.CoEdit.NothingAllowed" xml:space="preserve">
+    <value>Allow at least NPCs or decors.</value>
+  </data>
+  <data name="Places.Ui.CoEdit.SceneOnly" xml:space="preserve">
+    <value>Access to a single NPC scene</value>
+  </data>
+  <data name="Places.Ui.CoEdit.SceneOnly.Confirm" xml:space="preserve">
+    <value>{0} will no longer be able to edit the scene “{1}”.</value>
+  </data>
+  <data name="Places.Ui.CoEdit.Copy.None" xml:space="preserve">
+    <value>Not retrieved yet</value>
+  </data>
+  <data name="Places.Ui.CoEdit.Copy.Ready" xml:space="preserve">
+    <value>Open it in Stagehand: {0}</value>
+  </data>
+  <data name="Places.Ui.CoEdit.Copy.Edited" xml:space="preserve">
+    <value>Your changes have not been sent back</value>
+  </data>
+  <data name="Places.Ui.CoEdit.Copy.Outdated" xml:space="preserve">
+    <value>A newer version is online</value>
+  </data>
+  <data name="Places.Ui.CoEdit.Covered" xml:space="preserve">
+    <value>Replaced by your copy in Stagehand</value>
+  </data>
+  <data name="Places.Ui.CoEdit.Retrieve" xml:space="preserve">
+    <value>Retrieve</value>
+  </data>
+  <data name="Places.Ui.CoEdit.Retrieve.Tooltip" xml:space="preserve">
+    <value>Saves this decor in your Stagehand library. Then open it in Stagehand to edit it.</value>
+  </data>
+  <data name="Places.Ui.CoEdit.RetrieveAgain" xml:space="preserve">
+    <value>Retrieve again</value>
+  </data>
+  <data name="Places.Ui.CoEdit.Send" xml:space="preserve">
+    <value>Send back</value>
+  </data>
+  <data name="Places.Ui.CoEdit.Send.Tooltip" xml:space="preserve">
+    <value>Replaces the online decor with your version, for every visitor.</value>
+  </data>
+  <data name="Places.Ui.CoEdit.Send.Confirm" xml:space="preserve">
+    <value>Your version, including any mods you added to it, will be shared with every visitor under {0}'s name.</value>
+  </data>
+  <data name="Places.Ui.CoEdit.EditedBy" xml:space="preserve">
+    <value>Edited by {0} on {1}</value>
+  </data>
+  <data name="Places.Ui.CoEdit.RetrieveVersion" xml:space="preserve">
+    <value>Retrieve this version</value>
+  </data>
+  <data name="Places.Ui.CoEdit.RetrieveVersion.Tooltip" xml:space="preserve">
+    <value>Saves {0}'s version in your Stagehand library. Your original file is left untouched.</value>
+  </data>
+  <data name="Places.Ui.CoEdit.Conflict" xml:space="preserve">
+    <value>The online version has changed since you last retrieved it.</value>
+  </data>
+  <data name="Places.Ui.CoEdit.Conflict.By" xml:space="preserve">
+    <value>{0} edited this decor. Retrieve their version to start from it.</value>
+  </data>
+  <data name="Places.Ui.CoEdit.Force.Confirm" xml:space="preserve">
+    <value>Your version will replace the online one, and the other person's changes will be lost.</value>
+  </data>
+  <data name="Places.Ui.CoEdit.LocalChanges" xml:space="preserve">
+    <value>Your file contains changes that were not sent back. A backup will be kept.</value>
+  </data>
+  <data name="Places.Ui.CoEdit.ReplaceFile" xml:space="preserve">
+    <value>Replace my file</value>
+  </data>
+  <data name="Places.Ui.CoEdit.Scene.Retrieve.Confirm" xml:space="preserve">
+    <value>The online version will replace the scene “{0}” on this computer, with no backup. Your unpublished changes will be lost.</value>
+  </data>
+  <data name="Places.Ui.CoEdit.Leave" xml:space="preserve">
+    <value>Stop editing</value>
+  </data>
+  <data name="Places.Ui.CoEdit.Leave.Confirm" xml:space="preserve">
+    <value>You will no longer be able to edit the NPCs or decors of “{0}”. Your decor files and your copies of NPC scenes are kept, but no longer linked to the share.</value>
+  </data>
+  <data name="HousingNpc.Editor.RetrieveVersionTip" xml:space="preserve">
+    <value>Replaces this scene with the online version, with no backup: your unpublished changes will be lost. Hold CTRL to confirm.</value>
+  </data>
+  <data name="HousingScenario.Error.TooFar.Edited" xml:space="preserve">
+    <value>Upload refused: some NPCs leave the plot where this scene is published, or exceed the limit around it ({0} m for a small, medium or large house).</value>
+  </data>
+  <data name="Stages.Error.NotHere" xml:space="preserve">
+    <value>Go outdoors, in this decor's residential ward, to send it.</value>
+  </data>
+  <data name="Stages.Edit.Success.OnlineNpcs" xml:space="preserve">
+    <value>Your local NPCs do not match the online version: they stay with your previous file. This new file keeps the online NPCs.</value>
+  </data>
+  <data name="Places.Ui.Session.Join" xml:space="preserve">
+    <value>Edit together</value>
+  </data>
+  <data name="Places.Ui.Session.Join.Tooltip" xml:space="preserve">
+    <value>Each save in Stagehand is sent, then merged with everyone else's. You work on a copy, with the people listed under “Co-editing”.</value>
+  </data>
+  <data name="Places.Ui.Session.Join.Switch" xml:space="preserve">
+    <value>You will leave the session open on the other decor.</value>
+  </data>
+  <data name="Places.Ui.Session.Leave" xml:space="preserve">
+    <value>Leave session</value>
+  </data>
+  <data name="Places.Ui.Session.Leave.Tooltip" xml:space="preserve">
+    <value>Your saves will no longer be sent automatically. Your copy stays on your computer.</value>
+  </data>
+  <data name="Places.Ui.Session.Alone" xml:space="preserve">
+    <value>Nobody else in the session right now.</value>
+  </data>
+  <data name="Places.Ui.Session.With" xml:space="preserve">
+    <value>In the session with you: {0}</value>
+  </data>
+  <data name="Places.Ui.Session.Live" xml:space="preserve">
+    <value>Up to date at {1}. Open it in Stagehand: {0}</value>
+  </data>
+  <data name="Places.Ui.Session.Syncing" xml:space="preserve">
+    <value>Sending and merging</value>
+  </data>
+  <data name="Places.Ui.Session.Waiting" xml:space="preserve">
+    <value>Changes are waiting for you: save, then close the Stagehand editor</value>
+  </data>
+  <data name="Places.Ui.Session.Failed" xml:space="preserve">
+    <value>The last exchange failed: save again in Stagehand to retry</value>
+  </data>
+  <data name="Places.Ui.Session.Offline" xml:space="preserve">
+    <value>Offline: your saves will be sent when you reconnect</value>
+  </data>
+  <data name="Stages.Session.Joined" xml:space="preserve">
+    <value>Session open: open the copy in Stagehand.</value>
+  </data>
+  <data name="Stages.Session.Progress.Merging" xml:space="preserve">
+    <value>Merging with the online version</value>
+  </data>
+  <data name="Stages.Session.Error.Unsupported" xml:space="preserve">
+    <value>This server does not support editing a decor together yet.</value>
+  </data>
+  <data name="Stages.Session.Error.PublishFirst" xml:space="preserve">
+    <value>Your file has unpublished changes. Update the decor, then open the session.</value>
+  </data>
+  <data name="Stages.Session.Error.NoBase" xml:space="preserve">
+    <value>The starting version of your copy is missing, so your changes cannot be merged. Leave the session, then retrieve the decor again.</value>
+  </data>
+  <data name="Stages.Session.Error.Busy" xml:space="preserve">
+    <value>Other people are saving at the same time. Trying again shortly.</value>
+  </data>
+  <data name="Stages.Session.Ended.Title" xml:space="preserve">
+    <value>Session ended</value>
+  </data>
+  <data name="Stages.Session.Ended.Refused" xml:space="preserve">
+    <value>You can no longer edit this decor with others. Your copy is kept.</value>
+  </data>
+  <data name="Stages.Session.Ended.NoCopy" xml:space="preserve">
+    <value>Your copy of the decor is missing. Open the session again to get a new one.</value>
+  </data>
+  <data name="Stages.Session.Overlap.Title" xml:space="preserve">
+    <value>Edited on both sides</value>
+  </data>
+  <data name="Stages.Session.Overlap.Body" xml:space="preserve">
+    <value>Edited at the same time by you and someone else: {0}. Your version was kept. An object that one of you deleted is kept.</value>
+  </data>
+  <data name="Stages.Session.Touched.Title" xml:space="preserve">
+    <value>Your objects changed</value>
+  </data>
+  <data name="Stages.Session.Touched.Body" xml:space="preserve">
+    <value>Someone else edited these after you: {0}.</value>
+  </data>
+  <data name="Stages.Session.Waiting.Title" xml:space="preserve">
+    <value>Changes received</value>
+  </data>
+  <data name="Stages.Session.Waiting.Body" xml:space="preserve">
+    <value>Save, then close the Stagehand editor to see everyone else's work.</value>
+  </data>
+  <data name="Stages.Session.Unnamed" xml:space="preserve">
+    <value>unnamed object</value>
+  </data>
+  <data name="Stages.Session.AndOthers" xml:space="preserve">
+    <value>{0} and {1} more</value>
+  </data>
+  <data name="Places.Ui.Session.NoNpcs" xml:space="preserve">
+    <value>NPCs cannot be edited during a shared session. Leave the session first.</value>
+  </data>
+  <data name="Stages.Session.Error.LeaveFirst" xml:space="preserve">
+    <value>Leave the shared session on this decor first.</value>
+  </data>
+  <data name="Stages.Session.Moved.Title" xml:space="preserve">
+    <value>Objects moved on both sides</value>
+  </data>
+  <data name="Stages.Session.Moved.Body" xml:space="preserve">
+    <value>Grouped, ungrouped or moved elsewhere while someone else was editing it: {0}. Only one version was kept, please check it.</value>
+  </data>
+  <data name="Places.Ui.Session.Confirm" xml:space="preserve">
+    <value>Waiting for your confirmation: answer at the top of this page</value>
+  </data>
+  <data name="Stages.Session.Confirm.Title" xml:space="preserve">
+    <value>Confirmation needed</value>
+  </data>
+  <data name="Stages.Session.Confirm.Body" xml:space="preserve">
+    <value>Your decor has not been sent to the others yet. {0} Confirm it in “Places”.</value>
+  </data>
+  <data name="Stages.Session.Restored.Title" xml:space="preserve">
+    <value>Deletion undone</value>
+  </data>
+  <data name="Stages.Session.Restored.Body" xml:space="preserve">
+    <value>Deleted by one of you, but grouped or moved elsewhere by the other: {0}. The object was kept. Delete it again if needed.</value>
+  </data>
+  <data name="ContentUpdate.Decor.Title" xml:space="preserve">
+    <value>Decor “{0}” edited</value>
+  </data>
+  <data name="ContentUpdate.Scene.Title" xml:space="preserve">
+    <value>NPC scene “{0}” edited</value>
+  </data>
+  <data name="ContentUpdate.Own" xml:space="preserve">
+    <value>Others still see the previous version.</value>
+  </data>
+  <data name="ContentUpdate.Catalog" xml:space="preserve">
+    <value>The catalogue still offers the previous version.</value>
+  </data>
+  <data name="ContentUpdate.Delegated" xml:space="preserve">
+    <value>Your version will be shared under {0}'s name.</value>
+  </data>
+  <data name="ContentUpdate.Outdated" xml:space="preserve">
+    <value>Another version has been published in the meantime.</value>
+  </data>
+  <data name="ContentUpdate.Failed.Title" xml:space="preserve">
+    <value>Update failed</value>
+  </data>
+  <data name="ContentUpdate.Failed.Body" xml:space="preserve">
+    <value>{0} You can try again from the Data Hub.</value>
+  </data>
+  <data name="ContentUpdate.Catalog.NotHere" xml:space="preserve">
+    <value>Go to the place where this decor was published to update it.</value>
+  </data>
+  <data name="ContentUpdate.Scene.Published" xml:space="preserve">
+    <value>The scene “{0}” is up to date.</value>
   </data>
 </root>

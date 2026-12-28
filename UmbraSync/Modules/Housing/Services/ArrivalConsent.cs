@@ -16,7 +16,7 @@ public sealed class ArrivalConsent(Func<long> clock, Func<(long Start, long End)
     private readonly Dictionary<Guid, long> _calledHere = [];
     private readonly Dictionary<Guid, long> _declined = [];
     private readonly List<Refusal> _refusals = [];
-    private readonly Dictionary<int, (Guid Id, DateTime ModifiedUtc)> _decors = [];
+    private readonly Dictionary<int, List<(Guid Id, DateTime ModifiedUtc)>> _decors = [];
     private readonly Dictionary<Guid, PlaceKey> _stagePlaces = [];
     private readonly Dictionary<Guid, HousingVisitScope> _loads = [];
 
@@ -97,11 +97,11 @@ public sealed class ArrivalConsent(Func<long> clock, Func<(long Start, long End)
         lock (_lock) AcceptShare(shareId, modifiedUtc);
     }
 
-    public void AcceptStage(PlaceKey place, Guid shareId, DateTime modifiedUtc)
+    public void AcceptStage(PlaceKey place, Guid shareId, DateTime modifiedUtc, bool keepOthers = false)
     {
         lock (_lock)
         {
-            ForgetStagesAt(place, shareId);
+            if (!keepOthers) ForgetStagesAt(place, shareId);
             AcceptShare(shareId, modifiedUtc);
             _stagePlaces[shareId] = place;
         }
@@ -154,19 +154,23 @@ public sealed class ArrivalConsent(Func<long> clock, Func<(long Start, long End)
 
     public bool IsDecorAccepted(int territory, Guid decorId, DateTime modifiedUtc)
     {
-        lock (_lock) return _decors.TryGetValue(territory, out var accepted) && accepted == (decorId, modifiedUtc);
+        lock (_lock) return _decors.TryGetValue(territory, out var accepted) && accepted.Contains((decorId, modifiedUtc));
     }
 
-    public Guid? AcceptedDecorAt(int territory)
+    public Guid? AcceptedDecorAt(int territory) => AcceptedDecorsAt(territory) is { Count: > 0 } accepted ? accepted[^1] : null;
+
+    public IReadOnlyList<Guid> AcceptedDecorsAt(int territory)
     {
-        lock (_lock) return _decors.TryGetValue(territory, out var accepted) ? accepted.Id : null;
+        lock (_lock) return _decors.TryGetValue(territory, out var accepted) ? [.. accepted.Select(d => d.Id)] : [];
     }
 
-    public void AcceptDecor(int territory, Guid decorId, DateTime modifiedUtc)
+    public void AcceptDecor(int territory, Guid decorId, DateTime modifiedUtc, bool keepOthers = false)
     {
         lock (_lock)
         {
-            _decors[territory] = (decorId, modifiedUtc);
+            if (!keepOthers || !_decors.TryGetValue(territory, out var accepted)) _decors[territory] = accepted = [];
+            accepted.RemoveAll(d => d.Id == decorId);
+            accepted.Add((decorId, modifiedUtc));
             _declined.Remove(decorId);
         }
     }
@@ -174,6 +178,11 @@ public sealed class ArrivalConsent(Func<long> clock, Func<(long Start, long End)
     public void ForgetDecorAt(int territory)
     {
         lock (_lock) _decors.Remove(territory);
+    }
+
+    public void ForgetDecorAt(int territory, Guid decorId)
+    {
+        lock (_lock) _decors.GetValueOrDefault(territory)?.RemoveAll(d => d.Id == decorId);
     }
 
     public bool IsChosenByHand(Guid shareId)
@@ -246,7 +255,7 @@ public sealed class ArrivalConsent(Func<long> clock, Func<(long Start, long End)
         _automaticShares.Remove(shareId);
         _chosenByHand.Remove(shareId);
         _calledHere.Remove(shareId);
-        foreach (int territory in _decors.Where(d => d.Value.Id == shareId).Select(d => d.Key).ToList()) _decors.Remove(territory);
+        foreach (var accepted in _decors.Values) accepted.RemoveAll(d => d.Id == shareId);
         foreach (var (key, known) in _packs.Where(p => p.Value.Contains(shareId)).ToList())
         {
             known.Remove(shareId);

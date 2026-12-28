@@ -94,8 +94,15 @@ public sealed class HousingNpcSceneEditorUi : WindowMediatorSubscriberBase
         ImGui.SetNextWindowFocus();
     }
 
+    public override void OnOpen()
+    {
+        base.OnOpen();
+        _service.IsEditorOpen = true;
+    }
+
     public override void OnClose()
     {
+        _service.IsEditorOpen = false;
         LeaveDecor();
         base.OnClose();
     }
@@ -104,6 +111,7 @@ public sealed class HousingNpcSceneEditorUi : WindowMediatorSubscriberBase
     {
         if (disposing)
         {
+            _service.IsEditorOpen = false;
             try
             {
                 LeaveDecor();
@@ -385,7 +393,7 @@ public sealed class HousingNpcSceneEditorUi : WindowMediatorSubscriberBase
             UiSharedService.AttachToolTip(Loc.Get("HousingNpc.Editor.SceneToggleTip"));
             ImGui.SameLine();
 
-            bool delegated = scene.LinkedShareIsDelegated;
+            bool delegated = scene.LinkedShareIsDelegated && !string.IsNullOrEmpty(scene.LinkedShareId);
             var label = delegated
                 ? $"{scene.Title} ({scene.Entries.Count})  •  {Loc.Get("HousingNpc.Editor.DelegatedBadge")}"
                 : $"{scene.Title} ({scene.Entries.Count})";
@@ -430,10 +438,11 @@ public sealed class HousingNpcSceneEditorUi : WindowMediatorSubscriberBase
         }
 
         string? placementBlocked = GroundBlockedReason(current);
-        if (placementBlocked != null)
+        string? placementNotice = placementBlocked ?? (current.LinkedShareIsDelegated ? null : _service.ToleratedNotice());
+        if (placementNotice != null)
         {
             ImGuiHelpers.ScaledDummy(2f);
-            UiSharedService.DrawNotice(placementBlocked, ImGuiColors.DalamudYellow);
+            UiSharedService.DrawNotice(placementNotice, placementBlocked == null ? ImGuiColors.DalamudOrange : ImGuiColors.DalamudYellow);
         }
 
         var edit = new SceneEdit(current, IsDecor: false, placementBlocked, placementBlocked);
@@ -482,11 +491,22 @@ public sealed class HousingNpcSceneEditorUi : WindowMediatorSubscriberBase
             // l'on republie, et le hub housing n'est pas forcément ouvert.
             if (!string.IsNullOrEmpty(_scenarioManager.LastError))
             {
-                UiSharedService.ColorTextWrapped(_scenarioManager.LastError, ImGuiColors.DalamudRed);
-                DrawForceRepublish(current, placementBlocked);
+                UiSharedService.ColorTextWrapped(_scenarioManager.LastError, _scenarioManager.CanPublishAnyway(current.Id) ? ImGuiColors.DalamudOrange : ImGuiColors.DalamudRed);
+                DrawConflictActions(current, placementBlocked);
+                if (_scenarioManager.CanPublishAnyway(current.Id) && _scenarioManager.PublishAnyway is { } publishAnyway && !_scenarioManager.IsBusy
+                    && _uiShared.IconTextButton(FontAwesomeIcon.ExclamationTriangle, Loc.Get("Places.Ui.Ground.PublishAnyway")))
+                {
+                    _service.PersistScenes();
+                    _ = publishAnyway();
+                }
             }
             else if (_scenarioManager.ProgressStatus is { } progress)
                 UiSharedService.ColorTextWrapped(progress, ImGuiColors.DalamudGrey);
+            else if (_scenarioManager.IsOnlineNewer(current))
+            {
+                UiSharedService.ColorTextWrapped(Loc.Get("Places.Ui.CoEdit.Copy.Outdated"), ImGuiColors.DalamudYellow);
+                DrawRetrieveVersion(current);
+            }
             else if (_scenarioManager.LastSuccess is { } success)
                 UiSharedService.ColorTextWrapped(success.Message, ImGuiColors.HealerGreen);
         }
@@ -721,7 +741,7 @@ public sealed class HousingNpcSceneEditorUi : WindowMediatorSubscriberBase
         return dirty;
     }
 
-    private void DrawForceRepublish(HousingNpcScenario current, string? blocked)
+    private void DrawConflictActions(HousingNpcScenario current, string? blocked)
     {
         if (_scenarioManager.ConflictShareId is not { } conflict) return;
         if (!Guid.TryParseExact(current.LinkedShareId, "N", out var linked) || linked != conflict) return;
@@ -737,6 +757,20 @@ public sealed class HousingNpcSceneEditorUi : WindowMediatorSubscriberBase
             }
         }
         UiSharedService.AttachToolTip(blocked ?? Loc.Get("HousingNpc.Editor.ForceRepublishTip"));
+
+        ImGui.SameLine();
+        DrawRetrieveVersion(current);
+    }
+
+    private void DrawRetrieveVersion(HousingNpcScenario current)
+    {
+        if (!Guid.TryParseExact(current.LinkedShareId, "N", out var linked)) return;
+        using (ImRaii.Disabled(_scenarioManager.IsBusy))
+        {
+            if (_uiShared.IconTextButton(FontAwesomeIcon.Download, Loc.Get("Places.Ui.CoEdit.RetrieveVersion")) && UiSharedService.CtrlPressed())
+                _ = current.LinkedShareIsDelegated ? _scenarioManager.ImportSharedSceneForEditingAsync(linked) : _scenarioManager.RetrieveOwnSceneAsync(current.Id);
+        }
+        UiSharedService.AttachToolTip(Loc.Get("HousingNpc.Editor.RetrieveVersionTip"));
     }
 
     /// <summary>

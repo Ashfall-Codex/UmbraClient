@@ -33,10 +33,10 @@ public sealed partial class CharaDataHubUi
         Detail,
         Furniture,
         Npc,
-        NpcEditors,
         NpcElsewhere,
         Decor,
         Audience,
+        CoEditing,
         Title,
         SharedWithMe,
         StagehandOptions,
@@ -196,9 +196,6 @@ public sealed partial class CharaDataHubUi
                 case PlaceView.Npc:
                     DrawPlaceNpcs(places, navigation, place!);
                     break;
-                case PlaceView.NpcEditors:
-                    DrawPlaceNpcEditors(navigation);
-                    break;
                 case PlaceView.NpcElsewhere:
                     DrawPlaceNpcElsewhere(places, navigation, place!);
                     break;
@@ -207,6 +204,9 @@ public sealed partial class CharaDataHubUi
                     break;
                 case PlaceView.Audience:
                     DrawPlaceAudience(places, navigation, place!);
+                    break;
+                case PlaceView.CoEditing:
+                    DrawPlaceCoEditing(places, navigation, place!);
                     break;
                 case PlaceView.Title:
                     DrawPlaceTitlePage(places, navigation, place!);
@@ -269,6 +269,33 @@ public sealed partial class CharaDataHubUi
     {
         string? error = Array.Find(errors, e => !string.IsNullOrEmpty(e));
         DrawHubPageStatus(null, error, null);
+    }
+
+    private void DrawDecorStatus(params string?[] others)
+    {
+        var decors = _stageShareManager!;
+        DrawPlaceErrors(decors.PublishAnyway == null ? [.. others, decors.LastError] : others);
+        if (decors.Confirmation is { } confirmation) DrawPublicationStatus(confirmation, decors.DismissConfirmation, decors.IsBusy, decors.ConfirmationMessage);
+    }
+
+    private static void DrawPublicationStatus(Func<Task>? publishAnyway, Action dismiss, bool busy, params string?[] errors)
+    {
+        string? message = Array.Find(errors, e => !string.IsNullOrEmpty(e));
+        DrawHubPageStatus(null, publishAnyway == null ? message : null, null, publishAnyway == null ? null : message);
+        DrawPublishAnyway(publishAnyway, dismiss, busy);
+    }
+
+    private static void DrawPublishAnyway(Func<Task>? publish, Action dismiss, bool busy)
+    {
+        if (publish == null || busy) return;
+
+        using var pushId = ImRaii.PushId("publishAnyway");
+        using var indent = ImRaii.PushIndent(HubPagePadding * ImGuiHelpers.GlobalScale, false);
+        string label = Loc.Get("Places.Ui.Ground.PublishAnyway");
+        if (CapsuleButton.DrawInline(Loc.Get("Common.Cancel"))) dismiss();
+        CapsuleButton.ContinueRow(CapsuleButton.MeasureWidth(label));
+        if (CapsuleButton.DrawInline(label, role: CapsuleButtonRole.Warning)) _ = publish();
+        ImGuiHelpers.ScaledDummy(4f);
     }
 
     private PlaceKey? CurrentPlaceKey(PlaceKind kind)
@@ -394,6 +421,7 @@ public sealed partial class CharaDataHubUi
         _placeConfirm = string.Empty;
         _placeRenamingId = Guid.Empty;
         _placeAudienceDraftFor = Guid.Empty;
+        _placeEditorsDraftFor = Guid.Empty;
         _placeTitleDraft = null;
         _placeDecorAddOpen = false;
         _placeDecorDescriptionId = Guid.Empty;
@@ -410,7 +438,7 @@ public sealed partial class CharaDataHubUi
                 Loc.Get("Places.Ui.Refresh"), FontAwesomeIcon.Sync, out bool refresh, blocked))
             navigation.CreateOpen = !navigation.CreateOpen;
         if (refresh && !places.IsBusy) RefreshPlacesPage(places);
-        DrawPlaceErrors(places.LastError, _housingScenarioManager!.LastError, _housingShareManager_housing!.LastError, _stageShareManager!.LastError);
+        DrawDecorStatus(places.LastError, _housingScenarioManager!.LastError, _housingShareManager_housing!.LastError);
 
         if (navigation.CreateOpen && here is { } current) DrawPlaceCreateForm(places, navigation, kind, current);
 
@@ -596,7 +624,7 @@ public sealed partial class CharaDataHubUi
     private void DrawPlaceListFooter(PlaceNavigation navigation, PlaceKind kind)
     {
         ImGuiHelpers.ScaledDummy(8f);
-        int delegated = DelegatedScenarios(kind).Count;
+        int delegated = DelegatedScenarios(kind).Count + DelegatedDecors(kind).Count;
         if (delegated > 0 || LooseScenarios(kind).Count > 0)
         {
             string title = Loc.Get(delegated > 0 ? "Places.Ui.Shared" : LooseTitleKey(kind));
@@ -654,8 +682,9 @@ public sealed partial class CharaDataHubUi
 
         DrawPlaceTitleRow(places, navigation, place);
         BeginPlainCard();
-        if (DrawPlaceRow("audience", new PlaceRow(FontAwesomeIcon.UserFriends, Loc.Get("Places.Ui.Audience"), DescribeAudience(place)) { Openable = true }) == PlaceRowAction.Open)
+        if (DrawPlaceRow("audience", new PlaceRow(FontAwesomeIcon.UserFriends, Loc.Get("Places.Ui.Audience"), DescribeAudience(place)) { Openable = true, Divided = true }) == PlaceRowAction.Open)
             GoToPlaceView(navigation, PlaceView.Audience);
+        DrawPlaceCoEditingRow(navigation, place);
         EndPlainCard();
 
         if (snapshot.StrayCount > 0)
@@ -802,7 +831,7 @@ public sealed partial class CharaDataHubUi
         UiSharedService.EndSectionCard();
     }
 
-    private bool DrawPlaceConfirm(string id, string text, string confirmLabel, bool enabled)
+    private bool DrawPlaceConfirm(string id, string text, string confirmLabel, bool enabled, CapsuleButtonRole role = CapsuleButtonRole.Destructive)
     {
         if (!string.Equals(_placeConfirm, id, StringComparison.Ordinal)) return false;
 
@@ -814,7 +843,7 @@ public sealed partial class CharaDataHubUi
         CapsuleButton.ContinueRow(CapsuleButton.MeasureWidth(confirmLabel));
         bool confirmed;
         using (ImRaii.Disabled(!enabled))
-            confirmed = CapsuleButton.DrawInline(confirmLabel, role: CapsuleButtonRole.Destructive) && enabled;
+            confirmed = CapsuleButton.DrawInline(confirmLabel, role: role) && enabled;
         ImGuiHelpers.ScaledDummy(4f);
         if (confirmed) _placeConfirm = string.Empty;
         return confirmed;

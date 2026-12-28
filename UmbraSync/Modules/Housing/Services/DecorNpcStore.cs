@@ -83,6 +83,20 @@ public sealed class DecorNpcStore
         return decor;
     }
 
+    public void CopyScene(string sourceFile, string targetFile)
+    {
+        lock (_lock)
+        {
+            if (FindBySourceInternal(sourceFile) is not { } source || FindBySourceInternal(targetFile) != null) return;
+            var scene = JsonSerializer.Deserialize<HousingNpcScenario>(JsonSerializer.Serialize(source.Scene, JsonOptions));
+            if (scene == null) return;
+            scene.Id = Guid.NewGuid().ToString("N");
+            _scenes.Add(new DecorNpcScene { SourceFile = targetFile, Scene = scene });
+            _version++;
+        }
+        Write();
+    }
+
     public void AddEntry(string sceneId, HousingNpcEntry e)
     {
         lock (_lock)

@@ -488,6 +488,7 @@ public sealed partial class ApiController : DisposableMediatorSubscriberBase, IM
         OnGposeLobbyPushCharacterData((dto) => _ = Client_GposeLobbyPushCharacterData(dto));
         OnGposeLobbyPushPoseData((dto, data) => _ = Client_GposeLobbyPushPoseData(dto, data));
         OnGposeLobbyPushWorldData((dto, data) => _ = Client_GposeLobbyPushWorldData(dto, data));
+        OnStageEditSessionUpdate((dto) => _ = Client_StageEditSessionUpdate(dto));
         OnGroupSendProfile((dto) => _ = Client_GroupSendProfile(dto));
         OnQuestSessionJoin((userData) => _ = Client_QuestSessionJoin(userData));
         OnQuestSessionLeave((userData) => _ = Client_QuestSessionLeave(userData));

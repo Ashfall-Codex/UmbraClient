@@ -73,4 +73,20 @@ public sealed partial class ApiController
             return false;
         }
     }
+
+    public async Task<bool> PlaceLeaveEditing(Guid placeId)
+    {
+        if (!IsConnected) return false;
+        try
+        {
+            return await _mareHub!.InvokeAsync<bool>(nameof(PlaceLeaveEditing), placeId, _connectionCancellationTokenSource.Token).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            bool isMissing = IsMissingHubMethod(ex);
+            if (isMissing) CoEditingUnsupported = true;
+            Logger.Log(isMissing ? LogLevel.Debug : LogLevel.Warning, ex, "{method} en échec", nameof(PlaceLeaveEditing));
+            return false;
+        }
+    }
 }

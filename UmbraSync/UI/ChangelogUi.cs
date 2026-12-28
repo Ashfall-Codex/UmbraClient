@@ -318,19 +318,23 @@ public sealed class ChangelogUi : WindowMediatorSubscriberBase
     {
         return new List<ChangelogEntry>
         {
-            new(new Version(4, 0, 1, 1226), "4.0.1.1226",
-                "Cette mise à jour répare les décors partagés qui arrivaient sans leurs mods, affiche le nom d'un lieu à l'arrivée et ajoute une icône au-dessus des joueurs qui vous ciblent.",
+            new(new Version(4, 0, 2, 1228), "4.0.2.1228",
+                "Vous pouvez maintenant modifier un lieu à plusieurs, afficher jusqu'à trois décors en même temps et publier des décors plus lourds. Les décors du catalogue ne sont plus proposés dans le mauvais secteur.",
                 new List<ChangelogLine>
             {
-                new("Nouveauté : Une icône peut s'afficher au-dessus des joueurs qui vous ciblent, mais pas des PNJ. Elle est désactivée par défaut : activez-la dans les réglages, carte « Qui vous cible »."),
-                new("Nouveauté : Le nom de votre lieu peut s'afficher en grand quand on y entre, une fois tout chargé. Activez-le dans la fiche du lieu, page « Titre à l'arrivée »."),
-                new("Amélioration : Vous voyez votre décor partagé comme vos visiteurs quand l'interrupteur du lieu est coché. Si Stagehand affiche déjà votre version, un encadré vous le dit."),
-                new("Amélioration : La progression d'un décor en téléchargement s'affiche dans le bandeau, avec celle des meubles et des PNJ."),
-                new("Amélioration : Le rayon d'un SyncSlot se règle jusqu'à 50 m."),
-                new("Correction : Les mods d'un décor sont de nouveau transmis à vos visiteurs, jusqu'à 64 Mio par décor."),
-                new("À savoir : Si un décor déjà publié contient des mods, publiez-le à nouveau. Vos visiteurs doivent aussi avoir la 4.0.1 pour les recevoir."),
-                new("À savoir : En quartier résidentiel, les PNJ, les décors et les meubles moddés se publient à 150 m au maximum d'une maison dont vous êtes propriétaire, colocataire ou sur laquelle vous avez des droits, et jamais plus près de la maison d'un voisin. Ce que vous avez déjà publié reste visible."),
-                new("À savoir : La commande /usync npcadd est retirée. Les PNJ s'ajoutent depuis le hub de données."),
+                new("Nouveauté : Dans la fiche d'un lieu, « Co-édition » vous permet de choisir qui peut modifier vos PNJ, vos décors ou les deux. Une personne ajoutée peut garder une copie de vos décors, mods compris : n'ajoutez que des personnes de confiance."),
+                new("Nouveauté : « Modifier à plusieurs » réunit les changements de chacun sur un même décor, à chaque enregistrement dans Stagehand."),
+                new("Nouveauté : Vous pouvez afficher jusqu'à trois décors en même temps, avec leurs PNJ. L'option est désactivée par défaut et demande plus de mémoire."),
+                new("Nouveauté : Si vous modifiez un décor ou une scène de PNJ déjà publiés, un bandeau vous propose d'envoyer la nouvelle version."),
+                new("Amélioration : Les mods d'un décor peuvent peser jusqu'à 500 Mio, et 118 Mio par fichier."),
+                new("Amélioration : Quand vous publiez un décor, les textures non compressées de ses mods sont converties en BC7, et celles de plus de 2048 pixels sont réduites. Vos visiteurs ont moins à télécharger, et vos mods ne sont pas modifiés chez vous."),
+                new("Amélioration : Autour de votre maison, vous publiez librement jusqu'à 100, 150 ou 200 m selon sa taille, tant qu'elle est la plus proche. Plus près d'un voisin, une confirmation vous est demandée, jusqu'à une limite qui dépend du quartier."),
+                new("Amélioration : En quartier résidentiel, un lieu ou un décor est proposé dès que sa maison est la plus proche de vous."),
+                new("Amélioration : Le rayon d'un SyncSlot dépend de la taille de la maison : 20, 25 ou 30 m, depuis le centre de la parcelle."),
+                new("Correction : Un décor du catalogue n'est plus proposé dans tous les secteurs d'un quartier résidentiel, mais seulement dans son monde, son secteur et sa partie du quartier, principale ou annexe."),
+                new("Correction : Le bandeau à l'arrivée ne disparaît plus au moindre pas de côté."),
+                new("À savoir : Vos décors du catalogue en quartier résidentiel sont à publier à nouveau, sur place. Sans cela, ils ne seront plus proposés à l'arrivée. Leur adresse est désormais envoyée avec eux."),
+                new("À savoir : Pour voir les mods d'un décor de plus de 64 Mio, vos visiteurs doivent avoir la 4.0.2."),
             }),
         };
     }

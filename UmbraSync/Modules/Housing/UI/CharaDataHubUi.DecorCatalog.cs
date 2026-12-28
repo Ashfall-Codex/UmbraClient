@@ -100,7 +100,7 @@ public sealed partial class CharaDataHubUi
             using var indent = ImRaii.PushIndent(HubPagePadding * ImGuiHelpers.GlobalScale, false);
             UiSharedService.ColorTextWrapped(Loc.Get("DecorCatalog.StagehandMissing", missing), ImGuiColors.DalamudGrey);
         }
-        DrawHubPageStatus(null, manager.LastError, null);
+        DrawPublicationStatus(manager.PublishAnyway, manager.ClearError, manager.IsBusy || stages.IsBusy, manager.LastError);
 
         if (_decorPublishOpen && missing == null)
             DrawDecorPublish(manager, stages);

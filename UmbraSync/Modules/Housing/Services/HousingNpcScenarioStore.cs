@@ -12,6 +12,7 @@ public sealed class HousingNpcScenarioStore
     private readonly ILogger<HousingNpcScenarioStore> _logger;
     private readonly IDalamudPluginInterface _pluginInterface;
     private readonly System.Threading.Lock _lock = new();
+    private readonly SceneEdits _edits = new();
     private List<HousingNpcScenario> _scenes = new();
 
     public HousingNpcScenarioStore(ILogger<HousingNpcScenarioStore> logger, IDalamudPluginInterface pluginInterface)
@@ -38,6 +39,26 @@ public sealed class HousingNpcScenarioStore
         lock (_lock) return _scenes.ToList();
     }
 
+    public IReadOnlyList<(HousingNpcScenario Scene, long EditedAt)> EditedScenes()
+    {
+        lock (_lock) return [.. _scenes.Where(s => s.EditedSincePublish).Select(s => (Scene: s, At: _edits.EditedAt(s.Id))).Where(s => s.At != null).Select(s => (s.Scene, s.At!.Value))];
+    }
+
+    public bool IsEdited(Guid shareId)
+    {
+        string linked = shareId.ToString("N");
+        lock (_lock) return _scenes.Exists(s => s.EditedSincePublish && string.Equals(s.LinkedShareId, linked, StringComparison.Ordinal));
+    }
+
+    public void MarkPublished(HousingNpcScenario scene, string fingerprint)
+    {
+        lock (_lock)
+        {
+            _edits.MarkPublished(scene, fingerprint);
+            Save();
+        }
+    }
+
     /// <summary>Scènes qui ne correspondent pas au logement courant : candidates à une réattribution.</summary>
     public List<HousingNpcScenario> ScenesNotAtLocation(LocationInfo loc)
     {
@@ -56,6 +77,7 @@ public sealed class HousingNpcScenarioStore
             if (scene == null) return false;
 
             if (!Matches(scene, loc)) scene.LeavePlace();
+            if (string.IsNullOrEmpty(scene.LinkedShareId)) scene.LinkedShareIsDelegated = false;
             scene.ServerId = loc.ServerId;
             scene.TerritoryId = loc.TerritoryId;
             scene.WardId = loc.WardId;
@@ -140,10 +162,25 @@ public sealed class HousingNpcScenarioStore
             scene.RoomId = loc.RoomId;
             scene.InteriorTerritoryId = interiorTerritoryId;
             scene.Enabled = false;
+            scene.EditedSincePublish = false;
 
             _scenes.Add(scene);
             Save();
             return scene;
+        }
+    }
+
+    public bool ReplaceContent(string sceneId, HousingNpcScenario online, int revision)
+    {
+        lock (_lock)
+        {
+            if (_scenes.FirstOrDefault(s => string.Equals(s.Id, sceneId, StringComparison.Ordinal)) is not { } scene) return false;
+            scene.Entries = online.Entries;
+            scene.LightTextures = online.LightTextures;
+            scene.LinkedShareRevision = revision;
+            _edits.MarkPublished(scene, SceneEdits.FingerprintOf(scene));
+            Save();
+            return true;
         }
     }
 
@@ -206,6 +243,7 @@ public sealed class HousingNpcScenarioStore
                 foreach (var scene in _scenes)
                     foreach (var entry in scene.Entries)
                         entry.MigrateLegacyToActions();
+                CheckEdits();
             }
         }
         catch (Exception ex)
@@ -214,10 +252,17 @@ public sealed class HousingNpcScenarioStore
         }
     }
 
+    private void CheckEdits()
+    {
+        long now = StageShareManager.EditTimestamp;
+        foreach (var scene in _scenes) _edits.Check(scene, now);
+    }
+
     private void Save()
     {
         try
         {
+            CheckEdits();
             File.WriteAllText(FilePath, JsonSerializer.Serialize(_scenes, new JsonSerializerOptions { WriteIndented = true }));
         }
         catch (Exception ex)
