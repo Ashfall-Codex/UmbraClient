@@ -25,7 +25,10 @@ public sealed partial class StageShareManager
     private const int ListingAttempts = 5;
     private const int ListingDelayMs = 1000;
 
-    internal sealed record PublishedDecor(string StageName, byte[]? NpcBlock, IReadOnlyList<Vector3> Spots, bool IsDelegated);
+    internal sealed record PublishedDecor(string StageName, byte[]? NpcBlock, IReadOnlyList<Vector3> Spots, bool IsDelegated)
+    {
+        public IReadOnlySet<string> KnownFiles { get; init; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+    }
 
     private sealed record OnlineDecor(StageSharePlaintextV1? Content, int? Revision, string? Error);
 
@@ -434,7 +437,9 @@ public sealed partial class StageShareManager
                 var hashes = ModFilesOf(copy.Content).Where(f => f.IsFile).DistinctBy(f => (f.ModpackId, f.GamePath)).ToDictionary(f => (f.ModpackId, f.GamePath), f => f.Hash);
                 StageDefinitionRewriter.ReuseEmbedded(root, source, hashes);
             }
-            return await EmbedFilesAsync(shareId, root, ct).ConfigureAwait(false);
+            string? text = await EmbedFilesAsync(shareId, root, ct).ConfigureAwait(false);
+            if (text != null) _textureLightener.RememberLight(content);
+            return text;
         }
         catch (Exception ex) when (ex is System.Text.Json.JsonException or ArgumentException or InvalidOperationException)
         {

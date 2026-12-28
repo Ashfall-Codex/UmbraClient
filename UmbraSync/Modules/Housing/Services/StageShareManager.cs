@@ -508,7 +508,6 @@ public sealed partial class StageShareManager : IDisposable
         ProgressPercent = 0.10f;
 
         var files = new List<StageShareModRef>();
-        var hashes = new HashSet<string>(StringComparer.Ordinal);
         int skipped = 0;
         var resources = StageDefinitionRewriter.EnumerateResources(root);
         for (int i = 0; i < resources.Count; i++)
@@ -536,7 +535,6 @@ public sealed partial class StageShareManager : IDisposable
                 continue;
             }
 
-            hashes.Add(imported.Value.Hash);
             files.Add(new StageShareModRef { Hash = imported.Value.Hash, Size = imported.Value.Size, GamePath = resource.GamePath, ModpackId = resource.ModpackId });
         }
 
@@ -544,6 +542,10 @@ public sealed partial class StageShareManager : IDisposable
             return new BuildResult(null, path, skipped, null, Loc.Get("Stages.Edit.Error.UnreadableResources", skipped));
         if (files.Count > MaxFileCount)
             return new BuildResult(null, path, skipped, "Stages.Error.TooLarge");
+
+        var lightTextures = await _textureLightener.LightenModsAsync(files, published?.KnownFiles ?? new HashSet<string>(StringComparer.OrdinalIgnoreCase),
+            p => ReportProgress(Loc.Get("DecorNpc.Progress.Textures", p.Done, p.Total), 0.30f + 0.05f * p.Done / p.Total), ct).ConfigureAwait(false);
+        var hashes = files.Where(f => f.IsFile).Select(f => f.Hash).ToHashSet(StringComparer.Ordinal);
         if (files.Find(f => f.Size > MaxModFileBytes) is { } largeFile)
             return new BuildResult(null, path, skipped, null, Loc.Get("Stages.Error.ModFileTooLarge", Path.GetFileName(largeFile.GamePath), MaxModFileBytes >> 20));
         if (files.Sum(f => f.Size) > MaxModBytes)
@@ -572,6 +574,7 @@ public sealed partial class StageShareManager : IDisposable
             Rotation = [stage.Rotation.X, stage.Rotation.Y, stage.Rotation.Z, stage.Rotation.W],
             UniformScale = stage.UniformScale,
             ModFiles = files,
+            LightTextures = lightTextures,
             NpcBlock = npcs.Block,
         };
         if (Encoding.UTF8.GetByteCount(plaintext.DefinitionJson) > MaxDefinitionJsonBytes)

@@ -365,7 +365,10 @@ public sealed partial class StageShareManager
         if (!StageWorkingCopy.IsNeutral(online.Content)) return Fail("Stages.Edit.Error.Moved");
 
         long startedAt = EditTimestamp;
-        var published = new PublishedDecor(share.IsOwner ? string.Empty : share.StageName, online.Content.NpcBlock, StageSpots.Of(online.Content), IsDelegated: !share.IsOwner);
+        var published = new PublishedDecor(share.IsOwner ? string.Empty : share.StageName, online.Content.NpcBlock, StageSpots.Of(online.Content), IsDelegated: !share.IsOwner)
+        {
+            KnownFiles = known.ModFiles.Concat(session.PreviousBase?.ModFiles ?? []).Where(f => f.IsFile).Select(f => f.Hash).ToHashSet(StringComparer.OrdinalIgnoreCase),
+        };
         var build = await BuildPlaintextAsync(stage, share.Location, ct, published, session.AcceptedProblem).ConfigureAwait(false);
         session.PendingProblem = null;
         if (build.Plaintext == null || build.Path == null)

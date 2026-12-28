@@ -144,6 +144,8 @@ public static class StageMerge
             NpcBlock = online.NpcBlock,
             ModFiles = [.. files.Values.Where(f => modpacks.ContainsKey(f.ModpackId))],
         };
+        content.LightTextures = [.. online.LightTextures ?? [], .. mine.LightTextures ?? [], .. known.LightTextures ?? []];
+        content.LightTextures = content.GetLightMarks() is { Count: > 0 } marks ? [.. marks] : null;
         if (Read(content, normalize) is not { } merged) return null;
         return new StageMergeResult(content, [.. overlaps.Distinct(StringComparer.Ordinal)], [.. moves.Names.Distinct(StringComparer.Ordinal)], [.. moves.Restored.Distinct(StringComparer.Ordinal)], moves.Relocated,
             IsSame(merged, content, onlineVersion, online), IsSame(merged, content, mineVersion, mine));
