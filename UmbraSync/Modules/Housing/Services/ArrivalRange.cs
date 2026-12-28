@@ -92,6 +92,15 @@ public sealed class ArrivalRange
         lock (_lock) return _position != null && _spots.ContainsKey(id) && !_near.Contains(id);
     }
 
+    public bool IsGone(Guid id)
+    {
+        lock (_lock)
+        {
+            return _position is { } position && !_near.Contains(id) && _spots.TryGetValue(id, out var points)
+                && !points.Any(p => AreWithin(p, position, _reach.Together));
+        }
+    }
+
     public IReadOnlyList<Vector3> Around(IEnumerable<Guid> ids)
     {
         lock (_lock)

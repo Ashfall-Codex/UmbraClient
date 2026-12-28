@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using UmbraSync.API.Dto.CharaData;
+using UmbraSync.API.Dto.DecorCatalog;
 using UmbraSync.API.Dto.Place;
 using UmbraSync.API.Dto.StageShare;
 using UmbraSync.Services;
@@ -65,6 +66,14 @@ public readonly record struct PlaceKey(PlaceKind Kind, uint World, uint District
     public bool IsResidential => Ward > 0;
 
     public static bool IsIndoor(StageLocationDto location) => location.HouseId >= 0 && location.RoomId >= 0;
+
+    public bool Holds(DecorCatalogEntryDto decor)
+        => Kind == PlaceKind.Outdoor && decor.Territory == District
+            && (!IsResidential || (decor.AnchorWorld == World && decor.AnchorWard == Ward && decor.AnchorDivision == Division));
+
+    public static bool CanUpdateFrom(DecorCatalogEntryDto decor, StageLocationDto? location)
+        => decor.Territory == 0 || (location is { } here && here.TerritoryId == decor.Territory
+            && (decor.AnchorWard == 0 || (here.WorldId == decor.AnchorWorld && here.WardId == decor.AnchorWard && here.DivisionId == decor.AnchorDivision)));
 
     public bool IsSubdivision => Division == Subdivision;
 
