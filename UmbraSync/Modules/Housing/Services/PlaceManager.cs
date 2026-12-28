@@ -800,6 +800,15 @@ public sealed class PlaceManager : DisposableMediatorSubscriberBase
     private static string InDivision(PlaceKey key, string address)
         => key.IsSubdivision ? Loc.Get("Places.DefaultName.Subdivision", address) : address;
 
+    public (List<string> Individuals, List<string> Syncshells) PublishAccessOf(PlaceEntryDto place, IReadOnlyList<string>? individuals, IReadOnlyList<string>? syncshells)
+        => place.Audience switch
+        {
+            PlaceAudience.Everyone => ([], []),
+            PlaceAudience.Chosen => ([.. place.AllowedIndividuals], [.. place.AllowedSyncshells]),
+            PlaceAudience.AsPublished when individuals != null && syncshells != null => ([.. individuals], [.. syncshells]),
+            _ => CurrentPairsAndSyncshells(),
+        };
+
     private (List<string> Individuals, List<string> Syncshells) CurrentPairsAndSyncshells()
         => (_pairManager.DirectPairs.Select(p => p.UserData.UID).ToList(), _pairManager.Groups.Values.Select(g => g.GID).ToList());
 

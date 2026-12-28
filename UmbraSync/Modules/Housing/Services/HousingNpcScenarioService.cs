@@ -505,6 +505,7 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
     public uint CurrentInteriorTerritoryId => _currentInteriorTerritoryId;
 
     public string SelectedEntryId { get; set; } = string.Empty;
+    public bool IsEditorOpen { get; set; }
     public nint TryGetSpawnedAddress(string entryId)
     {
         lock (_stateLock)
@@ -779,6 +780,8 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
         => IsDecorScene(sceneId) ? RefreshWantedPreviewAsync(sceneId) : RefreshLocalScenesAsync();
 
     public void PersistScenes() => _store.SaveChanges();
+
+    public void MarkScenePublished(HousingNpcScenario scene, string fingerprint) => _store.MarkPublished(scene, fingerprint);
 
     public void PersistScene(string sceneId, bool changed = true, long? changedAt = null)
     {

@@ -242,8 +242,10 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
         location = address;
 
         var sent = new HashSet<string>(StringComparer.Ordinal);
+        string fingerprint;
         while (true)
         {
+            fingerprint = SceneEdits.FingerprintOf(scene);
             npcs = await LightenAsync(scene, npcs).ConfigureAwait(false);
             var toSend = CollectModHashes(npcs.Entries);
             toSend.ExceptWith(sent);
@@ -340,7 +342,7 @@ public sealed class HousingScenarioManager : IDisposable, IMediatorSubscriber
             workingCopy.LinkedShareId = shareId.ToString("N");
             workingCopy.LinkedShareRevision = result.ContentRevision;
             if (!workingCopy.LinkedShareIsDelegated && uploadDto.PlaceId is { } publishedPlaceId) workingCopy.PlaceId = publishedPlaceId;
-            _npcService.PersistScenes();
+            _npcService.MarkScenePublished(workingCopy, fingerprint);
         }
 
         await InternalRefreshAsync().ConfigureAwait(false);

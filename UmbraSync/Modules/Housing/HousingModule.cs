@@ -67,6 +67,7 @@ public sealed class HousingModule : IUmbraModule
         services.AddSingleton<VisitShareSource>();
         services.AddSingleton<ArrivalOfferService>();
         services.AddSingleton<VisitDisplays>();
+        services.AddSingleton<ContentUpdateService>();
         services.AddSingleton<PlaceTitleRenderer>();
         services.AddSingleton<PlaceTitleSource>();
         services.AddSingleton<PlaceTitleService>();
@@ -78,6 +79,7 @@ public sealed class HousingModule : IUmbraModule
         services.AddHostedService(sp => sp.GetRequiredService<StageShareSyncService>());
         services.AddHostedService(sp => sp.GetRequiredService<DecorNpcService>());
         services.AddHostedService(sp => sp.GetRequiredService<ArrivalOfferService>());
+        services.AddHostedService(sp => sp.GetRequiredService<ContentUpdateService>());
         services.AddHostedService(sp => sp.GetRequiredService<PlaceTitleService>());
 
         services.AddScoped<HousingNpcSceneEditorUi>();
@@ -85,6 +87,7 @@ public sealed class HousingModule : IUmbraModule
         services.AddScoped<WindowMediatorSubscriberBase, HousingNpcGizmoOverlayUi>();
         services.AddScoped<WindowMediatorSubscriberBase, HousingLoadingOverlayUi>();
         services.AddScoped<WindowMediatorSubscriberBase, ArrivalOfferUi>();
+        services.AddScoped<WindowMediatorSubscriberBase, ContentUpdateUi>();
         services.AddScoped<WindowMediatorSubscriberBase, PlaceTitleOverlayUi>();
     }
 }

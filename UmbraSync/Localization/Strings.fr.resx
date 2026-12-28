@@ -11243,4 +11243,34 @@ C'est UmbraSync qui applique cette limite : un plugin modifié pourrait la conto
   <data name="Stages.Session.Restored.Body" xml:space="preserve">
     <value>Supprimé par l'un de vous, mais groupé ou rangé ailleurs par l'autre : {0}. L'objet a été conservé. Supprimez-le de nouveau si besoin.</value>
   </data>
+  <data name="ContentUpdate.Decor.Title" xml:space="preserve">
+    <value>Décor « {0} » modifié</value>
+  </data>
+  <data name="ContentUpdate.Scene.Title" xml:space="preserve">
+    <value>Scène PNJ « {0} » modifiée</value>
+  </data>
+  <data name="ContentUpdate.Own" xml:space="preserve">
+    <value>Les autres voient encore l'ancienne version.</value>
+  </data>
+  <data name="ContentUpdate.Catalog" xml:space="preserve">
+    <value>Le catalogue propose encore l'ancienne version.</value>
+  </data>
+  <data name="ContentUpdate.Delegated" xml:space="preserve">
+    <value>Votre version sera diffusée sous le nom de {0}.</value>
+  </data>
+  <data name="ContentUpdate.Outdated" xml:space="preserve">
+    <value>Une autre version a été publiée entre-temps.</value>
+  </data>
+  <data name="ContentUpdate.Failed.Title" xml:space="preserve">
+    <value>Mise à jour impossible</value>
+  </data>
+  <data name="ContentUpdate.Failed.Body" xml:space="preserve">
+    <value>{0} Vous pouvez reprendre depuis le Hub de données.</value>
+  </data>
+  <data name="ContentUpdate.Catalog.NotHere" xml:space="preserve">
+    <value>Rendez-vous à l'endroit où ce décor a été publié pour le mettre à jour.</value>
+  </data>
+  <data name="ContentUpdate.Scene.Published" xml:space="preserve">
+    <value>La scène « {0} » est à jour.</value>
+  </data>
 </root>

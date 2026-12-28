@@ -11327,4 +11327,34 @@ UmbraSync enforces this limit: a modified plugin could bypass it. Only share wit
   <data name="Stages.Session.Restored.Body" xml:space="preserve">
     <value>Deleted by one of you, but grouped or moved elsewhere by the other: {0}. The object was kept. Delete it again if needed.</value>
   </data>
+  <data name="ContentUpdate.Decor.Title" xml:space="preserve">
+    <value>Decor “{0}” edited</value>
+  </data>
+  <data name="ContentUpdate.Scene.Title" xml:space="preserve">
+    <value>NPC scene “{0}” edited</value>
+  </data>
+  <data name="ContentUpdate.Own" xml:space="preserve">
+    <value>Others still see the previous version.</value>
+  </data>
+  <data name="ContentUpdate.Catalog" xml:space="preserve">
+    <value>The catalogue still offers the previous version.</value>
+  </data>
+  <data name="ContentUpdate.Delegated" xml:space="preserve">
+    <value>Your version will be shared under {0}'s name.</value>
+  </data>
+  <data name="ContentUpdate.Outdated" xml:space="preserve">
+    <value>Another version has been published in the meantime.</value>
+  </data>
+  <data name="ContentUpdate.Failed.Title" xml:space="preserve">
+    <value>Update failed</value>
+  </data>
+  <data name="ContentUpdate.Failed.Body" xml:space="preserve">
+    <value>{0} You can try again from the Data Hub.</value>
+  </data>
+  <data name="ContentUpdate.Catalog.NotHere" xml:space="preserve">
+    <value>Go to the place where this decor was published to update it.</value>
+  </data>
+  <data name="ContentUpdate.Scene.Published" xml:space="preserve">
+    <value>The scene “{0}” is up to date.</value>
+  </data>
 </root>

@@ -55,6 +55,8 @@ public sealed partial class StageShareManager
 
     public StageShareLink? GetWorkingCopy(Guid shareId) => FindLink(shareId);
 
+    public string? GetWorkingPath(Guid shareId, bool isDelegated) => isDelegated ? (FindLink(shareId) is { IsDelegated: true } copy ? copy.Path : null) : GetSourceFile(shareId);
+
     public bool IsOnlineNewer(StageShareEntryDto share)
         => share.ContentRevision is { } online && FindLink(share.Id)?.BaseRevision is { } known && known != online;
 
@@ -292,7 +294,7 @@ public sealed partial class StageShareManager
         });
     }
 
-    private async Task<LocalStageDefinition?> FindListedAsync(string path)
+    public async Task<LocalStageDefinition?> FindListedAsync(string path)
     {
         foreach (var stage in await GetLocalStagesAsync().ConfigureAwait(false))
         {

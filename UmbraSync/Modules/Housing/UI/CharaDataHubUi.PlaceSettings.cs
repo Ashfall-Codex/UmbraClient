@@ -59,16 +59,7 @@ public sealed partial class CharaDataHubUi
     }
 
     private (List<string> Individuals, List<string> Syncshells) PlacePublishAccess(PlaceEntryDto place, IReadOnlyList<string>? individuals, IReadOnlyList<string>? syncshells)
-        => place.Audience switch
-        {
-            PlaceAudience.Everyone => ([], []),
-            PlaceAudience.Chosen => ([.. place.AllowedIndividuals], [.. place.AllowedSyncshells]),
-            PlaceAudience.AsPublished when individuals != null && syncshells != null => ([.. individuals], [.. syncshells]),
-            _ => CurrentPairsAndSyncshells(),
-        };
-
-    private (List<string> Individuals, List<string> Syncshells) CurrentPairsAndSyncshells()
-        => (_pairManager.DirectPairs.Select(p => p.UserData.UID).ToList(), _pairManager.Groups.Values.Select(g => g.GID).ToList());
+        => _placeManager!.PublishAccessOf(place, individuals, syncshells);
 
     private bool DrawPlaceSettingsHeader(PlaceNavigation navigation, PlaceEntryDto place, string title, string? subtitle, PlaceView back = PlaceView.Detail, string? backLabel = null)
     {
@@ -312,6 +303,8 @@ public sealed partial class CharaDataHubUi
         string editor = FormatPairLabel(share?.LastEditorUid ?? string.Empty);
         if (share != null && editor.Length > 0) state = Loc.Get("Places.Ui.CoEdit.EditedBy", editor, FormatPlaceDate(share.UpdatedUtc ?? share.CreatedUtc));
         else if (newer) state = Loc.Get("Places.Ui.CoEdit.Copy.Outdated");
+        bool edited = share != null && !newer && scene.EditedSincePublish;
+        if (edited) state = Loc.Get("Places.Ui.Decor.Pending");
         string buttonLabel = Loc.Get(share == null ? "Places.Ui.Publish" : "Places.Ui.Update");
 
         var action = DrawPlaceRow(confirmId, new PlaceRow(FontAwesomeIcon.Users, scene.Title, FormatNpcCount(scene.Entries.Count) + " · " + state)
@@ -321,7 +314,8 @@ public sealed partial class CharaDataHubUi
             Muted = !scene.Enabled || scene.HiddenByPlace,
             Badge = shown ? Loc.Get("Places.Ui.Npc.Seen") : null,
             Tooltip = share == null ? null : DescribeShare(place, null, share.AllowedIndividuals, share.AllowedSyncshells),
-            SubtitleColor = newer ? ImGuiColors.DalamudYellow : null,
+            SubtitleColor = newer || edited ? ImGuiColors.DalamudYellow : null,
+            ButtonRole = edited ? CapsuleButtonRole.Warning : CapsuleButtonRole.Normal,
             Button = conflict ? null : newer ? Loc.Get("Places.Ui.CoEdit.RetrieveVersion") : buttonLabel,
             ButtonDisabled = (!newer && publishBlocked != null) || manager.IsBusy,
             ButtonTooltip = newer ? null : publishBlocked,

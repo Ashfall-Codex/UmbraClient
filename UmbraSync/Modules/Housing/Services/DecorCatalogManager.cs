@@ -121,6 +121,22 @@ public sealed class DecorCatalogManager : IDisposable
         return found;
     }
 
+    public async Task<IReadOnlyList<DecorCatalogEntryDto>?> ListMineAsync(CancellationToken token)
+    {
+        List<DecorCatalogEntryDto> found = [];
+        for (int page = 0; page < MaxPagesPerZone; page++)
+        {
+            token.ThrowIfCancellationRequested();
+            var response = await _apiController.DecorCatalogList(new DecorCatalogListRequestDto { OnlyMine = true, Page = page, PageSize = ZonePageSize }).ConfigureAwait(false);
+            if (response.TotalCount < 0) return null;
+
+            var entries = (response.Entries ?? []).Where(e => e is { IsOwner: true }).ToList();
+            found.AddRange(entries);
+            if (entries.Count == 0 || (page + 1) * ZonePageSize >= response.TotalCount) break;
+        }
+        return found;
+    }
+
     public ProfileImage TryGetPreview(DecorCatalogEntryDto entry)
     {
         if (string.IsNullOrEmpty(entry.PreviewHash)) return ProfileImage.Empty;

@@ -12,6 +12,11 @@ public sealed class RepublishTracker
         lock (_lock) return _edits.ContainsKey(id);
     }
 
+    public long? EditedAt(Guid id)
+    {
+        lock (_lock) return _edits.TryGetValue(id, out long at) ? at : null;
+    }
+
     public void Mark(IReadOnlyDictionary<string, string> sourceFiles, string path, long changedAt)
     {
         lock (_lock)

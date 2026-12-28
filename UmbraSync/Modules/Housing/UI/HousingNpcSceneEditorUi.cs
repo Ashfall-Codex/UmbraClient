@@ -94,8 +94,15 @@ public sealed class HousingNpcSceneEditorUi : WindowMediatorSubscriberBase
         ImGui.SetNextWindowFocus();
     }
 
+    public override void OnOpen()
+    {
+        base.OnOpen();
+        _service.IsEditorOpen = true;
+    }
+
     public override void OnClose()
     {
+        _service.IsEditorOpen = false;
         LeaveDecor();
         base.OnClose();
     }
@@ -104,6 +111,7 @@ public sealed class HousingNpcSceneEditorUi : WindowMediatorSubscriberBase
     {
         if (disposing)
         {
+            _service.IsEditorOpen = false;
             try
             {
                 LeaveDecor();

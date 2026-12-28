@@ -277,6 +277,8 @@ public sealed partial class StageShareManager : IDisposable
 
     public bool IsRepublishPending(Guid id) => _republish.IsPending(id);
 
+    public long? EditedAt(Guid id) => _republish.EditedAt(id);
+
     public void MarkPublished(Guid id, string path, long startedAt) => _republish.MarkPublished(id, path, startedAt);
 
     public void ForgetEdits(Guid id) => _republish.Forget(id);

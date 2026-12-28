@@ -21,6 +21,7 @@ public enum NotificationCategory
     Profile,
     System,
     Establishment,
+    Place,
 }
 
 public enum NotificationKind
@@ -33,6 +34,7 @@ public enum NotificationKind
 public sealed record NotificationEntry(NotificationCategory Category, string Id, string Title, string? Description, DateTime CreatedAt)
 {
     public const string AffiliationRequestPrefix = "affiliation-request-";
+    public const string EditedInCatalogPrefix = "edited-catalog-";
     public const string ConnectionLostId = "connection-lost";
     public const string AuthFailedId = "auth-refresh-failed";
     public const string ClientIncompatibleId = "client-incompatible";
@@ -96,6 +98,9 @@ public sealed record NotificationEntry(NotificationCategory Category, string Id,
             Target = dto.EstablishmentId,
         };
     }
+
+    public static NotificationEntry ContentEdited(Guid shareId, bool isInCatalog, string title, string description)
+        => State(NotificationCategory.Place, (isInCatalog ? EditedInCatalogPrefix : "edited-") + shareId.ToString("N", CultureInfo.InvariantCulture), title, description);
 
     public static NotificationEntry SyncshellNotPublic(string gid, string aliasOrGid)
         => new(NotificationCategory.Syncshell, gid,
