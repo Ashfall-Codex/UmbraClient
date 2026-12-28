@@ -306,6 +306,7 @@ public sealed partial class CharaDataHubUi
         bool edited = share != null && !newer && scene.EditedSincePublish;
         if (edited) state = Loc.Get("Places.Ui.Decor.Pending");
         string buttonLabel = Loc.Get(share == null ? "Places.Ui.Publish" : "Places.Ui.Update");
+        string mainLabel = newer ? Loc.Get("Places.Ui.CoEdit.RetrieveVersion") : buttonLabel;
 
         var action = DrawPlaceRow(confirmId, new PlaceRow(FontAwesomeIcon.Users, scene.Title, FormatNpcCount(scene.Entries.Count) + " · " + state)
         {
@@ -316,7 +317,7 @@ public sealed partial class CharaDataHubUi
             Tooltip = share == null ? null : DescribeShare(place, null, share.AllowedIndividuals, share.AllowedSyncshells),
             SubtitleColor = newer || edited ? ImGuiColors.DalamudYellow : null,
             ButtonRole = edited ? CapsuleButtonRole.Warning : CapsuleButtonRole.Normal,
-            Button = conflict ? null : newer ? Loc.Get("Places.Ui.CoEdit.RetrieveVersion") : buttonLabel,
+            Button = conflict ? null : mainLabel,
             ButtonDisabled = (!newer && publishBlocked != null) || manager.IsBusy,
             ButtonTooltip = newer ? null : publishBlocked,
             Menu = () =>

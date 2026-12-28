@@ -55,7 +55,11 @@ public sealed partial class StageShareManager
 
     public StageShareLink? GetWorkingCopy(Guid shareId) => FindLink(shareId);
 
-    public string? GetWorkingPath(Guid shareId, bool isDelegated) => isDelegated ? (FindLink(shareId) is { IsDelegated: true } copy ? copy.Path : null) : GetSourceFile(shareId);
+    public string? GetWorkingPath(Guid shareId, bool isDelegated)
+    {
+        if (!isDelegated) return GetSourceFile(shareId);
+        return FindLink(shareId) is { IsDelegated: true } copy ? copy.Path : null;
+    }
 
     public bool IsOnlineNewer(StageShareEntryDto share)
         => share.ContentRevision is { } online && FindLink(share.Id)?.BaseRevision is { } known && known != online;
@@ -385,9 +389,10 @@ public sealed partial class StageShareManager
         }
         if (keepsLocalNpcs && current == null) _decorNpcStore.CopyScene(previous!, saved.Path);
         string message = Loc.Get(current == null ? "Stages.Edit.Success.Retrieved" : "Stages.Edit.Success.Replaced");
-        _retrieveWarning = listed == null ? Loc.Get("Stages.Edit.Success.NotListed") : hasLocalNpcs && !keepsLocalNpcs ? Loc.Get("Stages.Edit.Success.OnlineNpcs") : null;
-        LastSuccess = HubSuccess.For(listed == null ? Loc.Get("Stages.Edit.Success.NotListed") : message, Path.GetFileName(path),
-            hasLocalNpcs && !keepsLocalNpcs ? Loc.Get("Stages.Edit.Success.OnlineNpcs") : null);
+        string? notListed = listed == null ? Loc.Get("Stages.Edit.Success.NotListed") : null;
+        string? onlineNpcs = hasLocalNpcs && !keepsLocalNpcs ? Loc.Get("Stages.Edit.Success.OnlineNpcs") : null;
+        _retrieveWarning = notListed ?? onlineNpcs;
+        LastSuccess = HubSuccess.For(notListed ?? message, Path.GetFileName(path), onlineNpcs);
     }
 
     private async Task<bool> CanReplaceAsync(StageShareLink link, bool discardLocalChanges, CancellationToken ct)

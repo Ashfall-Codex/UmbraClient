@@ -303,7 +303,8 @@ public static class StageMerge
         {
             if (modpacks[pack.Key] is not JsonObject definition) continue;
             bool isInMine = HasModpack(mine.Version, pack.Key);
-            var whole = HasModpack(known.Version, pack.Key) && isInMine != HasModpack(online.Version, pack.Key) ? isInMine ? m : o : null;
+            Dictionary<(string Pack, string Path), StageShareModRef>? whole = null;
+            if (HasModpack(known.Version, pack.Key) && isInMine != HasModpack(online.Version, pack.Key)) whole = isInMine ? m : o;
             if (whole == null && pack.Any(key => IsConflict(k.GetValueOrDefault(key), m.GetValueOrDefault(key), o.GetValueOrDefault(key))))
             {
                 overlaps.Add(NameOf(definition));
@@ -312,7 +313,8 @@ public static class StageMerge
             foreach (var key in pack)
             {
                 var (local, remote) = (m.GetValueOrDefault(key), o.GetValueOrDefault(key));
-                var kept = whole != null ? whole.GetValueOrDefault(key) : IsSameFile(k.GetValueOrDefault(key), local) ? remote : local;
+                var kept = IsSameFile(k.GetValueOrDefault(key), local) ? remote : local;
+                if (whole != null) kept = whole.GetValueOrDefault(key);
                 if (kept != null) merged[key] = kept;
             }
         }

@@ -303,8 +303,12 @@ public sealed class ArrivalOfferService(ILogger<ArrivalOfferService> logger, Mar
 
     private IEnumerable<PlaceElement> ChosenByHandAwayFrom(IReadOnlyList<VisitPack> packs)
     {
-        List<(Guid Id, PlaceElement Element)> elements = stages.ShowsSeveral ? [] : [.. stages.AppliedStages.Where(a => a.Visible).Select(a => (a.ShareId, PlaceElement.Decor))];
-        if (!stages.ShowsSeveral && consent.AcceptedDecorAt((int)OutdoorTerritory) is { } kept) elements.Add((kept, PlaceElement.Decor));
+        List<(Guid Id, PlaceElement Element)> elements = [];
+        if (!stages.ShowsSeveral)
+        {
+            elements.AddRange(stages.AppliedStages.Where(a => a.Visible).Select(a => (a.ShareId, PlaceElement.Decor)));
+            if (consent.AcceptedDecorAt((int)OutdoorTerritory) is { } kept) elements.Add((kept, PlaceElement.Decor));
+        }
         if (PlaceHere() is { } here) elements.AddRange(visits.At(here).Where(s => IsKept(s) && IsExclusive(s.Element)).Select(s => (s.Id, s.Element)));
         return elements.Where(e => consent.IsChosenByHand(e.Id) && !packs.Any(p => p.Shares.Any(s => s.Id == e.Id))).Select(e => e.Element);
     }

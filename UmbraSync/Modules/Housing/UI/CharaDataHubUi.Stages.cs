@@ -111,7 +111,8 @@ public sealed partial class CharaDataHubUi
                 else _ = stages.ShowStageAsync(id);
             }
         }
-        UiSharedService.AttachToolTip(Loc.Get(visible ? "Stages.Hide" : stages.ShowsSeveral ? "Stages.Show.Several" : "Stages.Show"));
+        string showTooltip = stages.ShowsSeveral ? "Stages.Show.Several" : "Stages.Show";
+        UiSharedService.AttachToolTip(Loc.Get(visible ? "Stages.Hide" : showTooltip));
     }
 
     private void DrawAppliedStageRows(StageShareManager stages, bool catalogOnly)
