@@ -473,11 +473,13 @@ public sealed partial class HousingScenarioManager
                 NpcTextureRules.Marks(NpcTextureRules.Files(merge.Entries, playerOnly: false), marks.Contains));
             if (ParseScene(sceneJson, shareId).Scene is not { } published) return Fail(session, "HousingScenario.Error.Unexpected");
 
+            string description = string.Empty;
+            if (isOwner) description = isRenamed ? title : share.Description;
             var request = new HousingScenarioUploadRequestDto
             {
                 ShareId = shareId,
                 Location = share.Location,
-                Description = !isOwner ? string.Empty : isRenamed ? title : share.Description,
+                Description = description,
                 AllowedIndividuals = [.. share.AllowedIndividuals],
                 AllowedSyncshells = [.. share.AllowedSyncshells],
                 AllowedEditors = [.. share.AllowedEditors],

@@ -347,6 +347,8 @@ public sealed partial class CharaDataHubUi
         if (!scene.Enabled) state += " · " + Loc.Get("Places.Ui.Npc.TurnedOff");
         string buttonLabel = Loc.Get(share == null ? "Places.Ui.Publish" : "Places.Ui.Update");
         string mainLabel = retrieves ? Loc.Get(newer ? "Places.Ui.CoEdit.RetrieveVersion" : "Places.Ui.CoEdit.Retrieve") : buttonLabel;
+        string? mainTooltip = retrieves ? null : publishBlocked;
+        if (session != null) (mainLabel, mainTooltip) = (Loc.Get("Places.Ui.Session.Leave"), Loc.Get("Places.Ui.Session.Npc.Leave.Tooltip"));
 
         var action = DrawPlaceRow(confirmId, new PlaceRow(FontAwesomeIcon.Users, scene.Title, FormatNpcCount(scene.Entries.Count) + " · " + state)
         {
@@ -357,9 +359,9 @@ public sealed partial class CharaDataHubUi
             Tooltip = share == null ? null : DescribeShare(place, author, share.AllowedIndividuals, share.AllowedSyncshells),
             SubtitleColor = needsAttention ? ImGuiColors.DalamudYellow : null,
             ButtonRole = edited ? CapsuleButtonRole.Warning : CapsuleButtonRole.Normal,
-            Button = conflict ? null : session != null ? Loc.Get("Places.Ui.Session.Leave") : mainLabel,
+            Button = conflict ? null : mainLabel,
             ButtonDisabled = (session == null && !retrieves && publishBlocked != null) || manager.IsBusy,
-            ButtonTooltip = session != null ? Loc.Get("Places.Ui.Session.Npc.Leave.Tooltip") : retrieves ? null : publishBlocked,
+            ButtonTooltip = mainTooltip,
             Menu = () =>
             {
                 if (newer && !conflict && PlaceMenuRow(FontAwesomeIcon.Upload, buttonLabel, "update", publishBlocked == null && !manager.IsBusy, publishBlocked))
@@ -664,6 +666,8 @@ public sealed partial class CharaDataHubUi
                 string address = PlaceKey.From(entry.Location) is { } key ? _placeManager.DescribeKey(key) : Loc.Get("Places.Ui.UnknownAddress");
                 var session = manager.IsInSession(entry.Id) ? manager.Session : null;
                 var (state, needsAttention) = session?.Describe() ?? (address, false);
+                string buttonTooltip = here ? "Places.Ui.Visit.Npc.Edit.Tooltip" : "HousingScenario.DelegatedGoThereTip";
+                if (session != null) buttonTooltip = "Places.Ui.Session.Npc.Leave.Tooltip";
                 var action = DrawPlaceRow(entry.Id.ToString("N"), new PlaceRow(FontAwesomeIcon.Users, ScenarioTitle(entry), owner + " · " + state)
                     {
                         SubtitleColor = needsAttention ? ImGuiColors.DalamudYellow : null,
@@ -671,7 +675,7 @@ public sealed partial class CharaDataHubUi
                         Tooltip = Loc.Get("Places.Ui.UpdatedOn", FormatPlaceDate(entry.UpdatedUtc ?? entry.CreatedUtc)),
                         Button = Loc.Get(session != null ? "Places.Ui.Session.Leave" : "Places.Ui.Edit"),
                         ButtonDisabled = (session == null && !here) || manager.IsBusy,
-                        ButtonTooltip = Loc.Get(session != null ? "Places.Ui.Session.Npc.Leave.Tooltip" : here ? "Places.Ui.Visit.Npc.Edit.Tooltip" : "HousingScenario.DelegatedGoThereTip"),
+                        ButtonTooltip = Loc.Get(buttonTooltip),
                         Menu = entry.PlaceId == null ? null : () => DrawLeaveEditingMenu(entry.PlaceId, leaveId),
                     });
                 if (action == PlaceRowAction.Button && session != null) _ = RunLibraryTask(manager.LeaveSessionAsync);
