@@ -11,7 +11,7 @@ public sealed record VisitNpcs(IReadOnlyList<PlaceElement> Elements, IReadOnlyLi
     public static VisitNpcs Of(VisitPack pack, DecorNpcState decor, Func<VisitShare, bool> isShown)
     {
         var scenes = pack.Listed(PlaceElement.Npc);
-        var known = pack.Shares.Any(s => s.Element == PlaceElement.Decor && s.Id == decor.ShareId) ? decor : DecorNpcState.None;
+        var known = decor.HasNpcs && pack.Shares.Any(s => s.Element == PlaceElement.Decor && s.Id == decor.ShareId) ? decor : DecorNpcState.None;
         bool listed = known.Status == DecorNpcStatus.None || pack.Elements.Contains(PlaceElement.Npc);
         return new VisitNpcs(listed ? pack.Elements : [.. pack.Elements.Append(PlaceElement.Npc).Order()], scenes, scenes.FirstOrDefault(isShown), known);
     }

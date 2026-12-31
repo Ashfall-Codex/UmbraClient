@@ -15,7 +15,9 @@ public sealed class HousingScenarioSyncService : IHostedService, IMediatorSubscr
     private readonly MareMediator _mediator;
     private readonly HousingScenarioManager _manager;
     private readonly DalamudUtilService _dalamudUtil;
+    private const int PlacesChangedDelayMs = 500;
     private readonly HousingVisitScope _visit = new();
+    private readonly HousingVisitScope _placesChange = new();
     private readonly SharedListReader _reader = new();
     private LocationInfo? _currentPlotLocation;
 
@@ -54,8 +56,13 @@ public sealed class HousingScenarioSyncService : IHostedService, IMediatorSubscr
         });
         _mediator.Subscribe<HousingNpcSharedScenePurgedMessage>(this, _ => OnSharedScenePurged());
         _mediator.Subscribe<ConnectedMessage>(this, _ => OnConnected());
+        _mediator.Subscribe<StageEditSessionMessage>(this, msg => _manager.UpdateSession(msg.Session));
         _mediator.Subscribe<HousingNpcShareTestMessage>(this, _ => OnShareTest());
         _mediator.Subscribe<HousingScenarioSyncPreferenceChangedMessage>(this, _ => OnPreferenceChanged());
+        _mediator.Subscribe<PlacesChangedMessage>(this, msg =>
+        {
+            if (_currentPlotLocation is { } location && _manager.CanShowOwnAt(location)) _ = RecheckAsync(location, _placesChange.Renew());
+        });
         _mediator.Subscribe<ShareUnsettledMessage>(this, msg =>
         {
             if (msg.Element == PlaceElement.Npc && _currentPlotLocation is { } location) _ = TryApplyScenarioAsync(location, hasFailed: true);
@@ -68,6 +75,7 @@ public sealed class HousingScenarioSyncService : IHostedService, IMediatorSubscr
     {
         _logger.LogInformation("Stopping HousingScenarioSyncService");
         _visit.Stop();
+        _placesChange.Stop();
         _reader.Stop();
         _manager.LeaveLocation();
         _mediator.UnsubscribeAll(this);
@@ -125,6 +133,19 @@ public sealed class HousingScenarioSyncService : IHostedService, IMediatorSubscr
         if (location == null) return;
 
         _ = TryApplyScenarioAsync(location.Value);
+    }
+
+    private async Task RecheckAsync(LocationInfo location, CancellationToken token)
+    {
+        try
+        {
+            await Task.Delay(PlacesChangedDelayMs, token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        if (_currentPlotLocation == location && !_dalamudUtil.IsZoning) await TryApplyScenarioAsync(location).ConfigureAwait(false);
     }
 
     private void OnSharedScenePurged()

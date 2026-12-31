@@ -134,6 +134,7 @@ public class UmbraConfig : IMareConfiguration
     public string? StagehandStagesPathOverride { get; set; }
     public Dictionary<string, string> StageShareSourceFiles { get; set; } = new(StringComparer.Ordinal);
     public List<StageShareLink> StageShareLinks { get; set; } = [];
+    public Dictionary<string, string> ShareAuthors { get; set; } = new(StringComparer.Ordinal);
     public HashSet<string> KnownDelegatedStages { get; set; } = new(StringComparer.Ordinal);
     public Dictionary<string, string> DecorCatalogSourceFiles { get; set; } = new(StringComparer.Ordinal);
     public Dictionary<string, SyncOverrideEntry> PairSyncOverrides { get; set; } = new(StringComparer.Ordinal);

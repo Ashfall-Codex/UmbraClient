@@ -15,6 +15,9 @@ public sealed class HousingNpcEntry
     public float Rotation { get; set; }
     public bool FacePlayer { get; set; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool IsOff { get; set; }
+
     /// <summary>
     /// Clé ActionTimeline de la variante de posture tenue au repos (voir <see cref="NpcPoseCatalog"/>).
     /// Vide = la pose par défaut du jeu. On stocke la clé plutôt que la ligne : elle survit aux
@@ -101,7 +104,16 @@ public sealed class HousingNpcScenario
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public List<string>? LightTextures { get; set; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? OnlineFingerprint { get; set; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? SentFingerprint { get; set; }
+
     public List<HousingNpcEntry> Entries { get; set; } = new();
+
+    [JsonIgnore]
+    public IEnumerable<HousingNpcEntry> ShownEntries => Entries.Where(e => !e.IsOff);
 
     public void LeavePlace()
     {
@@ -111,5 +123,5 @@ public sealed class HousingNpcScenario
 
     public bool AllowsSingleNpcRefresh(bool shownWhileOff)
         => (Enabled || shownWhileOff)
-            && (Entries.Count < 2 || !Entries.Exists(e => e.Actions.Exists(a => a is NpcSyncAction { Enabled: true })));
+            && (Entries.Count < 2 || !Entries.Exists(e => !e.IsOff && e.Actions.Exists(a => a is NpcSyncAction { Enabled: true })));
 }

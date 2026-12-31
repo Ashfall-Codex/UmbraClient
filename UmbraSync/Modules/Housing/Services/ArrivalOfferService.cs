@@ -151,7 +151,7 @@ public sealed class ArrivalOfferService(ILogger<ArrivalOfferService> logger, Mar
         if (!apiController.IsConnected) return false;
         if (PlaceHere() is not { } known || known.Area != here.Area || !IsPlaceListed() || Volatile.Read(ref _gathering) != 0) return true;
         return visits.At(here).Any(s => s.PlaceId is { } place && places.Contains(place) && consent.IsAccepted(s.Id, s.ModifiedUtc)
-            && !consent.IsQuiet(s.Id) && !visits.IsShown(s) && visits.CanShow(s.Element) && !visits.Replaces(s));
+            && !consent.IsQuiet(s.Id) && !visits.IsShown(s) && !visits.IsSceneCovered(s) && visits.CanShow(s.Element) && !visits.Replaces(s));
     }
 
     public void ApplyOptions()
@@ -729,7 +729,7 @@ public sealed class ArrivalOfferService(ILogger<ArrivalOfferService> logger, Mar
         return !isUnread;
     }
 
-    private ArrivalPlan PlanFor(IReadOnlyList<VisitPack> packs) => ArrivalPolicy.Plan(packs, RulesHere(packs), consent, visits.IsShown);
+    private ArrivalPlan PlanFor(IReadOnlyList<VisitPack> packs) => ArrivalPolicy.Plan(packs, RulesHere(packs), consent, s => visits.IsShown(s) || visits.IsSceneCovered(s));
 
     private ArrivalRules RulesAnywhere()
         => new(uid => pairManager.GetPairByUID(uid) != null, configService.Current.ArrivalOfferMode, configService.Current.ArrivalOffersFromOthers) { Preferred = switches.PreferredIn };

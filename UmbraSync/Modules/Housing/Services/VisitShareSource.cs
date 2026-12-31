@@ -28,6 +28,14 @@ public sealed class VisitShareSource(HousingShareManager furniture, HousingScena
         _ => stages.AppliedStages.FirstOrDefault(a => a.Visible && a.ShareId == share.Id)?.Spots,
     };
 
+    public bool IsSceneCovered(VisitShare share) => share.Element == PlaceElement.Npc && scenarios.IsCoveredByCopy(share.Id);
+
+    public IReadOnlyList<Vector3>? CopySpotsOf(VisitShare share) => share.Element == PlaceElement.Npc ? scenarios.CopySpotsOf(share.Id) : null;
+
+    public Task UncoverScenesAsync() => scenarios.UncoverAsync();
+
+    public Task UncoverAsync(VisitShare share) => share.Element == PlaceElement.Npc ? scenarios.UncoverAsync(share.Id) : Task.CompletedTask;
+
     public bool CanShow(PlaceElement element) => element != PlaceElement.Decor || stages.IsStagehandAvailable;
 
     public bool Replaces(VisitShare share) => share.Element switch

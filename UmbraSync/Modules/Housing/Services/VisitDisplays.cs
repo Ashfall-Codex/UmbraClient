@@ -10,7 +10,7 @@ public sealed class VisitDisplays(ArrivalOfferService offers, VisitShareSource v
 {
     private static readonly VisitSwitch[] _all = Enum.GetValues<VisitSwitch>();
 
-    public bool IsOn(VisitShare share) => offers.IsOn(share);
+    public bool IsOn(VisitShare share) => offers.IsOn(share) || visits.IsSceneCovered(share);
 
     public IReadOnlySet<VisitSwitch> OffIn(VisitPack pack) => _all.Where(which => switches.IsOff(pack, which)).ToHashSet();
 
@@ -20,7 +20,7 @@ public sealed class VisitDisplays(ArrivalOfferService offers, VisitShareSource v
     {
         var npcs = NpcsOf(pack);
         List<PlaceElement> active = [.. npcs.Elements.Where(IsActive)];
-        List<VisitShare> shown = [.. pack.Shares.Where(visits.IsShown)];
+        List<VisitShare> shown = [.. pack.Shares.Where(s => visits.IsShown(s) || visits.IsSceneCovered(s))];
         List<VisitShare> missing = [.. active.Where(e => visits.CanShow(e) && !off.Contains(VisitSwitches.Of(e)) && !shown.Exists(s => s.Element == e)).Select(e => switches.PreferredIn(pack, e)).OfType<VisitShare>()];
         return new VisitPlan(active, shown, missing, npcs.IsDecorHidden && !off.Contains(VisitSwitch.DecorNpc));
 
@@ -31,14 +31,22 @@ public sealed class VisitDisplays(ArrivalOfferService offers, VisitShareSource v
         }
     }
 
-    public Task ShowAsync(VisitPack pack, VisitShare share)
+    public async Task ShowAsync(VisitPack pack, VisitShare share)
+    {
+        switches.Choose(pack, share);
+        offers.Supersede(share.Id, share.Element, isPicked: false);
+        if (share.Element == PlaceElement.Npc) await visits.UncoverScenesAsync().ConfigureAwait(false);
+        await visits.ShowAsync(share).ConfigureAwait(false);
+    }
+
+    public Task KeepCoveredAsync(VisitPack pack, VisitShare share)
     {
         switches.Choose(pack, share);
         offers.Supersede(share.Id, share.Element, isPicked: false);
         return visits.ShowAsync(share);
     }
 
-    public Task ShowAsync(VisitPack pack)
+    public async Task ShowAsync(VisitPack pack)
     {
         var plan = PlanOf(pack, OffIn(pack));
         if (plan.Active.Count == 0)
@@ -49,7 +57,8 @@ public sealed class VisitDisplays(ArrivalOfferService offers, VisitShareSource v
         if (plan.Missing.Count > 0) offers.AcceptPackByHand(pack, plan.Missing);
         decorNpcs.Reveal(pack.Shares.Select(s => s.Id));
         foreach (var share in plan.Missing) offers.Supersede(share.Id, share.Element, isPicked: false);
-        return Task.WhenAll(plan.Missing.Select(visits.ShowAsync));
+        if (plan.Missing.Any(s => s.Element == PlaceElement.Npc)) await visits.UncoverScenesAsync().ConfigureAwait(false);
+        await Task.WhenAll(plan.Missing.Select(visits.ShowAsync)).ConfigureAwait(false);
     }
 
     public Task HideAsync(VisitPack pack, VisitShare share)
@@ -78,10 +87,11 @@ public sealed class VisitDisplays(ArrivalOfferService offers, VisitShareSource v
         return RetireAsync(npcs.Scenes);
     }
 
-    private Task RetireAsync(IEnumerable<VisitShare> shares)
+    private async Task RetireAsync(IEnumerable<VisitShare> shares)
     {
         var kept = shares.Where(IsOn).ToList();
         foreach (var share in kept) offers.Decline(share);
-        return Task.WhenAll(kept.Select(visits.HideAsync));
+        foreach (var share in kept) await visits.UncoverAsync(share).ConfigureAwait(false);
+        await Task.WhenAll(kept.Select(visits.HideAsync)).ConfigureAwait(false);
     }
 }

@@ -14,19 +14,19 @@ public static class StageSpots
     private const string RotationProperty = "RotationPitchYawRollDegrees";
     private const string ScaleProperty = "Scale";
 
-    public static IReadOnlyList<Vector3> Of(StageSharePlaintextV1 plaintext)
+    public static IReadOnlyList<Vector3> Of(StageSharePlaintextV1 plaintext, bool includesOff = false)
     {
         float[] t = plaintext.Translation is { Length: 3 } ? plaintext.Translation : [0f, 0f, 0f];
         float[] r = plaintext.Rotation is { Length: 4 } ? plaintext.Rotation : [0f, 0f, 0f, 1f];
         float scale = plaintext.UniformScale <= 0f ? 1f : plaintext.UniformScale;
-        return Of(Parse(plaintext.DefinitionJson), plaintext.NpcBlock, new Vector3(t[0], t[1], t[2]), new Quaternion(r[0], r[1], r[2], r[3]), scale);
+        return Of(Parse(plaintext.DefinitionJson), plaintext.NpcBlock, new Vector3(t[0], t[1], t[2]), new Quaternion(r[0], r[1], r[2], r[3]), scale, includesOff);
     }
 
-    public static IReadOnlyList<Vector3> Of(JsonNode? definition, byte[]? npcBlock, Vector3 translation, Quaternion rotation, float scale)
+    public static IReadOnlyList<Vector3> Of(JsonNode? definition, byte[]? npcBlock, Vector3 translation, Quaternion rotation, float scale, bool includesOff = false)
     {
         if (!StageNpcTransform.IsValid(translation, rotation, scale)) return [];
         var npcs = npcBlock is { Length: > 0 } && StageNpcCodec.Decode(npcBlock, translation, rotation, scale) is { } decoded
-            ? decoded.Entries.SelectMany(StageNpcTransform.Positions)
+            ? decoded.Entries.Where(e => includesOff || !e.IsOff).SelectMany(StageNpcTransform.Positions)
             : [];
         return ArrivalRange.Thin(ObjectsOf(definition, translation, rotation, scale).Concat(npcs));
     }

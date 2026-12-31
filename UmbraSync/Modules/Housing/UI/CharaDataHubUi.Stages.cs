@@ -27,6 +27,8 @@ public sealed partial class CharaDataHubUi
     private string _stageFolderOverride = string.Empty;
     private bool _stageFolderOverrideLoaded;
 
+    private bool HasReadLocalStages => _localStagesPoll is { HasValue: true };
+
     private LocalStageDefinition[] PollLocalStages(StageShareManager stages)
     {
         if (!stages.IsStagehandAvailable)
@@ -134,7 +136,7 @@ public sealed partial class CharaDataHubUi
         var service = _decorNpcService;
         if (service == null) return;
         var state = service.StateOf(shareId);
-        if (state.Status == DecorNpcStatus.None) return;
+        if (!state.HasNpcs) return;
 
         using var pushId = ImRaii.PushId("npcs" + shareId.ToString("N"));
         using var indent = ImRaii.PushIndent();

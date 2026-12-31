@@ -16,6 +16,8 @@ public sealed record ContentUpdate(ContentUpdateKind Kind, Guid ShareId, string 
     public string Owner { get; init; } = string.Empty;
     public bool IsDelegated { get; init; }
     public bool IsOutdated { get; init; }
+    public string Problem { get; init; } = string.Empty;
+    public Func<Task>? PublishAnyway { get; init; }
 
     public bool IsSameContent(ContentUpdate other) => Kind == other.Kind && ShareId == other.ShareId;
 }
@@ -88,6 +90,19 @@ public sealed class SceneEdits
         _editedAt.Remove(sceneId);
     }
 
-    public static string FingerprintOf(HousingNpcScenario scene)
-        => Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new { scene.Title, scene.Entries })));
+    public static string FingerprintOf(HousingNpcScenario scene) => FingerprintOf(scene.Title, scene.Entries);
+
+    public static string FingerprintOf(string title, List<HousingNpcEntry> entries)
+        => Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new { Title = title, Entries = entries })));
+
+    public static string ContentOf(IEnumerable<HousingNpcEntry> entries)
+    {
+        HousingNpcEntry[] all = [.. entries];
+        byte[] content = JsonSerializer.SerializeToUtf8Bytes(all.Select(e => new
+        {
+            e.DisplayName, e.Appearance, e.LiveData, e.X, e.Y, e.Z, e.Rotation, e.FacePlayer, e.PoseKey, e.Actions, e.Looping, e.LoopDelay,
+        }));
+        if (Array.Exists(all, e => e.IsOff)) content = [.. content, .. JsonSerializer.SerializeToUtf8Bytes(all.Select(e => e.IsOff))];
+        return Convert.ToHexString(SHA256.HashData(content));
+    }
 }

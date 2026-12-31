@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using Stagehand.Definitions;
 using System.Collections.Concurrent;
 using System.Globalization;
+using System.Numerics;
 using System.Text;
 using UmbraSync.API.Data;
 using UmbraSync.API.Dto.StageShare;
@@ -365,11 +366,12 @@ public sealed partial class StageShareManager
         if (!StageWorkingCopy.IsNeutral(online.Content)) return Fail("Stages.Edit.Error.Moved");
 
         long startedAt = EditTimestamp;
-        var published = new PublishedDecor(share.IsOwner ? string.Empty : share.StageName, online.Content.NpcBlock, StageSpots.Of(online.Content), IsDelegated: !share.IsOwner)
+        var published = new PublishedDecor(share.IsOwner ? string.Empty : share.StageName, online.Content.NpcBlock, StageSpots.Of(online.Content, includesOff: true), IsDelegated: !share.IsOwner)
         {
             KnownFiles = known.ModFiles.Concat(session.PreviousBase?.ModFiles ?? []).Where(f => f.IsFile).Select(f => f.Hash).ToHashSet(StringComparer.OrdinalIgnoreCase),
         };
-        var build = await BuildPlaintextAsync(stage, share.Location, ct, published, session.AcceptedProblem).ConfigureAwait(false);
+        var build = await BuildPlaintextAsync(stage, share.Location, ct, published, session.AcceptedProblem,
+            share.IsOwner ? () => Task.FromResult<IReadOnlyList<Vector3>?>(published.Spots) : null, shareId).ConfigureAwait(false);
         session.PendingProblem = null;
         if (build.Plaintext == null || build.Path == null)
         {

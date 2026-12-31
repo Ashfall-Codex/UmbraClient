@@ -2,6 +2,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using UmbraSync.API.Data;
 using UmbraSync.API.Dto.CharaData;
+using UmbraSync.API.Dto.HousingScenario;
 using UmbraSync.Interop.Ipc;
 using UmbraSync.Localization;
 using UmbraSync.MareConfiguration.Models;
@@ -47,6 +48,8 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
     private int _nameSeq;
     private Guid _sharedShareId;
     private int _sharedLosses;
+    private readonly HashSet<string> _requestedFiles = new(StringComparer.Ordinal);
+    private volatile bool _lacksFiles;
 
     private readonly Dictionary<nint, ActionRuntime> _runtimes = new();
     private readonly Dictionary<nint, Anchor> _anchors = new();
@@ -168,6 +171,10 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
             CancelAllGroups();
             ForgetSpawned();
         });
+        Mediator.Subscribe<ConnectedMessage>(this, msg =>
+        {
+            if (_lacksFiles) _ = RunSafeAsync(RetryMissingFilesAsync, "Nouvelle recherche des mods de PNJ");
+        });
         Mediator.Subscribe<HousingNpcWipeMessage>(this, m => { _ = RunSafeAsync(WipeCurrentRoomAsync, "Vidage des PNJ de la pièce"); });
         Mediator.Subscribe<FrameworkUpdateMessage>(this, m => OnFrameworkUpdate());
     }
@@ -200,6 +207,10 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
     {
         _currentLocation = location;
         _visit.Renew();
+        _coveredShares = [];
+        _showsOwn = null;
+        TakeUncoveredShares();
+        lock (_requestedFiles) _requestedFiles.Clear();
         Interlocked.Exchange(ref _localPassStarted, NewPass()).TrySetResult();
     }
 
@@ -280,19 +291,27 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
         finally { ReleaseRun(run); }
     }
 
-    private async Task ShowAddedEntryAsync(HousingNpcEntry entry, string sceneId)
+    private Task ShowAddedEntryAsync(HousingNpcEntry entry, string sceneId)
+    {
+        LastAddedEntryId = entry.Id;
+        return PlaceEntryAsync(entry, sceneId);
+    }
+
+    private async Task PlaceEntryAsync(HousingNpcEntry entry, string sceneId, bool onlyIfShown = false)
     {
         bool isDecor = IsDecorScene(sceneId);
         var key = isDecor ? NpcGroupKey.ForPreview(sceneId) : NpcGroupKey.HousingLocal;
         await _gate.WaitAsync().ConfigureAwait(false);
         try
         {
-            if (IsPlaced(key, entry.Id)) return;
+            if (entry.IsOff || IsPlaced(key, entry.Id)) return;
 
             if (!isDecor)
             {
                 if (IsHiddenByPlace(sceneId)) return;
+                if (onlyIfShown && (_currentLocation is not { } location || FindShownScene(location, sceneId)?.ShownEntries.Contains(entry) != true)) return;
                 await SpawnSingleAsync(entry, sceneId).ConfigureAwait(false);
+                if (HasOwnShownChanged(ScenesForCurrentRoom())) Mediator.Publish(new HousingScenarioSyncPreferenceChangedMessage());
                 return;
             }
 
@@ -506,6 +525,12 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
 
     public string SelectedEntryId { get; set; } = string.Empty;
     public bool IsEditorOpen { get; set; }
+    public int SaveCount => _store.SaveCount;
+    public int PlacementCount { get; private set; }
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, int> _previewCounts = new(StringComparer.Ordinal);
+    public int PreviewCountOf(string sceneId) => _previewCounts.GetValueOrDefault(sceneId);
+    public string LastAddedEntryId { get; private set; } = string.Empty;
+
     public nint TryGetSpawnedAddress(string entryId)
     {
         lock (_stateLock)
@@ -560,20 +585,82 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
         NativeNpcSpawner.SetTransform(addr, position, rotation);
     }
 
-    public bool IsOffOwnGround() => _ground.IsOffOwnGround();
+    public bool IsOffOwnGround(HousingNpcScenario? scene = null)
+        => PublishedSpotsOf(scene) is not { } published ? _ground.IsOffOwnGround() : published.Count > 0 && _ground.IsOffGroundOf(published, ShareIdOf(scene));
+
+    public string PlacementHintFor(HousingNpcScenario? scene) => PublishedSpotsOf(scene) is { } published ? _ground.PlacementHintFor(published, ShareIdOf(scene)) : HousingGroundService.PlacementHint;
+
+    private static Guid ShareIdOf(HousingNpcScenario? scene) => scene == null ? Guid.Empty : PlaceImportPolicy.LinkedShareOf(scene) ?? Guid.Empty;
+
+    private static List<System.Numerics.Vector3>? PublishedSpotsOf(HousingNpcScenario? scene)
+        => scene != null && PlaceImportPolicy.LinkedShareOf(scene) != null ? [.. scene.Entries.ToArray().SelectMany(StageNpcTransform.Route)] : null;
 
     public string? ToleratedNotice() => _ground.ToleratedNotice();
 
     private async Task<bool> IsRefusedByGroundAsync(HousingNpcScenario? scene)
     {
-        if (scene?.LinkedShareIsDelegated == true || !await _ground.IsOffOwnGroundAsync().ConfigureAwait(false)) return false;
-        Mediator.Publish(new NotificationMessage(Loc.Get("HousingNpc.Notif.Title"), HousingGroundService.PlacementHint, NotificationType.Error));
+        if (scene?.LinkedShareIsDelegated == true || !await _dalamudUtil.RunOnFrameworkThread(() => IsOffOwnGround(scene)).ConfigureAwait(false)) return false;
+        Mediator.Publish(new NotificationMessage(Loc.Get("HousingNpc.Notif.Title"),
+            await _dalamudUtil.RunOnFrameworkThread(() => PlacementHintFor(scene)).ConfigureAwait(false), NotificationType.Error));
         return true;
     }
 
     public List<HousingNpcScenario> ScenesForCurrentRoom()
         => _currentLocation is { } loc ? _store.ScenesForLocation(loc) : new();
     
+    public async Task UseAccountAsync(string scope)
+    {
+        if (scope.Length == 0 || string.Equals(_accountScope, scope, StringComparison.Ordinal)) return;
+        _accountScope = scope;
+        if (!_localPassStarted.Task.IsCompleted || _dalamudUtil.IsZoning || !ScenesForCurrentRoom().Exists(s => s.LinkedShareIsDelegated && s.Enabled)) return;
+
+        var formerlyCovered = _coveredShares;
+        _coveredShares = [];
+        TakeUncoveredShares();
+        await RefreshLocalScenesAsync().ConfigureAwait(false);
+        if (!formerlyCovered.IsSubsetOf(_coveredShares)) Mediator.Publish(new HousingScenarioSyncPreferenceChangedMessage());
+    }
+
+    public HousingNpcScenario? FindEditingCopyHere(Guid shareId)
+        => ScenesForCurrentRoom().Find(s => LocalSharePolicy.IsEditingCopy(s, shareId, _accountScope));
+
+    public bool IsCoveredByCopy(Guid shareId)
+        => _coveredShares.Contains(shareId.ToString("N")) || LocalSharePolicy.ReplacesShared(LocalSharePolicy.ShownHere(ScenesForCurrentRoom(), _accountScope), shareId);
+
+    public IReadOnlyList<System.Numerics.Vector3>? CopySpotsOf(Guid shareId)
+        => LocalSharePolicy.ShownHere(ScenesForCurrentRoom(), _accountScope).Find(s => LocalSharePolicy.ReplacesShared([s], shareId)) is { } copy && copy.ShownEntries.Any()
+            ? [.. copy.ShownEntries.SelectMany(StageNpcTransform.Positions)] : null;
+
+    public Task ShowEditingCopyAsync(HousingNpcScenario copy)
+    {
+        bool isChanged = !copy.Enabled || !_coveredShares.Contains(copy.LinkedShareId) || copy.Entries.Exists(e => !e.IsOff && !IsPlaced(NpcGroupKey.HousingLocal, e.Id));
+        foreach (var other in EditingCopiesHere().Where(s => s.Enabled && !ReferenceEquals(s, copy)))
+        {
+            other.Enabled = false;
+            isChanged = true;
+        }
+        copy.Enabled = true;
+        _coveredShares = _coveredShares.Contains(copy.LinkedShareId) ? [copy.LinkedShareId] : [];
+        return isChanged ? PersistAndRefreshAsync() : Task.CompletedTask;
+    }
+
+    public Task HideEditingCopiesAsync(Guid? shareId = null)
+    {
+        bool isChanged = shareId is { } id ? _coveredShares.Contains(id.ToString("N")) : _coveredShares.Count > 0;
+        foreach (var copy in EditingCopiesHere().Where(s => s.Enabled && (shareId is not { } only || LocalSharePolicy.ReplacesShared([s], only))))
+        {
+            copy.Enabled = false;
+            isChanged = true;
+        }
+        if (shareId == null) _coveredShares = [];
+        return isChanged ? PersistAndRefreshAsync() : Task.CompletedTask;
+    }
+
+    public IReadOnlySet<string> TakeUncoveredShares() => Interlocked.Exchange(ref _uncoveredShares, []);
+
+    private IEnumerable<HousingNpcScenario> EditingCopiesHere()
+        => ScenesForCurrentRoom().Where(s => s.LinkedShareIsDelegated && s.LinkedShareId.Length > 0 && LocalSharePolicy.IsForAccount(s, _accountScope));
+
     public (int Total, int Shared) SpawnedCounts
     {
         get
@@ -584,6 +671,7 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
     }
     public async Task DespawnVisibleAsync()
     {
+        _isClearedByPlayer = true;
         await _gate.WaitAsync().ConfigureAwait(false);
         try { await DespawnHousingInternalAsync().ConfigureAwait(false); }
         finally { _gate.Release(); }
@@ -602,14 +690,160 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
         return adopted;
     }
     
+    public HousingScenarioEntryDto? FindOwnToShow(IEnumerable<HousingScenarioEntryDto> own, LocationInfo location)
+        => LocalSharePolicy.OwnToShow(own, s => s.Id, s => s.CreatedUtc, _store.AllScenes(), _store.ScenesForLocation(location));
+
+    public List<HousingNpcScenario> OwnTurnedOnAt(LocationInfo location, string? exceptSceneId = null, bool includeHidden = false)
+        => LocalSharePolicy.OwnTurnedOn(_store.ScenesForLocation(location), exceptSceneId, includeHidden);
+
+    public Task ShowOnlyAsync(string sceneId)
+    {
+        if (_store.GetScene(sceneId) is not { } scene) return Task.CompletedTask;
+        var location = new LocationInfo
+        {
+            ServerId = scene.ServerId,
+            TerritoryId = scene.TerritoryId,
+            WardId = scene.WardId,
+            HouseId = scene.HouseId,
+            DivisionId = scene.DivisionId,
+            RoomId = scene.RoomId,
+        };
+        foreach (var other in OwnTurnedOnAt(location, sceneId)) other.Enabled = false;
+        scene.Enabled = true;
+        return PersistAndRefreshAsync();
+    }
+
+    public HousingNpcScenario? AdoptOwnScene(HousingNpcScenario scene, HousingScenarioEntryDto share, bool isHidden)
+        => _store.AdoptOwnScene(scene, share.Id, share.Location, share.Description, share.ContentRevision, share.PlaceId, isHidden);
+
+    public void RelinkMovedScene(HousingNpcScenario scene, HousingScenarioEntryDto share, HousingScenarioEntryDto former)
+        => _store.RelinkOwnScene(scene, share.Id, share.Location, share.ContentRevision, share.PlaceId, (former.Id, former.ContentRevision));
+
     public Guid? LinkedShareOf(string sceneId)
         => _store.GetScene(sceneId) is { LinkedShareIsDelegated: false } scene && Guid.TryParseExact(scene.LinkedShareId, "N", out var shareId) ? shareId : null;
+
+    public bool KeepBackup(string sceneId, HousingNpcScenario online, bool losesOriginals = false)
+        => _store.KeepBackup(sceneId, online, title =>
+        {
+            string date = DateTime.Now.ToString("d", Loc.CurrentCulture);
+            int room = MaxTitleLength - Loc.Get("HousingNpc.BackupTitle", string.Empty, date).Length;
+            return Loc.Get("HousingNpc.BackupTitle", title.Length > room ? title[..Math.Max(room, 0)] : title, date);
+        }, losesOriginals);
 
     public async Task<bool> ReplaceSceneContentAsync(string sceneId, HousingNpcScenario online, int revision)
     {
         if (!_store.ReplaceContent(sceneId, online, revision)) return false;
         await RefreshLocalScenesAsync().ConfigureAwait(false);
         return true;
+    }
+
+    public HousingNpcScenario? FindOwnScene(Guid shareId)
+        => _store.AllScenes().Find(s => !s.LinkedShareIsDelegated && PlaceImportPolicy.LinkedShareOf(s) == shareId);
+
+    public HousingNpcScenario? FindSessionScene(string sceneId, Guid shareId)
+        => _store.GetScene(sceneId) is { } scene && PlaceImportPolicy.LinkedShareOf(scene) == shareId ? scene : null;
+
+    public (List<HousingNpcEntry> Entries, bool IsChanged)? StartSession(string sceneId, IReadOnlyList<HousingNpcEntry> online, (HousingNpcScenario Scene, int Revision, string Title)? replacement)
+        => _store.StartSession(sceneId, online, replacement);
+
+    public (List<HousingNpcEntry> LocalBase, NpcSceneChanges Changes)? ApplySession(string sceneId, Guid shareId, NpcExchange exchange, HousingNpcScenario online, int revision,
+        IReadOnlyList<HousingNpcEntry> localBase, IReadOnlyList<HousingNpcEntry> known)
+        => _store.ApplySession(sceneId, shareId, exchange, online, revision, localBase, known);
+
+    public async Task ShowSessionChangesAsync(string sceneId, NpcSceneChanges changes)
+    {
+        if (_currentLocation is not { } location || _dalamudUtil.IsZoning || FindShownScene(location, sceneId) is not { } scene) return;
+
+        changes = new NpcSceneChanges([.. changes.Added.Where(e => !e.IsOff), .. changes.Changed.Where(c => (c.Parts & NpcParts.Switch) != NpcParts.None && !c.Entry.IsOff).Select(c => c.Entry)],
+            [.. changes.Removed, .. changes.Changed.Where(c => (c.Parts & NpcParts.Switch) != NpcParts.None && c.Entry.IsOff).Select(c => c.Entry.Id)],
+            [.. changes.Changed.Where(c => (c.Parts & NpcParts.Switch) == NpcParts.None && !c.Entry.IsOff)]);
+        bool isCleared = _isClearedByPlayer;
+        if (isCleared) changes = new NpcSceneChanges([], changes.Removed, [.. changes.Changed.Where(c => IsPlaced(NpcGroupKey.HousingLocal, c.Entry.Id))]);
+        if (changes.IsEmpty) return;
+
+        var redrawn = changes.Changed.Where(c => (c.Parts & ~(NpcParts.Name | NpcParts.Spot)) != 0 || c.Entry.Actions.Count > 0).ToList();
+        int replaced = redrawn.Count + changes.Added.Count;
+        bool isWholeScene = !isCleared && (replaced > MaxSessionRedraws || CountInGroup(NpcGroupKey.HousingLocal) == 0
+            || (replaced + changes.Removed.Count > 0 && !scene.AllowsSingleNpcRefresh(shownWhileOff: false)));
+        if (isWholeScene)
+        {
+            await RefreshLocalScenesAsync().ConfigureAwait(false);
+            return;
+        }
+
+        var token = _visit.Token;
+        var moved = changes.Changed.Where(c => !redrawn.Contains(c)).Select(c => c.Entry).ToList();
+        if (moved.Count > 0)
+        {
+            await _dalamudUtil.RunOnFrameworkThread(() =>
+            {
+                foreach (var entry in moved)
+                {
+                    nint address = TryGetSpawnedAddress(entry.Id);
+                    if (address != nint.Zero) Move(address, new System.Numerics.Vector3(entry.X, entry.Y, entry.Z), entry.Rotation);
+                }
+            }).ConfigureAwait(false);
+        }
+
+        List<HousingNpcEntry> dressed = [.. changes.Added, .. redrawn.Where(c => (c.Parts & NpcParts.Mods) != 0).Select(c => c.Entry)];
+        var lacking = await FindLackingFilesAsync(location, dressed, token).ConfigureAwait(false);
+        var waiting = redrawn.Select(c => c.Entry).Where(lacking.Contains).ToHashSet();
+        await PlaceReceivedAsync(location, sceneId, changes.Removed, [.. changes.Added, .. redrawn.Select(c => c.Entry).Where(e => !waiting.Contains(e))], token).ConfigureAwait(false);
+        if (lacking.Count > 0) _ = RunSafeAsync(() => DressReceivedAsync(location, sceneId, lacking, token), "Mods des PNJ reçus");
+    }
+
+    private HousingNpcScenario? FindShownScene(LocationInfo location, string sceneId)
+        => IsBlockedByDuty(location) ? null
+            : LocalSharePolicy.ShownHere(_store.ScenesForLocation(location), _accountScope).Find(s => string.Equals(s.Id, sceneId, StringComparison.Ordinal));
+
+    private async Task<List<HousingNpcEntry>> FindLackingFilesAsync(LocationInfo location, List<HousingNpcEntry> entries, CancellationToken token)
+    {
+        var wanted = NpcSceneFileResolver.CollectFiles(entries).Keys;
+        if (wanted.Count == 0) return [];
+        using var load = _loads.Npc.Begin(HousingLoadPhase.CheckingFiles, outdoor: OutdoorAreas.IsOutdoor(location));
+        var files = await _sceneFiles.ResolveAsync(wanted, load, token).ConfigureAwait(false);
+        load.Complete();
+        return entries.FindAll(e => NpcSceneFileResolver.CollectFiles([e]).Keys.Any(h => !files.ContainsKey(h)));
+    }
+
+    private async Task PlaceReceivedAsync(LocationInfo location, string sceneId, IReadOnlyList<string> removed, IReadOnlyList<HousingNpcEntry> entries, CancellationToken token)
+    {
+        await _gate.WaitAsync(token).ConfigureAwait(false);
+        try
+        {
+            if (_currentLocation != location) return;
+            if (removed.Count > 0)
+            {
+                var gone = removed.ToHashSet(StringComparer.Ordinal);
+                if (FindShownScene(location, sceneId) is { } shown) gone.ExceptWith(shown.ShownEntries.Select(e => e.Id));
+                await DespawnAsync(Detach(n => n.Group == NpcGroupKey.HousingLocal && gone.Contains(n.EntryId))).ConfigureAwait(false);
+            }
+            foreach (var entry in entries)
+            {
+                bool isPlaced = IsPlaced(NpcGroupKey.HousingLocal, entry.Id);
+                if ((_isClearedByPlayer && !isPlaced) || FindShownScene(location, sceneId)?.ShownEntries.Contains(entry) != true) continue;
+                if (isPlaced) await RespawnEntryInternalAsync(entry, sceneId).ConfigureAwait(false);
+                else await SpawnSingleAsync(entry, sceneId).ConfigureAwait(false);
+            }
+        }
+        finally { _gate.Release(); }
+    }
+
+    private async Task DressReceivedAsync(LocationInfo location, string sceneId, List<HousingNpcEntry> entries, CancellationToken token)
+    {
+        try
+        {
+            using var load = _loads.Npc.Begin(HousingLoadPhase.CheckingFiles, outdoor: OutdoorAreas.IsOutdoor(location));
+            await _sceneFiles.ResolveOrDownloadAsync("HousingNpcSession", entries, load, token).ConfigureAwait(false);
+            load.Complete();
+        }
+        catch (Exception ex) when (!token.IsCancellationRequested)
+        {
+            Logger.LogWarning(ex, "Mods des PNJ reçus : téléchargement en échec");
+        }
+        if (token.IsCancellationRequested || FindShownScene(location, sceneId) is not { } scene) return;
+        if (_isClearedByPlayer || scene.AllowsSingleNpcRefresh(shownWhileOff: false)) await PlaceReceivedAsync(location, sceneId, [], entries, token).ConfigureAwait(false);
+        else await RefreshLocalScenesAsync().ConfigureAwait(false);
     }
 
     public async Task SetAllScenesEnabledAsync(bool enabled)
@@ -645,7 +879,8 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
     }
 
     public List<HousingNpcScenario> OrphanScenes()
-        => (_currentLocation is { } loc ? _store.ScenesNotAtLocation(loc) : _store.AllScenes()).FindAll(s => s.HouseId != 0);
+        => (_currentLocation is { } loc ? _store.ScenesNotAtLocation(loc) : _store.AllScenes())
+            .FindAll(s => s.HouseId != 0 && !(s.LinkedShareIsDelegated && s.LinkedShareId.Length > 0));
 
     /// <summary>
     /// true si la scène a été créée dans un intérieur de même plan que le logement courant : les
@@ -676,6 +911,22 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
         return true;
     }
 
+    private volatile HashSet<string> _coveredShares = [];
+    private bool? _showsOwn;
+    private const int MaxTitleLength = 64;
+    private const int MaxSessionRedraws = 4;
+    private volatile bool _isClearedByPlayer;
+
+    private bool HasOwnShownChanged(List<HousingNpcScenario> here)
+    {
+        bool showsOwn = LocalSharePolicy.OwnTurnedOn(here).Count > 0;
+        bool hasChanged = _showsOwn is { } shown && shown != showsOwn;
+        _showsOwn = showsOwn;
+        return hasChanged;
+    }
+    private HashSet<string> _uncoveredShares = [];
+    private volatile string _accountScope = string.Empty;
+
     private Guid SharedShareId
     {
         get
@@ -687,10 +938,11 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
     public Task RefreshLocalScenesAsync()
         => _currentLocation is { } loc ? OnEnteredAsync(loc, keepShared: true) : Task.CompletedTask;
 
-    public async Task<string?> CreateSceneAsync(string title)
+    public async Task<string?> CreateSceneAsync(string title, Action<string>? onCreated = null)
     {
         if (_currentLocation is not { } loc) return null;
         var scene = _store.CreateScene(loc, title, _currentInteriorTerritoryId);
+        onCreated?.Invoke(scene.Id);
         await RefreshLocalScenesAsync().ConfigureAwait(false);
         return scene.Id;
     }
@@ -705,8 +957,10 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
             return;
         }
 
+        bool isPublished = LinkedShareOf(sceneId) != null;
         _store.RemoveScene(sceneId);
         await RefreshLocalScenesAsync().ConfigureAwait(false);
+        if (isPublished) Mediator.Publish(new HousingScenarioSyncPreferenceChangedMessage());
     }
 
     public async Task RemoveEntryAsync(string sceneId, string entryId)
@@ -715,7 +969,7 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
         {
             _decorStore.RemoveEntry(sceneId, entryId);
             NotifyDecorChanged(sceneId);
-            await HideRemovedEntryAsync(sceneId, entryId).ConfigureAwait(false);
+            await HideEntryAsync(sceneId, entryId).ConfigureAwait(false);
             return;
         }
 
@@ -723,13 +977,40 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
         await RefreshLocalScenesAsync().ConfigureAwait(false);
     }
 
-    private async Task HideRemovedEntryAsync(string sceneId, string entryId)
+    public async Task SetEntryShownAsync(string sceneId, string entryId, bool isShown)
     {
-        var key = NpcGroupKey.ForPreview(sceneId);
+        var entry = FindEntry(sceneId, entryId);
+        if (entry == null || entry.IsOff != isShown) return;
+
+        bool isWholeScene = FindScene(sceneId)?.AllowsSingleNpcRefresh(shownWhileOff: true) != true;
+        entry.IsOff = !isShown;
+        isWholeScene |= FindScene(sceneId)?.AllowsSingleNpcRefresh(shownWhileOff: true) != true;
+        PersistScene(sceneId);
+        bool isDecor = IsDecorScene(sceneId);
+        bool isSceneShown = isDecor || (_currentLocation is { } location && FindShownScene(location, sceneId) != null);
+        if (!isSceneShown || (!isDecor && !isShown && _isClearedByPlayer))
+        {
+            if (!isShown) await HideEntryAsync(sceneId, entryId).ConfigureAwait(false);
+            return;
+        }
+
+        bool isLacking = isShown && NpcSceneFileResolver.CollectFiles([entry]).Count > 0 && !isDecor
+            && _currentLocation is { } here && (await FindLackingFilesAsync(here, [entry], _visit.Token).ConfigureAwait(false)).Count > 0;
+        if (FindEntry(sceneId, entryId) != entry) return;
+        if (isWholeScene || isLacking) await RefreshSceneAsync(sceneId).ConfigureAwait(false);
+        else if (isShown) await PlaceEntryAsync(entry, sceneId, onlyIfShown: true).ConfigureAwait(false);
+        else await HideEntryAsync(sceneId, entryId).ConfigureAwait(false);
+    }
+
+    private async Task HideEntryAsync(string sceneId, string entryId)
+    {
+        bool isDecor = IsDecorScene(sceneId);
+        var key = isDecor ? NpcGroupKey.ForPreview(sceneId) : NpcGroupKey.HousingLocal;
         await _gate.WaitAsync().ConfigureAwait(false);
         try
         {
-            if (TryGetIdlePreview(sceneId, out _))
+            if (FindEntry(sceneId, entryId) is { IsOff: false }) return;
+            if (!isDecor || TryGetIdlePreview(sceneId, out _))
             {
                 await DespawnAsync(Detach(n => n.Group == key && string.Equals(n.EntryId, entryId, StringComparison.Ordinal))).ConfigureAwait(false);
                 return;
@@ -757,6 +1038,7 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
     private async Task PersistAndRespawnAsync(HousingNpcEntry entry, string sceneId)
     {
         PersistScene(sceneId);
+        if (entry.IsOff) return;
         if (!CanRespawnAlone(entry, sceneId) || !await TryRespawnShownAsync(entry, sceneId).ConfigureAwait(false))
             await RefreshSceneAsync(sceneId).ConfigureAwait(false);
     }
@@ -781,7 +1063,8 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
 
     public void PersistScenes() => _store.SaveChanges();
 
-    public void MarkScenePublished(HousingNpcScenario scene, string fingerprint) => _store.MarkPublished(scene, fingerprint);
+    public void MarkScenePublished(HousingNpcScenario scene, string fingerprint, string? sentFingerprint, string? onlineFingerprint)
+        => _store.MarkPublished(scene, fingerprint, sentFingerprint, onlineFingerprint);
 
     public void PersistScene(string sceneId, bool changed = true, long? changedAt = null)
     {
@@ -826,8 +1109,8 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
         await RefreshLocalScenesAsync().ConfigureAwait(false);
     }
 
-    public bool IsShareHiddenByPlace(Guid shareId)
-        => _store.AllScenes().Exists(s => s.HiddenByPlace && Guid.TryParseExact(s.LinkedShareId, "N", out var linked) && linked == shareId);
+    public bool ShowsCopyOf(Guid shareId)
+        => _store.AllScenes().Exists(s => s is { LinkedShareIsDelegated: false, Enabled: true, HiddenByPlace: false } && PlaceImportPolicy.LinkedShareOf(s) == shareId);
 
     public bool IsDecorScene(string sceneId) => _decorStore.FindByScene(sceneId) != null;
 
@@ -920,12 +1203,13 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
             }
 
             token.ThrowIfCancellationRequested();
-            var entries = scene.Entries.ToArray();
+            _previewCounts.AddOrUpdate(sceneId, 1, (_, count) => count + 1);
+            HousingNpcEntry[] entries = [.. scene.ShownEntries];
             using var load = _loads.Decor.Begin(HousingLoadPhase.CheckingFiles);
             var files = await _sceneFiles.ResolveAsync(NpcSceneFileResolver.CollectFiles(entries).Keys, load, token).ConfigureAwait(false);
             int placed = await PlaceGroupAsync(new SpawnRun(key, entries.Length, token), entries, sceneId, files, load).ConfigureAwait(false);
             if (placed == 0 && entries.Length > 0 && !HasRoomFor(key, entries.Length)) NotifyPreviewLimit();
-            isStale = !entries.Select(e => e.Id).SequenceEqual(scene.Entries.Select(e => e.Id), StringComparer.Ordinal);
+            isStale = !entries.Select(e => e.Id).SequenceEqual(scene.ShownEntries.Select(e => e.Id), StringComparer.Ordinal);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
@@ -1013,6 +1297,18 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
         await PersistAndRespawnAsync(entry, sceneId).ConfigureAwait(false);
     }
 
+    public async Task SetMovementToPlayerAsync(string sceneId, string entryId, int actionIndex)
+    {
+        var entry = FindEntry(sceneId, entryId);
+        if (entry == null || actionIndex < 0 || actionIndex >= entry.Actions.Count) return;
+        if (entry.Actions[actionIndex] is not NpcMovementAction movement) return;
+        if (!await CanEditHereAsync(sceneId).ConfigureAwait(false)) return;
+        var transform = await _dalamudUtil.GetPlayerTransformAsync().ConfigureAwait(false);
+        if (transform == null) return;
+        (movement.X, movement.Y, movement.Z) = (transform.Value.Position.X, transform.Value.Position.Y, transform.Value.Position.Z);
+        await PersistAndRespawnAsync(entry, sceneId).ConfigureAwait(false);
+    }
+
     public async Task SetActionRotationToPlayerAsync(string sceneId, string entryId, int actionIndex)
     {
         var entry = FindEntry(sceneId, entryId);
@@ -1026,6 +1322,7 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
 
     private async Task OnEnteredAsync(LocationInfo loc, bool keepShared = false, bool onlyIfIncomplete = false)
     {
+        _isClearedByPlayer = false;
         _currentLocation = loc;
         try
         {
@@ -1039,16 +1336,25 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
         }
 
         bool nothingHere = false;
+        List<HousingNpcEntry> lacking = [];
         var token = _visit.Token;
         await _gate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
         _localPassStarted.TrySetResult();
         try
         {
             var here = _store.ScenesForLocation(loc);
-            var scenes = here.Where(s => s.Enabled && !s.HiddenByPlace).ToList();
-            int total = scenes.Sum(s => s.Entries.Count);
+            var scenes = LocalSharePolicy.ShownHere(here, _accountScope);
+            int total = scenes.Sum(s => s.ShownEntries.Count());
             bool blocked = IsBlockedByDuty(loc);
             if (onlyIfIncomplete && !blocked && total > 0 && CountInGroup(NpcGroupKey.HousingLocal) == total) return;
+            PlacementCount++;
+
+            var covered = scenes.Where(s => s.LinkedShareIsDelegated).Select(s => s.LinkedShareId).ToHashSet(StringComparer.Ordinal);
+            bool isUncovered = keepShared && !_coveredShares.IsSubsetOf(covered);
+            if (isUncovered) Interlocked.Exchange(ref _uncoveredShares, [.. _coveredShares.Except(covered)]);
+            _coveredShares = covered;
+            bool hasOwnChanged = HasOwnShownChanged(here);
+            if (isUncovered || (keepShared && hasOwnChanged)) Mediator.Publish(new HousingScenarioSyncPreferenceChangedMessage());
 
             if (keepShared && !LocalSharePolicy.ReplacesShared(scenes, SharedShareId))
                 await DespawnAsync(Detach(n => n.Group == NpcGroupKey.HousingLocal)).ConfigureAwait(false);
@@ -1058,7 +1364,7 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
 
             if (total == 0)
             {
-                nothingHere = !here.Exists(s => s.HiddenByPlace);
+                nothingHere = !here.Exists(s => s.HiddenByPlace || s.Entries.Exists(e => e.IsOff));
                 return;
             }
 
@@ -1066,9 +1372,10 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
                 scenes.Count, total, loc.ServerId, loc.TerritoryId, loc.WardId, loc.HouseId, loc.DivisionId, loc.RoomId);
 
             var elapsed = System.Diagnostics.Stopwatch.StartNew();
-            var entries = scenes.SelectMany(s => s.Entries.Select(e => (Entry: e, SceneId: s.Id))).ToList();
+            var entries = scenes.SelectMany(s => s.ShownEntries.Select(e => (Entry: e, SceneId: s.Id))).ToList();
             using var load = _loads.Npc.Begin(HousingLoadPhase.CheckingFiles, outdoor: OutdoorAreas.IsOutdoor(loc));
             var files = await _sceneFiles.ResolveAsync(NpcSceneFileResolver.CollectFiles(entries.Select(e => e.Entry)).Keys, load, token).ConfigureAwait(false);
+            lacking = EntriesToComplete(scenes, files);
             var run = new SpawnRun(NpcGroupKey.HousingLocal, entries.Count, token);
             Reserve(run);
             try
@@ -1093,8 +1400,51 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
             _gate.Release();
         }
 
+        if (lacking.Count > 0) _ = RunSafeAsync(() => DownloadMissingFilesAsync(loc, lacking, token), "Téléchargement des mods de PNJ");
+
         // Hors du verrou : purement informatif, et l'aller-retour framework n'a pas à le retenir.
         if (nothingHere && !OutdoorAreas.IsOutdoor(loc)) await SuggestReassignAsync(loc).ConfigureAwait(false);
+    }
+
+    private List<HousingNpcEntry> EntriesToComplete(IEnumerable<HousingNpcScenario> scenes, IReadOnlyDictionary<string, string> files)
+    {
+        var entries = scenes.SelectMany(s => s.ShownEntries)
+            .Where(e => NpcSceneFileResolver.CollectFiles([e]).Keys.Any(h => !files.ContainsKey(h))).ToList();
+        _lacksFiles = entries.Count > 0;
+        lock (_requestedFiles)
+        {
+            bool isNew = false;
+            foreach (string hash in NpcSceneFileResolver.CollectFiles(entries).Keys.Where(h => !files.ContainsKey(h))) isNew |= _requestedFiles.Add(hash);
+            return isNew ? entries : [];
+        }
+    }
+
+    private async Task DownloadMissingFilesAsync(LocationInfo location, List<HousingNpcEntry> entries, CancellationToken token)
+    {
+        try
+        {
+            using var load = _loads.Npc.Begin(HousingLoadPhase.CheckingFiles, outdoor: OutdoorAreas.IsOutdoor(location));
+            var wanted = NpcSceneFileResolver.CollectFiles(entries).Keys;
+            var before = await _sceneFiles.ResolveAsync(wanted, load, token).ConfigureAwait(false);
+            var files = await _sceneFiles.ResolveOrDownloadAsync("HousingNpcLocal", entries, load, token).ConfigureAwait(false);
+            token.ThrowIfCancellationRequested();
+            if (files.Count <= before.Count || _currentLocation != location) return;
+            load.Complete();
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            Logger.LogDebug("Mods de PNJ : téléchargement interrompu, lieu quitté");
+            return;
+        }
+        await RefreshLocalScenesAsync().ConfigureAwait(false);
+    }
+
+    private async Task RetryMissingFilesAsync()
+    {
+        await Task.Delay(Random.Shared.Next(2000, 8000)).ConfigureAwait(false);
+        if (_currentLocation == null || _dalamudUtil.IsZoning) return;
+        lock (_requestedFiles) _requestedFiles.Clear();
+        await RefreshLocalScenesAsync().ConfigureAwait(false);
     }
 
     private async Task OnLeftAsync()
@@ -1147,7 +1497,7 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
         await WaitForLocalPassAsync(token).ConfigureAwait(false);
         lock (_stateLock) _sharedShareId = shareId;
         int losses = Volatile.Read(ref _sharedLosses);
-        await RunGroupAsync(NpcGroupKey.HousingShared, scene.Entries, scene.Id, files, load, token).ConfigureAwait(false);
+        await RunGroupAsync(NpcGroupKey.HousingShared, [.. scene.ShownEntries], scene.Id, files, load, token).ConfigureAwait(false);
         return Volatile.Read(ref _sharedLosses) == losses;
     }
 
@@ -1965,7 +2315,7 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
             .Select(f => (f.FilePath, string.IsNullOrWhiteSpace(f.Title) ? Path.GetFileNameWithoutExtension(f.FilePath) : f.Title))
             .ToList();
 
-    public async Task<string?> ImportArrScenarioAsync(string path)
+    public async Task<string?> ImportArrScenarioAsync(string path, Action<string>? onCreated = null)
     {
         try
         {
@@ -1995,6 +2345,7 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
                 LoopDelay = parsed.LoopDelay,
             }).ToList();
             _store.SaveChanges();
+            onCreated?.Invoke(scene.Id);
             await RefreshLocalScenesAsync().ConfigureAwait(false);
 
             Logger.LogInformation("Import ARR : {Npcs} PNJ, {Skipped} action(s) ignorée(s)", parsed.Npcs.Count, parsed.SkippedActions);
@@ -2140,6 +2491,7 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
 
     private async Task RespawnEntryAsync(HousingNpcEntry entry, string sceneId)
     {
+        if (entry.IsOff) return;
         if (IsDecorScene(sceneId))
         {
             if (!await TryRespawnShownAsync(entry, sceneId).ConfigureAwait(false))
@@ -2274,6 +2626,7 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
         finally { _gate.Release(); }
 
         int removed = _store.ClearForLocation(loc.Value);
+        _coveredShares = [];
         Mediator.Publish(new NotificationMessage(Loc.Get("HousingNpc.Notif.Title"), string.Format(Loc.Get(OutdoorAreas.IsOutdoor(loc.Value) ? "HousingNpc.Notif.AreaCleared" : "HousingNpc.Notif.RoomCleared"), removed), NotificationType.Info));
     }
 

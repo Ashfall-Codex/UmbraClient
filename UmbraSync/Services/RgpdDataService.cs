@@ -208,6 +208,7 @@ public class RgpdDataService : DisposableMediatorSubscriberBase
                     ["visit_switches"] = _configService.Current.VisitSwitches,
                 },
                 ["decor_working_copies"] = _configService.Current.StageShareLinks,
+                ["share_authors"] = _configService.Current.ShareAuthors,
                 ["decor_copy_backups"] = DescribeFiles(StageBackupDirectory, "*.json"),
                 ["decor_copy_bases"] = DescribeFiles(StageBaseDirectory, "*.bin"),
                 ["slots"] = new Dictionary<string, object?>(StringComparer.Ordinal)
@@ -349,6 +350,7 @@ public class RgpdDataService : DisposableMediatorSubscriberBase
             _configService.Current.AutoDetectBlockedUids.Clear();
             _configService.Current.KnownDelegatedScenarios.Clear();
             _configService.Current.StageShareLinks = [];
+            _configService.Current.ShareAuthors = new(StringComparer.Ordinal);
             _configService.Current.VisitSwitches = new(StringComparer.Ordinal);
 
             _notificationTracker.Reset();

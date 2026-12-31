@@ -170,9 +170,7 @@ public sealed class DecorNpcStore
     {
         try
         {
-            if (!File.Exists(_filePath)) return true;
-            string stamp = DateTime.UtcNow.ToString("yyyyMMddHHmmssfff", CultureInfo.InvariantCulture);
-            File.Copy(_filePath, $"{_filePath}.{stamp}.bak", overwrite: false);
+            SceneFile.KeepAside(_filePath);
             return true;
         }
         catch (Exception ex)
@@ -207,19 +205,41 @@ public sealed class DecorNpcStore
         }
         _backupPending = false;
 
-        string temp = $"{_filePath}.{Guid.NewGuid():N}.tmp";
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(_filePath)!);
-            File.WriteAllText(temp, JsonSerializer.Serialize(scenes, JsonOptions));
-            File.Move(temp, _filePath, overwrite: true);
+            SceneFile.Replace(_filePath, JsonSerializer.Serialize(scenes, JsonOptions));
             return true;
         }
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Sauvegarde des PNJ de décor échouée");
-            TryDelete(temp);
             return false;
+        }
+    }
+}
+
+public static class SceneFile
+{
+    public static void KeepAside(string path)
+    {
+        if (!File.Exists(path)) return;
+        string stamp = DateTime.UtcNow.ToString("yyyyMMddHHmmssfff", CultureInfo.InvariantCulture);
+        File.Copy(path, $"{path}.{stamp}.bak", overwrite: false);
+    }
+
+    public static void Replace(string path, string content)
+    {
+        string temp = $"{path}.{Guid.NewGuid():N}.tmp";
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(temp, content);
+            File.Move(temp, path, overwrite: true);
+        }
+        catch
+        {
+            TryDelete(temp);
+            throw;
         }
     }
 

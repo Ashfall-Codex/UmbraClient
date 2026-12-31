@@ -94,6 +94,12 @@ public sealed record HousingGround(IReadOnlyList<Vector3> Plots, IReadOnlyList<H
             : occupied.Any(o => IsNear(o, p)) || published.Any(o => FlatDistance(o, p) <= (occupied.Count > 0 ? MarginOf(HouseSize.Small) : ReachOf(HouseSize.Small))));
     }
 
+    public bool AllowsAuthor(IReadOnlyCollection<Vector3> points, IReadOnlyCollection<Vector3> published, bool isOtherCharacter = false)
+        => IsAuthorAway(published, isOtherCharacter) && StaysOn(points, published);
+
+    public bool IsAuthorAway(IReadOnlyCollection<Vector3> published, bool isOtherCharacter = false)
+        => published.Count > 0 && (isOtherCharacter || published.Any(p => !IsWithinReach(p))) && (HomeOf(published) is not { } home || !Owned.Contains(home));
+
     private HouseSize SizeOf(int plot) => plot < Sizes.Count ? Sizes[plot] : HouseSize.Medium;
 
     private int? PlotUnder(Vector3 point)

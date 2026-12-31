@@ -62,7 +62,10 @@ public sealed partial class StageShareManager
     }
 
     public bool IsOnlineNewer(StageShareEntryDto share)
-        => share.ContentRevision is { } online && FindLink(share.Id)?.BaseRevision is { } known && known != online;
+        => share.ContentRevision is { } online && FindLink(share.Id)?.BaseRevision is { } known && online > known;
+
+    public bool IsReplacedOnline(StageShareEntryDto share)
+        => IsOnlineNewer(share) || (share.LastEditorUid is { Length: > 0 } && FindLink(share.Id)?.BaseRevision != share.ContentRevision);
 
     public void DismissEditPrompts(Guid shareId)
     {
@@ -175,13 +178,20 @@ public sealed partial class StageShareManager
         }
     }
 
+    private async Task<IReadOnlyList<Vector3>?> ReadPublishedSpotsAsync(Guid shareId)
+        => (await ReadOnlineAsync(shareId).ConfigureAwait(false)).Content is { } content ? StageSpots.Of(content, includesOff: true) : null;
+
+    public string AuthorOf(Guid shareId) => ShareAuthors.Of(_configService, shareId);
+
+    public bool HasKnownVersion(Guid shareId) => FindLink(shareId)?.BaseRevision != null;
+
     private void ReportConflict(Guid shareId)
     {
         _conflicts[shareId] = 0;
-        LastError = Loc.Get("Stages.Edit.Error.Conflict");
+        LastError = Loc.Get(HasKnownVersion(shareId) ? "Stages.Edit.Error.Conflict" : "Stages.Edit.Error.UnknownVersion");
     }
 
-    private void ReportPublishFailure(Guid shareId, StageSharePublishResultDto? result, bool isDelegated)
+    private void ReportPublishFailure(Guid shareId, StageSharePublishResultDto? result, bool isDelegated, bool isCreation = false)
     {
         _logger.LogWarning("Publication du Stage {ShareId} refusée : {Status}", shareId, result?.Status.ToString() ?? "sans réponse");
         if (result?.Status == StageSharePublishStatus.Conflict)
@@ -192,7 +202,7 @@ public sealed partial class StageShareManager
 
         LastError = Loc.Get(result?.Status switch
         {
-            StageSharePublishStatus.Forbidden => "Stages.Edit.Error.Forbidden",
+            StageSharePublishStatus.Forbidden => isCreation ? "Places.Error.ServerLimit" : "Stages.Edit.Error.Forbidden",
             StageSharePublishStatus.NotFound => "Stages.Edit.Error.NotFound",
             StageSharePublishStatus.Invalid => "Stages.Edit.Error.Invalid",
             _ => isDelegated && _apiController.CoEditingUnsupported ? UnsupportedError : NoAnswerError,
@@ -224,7 +234,7 @@ public sealed partial class StageShareManager
 
         request.PlaceId ??= share.PlaceId;
         var baseRevision = StageWorkingCopy.BaseFor(FindLink(share.Id), ResolveLocalStagePath(stage) ?? string.Empty, share.ContentRevision,
-            string.IsNullOrEmpty(share.LastEditorUid), overwrite);
+            share.ContentRevision == 0, overwrite);
         if (baseRevision.IsConflict)
         {
             ReportConflict(share.Id);
@@ -286,7 +296,7 @@ public sealed partial class StageShareManager
 
             ct.ThrowIfCancellationRequested();
             var published = new PublishedDecor(string.IsNullOrWhiteSpace(share.StageName) ? online.Content.StageName : share.StageName,
-                online.Content.NpcBlock, StageSpots.Of(online.Content), IsDelegated: true);
+                online.Content.NpcBlock, StageSpots.Of(online.Content, includesOff: true), IsDelegated: true);
             await PublishInternalAsync(stage, new StageShareUploadRequestDto
             {
                 ShareId = shareId,
@@ -310,7 +320,16 @@ public sealed partial class StageShareManager
     public Task RetrieveAsync(Guid shareId, bool discardLocalChanges = false, CancellationToken ct = default)
         => RunOperation(() => RefuseInSession(shareId) ? Task.CompletedTask : RetrieveInternalAsync(shareId, discardLocalChanges, ct));
 
-    private async Task RetrieveInternalAsync(Guid shareId, bool discardLocalChanges, CancellationToken ct)
+    public Task RestoreOnlineAsync(Guid shareId, CancellationToken ct = default)
+        => RunOperation(() => RefuseInSession(shareId) ? Task.CompletedTask : RetrieveInternalAsync(shareId, discardLocalChanges: true, ct, discardLocalNpcs: true));
+
+    private string? LocalNpcHashOf(string? path)
+        => path != null && _decorNpcStore.FindBySource(path) is { } decor ? SceneEdits.ContentOf(decor.Scene.Entries) : null;
+
+    private bool HasUnsentNpcs(StageShareLink? link, string path)
+        => link?.LocalNpcHash is { } sent ? !string.Equals(sent, LocalNpcHashOf(path), StringComparison.Ordinal) : _unsentNpcs.ContainsKey(path);
+
+    private async Task RetrieveInternalAsync(Guid shareId, bool discardLocalChanges, CancellationToken ct, bool discardLocalNpcs = false)
     {
         DismissEditPrompts(shareId);
         if (!_stagehand.APIAvailable)
@@ -351,7 +370,7 @@ public sealed partial class StageShareManager
 
         string? previous = share.IsOwner ? current ?? GetSourceFile(shareId) : null;
         bool hasLocalNpcs = previous != null && _decorNpcStore.FindBySource(previous) != null;
-        bool keepsLocalNpcs = hasLocalNpcs && StageWorkingCopy.HasSameNpcs(link, online.Content.NpcBlock);
+        bool keepsLocalNpcs = hasLocalNpcs && StageWorkingCopy.HasSameNpcs(link, online.Content.NpcBlock) && !(discardLocalNpcs && HasUnsentNpcs(link, previous!));
         string? replaced = hasLocalNpcs && !keepsLocalNpcs ? current : null;
         if (replaced != null) current = null;
         if (current != null && !await CanReplaceAsync(link!, discardLocalChanges, ct).ConfigureAwait(false)) return;
@@ -373,6 +392,7 @@ public sealed partial class StageShareManager
             OriginalPath = replaced ?? (link is { IsRetrieved: true } ? link.OriginalPath : previous),
             FileHash = StageWorkingCopy.HashOf(text),
             NpcHash = StageWorkingCopy.NpcHashOf(online.Content.NpcBlock),
+            LocalNpcHash = keepsLocalNpcs ? link?.LocalNpcHash : null,
             BaseRevision = online.Revision,
             IsDelegated = !share.IsOwner,
             IsRetrieved = true,

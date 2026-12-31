@@ -438,14 +438,18 @@ public sealed class PlaceTitleSource(PlaceManager places, HousingShareManager fu
     {
         if (place.NpcEnabled)
         {
-            foreach (var scene in places.ScenesOf(place.Id).Where(s => s is { Enabled: true, HiddenByPlace: false, Entries.Count: > 0 }))
-                yield return [.. scene.Entries.SelectMany(StageNpcTransform.Positions)];
+            foreach (var scene in places.ScenesOf(place.Id).Where(s => s is { Enabled: true, HiddenByPlace: false } && s.ShownEntries.Any()))
+                yield return [.. scene.ShownEntries.SelectMany(StageNpcTransform.Positions)];
+            foreach (var scene in scenarios.OwnShares.Where(s => s.PlaceId == place.Id))
+            {
+                if (scenarios.ShownSpotsOf(scene.Id) is { Count: > 0 } spots) yield return spots;
+            }
         }
         if (place.FurnitureEnabled && furniture.Shown is { } applied && PlaceOf(applied) == place.Id) yield return applied.Spots;
         if (!place.DecorEnabled) yield break;
         foreach (var decor in stages.OwnStagesHere.Where(s => s.PlaceId == place.Id))
         {
-            if (LocateOnce(decor) is { } spots) yield return spots;
+            if (LocateOnce(decor) is { Count: > 0 } spots) yield return spots;
         }
     }
 
@@ -462,8 +466,8 @@ public sealed class PlaceTitleSource(PlaceManager places, HousingShareManager fu
     private IEnumerable<TitledPlace> VisitedPlacesAt(PlaceKey here)
         => visits.At(here)
             .Where(s => s is { Title: not null, PlaceId: not null })
-            .Select(s => (Share: s, Spots: visits.ShownSpotsOf(s)))
-            .Where(s => s.Spots != null)
+            .Select(s => (Share: s, Spots: visits.ShownSpotsOf(s) ?? visits.CopySpotsOf(s)))
+            .Where(s => s.Spots is { Count: > 0 } || (s.Spots != null && s.Share.Element != PlaceElement.Npc))
             .GroupBy(s => s.Share.PlaceId!.Value)
             .Select(g => new TitledPlace(g.Key, g.First().Share.Title!, [.. g.SelectMany(s => s.Spots!)]));
 
