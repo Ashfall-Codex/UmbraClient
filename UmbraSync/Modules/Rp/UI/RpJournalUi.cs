@@ -261,7 +261,7 @@ public sealed class RpJournalUi : WindowMediatorSubscriberBase
         if (subject.LastSeenUtc is { } seen)
         {
             var seenText = string.Format(CultureInfo.CurrentCulture, Loc.Get("Journal.LastSeen"),
-                seen.ToLocalTime().ToString("g", CultureInfo.CurrentCulture));
+                seen.ToLocalTime().ToString("g", Loc.CurrentCulture));
             if (!string.IsNullOrEmpty(subject.LastSeenPlace)) seenText += " · " + subject.LastSeenPlace;
             UiSharedService.ColorText(seenText, ImGuiColors.DalamudGrey3);
         }

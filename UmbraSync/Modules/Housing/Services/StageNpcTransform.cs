@@ -109,6 +109,7 @@ public static class StageNpcTransform
         Z = entry.Z,
         Rotation = entry.Rotation,
         FacePlayer = entry.FacePlayer,
+        IsOff = entry.IsOff,
         PoseKey = entry.PoseKey ?? string.Empty,
         Actions = (entry.Actions ?? []).Where(action => action != null).Select(Clone).ToList(),
         Looping = entry.Looping,

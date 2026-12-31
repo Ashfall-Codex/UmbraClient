@@ -252,6 +252,7 @@ public sealed class PlaceManager : DisposableMediatorSubscriberBase
             }
 
             var decors = DecorsOf(placeId).Select(d => d.Id).ToList();
+            var published = ScenariosOf(placeId).Select(s => s.Id).ToList();
             if (!await _apiController.PlaceDelete(placeId).ConfigureAwait(false))
             {
                 LastError = Loc.Get("Places.Error.DeleteFailed");
@@ -265,6 +266,7 @@ public sealed class PlaceManager : DisposableMediatorSubscriberBase
             bool visible = scenes.Any(IsInCurrentRoom);
             foreach (var scene in scenes) _sceneStore.RemoveScene(scene.Id);
             _stages.ForgetShares(decors);
+            _scenarios.ForgetAuthors(published);
             if (visible) RefreshShownScenes();
             await ApplyHere().ConfigureAwait(false);
             LastSuccess = HubSuccess.For(Loc.Get("Places.Success.Deleted"), PlaceTitleText.WithoutMark(place.Name));

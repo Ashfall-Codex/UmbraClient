@@ -10,18 +10,18 @@ public static class ResizableTextArea
     private static readonly Dictionary<uint, float> Heights = [];
 
     public static bool Draw(string id, ref string text, int maxLength, float defaultHeight,
-        float minHeight = 60f, float maxHeight = 600f)
-        => Draw(id, ref text, maxLength, defaultHeight, out _, minHeight, maxHeight);
+        float minHeight = 60f, float maxHeight = 600f, float rightInset = 0f)
+        => Draw(id, ref text, maxLength, defaultHeight, out _, minHeight, maxHeight, rightInset);
 
     public static bool Draw(string id, ref string text, int maxLength, float defaultHeight, out bool deactivatedAfterEdit,
-        float minHeight = 60f, float maxHeight = 600f)
+        float minHeight = 60f, float maxHeight = 600f, float rightInset = 0f)
     {
         var scale = ImGuiHelpers.GlobalScale;
         uint key = ImGui.GetID(id);
         if (!Heights.TryGetValue(key, out var height))
             height = defaultHeight;
 
-        bool changed = ImGui.InputTextMultiline(id, ref text, maxLength, new Vector2(-1, height * scale));
+        bool changed = ImGui.InputTextMultiline(id, ref text, maxLength, new Vector2(-MathF.Max(1f, rightInset), height * scale));
         deactivatedAfterEdit = ImGui.IsItemDeactivatedAfterEdit();
         float width = ImGui.GetItemRectSize().X;
 

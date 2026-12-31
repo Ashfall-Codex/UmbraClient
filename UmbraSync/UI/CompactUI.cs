@@ -243,7 +243,7 @@ public partial class CompactUi : WindowMediatorSubscriberBase
         float separatorY = ImGui.GetCursorPosY();
         var drawList = ImGui.GetWindowDrawList();
         var start = ImGui.GetCursorScreenPos();
-        (float separatorTop, float separatorBottom) = GetChromeVerticalBounds();
+        (float separatorTop, float separatorBottom) = _chromeBounds = GetChromeVerticalBounds();
         start = new Vector2(start.X, separatorTop);
         var end = new Vector2(start.X, separatorBottom);
         var separatorColor = UiSharedService.AccentColor with { W = 0.6f };
@@ -391,12 +391,14 @@ public partial class CompactUi : WindowMediatorSubscriberBase
     }
 
     private readonly SideRail _socialRail = new();
+    private (float Top, float Bottom) _chromeBounds;
     private SocialSubSection? _socialPageAtTop;
     private bool _syncshellDefaultsExpanded;
 
     private void DrawSocialSection()
     {
         float railWidth = SideRail.WidthFor(ImGui.GetContentRegionAvail().X);
+        float separatorTop = ImGui.GetCursorPosY() > ImGui.GetCursorStartPos().Y + 1f ? ImGui.GetCursorScreenPos().Y : _chromeBounds.Top;
         bool railCollapsed = railWidth < SideRail.ExpandedWidth * ImGuiHelpers.GlobalScale;
 
         using (var rail = ImRaii.Child("social-rail", new Vector2(railWidth, 0), false, ImGuiWindowFlags.NoScrollbar))
@@ -410,12 +412,15 @@ public partial class CompactUi : WindowMediatorSubscriberBase
         }
 
         ImGui.SameLine();
-        var separatorStart = ImGui.GetCursorScreenPos();
-        ImGui.GetWindowDrawList().AddLine(
-            separatorStart,
-            separatorStart with { Y = separatorStart.Y + ImGui.GetContentRegionAvail().Y },
-            ImGui.GetColorU32(UiSharedService.WithAlpha(UiSharedService.AccentColor, 0.6f)),
-            1f * ImGuiHelpers.GlobalScale);
+        float separatorX = ImGui.GetCursorScreenPos().X;
+        var separatorStart = new Vector2(separatorX, separatorTop);
+        var separatorEnd = new Vector2(separatorX, _chromeBounds.Bottom);
+        var separatorMargin = new Vector2(2f * ImGuiHelpers.GlobalScale, 0f);
+        var drawList = ImGui.GetWindowDrawList();
+        drawList.PushClipRect(separatorStart - separatorMargin, separatorEnd + separatorMargin, false);
+        drawList.AddLine(separatorStart, separatorEnd,
+            ImGui.GetColorU32(UiSharedService.WithAlpha(UiSharedService.AccentColor, 0.6f)), 1f * ImGuiHelpers.GlobalScale);
+        drawList.PopClipRect();
         ImGui.SetCursorPosX(ImGui.GetCursorPosX() + 6f * ImGuiHelpers.GlobalScale);
 
         // Les listes de paires et de syncshells gèrent leur propre défilement ; les autres pages défilent ici.

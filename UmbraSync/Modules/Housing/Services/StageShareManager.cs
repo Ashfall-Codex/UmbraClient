@@ -128,13 +128,11 @@ public sealed partial class StageShareManager : IDisposable
     public IReadOnlyList<StageShareEntryDto> OwnShares => _ownShares;
     public IReadOnlyList<AppliedStage> AppliedStages => _appliedStages;
     public IReadOnlyList<ShownStageNpcs> ShownNpcs => _shownNpcs;
-    public IReadOnlyList<AppliedStage> ShownStages
+    public IReadOnlyList<AppliedStage> GetShownStages()
     {
-        get
-        {
-            lock (_stateLock) return [.. _appliedStages.Where(a => a.Visible && a.Epoch >= _leftEpoch)];
-        }
+        lock (_stateLock) return [.. _appliedStages.Where(a => a.Visible && a.Epoch >= _leftEpoch)];
     }
+
     public event Action<Guid>? Displaced;
     public bool ShowsSeveral => _configService.Current.StageShowSeveral;
     public int MaxShown => ShowsSeveral ? DecorLimitPolicy.MaxShown : 1;
@@ -305,6 +303,11 @@ public sealed partial class StageShareManager : IDisposable
                 PlaceId = placeId,
             };
             PublishedDecor? published = null;
+            if (existingShareId == null && await _ground.FindCreationRefusalAsync(PlaceKey.From(location), "Places.Ui.Decor.NotHere", "Places.Ui.Decor.NotOwner").ConfigureAwait(false) is { } refusal)
+            {
+                LastError = refusal;
+                return;
+            }
             if (existingShareId is { } existing)
             {
                 if (RefuseInSession(existing)) return;
@@ -333,7 +336,7 @@ public sealed partial class StageShareManager : IDisposable
             }
 
             await PublishInternalAsync(stage, request, published, ct, acceptedProblem, problem => PublishAsync(stage, location, description, allowedIndividuals, allowedSyncshells,
-                existingShareId, allowNpcLoss, placeId, overwrite, problem, ct)).ConfigureAwait(false);
+                existingShareId, allowNpcLoss, placeId, overwrite, problem, ct), isCreation: existingShareId == null).ConfigureAwait(false);
         });
     }
 
@@ -342,12 +345,15 @@ public sealed partial class StageShareManager : IDisposable
             && StageWorkingCopy.IsSamePath(link.Path, path) && _decorNpcStore.FindBySource(path) == null;
 
     private async Task PublishInternalAsync(LocalStageDefinition stage, StageShareUploadRequestDto request, PublishedDecor? published, CancellationToken ct,
-        string? acceptedProblem = null, Func<string, Task>? publishAnyway = null)
+        string? acceptedProblem = null, Func<string, Task>? publishAnyway = null, bool isCreation = false)
     {
         Guid shareId = request.ShareId;
         string scope = _apiController.AccountScope;
         long startedAt = EditTimestamp;
-        var build = await BuildPlaintextAsync(stage, request.Location, ct, published, acceptedProblem).ConfigureAwait(false);
+        string? localNpcs = LocalNpcHashOf(ResolveLocalStagePath(stage));
+        string? author = isCreation ? await _ground.GetCharacterNameAsync().ConfigureAwait(false) : null;
+        var build = await BuildPlaintextAsync(stage, request.Location, ct, published, acceptedProblem,
+            isCreation || request.IsDelegated ? null : () => ReadPublishedSpotsAsync(shareId), shareId).ConfigureAwait(false);
         if (build.Plaintext == null || build.Path == null)
         {
             LastError = build.ErrorDetail ?? Loc.Get(build.ErrorKey ?? "Stages.Error.ParseFailed");
@@ -364,11 +370,12 @@ public sealed partial class StageShareManager : IDisposable
         var result = await SendAsync(request).ConfigureAwait(false);
         if (result is not { Status: StageSharePublishStatus.Success })
         {
-            ReportPublishFailure(shareId, result, request.IsDelegated);
+            ReportPublishFailure(shareId, result, request.IsDelegated, isCreation);
             await InternalRefreshAsync().ConfigureAwait(false);
             return;
         }
 
+        ShareAuthors.Remember(_configService, shareId, author);
         var link = StageWorkingCopy.Find(_configService.Current.StageShareLinks, shareId, scope);
         bool isSameFile = link != null && StageWorkingCopy.IsSamePath(link.Path, build.Path);
         SaveLink(new StageShareLink
@@ -379,6 +386,7 @@ public sealed partial class StageShareManager : IDisposable
             OriginalPath = isSameFile ? link!.OriginalPath : null,
             FileHash = build.FileHash,
             NpcHash = StageWorkingCopy.NpcHashOf(build.Plaintext.NpcBlock),
+            LocalNpcHash = localNpcs,
             BaseRevision = result.ContentRevision >= 0 ? result.ContentRevision : null,
             IsDelegated = request.IsDelegated,
             IsRetrieved = isSameFile && link!.IsRetrieved,
@@ -449,7 +457,7 @@ public sealed partial class StageShareManager : IDisposable
         => build.NpcModBytes > StageNpcLimits.WarnModBytes ? NotificationType.Warning : NotificationType.Info;
 
     internal async Task<BuildResult> BuildPlaintextAsync(LocalStageDefinition stage, StageLocationDto? location, CancellationToken ct, PublishedDecor? published = null,
-        string? acceptedProblem = null)
+        string? acceptedProblem = null, Func<Task<IReadOnlyList<Vector3>?>>? readAuthorSpots = null, Guid shareId = default)
     {
         if (!_stagehand.APIAvailable)
             return new BuildResult(null, null, 0, "Stages.Error.StagehandMissing");
@@ -485,10 +493,10 @@ public sealed partial class StageShareManager : IDisposable
             return new BuildResult(null, path, 0, "Stages.Edit.Error.Moved");
 
         List<GroundElement> elements = [.. StageSpots.ObjectsOf(root, stage.Translation, stage.Rotation, scale).Select(p => new GroundElement(string.Empty, [p]))];
-        if (published == null && _decorNpcStore.FindBySource(path)?.Scene is { } decorScene) elements.AddRange(decorScene.Entries.ToArray().Select(StageNpcTransform.ToGround));
+        if (published == null && _decorNpcStore.FindBySource(path)?.Scene is { } decorScene) elements.AddRange(decorScene.SnapshotEntries().Select(StageNpcTransform.ToGround));
         if (elements.Count == 0) elements.Add(new GroundElement(string.Empty, [stage.Translation]));
         if (await _ground.FindProblemAsync(location is { } at ? PlaceKey.From(at) : null, elements,
-                isDelegated ? "Stages.Edit.Error.TooFar" : null, published?.Spots, "Stages.Error.NotHere", "Stages.Error.OtherArea", acceptedProblem).ConfigureAwait(false) is { } problem)
+                isDelegated ? "Stages.Edit.Error.TooFar" : null, published?.Spots, "Stages.Error.NotHere", "Stages.Error.OtherArea", acceptedProblem, readAuthorSpots, shareId).ConfigureAwait(false) is { } problem)
             return new BuildResult(null, path, 0, null, problem.Message, CanOverride: problem.CanOverride);
 
         var npcs = published == null ? await BuildNpcsAsync(path, stage, location, ct).ConfigureAwait(false) : new NpcBuild(published.NpcBlock, [], 0, 0);
@@ -803,7 +811,8 @@ public sealed partial class StageShareManager : IDisposable
             bool deleted = await _apiController.StageShareDelete(shareId).ConfigureAwait(false);
             if (!deleted)
             {
-                LastError = Loc.Get("Stages.Error.DeleteFailed");
+                if (await InternalRefreshAsync().ConfigureAwait(false) && !_ownShares.Any(s => s.Id == shareId)) LastSuccess = HubSuccess.For(Loc.Get("HousingScenario.Success.Refreshed"));
+                else LastError = Loc.Get("Stages.Error.DeleteFailed");
                 return;
             }
 
@@ -811,6 +820,7 @@ public sealed partial class StageShareManager : IDisposable
             _configService.Current.StageShareSourceFiles.Remove(shareId.ToString());
             RemoveLink(shareId, _apiController.AccountScope);
             _configService.Save();
+            ShareAuthors.Forget(_configService, [shareId]);
             ForgetEdits(shareId);
             await InternalRefreshAsync().ConfigureAwait(false);
             LastSuccess = HubSuccess.For(Loc.Get("Stages.Success.Deleted"), name);
@@ -849,6 +859,7 @@ public sealed partial class StageShareManager : IDisposable
             ForgetEdits(id);
         }
         if (changed) _configService.Save();
+        ShareAuthors.Forget(_configService, shareIds);
     }
 
     private async Task<bool> InternalRefreshAsync(bool announceRevoked = true)
@@ -1058,7 +1069,7 @@ public sealed partial class StageShareManager : IDisposable
 
     private static IEnumerable<FileReplacementData> NpcFilesOf(StageSharePlaintextV1 plaintext)
         => plaintext.NpcBlock is { Length: > 0 } block && StageNpcCodec.Decode(block, Vector3.Zero, Quaternion.Identity, 1f) is { } npcs
-            ? NpcSceneFileResolver.CollectFiles(npcs.Entries).Values
+            ? NpcSceneFileResolver.CollectFiles(npcs.Entries.Where(e => !e.IsOff)).Values
             : [];
 
     public async Task RefreshAvailableHereAsync()

@@ -64,7 +64,7 @@ public sealed class DecorNpcService : DisposableMediatorSubscriberBase, IHostedS
     {
         public int Expected => Content == null ? 0 : Content.Entries.Count + Content.Rejected;
         public long ModBytes => Content?.ModBytes ?? 0;
-        public bool Readable => Content is { Entries.Count: > 0 };
+        public bool Readable => Content is { } content && (content.Entries.Count > 0 || content.Rejected == 0);
     }
 
     private sealed record PlacedDecor(ShownStageNpcs Shown, DecorNpcState State);
@@ -118,7 +118,7 @@ public sealed class DecorNpcService : DisposableMediatorSubscriberBase, IHostedS
     public DecorNpcState StateOf(IEnumerable<Guid> shareIds)
     {
         var states = _states;
-        return states.Count == 0 ? DecorNpcState.None : states.FirstOrDefault(s => s.Status != DecorNpcStatus.None && shareIds.Contains(s.ShareId)) ?? DecorNpcState.None;
+        return states.Count == 0 ? DecorNpcState.None : states.FirstOrDefault(s => s.HasNpcs && shareIds.Contains(s.ShareId)) ?? DecorNpcState.None;
     }
 
     public HousingNpcScenario? EditedScene
@@ -543,7 +543,9 @@ public sealed class DecorNpcService : DisposableMediatorSubscriberBase, IHostedS
     private DecodedDecor Decode(ShownStageNpcs shown, TrackedDecor tracked)
     {
         if (tracked.Decoded is { } known && IsSameContent(known.Shown, shown)) return known;
-        var decoded = new DecodedDecor(shown, StageNpcCodec.Decode(shown.Block, shown.Translation, shown.Rotation, shown.Scale));
+        var content = StageNpcCodec.Decode(shown.Block, shown.Translation, shown.Rotation, shown.Scale);
+        content?.Entries.RemoveAll(e => e.IsOff);
+        var decoded = new DecodedDecor(shown, content);
         if (!decoded.Readable) Logger.LogWarning("PNJ du décor {ShareId} illisibles, le décor reste affiché", shown.ShareId);
         tracked.Decoded = decoded;
         return decoded;

@@ -318,23 +318,25 @@ public sealed class ChangelogUi : WindowMediatorSubscriberBase
     {
         return new List<ChangelogEntry>
         {
-            new(new Version(4, 0, 2, 1228), "4.0.2.1228",
-                "Vous pouvez maintenant modifier un lieu à plusieurs, afficher jusqu'à trois décors en même temps et publier des décors plus lourds. Les décors du catalogue ne sont plus proposés dans le mauvais secteur.",
+            new(new Version(4, 0, 3, 1231), "4.0.3.1231",
+                "Vos PNJ, vos décors et vos meubles moddés vous suivent maintenant d'un ordinateur à l'autre. La co-édition est étendue aux PNJ, et plusieurs écrans du plugin changent de présentation.",
                 new List<ChangelogLine>
             {
-                new("Nouveauté : Dans la fiche d'un lieu, « Co-édition » vous permet de choisir qui peut modifier vos PNJ, vos décors ou les deux. Une personne ajoutée peut garder une copie de vos décors, mods compris : n'ajoutez que des personnes de confiance."),
-                new("Nouveauté : « Modifier à plusieurs » réunit les changements de chacun sur un même décor, à chaque enregistrement dans Stagehand."),
-                new("Nouveauté : Vous pouvez afficher jusqu'à trois décors en même temps, avec leurs PNJ. L'option est désactivée par défaut et demande plus de mémoire."),
-                new("Nouveauté : Si vous modifiez un décor ou une scène de PNJ déjà publiés, un bandeau vous propose d'envoyer la nouvelle version."),
-                new("Amélioration : Les mods d'un décor peuvent peser jusqu'à 500 Mio, et 118 Mio par fichier."),
-                new("Amélioration : Quand vous publiez un décor, les textures non compressées de ses mods sont converties en BC7, et celles de plus de 2048 pixels sont réduites. Vos visiteurs ont moins à télécharger, et vos mods ne sont pas modifiés chez vous."),
-                new("Amélioration : Autour de votre maison, vous publiez librement jusqu'à 100, 150 ou 200 m selon sa taille, tant qu'elle est la plus proche. Plus près d'un voisin, une confirmation vous est demandée, jusqu'à une limite qui dépend du quartier."),
-                new("Amélioration : En quartier résidentiel, un lieu ou un décor est proposé dès que sa maison est la plus proche de vous."),
-                new("Amélioration : Le rayon d'un SyncSlot dépend de la taille de la maison : 20, 25 ou 30 m, depuis le centre de la parcelle."),
-                new("Correction : Un décor du catalogue n'est plus proposé dans tous les secteurs d'un quartier résidentiel, mais seulement dans son monde, son secteur et sa partie du quartier, principale ou annexe."),
-                new("Correction : Le bandeau à l'arrivée ne disparaît plus au moindre pas de côté."),
-                new("À savoir : Vos décors du catalogue en quartier résidentiel sont à publier à nouveau, sur place. Sans cela, ils ne seront plus proposés à l'arrivée. Leur adresse est désormais envoyée avec eux."),
-                new("À savoir : Pour voir les mods d'un décor de plus de 64 Mio, vos visiteurs doivent avoir la 4.0.2."),
+                new("Nouveauté : Vos PNJ et vos décors publiés depuis un autre ordinateur apparaissent dans la fiche du lieu. « Récupérer » en fait une copie sur celui-ci, que vous pouvez modifier puis publier."),
+                new("Nouveauté : « Modifier à plusieurs » fonctionne aussi pour les PNJ : les changements de chacun sur une scène sont envoyés automatiquement."),
+                new("Nouveauté : L'éditeur de PNJ est refait : la liste des PNJ à gauche, les réglages de celui que vous choisissez à droite."),
+                new("Nouveauté : « Récupérer la version en ligne » annule vos changements non publiés sur une scène ou un décor. Votre version est gardée à part."),
+                new("Amélioration : Si des meubles déjà publiés manquent au relevé, le plugin vous demande s'il faut les garder ou les retirer."),
+                new("Amélioration : Les paires, les membres, les syncshells, l'annuaire et Découvrir s'affichent en cartes, à la couleur du profil RP, de l'icône ou du logo. La couleur se désactive dans les réglages, partie « Affichage »."),
+                new("Amélioration : La recherche trouve aussi une paire par son nom RP, s'il est affiché dans la liste."),
+                new("Amélioration : Le panneau d'administration des syncshells est refait. Il affiche les erreurs du serveur et vous prévient si un autre responsable a modifié le profil entre-temps."),
+                new("Amélioration : Les décors du catalogue ne sont plus proposés à l'arrivée. Vous les trouvez dans le catalogue, onglet « Ici », limité à votre secteur en quartier résidentiel."),
+                new("Correction : Dans l'annuaire, le bouton de page suivante n'est plus hors de l'écran, et supprimer un lieu ou un événement demande une confirmation."),
+                new("Correction : Le serveur vérifie désormais que seul le propriétaire peut supprimer une syncshell."),
+                new("Correction : Un profil de syncshell masqué reste lisible pour ses responsables, et nommer un membre modérateur ne le désépingle plus."),
+                new("Correction : Une plage horaire AutoDetect qui passe minuit s'ouvre et se ferme au bon moment."),
+                new("À savoir : Pour publier la première fois un décor ou des PNJ dans un logement, il faut en être propriétaire, colocataire ou y avoir des droits. Ensuite, tous les personnages de votre compte peuvent les modifier et les supprimer."),
+                new("À savoir : « Tout le monde » est retiré de « Visible par », dans la fiche d'un lieu. Un lieu déjà réglé ainsi ne change pas. Pour montrer un décor à tous, publiez-le dans le catalogue."),
             }),
         };
     }

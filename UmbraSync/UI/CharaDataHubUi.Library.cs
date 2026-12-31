@@ -1754,7 +1754,7 @@ public sealed partial class CharaDataHubUi
         {
             DrawLibraryFact("CharaDataHub.Ufc.Import.Format", DescribeLibraryFormat(file));
             DrawLibraryFact("CharaDataHub.Library.Fact.Folder", string.IsNullOrEmpty(file.SubFolder) ? Loc.Get("CharaDataHub.Library.RootFolder") : file.SubFolder);
-            DrawLibraryFact("CharaDataHub.Library.Fact.Modified", file.LastModified.ToString("g", CultureInfo.CurrentCulture));
+            DrawLibraryFact("CharaDataHub.Library.Fact.Modified", file.LastModified.ToString("g", Loc.CurrentCulture));
         }
         else if (item.Live is { } live)
         {
@@ -1772,7 +1772,7 @@ public sealed partial class CharaDataHubUi
         if (item is { IsFavorite: true, IsLive: true } && _configService.Current.FavoriteCodes.TryGetValue(item.FavoriteId, out var favorite)
             && favorite.LastDownloaded != DateTime.MaxValue)
         {
-            DrawLibraryFact("CharaDataHub.Library.Fact.LastUse", favorite.LastDownloaded.ToLocalTime().ToString("g", CultureInfo.CurrentCulture));
+            DrawLibraryFact("CharaDataHub.Library.Fact.LastUse", favorite.LastDownloaded.ToLocalTime().ToString("g", Loc.CurrentCulture));
         }
     }
 

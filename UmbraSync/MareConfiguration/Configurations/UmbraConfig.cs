@@ -38,6 +38,7 @@ public class UmbraConfig : IMareConfiguration
     public bool UseChatIconForOthers { get; set; } = true;
     public bool DisableChatIconInDuty { get; set; } = true;
     public bool UseRpNameColors { get; set; } = true;
+    public bool TintCardsWithProfileColor { get; set; } = true;
     public bool DisableRpNameColorsInDuty { get; set; } = true;
     public bool RespectExternalNameColors { get; set; }
     public bool EmoteHighlightEnabled { get; set; } = true;
@@ -128,12 +129,12 @@ public class UmbraConfig : IMareConfiguration
     public bool StageShowSeveral { get; set; }
     public ArrivalOfferMode ArrivalOfferMode { get; set; } = ArrivalOfferMode.Ask;
     public bool ArrivalOffersFromOthers { get; set; } = true;
-    public bool ArrivalOffersFromCatalog { get; set; } = true;
     public bool ShowPlaceTitles { get; set; } = true;
     public Dictionary<string, Guid> VisitSwitches { get; set; } = new(StringComparer.Ordinal);
     public string? StagehandStagesPathOverride { get; set; }
     public Dictionary<string, string> StageShareSourceFiles { get; set; } = new(StringComparer.Ordinal);
     public List<StageShareLink> StageShareLinks { get; set; } = [];
+    public Dictionary<string, string> ShareAuthors { get; set; } = new(StringComparer.Ordinal);
     public HashSet<string> KnownDelegatedStages { get; set; } = new(StringComparer.Ordinal);
     public Dictionary<string, string> DecorCatalogSourceFiles { get; set; } = new(StringComparer.Ordinal);
     public Dictionary<string, SyncOverrideEntry> PairSyncOverrides { get; set; } = new(StringComparer.Ordinal);

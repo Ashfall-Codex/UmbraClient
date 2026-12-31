@@ -108,8 +108,8 @@ internal partial class EstablishmentDetailUi
         var profile = CurrentCharacterProfile();
         if (profile == null)
         {
-            UiSharedService.DrawCard("affiliation-no-profile", () =>
-                UiSharedService.ColorTextWrapped(Loc.Get("Establishment.Affiliation.NoRpProfile"), ImGuiColors.DalamudGrey), stretchWidth: true);
+            UiSharedService.DrawPlainCard("affiliation-no-profile", () =>
+                UiSharedService.ColorTextWrapped(Loc.Get("Establishment.Affiliation.NoRpProfile"), ImGuiColors.DalamudGrey));
             return;
         }
 
@@ -127,7 +127,7 @@ internal partial class EstablishmentDetailUi
         using (ImRaii.Disabled(_affiliationBusy))
         {
             var portrait = CurrentCharacterPortrait(profile);
-            UiSharedService.DrawCard("affiliation-character", () =>
+            UiSharedService.DrawPlainCard("affiliation-character", () =>
             {
                 var rowWidth = CardRowWidth();
                 DrawListRow(ProfileTitle(profile.RpFirstName, profile.RpLastName, profile.CharacterName),
@@ -147,7 +147,7 @@ internal partial class EstablishmentDetailUi
                                 : Loc.Get("Establishment.Affiliation.ActionFailed"));
                     }
                 }
-            }, stretchWidth: true);
+            });
 
             string footerKey;
             if (isManager) footerKey = "Establishment.Affiliation.ManagerFooter";
@@ -231,7 +231,7 @@ internal partial class EstablishmentDetailUi
             }
 
             var label = Loc.Get(isOwner ? "Establishment.Affiliation.Affiliate" : "Establishment.Affiliation.Request");
-            if (DrawTrailingButton(FontAwesomeIcon.Handshake, label, primary: true))
+            if (DrawTrailingButton(FontAwesomeIcon.Handshake, label))
             {
                 var request = new EstablishmentAffiliationRequestDto
                 {
@@ -251,7 +251,7 @@ internal partial class EstablishmentDetailUi
 
         var pending = affiliation.Status == EstablishmentAffiliationStatus.Pending;
         if (DrawTrailingButton(pending ? FontAwesomeIcon.Times : FontAwesomeIcon.SignOutAlt,
-                Loc.Get(pending ? "Establishment.Affiliation.Cancel" : "Establishment.Affiliation.Leave"), destructive: true))
+                Loc.Get(pending ? "Establishment.Affiliation.Cancel" : "Establishment.Affiliation.Leave"), CapsuleButtonRole.Destructive))
             RunAffiliationAction(() => RemoveAffiliation(affiliation.Id));
     }
 
@@ -264,8 +264,8 @@ internal partial class EstablishmentDetailUi
 
         if (pending.Count == 0 && members.Count == 0)
         {
-            UiSharedService.DrawCard("affiliation-members-empty", () =>
-                UiSharedService.ColorTextWrapped(Loc.Get("Establishment.Affiliation.NoMembers"), ImGuiColors.DalamudGrey), stretchWidth: true);
+            UiSharedService.DrawPlainCard("affiliation-members-empty", () =>
+                UiSharedService.ColorTextWrapped(Loc.Get("Establishment.Affiliation.NoMembers"), ImGuiColors.DalamudGrey));
             return;
         }
 
@@ -274,14 +274,14 @@ internal partial class EstablishmentDetailUi
             if (pending.Count > 0)
             {
                 DrawSectionHeader(Loc.Get("Establishment.Affiliation.PendingHeader"));
-                UiSharedService.DrawCard("affiliation-pending", () => DrawRows(pending, DrawPendingRequestRow), stretchWidth: true);
+                UiSharedService.DrawPlainCard("affiliation-pending", () => DrawRows(pending, DrawPendingRequestRow));
                 ImGuiHelpers.ScaledDummy(6f);
             }
 
             if (members.Count > 0)
             {
                 DrawSectionHeader(Loc.Get("Establishment.Affiliation.MembersHeader"));
-                UiSharedService.DrawCard("affiliation-members", () => DrawRows(members, DrawMemberRow), stretchWidth: true);
+                UiSharedService.DrawPlainCard("affiliation-members", () => DrawRows(members, DrawMemberRow));
                 DrawSectionFooter(Loc.Get("Establishment.Affiliation.MembersFooter"));
             }
         }
@@ -304,21 +304,18 @@ internal partial class EstablishmentDetailUi
     {
         var accept = Loc.Get("CompactUi.Notifications.Accept");
         var decline = Loc.Get("CompactUi.Notifications.Decline");
-        var acceptWidth = _uiSharedService.GetIconTextButtonSize(FontAwesomeIcon.Check, accept);
-        var declineWidth = _uiSharedService.GetIconTextButtonSize(FontAwesomeIcon.Times, decline);
+        var acceptWidth = CapsuleButton.MeasureWidth(accept, FontAwesomeIcon.Check);
+        var declineWidth = CapsuleButton.MeasureWidth(decline, FontAwesomeIcon.Times);
         var message = string.IsNullOrWhiteSpace(request.Message) ? null : $"« {request.Message.Trim()} »";
 
         DrawListRow(ProfileTitle(request.RpFirstName, request.RpLastName, request.CharacterName),
             message ?? CharacterLine(request.CharacterName, request.WorldId), rowWidth,
             acceptWidth + ImGui.GetStyle().ItemSpacing.X + declineWidth, () =>
             {
-                using (PushPrimaryButtonColors())
-                {
-                    if (_uiSharedService.IconTextButton(FontAwesomeIcon.Check, accept))
-                        RunAffiliationAction(() => RespondToAffiliation(request.Id, accept: true));
-                }
+                if (CapsuleButton.DrawInline(accept, FontAwesomeIcon.Check, CapsuleButtonRole.Confirm))
+                    RunAffiliationAction(() => RespondToAffiliation(request.Id, accept: true));
                 ImGui.SameLine();
-                if (_uiSharedService.IconTextButton(FontAwesomeIcon.Times, decline))
+                if (CapsuleButton.DrawInline(decline, FontAwesomeIcon.Times, CapsuleButtonRole.Destructive))
                     RunAffiliationAction(() => RespondToAffiliation(request.Id, accept: false));
             }, subtitleTooltip: message, portrait: MemberPortrait(request));
     }
@@ -326,7 +323,7 @@ internal partial class EstablishmentDetailUi
     private void DrawMemberRow(EstablishmentAffiliationDto member, float rowWidth)
     {
         var remove = Loc.Get("Establishment.Affiliation.Remove");
-        var removeWidth = _uiSharedService.GetIconTextButtonSize(FontAwesomeIcon.UserMinus, remove);
+        var removeWidth = CapsuleButton.MeasureWidth(remove, FontAwesomeIcon.UserMinus);
         var hidden = Loc.Get("Establishment.Affiliation.Status.Hidden");
         var trailingWidth = removeWidth + (member.ShowOnProfile ? 0f : BadgeWidth(hidden) + ImGui.GetStyle().ItemSpacing.X);
 
@@ -339,11 +336,8 @@ internal partial class EstablishmentDetailUi
                     UiSharedService.AttachToolTip(Loc.Get("Establishment.Affiliation.Status.HiddenTooltip"));
                     ImGui.SameLine();
                 }
-                using (ImRaii.PushColor(ImGuiCol.Text, ImGuiColors.DalamudRed))
-                {
-                    if (_uiSharedService.IconTextButton(FontAwesomeIcon.UserMinus, remove))
-                        RunAffiliationAction(() => RemoveAffiliation(member.Id));
-                }
+                if (CapsuleButton.DrawInline(remove, FontAwesomeIcon.UserMinus, CapsuleButtonRole.Destructive))
+                    RunAffiliationAction(() => RemoveAffiliation(member.Id));
             }, portrait: MemberPortrait(member));
     }
 
@@ -395,7 +389,7 @@ internal partial class EstablishmentDetailUi
     private static float AvatarGap => 10f * ImGuiHelpers.GlobalScale;
 
     private static float CardRowWidth()
-        => ImGui.GetContentRegionAvail().X - (ImGui.GetStyle().FramePadding.X + 4f * ImGuiHelpers.GlobalScale);
+        => UiSharedService.PlainCardRowWidth();
 
     private static void DrawListRow(string title, string? subtitle, float rowWidth, float trailingWidth, Action? drawTrailing,
         string? subtitleTooltip = null, IDalamudTextureWrap? portrait = null)
@@ -497,21 +491,9 @@ internal partial class EstablishmentDetailUi
             UiSharedService.ColorTextWrapped(text, ImGuiColors.DalamudGrey);
     }
 
-    private static ImRaii.ColorDisposable PushPrimaryButtonColors(bool condition = true)
+    private static bool DrawTrailingButton(FontAwesomeIcon icon, string label, CapsuleButtonRole role = CapsuleButtonRole.Normal)
     {
-        var accent = UiSharedService.AccentColor;
-        return ImRaii.PushColor(ImGuiCol.Button, accent, condition)
-            .Push(ImGuiCol.ButtonHovered, Vector4.Lerp(accent, UiSharedService.ThemeNavTextActive, 0.15f), condition)
-            .Push(ImGuiCol.ButtonActive, Vector4.Lerp(accent, UiSharedService.ThemeWindowBg, 0.2f), condition)
-            .Push(ImGuiCol.Text, UiSharedService.ThemeNavTextActive, condition);
-    }
-
-    private bool DrawTrailingButton(FontAwesomeIcon icon, string label, bool primary = false, bool destructive = false)
-    {
-        var width = _uiSharedService.GetIconTextButtonSize(icon, label);
-        ImGui.SetCursorPosX(ImGui.GetCursorPosX() + MathF.Max(0f, ImGui.GetContentRegionAvail().X - width));
-        using var primaryColors = PushPrimaryButtonColors(primary);
-        using var destructiveColor = ImRaii.PushColor(ImGuiCol.Text, ImGuiColors.DalamudRed, destructive);
-        return _uiSharedService.IconTextButton(icon, label);
+        ImGui.SetCursorPosX(ImGui.GetCursorPosX() + MathF.Max(0f, ImGui.GetContentRegionAvail().X - CapsuleButton.MeasureWidth(label, icon)));
+        return CapsuleButton.DrawInline(label, icon, role);
     }
 }

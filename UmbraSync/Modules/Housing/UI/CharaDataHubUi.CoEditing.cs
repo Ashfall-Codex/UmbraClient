@@ -3,11 +3,13 @@ using Dalamud.Interface;
 using Dalamud.Interface.Colors;
 using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
+using System.Numerics;
 using UmbraSync.API.Dto.HousingScenario;
 using UmbraSync.API.Dto.Place;
 using UmbraSync.API.Dto.StageShare;
 using UmbraSync.Localization;
 using UmbraSync.Modules.Housing.Services;
+using UmbraSync.Services.Mediator;
 using UmbraSync.UI.Components;
 
 namespace UmbraSync.UI;
@@ -225,7 +227,7 @@ public sealed partial class CharaDataHubUi
         if (session.HasFailed) return (Loc.Get("Places.Ui.Session.Failed"), true);
         if (session.IsWaitingForEditor) return (Loc.Get("Places.Ui.Session.Waiting"), true);
         if (session.NeedsSync) return (Loc.Get("Places.Ui.Session.Syncing"), false);
-        return (Loc.Get("Places.Ui.Session.Live", Path.GetFileNameWithoutExtension(path ?? string.Empty), session.SyncedAt?.ToShortTimeString() ?? string.Empty), false);
+        return (Loc.Get("Places.Ui.Session.Live", Path.GetFileNameWithoutExtension(path ?? string.Empty), session.SyncedAt?.ToString("t", Loc.CurrentCulture) ?? string.Empty), false);
     }
 
     private void DrawDecorSession(StageShareManager manager, Guid shareId, DecorSession? session, bool idle, string? away)
@@ -250,7 +252,64 @@ public sealed partial class CharaDataHubUi
         UiSharedService.ColorTextWrapped(others.Count == 0 ? Loc.Get("Places.Ui.Session.Alone") : Loc.Get("Places.Ui.Session.With", string.Join(", ", others)),
             others.Count == 0 ? ImGuiColors.DalamudGrey : ImGuiColors.HealerGreen,
             ImGui.GetCursorPosX() + ImGui.GetContentRegionAvail().X - HubPagePadding * ImGuiHelpers.GlobalScale);
+        UiSharedService.ColorTextWrapped(Loc.Get("Places.Ui.Session.Automatic"), ImGuiColors.DalamudGrey,
+            ImGui.GetCursorPosX() + ImGui.GetContentRegionAvail().X - HubPagePadding * ImGuiHelpers.GlobalScale);
         ImGuiHelpers.ScaledDummy(4f);
+    }
+
+    private void DrawNpcSession(HousingScenarioManager manager, Guid shareId, string? blocked)
+    {
+        using var pushId = ImRaii.PushId("npcSession" + shareId.ToString("N"));
+        float wrap = ImGui.GetCursorPosX() + ImGui.GetContentRegionAvail().X - HubPagePadding * ImGuiHelpers.GlobalScale;
+        if (manager.Session is not { } session || session.ShareId != shareId)
+        {
+            bool canJoin = blocked == null && !manager.IsBusy;
+            using (ImRaii.Disabled(!canJoin))
+            {
+                if (CapsuleButton.DrawInline(Loc.Get("Places.Ui.Session.Join"), FontAwesomeIcon.Users) && canJoin)
+                {
+                    _placeConfirm = string.Empty;
+                    _ = RunLibraryTask(() => manager.JoinSessionAsync(shareId));
+                }
+            }
+            UiSharedService.AttachToolTip(blocked ?? Loc.Get(manager.Session == null ? "Places.Ui.Session.Npc.Join.Tooltip" : "Places.Ui.Session.Npc.Join.Switch"));
+            ImGuiHelpers.ScaledDummy(4f);
+            return;
+        }
+
+        List<string> others = [.. session.Participants.Where(p => !string.Equals(p.UID, _apiController.UID, StringComparison.Ordinal)).Select(p => FormatOwner(p.UID, p.Alias ?? string.Empty))];
+        var start = ImGui.GetCursorPos();
+        string edit = Loc.Get("Places.Ui.Edit");
+        float gap = 10f * ImGuiHelpers.GlobalScale;
+        float buttonLeft = _placeRowButtonRight - CapsuleButton.MeasureWidth(edit);
+        bool isBeside = buttonLeft - gap - start.X >= PlaceRowTitleMinWidth * ImGuiHelpers.GlobalScale;
+        if (isBeside)
+        {
+            ImGui.SetCursorPos(new Vector2(buttonLeft, start.Y));
+            DrawSessionEditButton(edit, session.SceneId, blocked);
+            ImGui.SetCursorPos(start);
+            ImGui.AlignTextToFramePadding();
+        }
+        UiSharedService.ColorTextWrapped(others.Count == 0 ? Loc.Get("Places.Ui.Session.Alone") : Loc.Get("Places.Ui.Session.With", string.Join(", ", others)),
+            others.Count == 0 ? ImGuiColors.DalamudGrey : ImGuiColors.HealerGreen, isBeside ? buttonLeft - gap : wrap);
+        if (isBeside) ImGui.SetCursorPosY(MathF.Max(ImGui.GetCursorPosY(), start.Y + ImGui.GetFrameHeightWithSpacing()));
+        else DrawSessionEditButton(edit, session.SceneId, blocked);
+        UiSharedService.ColorTextWrapped(Loc.Get("Places.Ui.Session.Npc.Automatic"), ImGuiColors.DalamudGrey, wrap);
+        if (!session.IsSyncing && (session.PendingProblem ?? session.Error) is { } problem)
+        {
+            UiSharedService.ColorTextWrapped(problem, ImGuiColors.DalamudYellow, wrap);
+            if (session.PendingProblem != null && CapsuleButton.DrawInline(Loc.Get("Places.Ui.Ground.PublishAnyway"), role: CapsuleButtonRole.Warning)) manager.ConfirmSession();
+        }
+        ImGuiHelpers.ScaledDummy(4f);
+    }
+
+    private void DrawSessionEditButton(string label, string sceneId, string? blocked)
+    {
+        using (ImRaii.Disabled(blocked != null))
+        {
+            if (CapsuleButton.DrawInline(label) && blocked == null) Mediator.Publish(new OpenHousingNpcEditorMessage(sceneId));
+        }
+        if (blocked != null) UiSharedService.AttachToolTip(blocked);
     }
 
     private void SendDelegatedDecor(StageShareManager manager, Guid shareId, string confirmId)

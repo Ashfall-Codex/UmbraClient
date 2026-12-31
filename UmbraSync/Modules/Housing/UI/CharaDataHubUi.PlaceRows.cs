@@ -145,6 +145,8 @@ public sealed partial class CharaDataHubUi
     private void DrawPlaceGlyph(FontAwesomeIcon icon, Vector2 position, Vector4 color)
         => IconTile.DrawGlyph(_uiSharedService.IconFont, icon, position, color);
 
+    private float _placeRowButtonRight;
+
     private PlaceRowAction DrawPlaceRowTrailing(PlaceRow row, Vector2 start, float width, float height, out float left, out float right)
     {
         float scale = ImGuiHelpers.GlobalScale;
@@ -189,6 +191,7 @@ public sealed partial class CharaDataHubUi
 
         if (row.Button != null)
         {
+            _placeRowButtonRight = start.X + left;
             left -= CapsuleButton.MeasureWidth(row.Button);
             ImGui.SetCursorPos(new Vector2(start.X + left, controlY));
             using (ImRaii.Disabled(row.ButtonDisabled))

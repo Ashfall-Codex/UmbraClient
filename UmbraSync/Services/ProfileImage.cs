@@ -2,6 +2,8 @@ using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.Formats;
 using SixLabors.ImageSharp.Formats.Jpeg;
 using SixLabors.ImageSharp.Formats.Png;
+using SixLabors.ImageSharp.PixelFormats;
+using System.Numerics;
 using System.Runtime.CompilerServices;
 
 namespace UmbraSync.Services;
@@ -71,6 +73,58 @@ public sealed class ProfileImage
         catch (FormatException)
         {
             return Array.Empty<byte>();
+        }
+    }
+
+    // Teinte la plus présente d'un logo, ramenée à une clarté constante ; null s'il est en noir, blanc ou gris.
+    internal static Vector4? FindMainColor(byte[] bytes)
+    {
+        const int sampleSize = 32;
+        const int hueSteps = 12;
+        const float minColorfulness = 0.04f;
+        if (!IsAcceptable(bytes)) return null;
+
+        try
+        {
+            var options = new DecoderOptions
+            {
+                Configuration = AcceptedFormats.Configuration,
+                MaxFrames = 1,
+                SkipMetadata = true,
+                TargetSize = new Size(sampleSize, sampleSize),
+            };
+            using var image = Image.Load<Rgba32>(options, bytes);
+            var sums = new Vector3[hueSteps];
+            var weights = new float[hueSteps];
+            for (int y = 0; y < image.Height; y++)
+            {
+                for (int x = 0; x < image.Width; x++)
+                {
+                    var pixel = image[x, y].ToVector4();
+                    float high = MathF.Max(pixel.X, MathF.Max(pixel.Y, pixel.Z));
+                    float chroma = high - MathF.Min(pixel.X, MathF.Min(pixel.Y, pixel.Z));
+                    float weight = chroma * pixel.W;
+                    if (weight <= 0.02f) continue;
+                    float hue;
+                    if (high <= pixel.X) hue = (pixel.Y - pixel.Z) / chroma;
+                    else if (high <= pixel.Y) hue = 2f + (pixel.Z - pixel.X) / chroma;
+                    else hue = 4f + (pixel.X - pixel.Y) / chroma;
+                    int step = (int)MathF.Round((hue + 6f) % 6f * hueSteps / 6f) % hueSteps;
+                    sums[step] += new Vector3(pixel.X, pixel.Y, pixel.Z) * weight;
+                    weights[step] += weight;
+                }
+            }
+
+            if (weights.Sum() / (image.Width * image.Height) < minColorfulness) return null;
+            int main = Array.IndexOf(weights, weights.Max());
+            var color = sums[main] / weights[main];
+            float brightest = MathF.Max(color.X, MathF.Max(color.Y, color.Z));
+            color = Vector3.Lerp(color / brightest, Vector3.One, 0.25f) * 0.95f;
+            return new Vector4(color, 1f);
+        }
+        catch (Exception ex) when (ex is ImageFormatException or NotSupportedException)
+        {
+            return null;
         }
     }
 

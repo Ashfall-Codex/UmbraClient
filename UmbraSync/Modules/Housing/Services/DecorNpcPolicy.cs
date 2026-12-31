@@ -22,6 +22,7 @@ public sealed record DecorNpcState(Guid ShareId, DecorNpcStatus Status, int Expe
     public static DecorNpcState None { get; } = new(Guid.Empty, DecorNpcStatus.None, 0, 0, 0, 0);
 
     public bool Previewed { get; init; }
+    public bool HasNpcs => Status != DecorNpcStatus.None && (Previewed || Status != DecorNpcStatus.Shown || Expected > 0);
 }
 
 [StructLayout(LayoutKind.Auto)]
@@ -57,6 +58,7 @@ public static class DecorNpcPolicy
 
     public static DecorNpcStatus AfterPlacement(int expected, int placed, int missingFiles, bool hasRoom)
     {
+        if (expected == 0) return DecorNpcStatus.Shown;
         if (placed <= 0) return hasRoom ? DecorNpcStatus.Failed : DecorNpcStatus.LimitReached;
         return placed < expected || missingFiles > 0 ? DecorNpcStatus.Partial : DecorNpcStatus.Shown;
     }

@@ -75,14 +75,35 @@ public sealed partial class CharaDataHubUi
         DrawVisitGroup(navigation, kind, "Places.Ui.Visit", [.. packs.Where(p => !visit.Away.Contains(p.Key))]);
         DrawVisitGroup(navigation, kind, "Places.Ui.Visit.Away", [.. packs.Where(p => visit.Away.Contains(p.Key))]);
 
-        bool hasScenes = _housingScenarioManager!.GetEditableSharesHere().Any(s => KindOf(s.Location) == kind);
+        _housingScenarioManager!.KeepDelegationsFresh();
+        var scenes = _housingScenarioManager.GetEditableSharesHere().Where(s => KindOf(s.Location) == kind).ToList();
         var decors = _stageShareManager!.DelegatedToMe.Where(s => PlaceKey.From(s.Location)?.Area == key.Area).ToList();
-        if (hasScenes || decors.Count > 0)
+        if (scenes.Count + decors.Count > 0)
         {
             DrawPlaceGroupTitle(Loc.Get("Places.Ui.Shared"), false, false);
             BeginPlainCard();
-            if (hasScenes && DrawPlaceRow("delegatedHere", new PlaceRow(FontAwesomeIcon.UserShield, Loc.Get("Places.Ui.Visit.Delegated"), Loc.Get("Places.Ui.Visit.Delegated.Subtitle")) { Openable = true, Divided = decors.Count > 0 }) == PlaceRowAction.Open)
-                Mediator.Publish(new OpenHousingNpcEditorMessage(string.Empty));
+            for (int i = 0; i < scenes.Count; i++)
+            {
+                var entry = scenes[i];
+                var session = _housingScenarioManager.IsInSession(entry.Id) ? _housingScenarioManager.Session : null;
+                var (state, needsAttention) = session?.Describe() ?? (FormatOwner(entry.OwnerUid, entry.OwnerAlias), false);
+                var row = new PlaceRow(FontAwesomeIcon.UserShield, Loc.Get("Places.Ui.Visit.Delegated"), ScenarioTitle(entry) + " · " + state)
+                {
+                    SubtitleColor = needsAttention ? ImGuiColors.DalamudYellow : null,
+                    Button = session == null ? null : Loc.Get("Places.Ui.Session.Leave"),
+                    ButtonDisabled = _housingScenarioManager.IsBusy,
+                    ButtonTooltip = session == null ? null : Loc.Get("Places.Ui.Session.Npc.Leave.Tooltip"),
+                    Openable = true,
+                    Divided = i < scenes.Count - 1 || decors.Count > 0,
+                    Tooltip = Loc.Get("Places.Ui.Visit.Delegated.Subtitle"),
+                };
+                var action = DrawPlaceRow("delegated-" + entry.Id.ToString("N"), row);
+                if (action == PlaceRowAction.Button && session != null) _ = RunLibraryTask(_housingScenarioManager.LeaveSessionAsync);
+                else if (action == PlaceRowAction.Open && !_housingScenarioManager.IsBusy)
+                    RunVisitAction(kind, () => _housingScenarioManager.EditSharedSceneAsync(entry.Id));
+                using var indent = ImRaii.PushIndent(HubPagePadding * ImGuiHelpers.GlobalScale, false);
+                DrawNpcSession(_housingScenarioManager, entry.Id, null);
+            }
             for (int i = 0; i < decors.Count; i++) DrawDelegatedDecorRow(decors[i], i < decors.Count - 1);
             EndPlainCard();
         }
@@ -181,11 +202,14 @@ public sealed partial class CharaDataHubUi
 
     private string DescribeVisitShare(VisitShare share, bool on, bool off)
     {
+        if (IsVisitSceneCovered(share)) return Loc.Get("Places.Ui.Visit.Npc.Covered");
         if (share.Element == PlaceElement.Decor && _stageShareManager!.IsCoveredByCopy(share.Id)) return Loc.Get("Places.Ui.CoEdit.Covered");
         if (!on) return Loc.Get(off ? "Places.Ui.Visit.Off" : "Places.Ui.NotShown");
         if (IsVisitShareShown(share)) return Loc.Get("Places.Ui.Visit.Applied");
         return Loc.Get(IsVisitElementBusy(share.Element) ? "Places.Ui.Loading" : "Places.Ui.NotShown");
     }
+
+    private bool IsVisitSceneCovered(VisitShare share) => share.Element == PlaceElement.Npc && _housingScenarioManager!.IsCoveredByCopy(share.Id);
 
     private string VisitSwitchTooltip(VisitShare? toShow)
         => Loc.Get(toShow != null && _visitShares!.Replaces(toShow) ? ReplacedTooltipKey(toShow.Element) : "Places.Ui.Visit.Switch.Tooltip");
@@ -210,7 +234,7 @@ public sealed partial class CharaDataHubUi
             bool named = share.Description.Length > 0 && (element == PlaceElement.Decor || shares.Count > 1);
             int npcsOnScreen = element == PlaceElement.Npc && IsVisitShareShown(share) ? CountSharedSceneNpcs() : 0;
             var (state, tooltip, _) = WithCrowdWarning((missing ?? DescribeVisitShare(share, on, off), VisitShareNote(share), ImGuiColors.DalamudGrey), npcsOnScreen, canHide: true);
-            if (DrawPlaceRow(share.Id.ToString("N"), new PlaceRow(PlaceElementIcon(element), PlaceElementTitle(element), named ? share.Description + " · " + state : state)
+            var action = DrawPlaceRow(share.Id.ToString("N"), WithSceneEditing(new PlaceRow(PlaceElementIcon(element), PlaceElementTitle(element), named ? share.Description + " · " + state : state)
                 {
                     Switch = on,
                     SwitchDisabled = missing != null,
@@ -219,8 +243,9 @@ public sealed partial class CharaDataHubUi
                     Unavailable = missing != null,
                     Divided = divided || i < shares.Count - 1,
                     Tooltip = tooltip,
-                }) == PlaceRowAction.Toggle)
-                RunVisitAction(kind, () => on ? _visitDisplays.HideAsync(pack, share) : _visitDisplays.ShowAsync(pack, share));
+                }, element == PlaceElement.Npc ? share : null));
+            if (action == PlaceRowAction.Toggle) RunVisitAction(kind, () => on ? _visitDisplays.HideAsync(pack, share) : _visitDisplays.ShowAsync(pack, share));
+            else if (action == PlaceRowAction.Button) RunVisitAction(kind, () => EditSharedSceneAsync(pack, share));
         }
     }
 
@@ -267,7 +292,9 @@ public sealed partial class CharaDataHubUi
         var (text, tooltip, color) = on || disabled
             ? WithCrowdWarning(DescribeVisitNpcs(npcs), onScreen, !npcs.Decor.Previewed)
             : (Loc.Get(off ? "Places.Ui.Visit.Off" : "Places.Ui.NotShown"), null, ImGuiColors.DalamudGrey);
-        if (DrawPlaceRow("npcs", new PlaceRow(PlaceElementIcon(PlaceElement.Npc), PlaceElementTitle(PlaceElement.Npc), origin.Length > 0 ? origin + " · " + text : text)
+        var scene = npcs.Scenes.Count == 0 ? null : npcs.Scenes[0];
+        if (scene != null && IsVisitSceneCovered(scene)) (text, tooltip, color) = (Loc.Get("Places.Ui.Visit.Npc.Covered"), Loc.Get("Places.Ui.Visit.Npc.Covered.Tooltip"), ImGuiColors.DalamudGrey);
+        var action = DrawPlaceRow("npcs", WithSceneEditing(new PlaceRow(PlaceElementIcon(PlaceElement.Npc), PlaceElementTitle(PlaceElement.Npc), origin.Length > 0 ? origin + " · " + text : text)
             {
                 Switch = on,
                 SwitchDisabled = disabled || npcs.Decor.Previewed,
@@ -276,8 +303,27 @@ public sealed partial class CharaDataHubUi
                 Divided = divided,
                 Tooltip = tooltip,
                 SubtitleColor = color,
-            }) == PlaceRowAction.Toggle)
-            RunVisitAction(kind, () => on ? _visitDisplays!.HideNpcsAsync(pack, npcs) : _visitDisplays!.ShowNpcsAsync(pack, npcs));
+            }, scene));
+        if (action == PlaceRowAction.Toggle) RunVisitAction(kind, () => on ? _visitDisplays!.HideNpcsAsync(pack, npcs) : _visitDisplays!.ShowNpcsAsync(pack, npcs));
+        else if (action == PlaceRowAction.Button && scene != null) RunVisitAction(kind, () => EditSharedSceneAsync(pack, scene));
+    }
+
+    private PlaceRow WithSceneEditing(PlaceRow row, VisitShare? scene)
+    {
+        var manager = _housingScenarioManager!;
+        if (scene == null || _housingNpcScenarioService == null || !manager.GetEditableSharesHere().Any(s => s.Id == scene.Id)) return row;
+        return row with
+        {
+            Button = Loc.Get("Places.Ui.Edit"),
+            ButtonDisabled = manager.IsBusy,
+            ButtonTooltip = Loc.Get("Places.Ui.Visit.Npc.Edit.Tooltip"),
+        };
+    }
+
+    private async Task EditSharedSceneAsync(VisitPack pack, VisitShare share)
+    {
+        if (!await _housingScenarioManager!.EditSharedSceneAsync(share.Id).ConfigureAwait(false)) return;
+        await _visitDisplays!.KeepCoveredAsync(pack, share).ConfigureAwait(false);
     }
 
     private int CountSharedSceneNpcs() => _housingNpcScenarioService?.CountInGroup(NpcGroupKey.HousingShared) ?? 0;

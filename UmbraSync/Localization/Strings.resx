@@ -1199,16 +1199,16 @@ Click to change.</value>
     <value>UNSUPPORTED VERSION</value>
   </data>
   <data name="BanUserPopup.BanNotice" xml:space="preserve">
-    <value>User {0} will be banned and removed from this Syncshell.</value>
+    <value>{0} will be banned and removed from this syncshell.</value>
   </data>
   <data name="BanUserPopup.ReasonInfo" xml:space="preserve">
-    <value>The reason will be displayed in the banlist. The current server-side alias if present (Vanity ID) will automatically be attached to the reason.</value>
+    <value>The reason appears in the list of banned members, with the person's current name.</value>
   </data>
   <data name="BanUserPopup.ReasonPlaceholder" xml:space="preserve">
-    <value>Ban Reason</value>
+    <value>Reason</value>
   </data>
   <data name="BanUserPopup.SubmitButton" xml:space="preserve">
-    <value>Ban User</value>
+    <value>Ban</value>
   </data>
   <data name="SlotPopup.Title" xml:space="preserve">
     <value>SyncSlot</value>
@@ -1313,7 +1313,7 @@ Click to change.</value>
     <value>Location</value>
   </data>
   <data name="SyncshellAdmin.Slot.Step1Outside" xml:space="preserve">
-    <value>Step 1 (apartments only): Capture outside coordinates</value>
+    <value>Step 1: outside (apartment only)</value>
   </data>
   <data name="SyncshellAdmin.Slot.GetOutsidePos" xml:space="preserve">
     <value>Get Outside Position</value>
@@ -1322,7 +1322,7 @@ Click to change.</value>
     <value>For an apartment, stand in front of the entrance outside and click this button. For a house, go to step 2: the area is placed at the center of the plot.</value>
   </data>
   <data name="SyncshellAdmin.Slot.Step2Inside" xml:space="preserve">
-    <value>Step 2: Capture housing information</value>
+    <value>Step 2: inside</value>
   </data>
   <data name="SyncshellAdmin.Slot.GetHousingInfo" xml:space="preserve">
     <value>Get Housing Info</value>
@@ -1385,7 +1385,7 @@ Click to change.</value>
     <value>The Slot has been successfully removed.</value>
   </data>
   <data name="SyncshellAdmin.Slot.AddButton" xml:space="preserve">
-    <value>Add New Slot</value>
+    <value>Add a SyncSlot</value>
   </data>
   <data name="SyncshellAdmin.Slot.AddingNew" xml:space="preserve">
     <value>Adding new Slot</value>
@@ -1466,7 +1466,7 @@ Click to change.</value>
     <value>No nearby UmbraSync presence detected right now.</value>
   </data>
   <data name="AutoDetectUi.Nearby.InviteButton" xml:space="preserve">
-    <value>Send invitation</value>
+    <value>Invite</value>
   </data>
   <data name="AutoDetectUi.Nearby.InviteTooltip" xml:space="preserve">
     <value>Sends a pairing request via AutoDetect.</value>
@@ -3531,13 +3531,13 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
     <value>The Syncshell stays visible permanently until you manually disable it.</value>
   </data>
   <data name="SyncshellAdmin.AutoDetect.Duration" xml:space="preserve">
-    <value>One-time (duration)</value>
+    <value>One-time</value>
   </data>
   <data name="SyncshellAdmin.AutoDetect.DurationModeHelp" xml:space="preserve">
     <value>The Syncshell is visible for a set number of hours, then turns off automatically.</value>
   </data>
   <data name="SyncshellAdmin.AutoDetect.Recurring" xml:space="preserve">
-    <value>Recurring schedule</value>
+    <value>Recurring</value>
   </data>
   <data name="SyncshellAdmin.AutoDetect.RecurringHelp" xml:space="preserve">
     <value>The Syncshell is visible on chosen days within a specific time range, repeating each week.</value>
@@ -3546,7 +3546,7 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
     <value>Permanent visibility (always on).</value>
   </data>
   <data name="SyncshellAdmin.AutoDetect.Refresh" xml:space="preserve">
-    <value>Reload state</value>
+    <value>Refresh</value>
   </data>
   <data name="SyncshellAdmin.AutoDetect.RefreshError" xml:space="preserve">
     <value>Error while refreshing: {0}</value>
@@ -3594,7 +3594,7 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
     <value>Unable to send AutoDetect settings.</value>
   </data>
   <data name="SyncshellAdmin.AutoDetect.TimeRangeHelp" xml:space="preserve">
-    <value>Example: 21:00 to 23:00. Timezone used: Europe/Paris (with DST).</value>
+    <value>Paris time ({0}). Example: 21:00 to 23:00.</value>
   </data>
   <data name="SyncshellAdmin.AutoDetect.TimeRangeLabel" xml:space="preserve">
     <value>Time range (Europe/Paris local time):</value>
@@ -3651,7 +3651,7 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
     <value>Reason</value>
   </data>
   <data name="SyncshellAdmin.Bans.Refresh" xml:space="preserve">
-    <value>Refresh Banlist from Server</value>
+    <value>Refresh</value>
   </data>
   <data name="SyncshellAdmin.Bans.Tree" xml:space="preserve">
     <value>User Bans</value>
@@ -3660,37 +3660,37 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
     <value>Unban</value>
   </data>
   <data name="SyncshellAdmin.Cleanup.Clear" xml:space="preserve">
-    <value>Clear Syncshell</value>
+    <value>Empty the syncshell</value>
   </data>
   <data name="SyncshellAdmin.Cleanup.ClearTooltip" xml:space="preserve">
-    <value>This will remove all non-pinned, non-moderator users from the Syncshell.</value>
+    <value>Removes every member except the owner, moderators and pinned members.</value>
   </data>
   <data name="SyncshellAdmin.Cleanup.CheckInactive" xml:space="preserve">
-    <value>Find inactive users</value>
+    <value>Search</value>
   </data>
   <data name="SyncshellAdmin.Cleanup.CtrlHint" xml:space="preserve">
-    <value>Hold CTRL to enable this button</value>
+    <value>Hold CTRL to enable this button.</value>
   </data>
   <data name="SyncshellAdmin.Cleanup.PruneCalculating" xml:space="preserve">
-    <value>Calculating inactive users...</value>
+    <value>Searching for inactive members</value>
   </data>
   <data name="SyncshellAdmin.Cleanup.PruneDaysEntry" xml:space="preserve">
     <value>{0} days</value>
   </data>
   <data name="SyncshellAdmin.Cleanup.PruneDaysLabel" xml:space="preserve">
-    <value>Days of inactivity</value>
+    <value>Not signed in for</value>
   </data>
   <data name="SyncshellAdmin.Cleanup.PruneExecute" xml:space="preserve">
-    <value>Prune Inactive Users</value>
+    <value>Remove inactive members ({0})</value>
   </data>
   <data name="SyncshellAdmin.Cleanup.PruneExecuteTooltip" xml:space="preserve">
-    <value>Pruning will remove {0} inactive user(s).</value>
+    <value>Inactive members to remove: {0}</value>
   </data>
   <data name="SyncshellAdmin.Cleanup.PruneFound" xml:space="preserve">
-    <value>Found {0} user(s) that have not logged in the past {1} days.</value>
+    <value>Members not signed in for {1} days: {0}</value>
   </data>
   <data name="SyncshellAdmin.Cleanup.PruneNote" xml:space="preserve">
-    <value>Note: pruning excludes pinned users and moderators of this Syncshell.</value>
+    <value>Moderators and pinned members are never removed.</value>
   </data>
   <data name="SyncshellAdmin.Cleanup.PruneReview" xml:space="preserve">
     <value>You will be able to review the amount of inactive users before executing the prune.</value>
@@ -3699,58 +3699,58 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
     <value>This will start the prune process for this Syncshell of inactive users that have not logged in the past {0} days.</value>
   </data>
   <data name="SyncshellAdmin.Cleanup.PrunedResult" xml:space="preserve">
-    <value>Syncshell was pruned and {0} inactive user(s) have been removed.</value>
+    <value>Inactive members removed: {0}</value>
   </data>
   <data name="SyncshellAdmin.Cleanup.Pruning" xml:space="preserve">
-    <value>Pruning Syncshell...</value>
+    <value>Removing inactive members</value>
   </data>
   <data name="SyncshellAdmin.Cleanup.Tree" xml:space="preserve">
     <value>Mass Cleanup</value>
   </data>
   <data name="SyncshellAdmin.Invites.Copy" xml:space="preserve">
-    <value>Copy Invites to clipboard</value>
+    <value>Copy all</value>
   </data>
   <data name="SyncshellAdmin.Invites.Description" xml:space="preserve">
-    <value>One-time invites work as single-use passwords. Use those if you do not want to distribute your Syncshell password.</value>
+    <value>Each code works once, for 24 hours. It replaces the password, which you can keep to yourself.</value>
   </data>
   <data name="SyncshellAdmin.Invites.GeneratedLabel" xml:space="preserve">
-    <value>Generated Multi Invites</value>
+    <value>Generated codes</value>
   </data>
   <data name="SyncshellAdmin.Invites.Lock" xml:space="preserve">
     <value>Lock Syncshell</value>
   </data>
   <data name="SyncshellAdmin.Invites.Multi" xml:space="preserve">
-    <value>Generate {0} one-time invites</value>
+    <value>Generate {0} codes</value>
   </data>
   <data name="SyncshellAdmin.Invites.Single" xml:space="preserve">
-    <value>Single one-time invite</value>
+    <value>Copy a code</value>
   </data>
   <data name="SyncshellAdmin.Invites.SingleTooltip" xml:space="preserve">
-    <value>Creates a single-use password for joining the syncshell which is valid for 24h and copies it to the clipboard.</value>
+    <value>Creates a code valid for 24 hours and copies it to the clipboard.</value>
   </data>
   <data name="SyncshellAdmin.Invites.Unlock" xml:space="preserve">
     <value>Unlock Syncshell</value>
   </data>
   <data name="SyncshellAdmin.Owner.ChangePassword" xml:space="preserve">
-    <value>Change Password</value>
+    <value>Change</value>
   </data>
   <data name="SyncshellAdmin.Owner.ChangePasswordFailed" xml:space="preserve">
-    <value>Failed to change the password. Password requires to be at least 10 characters long.</value>
+    <value>The password was not changed. It needs at least 10 characters.</value>
   </data>
   <data name="SyncshellAdmin.Owner.ChangePasswordTooltip" xml:space="preserve">
-    <value>Password requires to be at least 10 characters long. This action is irreversible.</value>
+    <value>At least 10 characters. The previous password stops working right away.</value>
   </data>
   <data name="SyncshellAdmin.Owner.DeleteSyncshell" xml:space="preserve">
-    <value>Delete Syncshell</value>
+    <value>Delete the syncshell</value>
   </data>
   <data name="SyncshellAdmin.Owner.DeleteTooltip" xml:space="preserve">
-    <value>Hold CTRL and Shift and click to delete this Syncshell.&#x0A;WARNING: this action is irreversible.</value>
+    <value>Hold CTRL and Shift, then click. This cannot be undone.</value>
   </data>
   <data name="SyncshellAdmin.Owner.NewPassword" xml:space="preserve">
     <value>New Password</value>
   </data>
   <data name="SyncshellAdmin.Owner.PasswordPlaceholder" xml:space="preserve">
-    <value>Min 10 characters</value>
+    <value>New password, at least 10 characters</value>
   </data>
   <data name="SyncshellAdmin.Owner.NewAlias" xml:space="preserve">
     <value>New Name</value>
@@ -3774,7 +3774,7 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
     <value>The syncshell is now named "{0}".</value>
   </data>
   <data name="SyncshellAdmin.Permissions.Animation" xml:space="preserve">
-    <value>Animation Sync</value>
+    <value>Animations</value>
   </data>
   <data name="SyncshellAdmin.Permissions.DisableAnimation" xml:space="preserve">
     <value>Disable animation sync</value>
@@ -3795,10 +3795,10 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
     <value>Enable VFX sync</value>
   </data>
   <data name="SyncshellAdmin.Permissions.Sound" xml:space="preserve">
-    <value>Sound Sync</value>
+    <value>Sounds</value>
   </data>
   <data name="SyncshellAdmin.Permissions.Vfx" xml:space="preserve">
-    <value>VFX Sync</value>
+    <value>Visual effects</value>
   </data>
   <data name="SyncshellAdmin.Tab.AutoDetect" xml:space="preserve">
     <value>AutoDetect</value>
@@ -3861,7 +3861,7 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
     <value>Demod user</value>
   </data>
   <data name="SyncshellAdmin.Users.Empty" xml:space="preserve">
-    <value>No users found in this Syncshell</value>
+    <value>No members in this syncshell yet.</value>
   </data>
   <data name="SyncshellAdmin.Users.Mod" xml:space="preserve">
     <value>Mod user</value>
@@ -3894,7 +3894,7 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
     <value>Unpin user</value>
   </data>
   <data name="SyncshellAdmin.WindowTitle" xml:space="preserve">
-    <value>Syncshell Admin Panel ({0})</value>
+    <value>Manage “{0}”</value>
   </data>
   <data name="SyncshellAdmin.Unavailable" xml:space="preserve">
     <value>This syncshell is unavailable. You no longer manage it, or the connection to the server was interrupted.</value>
@@ -3909,7 +3909,9 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
     <value>Seen as: {0}</value>
   </data>
   <data name="UidDisplay.Tooltip.Main" xml:space="preserve">
-    <value>Left click to switch between UID display and nick&#x0A;Right click to change nick for {0}&#x0A;Middle Mouse Button to open their profile in a separate window</value>
+    <value>Left click to switch between the displayed name and the alias (or UID)
+Right click to change nick for {0}
+Middle Mouse Button to open their profile in a separate window</value>
   </data>
   <data name="TypingOverlay.WindowTitle" xml:space="preserve">
     <value>TypingIndicatorOverlay</value>
@@ -4915,10 +4917,10 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
     <value>No image</value>
   </data>
   <data name="SyncshellAdmin.Profile.UploadImage" xml:space="preserve">
-    <value>Upload...</value>
+    <value>Choose a picture</value>
   </data>
   <data name="SyncshellAdmin.Profile.ClearImage" xml:space="preserve">
-    <value>Clear</value>
+    <value>Remove the picture</value>
   </data>
   <data name="SyncshellAdmin.Profile.BannerImage" xml:space="preserve">
     <value>Banner (840x260)</value>
@@ -4927,10 +4929,10 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
     <value>No banner</value>
   </data>
   <data name="SyncshellAdmin.Profile.UploadBanner" xml:space="preserve">
-    <value>Upload banner...</value>
+    <value>Choose a banner</value>
   </data>
   <data name="SyncshellAdmin.Profile.ClearBanner" xml:space="preserve">
-    <value>Clear</value>
+    <value>Remove the banner</value>
   </data>
   <data name="SyncshellAdmin.Profile.Description" xml:space="preserve">
     <value>Description</value>
@@ -6195,6 +6197,9 @@ The server is ready, awaiting integration with A Quest Reborn.</value>
   <data name="Establishment.Directory.NoOwned" xml:space="preserve">
     <value>You have no registered establishment.</value>
   </data>
+  <data name="Establishment.Directory.ByOwner" xml:space="preserve">
+    <value>by {0}</value>
+  </data>
   <data name="Establishment.Directory.ViewDetail" xml:space="preserve">
     <value>View detail</value>
   </data>
@@ -6639,29 +6644,14 @@ The server is ready, awaiting integration with A Quest Reborn.</value>
   <data name="HousingNpc.Editor.EnterHousing" xml:space="preserve">
     <value>Editor unavailable during a duty or a zone change.</value>
   </data>
-  <data name="HousingNpc.Editor.RoomInfo" xml:space="preserve">
-    <value>Room - Server {0}, Ward {1}, Plot {2}, Division {3}, Room {4}</value>
-  </data>
   <data name="HousingNpc.Editor.NewScene" xml:space="preserve">
     <value>New scene</value>
-  </data>
-  <data name="HousingNpc.Editor.ReplaceAppearance" xml:space="preserve">
-    <value>Change this NPC's appearance:</value>
-  </data>
-  <data name="HousingNpc.Editor.ReplaceFromDesign" xml:space="preserve">
-    <value>Glamourer design</value>
   </data>
   <data name="HousingNpc.Editor.ReplaceFromDesignTip" xml:space="preserve">
     <value>Dresses this NPC with one of your Glamourer designs.&#x0A;Its position, facing and actions are kept.</value>
   </data>
-  <data name="HousingNpc.Editor.ReplaceFromSelfLive" xml:space="preserve">
-    <value>Like me (with mods)</value>
-  </data>
   <data name="HousingNpc.Editor.ReplaceFromSelfLiveTip" xml:space="preserve">
     <value>Takes your current look, mods included.&#x0A;Its position, facing and actions are kept.</value>
-  </data>
-  <data name="HousingNpc.Editor.ReplaceFromSelf" xml:space="preserve">
-    <value>Like me (no mods)</value>
   </data>
   <data name="HousingNpc.Editor.ReplaceFromSelfTip" xml:space="preserve">
     <value>Takes your current look without mods.&#x0A;Its position, facing and actions are kept.</value>
@@ -6669,50 +6659,35 @@ The server is ready, awaiting integration with A Quest Reborn.</value>
   <data name="HousingNpc.Notif.AppearanceReplaced" xml:space="preserve">
     <value>NPC appearance updated.</value>
   </data>
-  <data name="HousingNpc.Editor.ReplaceFromChara" xml:space="preserve">
-    <value>.chara file</value>
-  </data>
   <data name="HousingNpc.Editor.ReplaceFromCharaTip" xml:space="preserve">
     <value>Dresses this NPC from an Anamnesis file.&#x0A;Careful: that format carries no mods, so the NPC's are removed.&#x0A;Its position, facing and actions are kept.</value>
-  </data>
-  <data name="HousingNpc.Editor.EmoteSec" xml:space="preserve">
-    <value>Duration (s)</value>
   </data>
   <data name="HousingNpc.Editor.EmoteSecTip" xml:space="preserve">
     <value>How long the NPC stays on this emote before moving on.&#x0A;0: wait for it to end by itself — fine for short emotes.&#x0A;Needed for emotes that never end (wait for orders, explain plan, sitting down):&#x0A;without a duration, the sequence still moves on after 20 seconds.</value>
   </data>
-  <data name="HousingNpc.Editor.NoScenes" xml:space="preserve">
-    <value>No scene here. Create one to start.</value>
-  </data>
   <data name="HousingNpc.Editor.SceneToggleTip" xml:space="preserve">
-    <value>Enable/disable this scene (spawn or not).</value>
+    <value>Shows or hides the NPCs of this scene.</value>
   </data>
   <data name="HousingNpc.Editor.NoneSpawned" xml:space="preserve">
-    <value>UmbraSync is not showing any NPC here.</value>
+    <value>No scene NPC is shown here.</value>
   </data>
   <data name="HousingNpc.Editor.NoneSpawnedTip" xml:space="preserve">
-    <value>If you still see NPCs here, another plugin placed them&amp;#x0A;(A Realm Repopulated, Brio...): they can only be removed from that plugin.</value>
-  </data>
-  <data name="HousingNpc.Editor.SpawnedSummary" xml:space="preserve">
-    <value>{0} NPC(s) shown here by UmbraSync.</value>
-  </data>
-  <data name="HousingNpc.Editor.SpawnedSummaryWithShared" xml:space="preserve">
-    <value>{0} NPC(s) shown here by UmbraSync, {1} of them from a shared scene.</value>
+    <value>If you still see NPCs here, they belong to a decor (hide them from the hub)&#x0A;or another plugin placed them (A Realm Repopulated, Brio...).</value>
   </data>
   <data name="HousingNpc.Editor.SpawnedSummaryTip" xml:space="preserve">
-    <value>Your enabled scenes place their NPCs again every time you come here,&amp;#x0A;whether the scenario is shared or not. Turning sharing off does not remove them from your own place.</value>
+    <value>Your enabled scenes place their NPCs again every time you come here,&#x0A;whether the scenario is shared or not. Turning sharing off does not remove them from your own place.</value>
   </data>
   <data name="HousingNpc.Editor.DespawnVisible" xml:space="preserve">
     <value>Remove displayed NPCs</value>
   </data>
   <data name="HousingNpc.Editor.DespawnVisibleTip" xml:space="preserve">
-    <value>Makes the NPCs disappear now, without deleting anything.&amp;#x0A;They will come back next time you come here if their scene stays enabled.</value>
+    <value>Makes the NPCs disappear now, without deleting anything.&#x0A;They will come back next time you come here if their scene stays enabled.</value>
   </data>
   <data name="HousingNpc.Editor.DisableAllScenes" xml:space="preserve">
-    <value>Disable every scene</value>
+    <value>Turn off every scene</value>
   </data>
   <data name="HousingNpc.Editor.DisableAllScenesTip" xml:space="preserve">
-    <value>Disables the {0} scene(s) here: their NPCs disappear and will not come back.&amp;#x0A;Nothing is deleted, just re-enable them to get everything back.</value>
+    <value>Turns off the scenes here ({0}): their NPCs disappear and will not come back.&#x0A;Nothing is deleted, just turn them back on to get everything back.</value>
   </data>
   <data name="HousingNpc.Editor.DeleteSceneTip" xml:space="preserve">
     <value>Ctrl+click to delete the scene.</value>
@@ -6720,17 +6695,11 @@ The server is ready, awaiting integration with A Quest Reborn.</value>
   <data name="HousingNpc.Editor.SceneName" xml:space="preserve">
     <value>Scene name</value>
   </data>
-  <data name="HousingNpc.Editor.CaptureSelf" xml:space="preserve">
-    <value>Import WITHOUT mods</value>
-  </data>
   <data name="HousingNpc.Editor.CaptureSelfTip" xml:space="preserve">
     <value>Adds an NPC with your current appearance WITHOUT mods, at your position. The Glamourer design is kept, only Penumbra mods are dropped.</value>
   </data>
   <data name="HousingNpc.Editor.Refresh" xml:space="preserve">
     <value>Refresh</value>
-  </data>
-  <data name="HousingNpc.Editor.NoNpc" xml:space="preserve">
-    <value>No NPC in this scene. Stand where you want and click Capture.</value>
   </data>
   <data name="HousingNpc.Editor.NpcName" xml:space="preserve">
     <value>NPC name</value>
@@ -6751,22 +6720,22 @@ The server is ready, awaiting integration with A Quest Reborn.</value>
     <value>Search</value>
   </data>
   <data name="HousingNpc.Editor.Loop" xml:space="preserve">
-    <value>Loop</value>
+    <value>Repeat</value>
   </data>
   <data name="HousingNpc.Editor.LoopTip" xml:space="preserve">
-    <value>Plays the emote endlessly: keep it for animations that do end (dances, greetings).&#x0A;On a pose (sitting, leaning), it would stand the NPC up and sit it down again on a loop: use « Keep the pose ».</value>
+    <value>Replays the emote for the chosen duration, or for 20 seconds if it is 0: keep it for animations that do end (dances, greetings).&#x0A;On a pose (sitting, leaning), it would stand the NPC up and sit it down again on a loop: use « Hold pose ».</value>
   </data>
   <data name="HousingNpc.Editor.BasePose" xml:space="preserve">
     <value>Pose</value>
   </data>
   <data name="HousingNpc.Editor.BasePoseTip" xml:space="preserve">
-    <value>Pose the NPC holds when it has nothing else to do: sitting, lying down, leaning. It is taken before the rest of the sequence and resumed after each action. Leave on "None" for a standing NPC.</value>
+    <value>Pose the NPC holds when it has nothing else to do: sitting, lying down, leaning. It is taken at the start of the sequence, then on every round if the sequence loops. Leave on "None" for a standing NPC.</value>
   </data>
   <data name="HousingNpc.Editor.PoseVariant" xml:space="preserve">
     <value>Variant</value>
   </data>
   <data name="HousingNpc.Editor.PoseVariantTip" xml:space="preserve">
-    <value>Posture variant held at rest — the poses /changepose cycles through. It replaces the base pose above and is resumed after every action. Apply to take effect.</value>
+    <value>Posture variant held at rest, like the ones /changepose cycles through. It replaces the base pose and comes back after every action.</value>
   </data>
   <data name="HousingNpc.Editor.PoseVariantDefault" xml:space="preserve">
     <value>Default pose</value>
@@ -6796,7 +6765,7 @@ The server is ready, awaiting integration with A Quest Reborn.</value>
     <value>Publish anyway</value>
   </data>
   <data name="HousingNpc.Editor.ForceRepublishTip" xml:space="preserve">
-    <value>Overwrites the online version with yours, discarding what the other editor published. Hold CTRL to confirm.</value>
+    <value>Replaces the online version with yours: the changes it contains will be lost. Hold CTRL to confirm.</value>
   </data>
   <data name="HousingNpc.Editor.FacePlayer" xml:space="preserve">
     <value>Look at player</value>
@@ -6808,16 +6777,16 @@ The server is ready, awaiting integration with A Quest Reborn.</value>
     <value>Hide weapons</value>
   </data>
   <data name="HousingNpc.Editor.HideWeaponTip" xml:space="preserve">
-    <value>Hides the NPC's weapons, regardless of the appearance captured. Apply to take effect.</value>
+    <value>Hides the NPC's weapons, whatever its look.</value>
   </data>
   <data name="HousingNpc.Editor.Patrol" xml:space="preserve">
     <value>Patrol - {0} point(s)</value>
   </data>
   <data name="HousingNpc.Editor.AddWaypoint" xml:space="preserve">
-    <value>Add waypoint</value>
+    <value>Add a point here</value>
   </data>
   <data name="HousingNpc.Editor.AddWaypointTip" xml:space="preserve">
-    <value>The NPC will patrol in a loop between its start point and the added points. At each point it can play an emote.</value>
+    <value>Adds a point where you are standing. The NPC goes through the points in order, then continues its sequence.</value>
   </data>
   <data name="HousingNpc.Editor.Run" xml:space="preserve">
     <value>Run</value>
@@ -6829,19 +6798,16 @@ The server is ready, awaiting integration with A Quest Reborn.</value>
     <value>Pause time at the point, in seconds (lets the emote play).</value>
   </data>
   <data name="HousingNpc.Editor.PlaceHere" xml:space="preserve">
-    <value>Place at me</value>
-  </data>
-  <data name="HousingNpc.Editor.Delete" xml:space="preserve">
-    <value>Delete</value>
+    <value>Place here</value>
   </data>
   <data name="HousingNpc.Editor.DeleteTip" xml:space="preserve">
     <value>Ctrl+click to delete.</value>
   </data>
   <data name="HousingNpc.Editor.Apply" xml:space="preserve">
-    <value>Apply &amp; preview</value>
+    <value>Apply</value>
   </data>
   <data name="HousingNpc.Editor.Unsaved" xml:space="preserve">
-    <value>unsaved changes</value>
+    <value>Changes not visible in game yet</value>
   </data>
   <data name="HousingNpc.Notif.Title" xml:space="preserve">
     <value>NPC scene</value>
@@ -6903,9 +6869,6 @@ The server is ready, awaiting integration with A Quest Reborn.</value>
   <data name="HousingNpc.Notif.NothingToClear" xml:space="preserve">
     <value>Nothing to clear here.</value>
   </data>
-  <data name="HousingNpc.Editor.ImportChara" xml:space="preserve">
-    <value>Import a .chara</value>
-  </data>
   <data name="HousingNpc.Editor.ImportCharaTip" xml:space="preserve">
     <value>Imports the appearance from a .chara file (Anamnesis / Brio / Ktisis) and places the NPC at your position.</value>
   </data>
@@ -6915,23 +6878,8 @@ The server is ready, awaiting integration with A Quest Reborn.</value>
   <data name="HousingNpc.Notif.ImportFailed" xml:space="preserve">
     <value>Failed to import the .chara (see logs).</value>
   </data>
-  <data name="HousingNpc.Editor.CollapseTip" xml:space="preserve">
-    <value>Collapse / expand this NPC</value>
-  </data>
-  <data name="HousingNpc.Editor.CollapseAll" xml:space="preserve">
-    <value>Collapse all</value>
-  </data>
-  <data name="HousingNpc.Editor.ExpandAll" xml:space="preserve">
-    <value>Expand all</value>
-  </data>
-  <data name="HousingNpc.Editor.CaptureSelfLive" xml:space="preserve">
-    <value>Import WITH mods</value>
-  </data>
   <data name="HousingNpc.Editor.CaptureSelfLiveTip" xml:space="preserve">
     <value>Adds an NPC with your FULL Umbra appearance (Penumbra mods + Glamourer + Customize+), not just the base look. Requires Penumbra and Glamourer.</value>
-  </data>
-  <data name="HousingNpc.Editor.CaptureGlamourer" xml:space="preserve">
-    <value>Import from Glamourer</value>
   </data>
   <data name="HousingNpc.Editor.CaptureGlamourerTip" xml:space="preserve">
     <value>Adds an NPC from one of your Glamourer designs, using your current Penumbra mods. Requires Penumbra and Glamourer.</value>
@@ -6940,7 +6888,7 @@ The server is ready, awaiting integration with A Quest Reborn.</value>
     <value>Pick a Glamourer design:</value>
   </data>
   <data name="HousingNpc.Editor.CaptureGlamourerLoading" xml:space="preserve">
-    <value>Loading designs...</value>
+    <value>Loading designs</value>
   </data>
   <data name="HousingNpc.Editor.CaptureGlamourerEmpty" xml:space="preserve">
     <value>No Glamourer design found.</value>
@@ -6948,20 +6896,17 @@ The server is ready, awaiting integration with A Quest Reborn.</value>
   <data name="HousingNpc.Editor.Filter" xml:space="preserve">
     <value>Search</value>
   </data>
-  <data name="HousingNpc.Editor.Sequence" xml:space="preserve">
-    <value>Sequence - {0} action(s)</value>
-  </data>
   <data name="HousingNpc.Editor.LoopSeq" xml:space="preserve">
     <value>Loop the sequence</value>
   </data>
   <data name="HousingNpc.Editor.LoopSeqTip" xml:space="preserve">
-    <value>Replays the action sequence in a loop. Unchecked: the NPC stops after the last action.</value>
+    <value>Replays the action sequence in a loop. When off, the NPC stops after the last action.</value>
   </data>
   <data name="HousingNpc.Editor.LoopDelayTip" xml:space="preserve">
     <value>Pause between two loop iterations (seconds).</value>
   </data>
   <data name="HousingNpc.Editor.AddAction" xml:space="preserve">
-    <value>Add</value>
+    <value>Add an action</value>
   </data>
   <data name="HousingNpc.Editor.ActEmote" xml:space="preserve">
     <value>Emote</value>
@@ -6985,7 +6930,7 @@ The server is ready, awaiting integration with A Quest Reborn.</value>
     <value>Hold pose</value>
   </data>
   <data name="HousingNpc.Editor.StayPoseTip" xml:space="preserve">
-    <value>Plays the emote once and leaves the NPC in it, never replaying it.&#x0A;This is the option for poses that never end by themselves: sitting, leaning, lying down.&#x0A;Takes precedence over « Repeat » when both are ticked.</value>
+    <value>Plays the emote once and leaves the NPC in it, never replaying it.&#x0A;This is the option for poses that never end by themselves: sitting, leaning, lying down.&#x0A;Takes precedence over « Repeat » when both are on.</value>
   </data>
   <data name="HousingNpc.Editor.SpeedWalk" xml:space="preserve">
     <value>Walk</value>
@@ -6999,11 +6944,8 @@ The server is ready, awaiting integration with A Quest Reborn.</value>
   <data name="HousingNpc.Editor.UseMyFacing" xml:space="preserve">
     <value>My facing</value>
   </data>
-  <data name="HousingNpc.Editor.WaitSec" xml:space="preserve">
-    <value>Wait (s)</value>
-  </data>
   <data name="HousingNpc.Editor.ImportArr" xml:space="preserve">
-    <value>Import ARR scenario</value>
+    <value>Import an ARR scenario</value>
   </data>
   <data name="HousingNpc.Editor.ImportArrTip" xml:space="preserve">
     <value>Imports an A Realm Repopulated scenario (.json) into a new scene, attached to where you are.</value>
@@ -7039,7 +6981,7 @@ The server is ready, awaiting integration with A Quest Reborn.</value>
     <value>Your shares: {0}</value>
   </data>
   <data name="HousingScenario.Success.ImportedForEditing.Detail" xml:space="preserve">
-    <value>It now appears in the scene editor.</value>
+    <value>It is ready in the NPC editor.</value>
   </data>
   <data name="HousingScenario.Success.Updated" xml:space="preserve">
     <value>Scenario updated.</value>
@@ -7065,9 +7007,6 @@ The server is ready, awaiting integration with A Quest Reborn.</value>
   <data name="HousingNpc.Editor.DelegatedHeader" xml:space="preserve">
     <value>Scenes other players let you edit</value>
   </data>
-  <data name="HousingNpc.Editor.DelegatedImport" xml:space="preserve">
-    <value>Pull for editing</value>
-  </data>
   <data name="HousingNpc.Editor.DelegatedImportTip" xml:space="preserve">
     <value>Copies {0}'s scene into your editor.&#x0A;Your changes are only sent when you click « Send back to owner ».</value>
   </data>
@@ -7077,14 +7016,11 @@ The server is ready, awaiting integration with A Quest Reborn.</value>
   <data name="HousingNpc.Editor.DelegatedRepublishTip" xml:space="preserve">
     <value>Sends your version of the scene: every visitor will see it.&#x0A;Location and permissions stay the owner's. Your content and its mods are shared under their name.</value>
   </data>
-  <data name="HousingNpc.Editor.DelegatedBadge" xml:space="preserve">
-    <value>delegated</value>
-  </data>
   <data name="HousingNpc.Editor.DelegatedBadgeTip" xml:space="preserve">
-    <value>Working copy of a scene shared by someone else.&#x0A;It does not spawn NPCs at your place: the NPCs you see come from the share itself.</value>
+    <value>Working copy of a scene shared by someone else.&#x0A;When enabled, it replaces the shared scene on your screen. When disabled, you see the online version again.</value>
   </data>
   <data name="HousingScenario.Error.Conflict" xml:space="preserve">
-    <value>Someone else changed this scene while you were working on it. Your changes were not sent: pull the latest version to start from it, or publish anyway to impose yours.</value>
+    <value>The online version has changed since your last update. Your changes were not sent: retrieve the online version to start from it, or publish yours to replace it.</value>
   </data>
   <data name="HousingScenario.Error.Forbidden" xml:space="preserve">
     <value>The server refused the upload: you are not (or no longer) allowed to edit this scene.</value>
@@ -7141,19 +7077,13 @@ The server is ready, awaiting integration with A Quest Reborn.</value>
     <value>Scene reassigned to this house.</value>
   </data>
   <data name="HousingNpc.Notif.OrphanScenes" xml:space="preserve">
-    <value>{0} scene(s) belong to another house. Open the scene editor to move them here.</value>
-  </data>
-  <data name="HousingNpc.Editor.OrphanHeader" xml:space="preserve">
-    <value>Scenes from other houses ({0})</value>
+    <value>{0} scene(s) belong to another house. Open the NPC editor, then the scene name menu, to move them here.</value>
   </data>
   <data name="HousingNpc.Editor.OrphanHelp" xml:space="preserve">
     <value>These scenes were created in another house. Nothing is lost when you move out: bring them here to reuse them. NPC positions are kept as-is, and only remain accurate if the interior layout is identical.</value>
   </data>
   <data name="HousingNpc.Editor.OrphanMoveHere" xml:space="preserve">
     <value>Move here</value>
-  </data>
-  <data name="HousingNpc.Editor.OrphanOrigin" xml:space="preserve">
-    <value>— from: S{0} W{1} H{2} R{3}</value>
   </data>
   <data name="HousingNpc.Editor.OrphanMoveTipSameLayout" xml:space="preserve">
     <value>Same interior layout as this house: NPC positions stay accurate.</value>
@@ -7186,7 +7116,7 @@ The server is ready, awaiting integration with A Quest Reborn.</value>
     <value>Shows or hides the NPC. It keeps running its sequence while hidden.</value>
   </data>
   <data name="HousingNpc.Editor.TimelineIdsHint" xml:space="preserve">
-    <value>ID(s)</value>
+    <value>Numbers</value>
   </data>
   <data name="HousingNpc.Editor.TimelineFind" xml:space="preserve">
     <value>Search</value>
@@ -7198,7 +7128,7 @@ The server is ready, awaiting integration with A Quest Reborn.</value>
     <value>Too many results — narrow the search.</value>
   </data>
   <data name="HousingNpc.Editor.TimelineIdsTip" xml:space="preserve">
-    <value>Game animation ids (ActionTimeline), comma-separated. Allows animations other than emotes.</value>
+    <value>Animation numbers, separated by commas. Use “Search” to find them.</value>
   </data>
   <data name="HousingNpc.Editor.SyncHelp" xml:space="preserve">
     <value>Waits until every NPC in the scene has reached its rendezvous, then they all resume together.</value>
@@ -7214,9 +7144,6 @@ The server is ready, awaiting integration with A Quest Reborn.</value>
   </data>
   <data name="HousingNpc.Editor.GizmoRotateTip" xml:space="preserve">
     <value>Switches the in-world manipulator between move and rotate. Expand a card to choose which NPC it targets.</value>
-  </data>
-  <data name="HousingNpc.Editor.SelectTip" xml:space="preserve">
-    <value>Select the NPC to edit its position</value>
   </data>
   <data name="Settings.Performance.Bc7.Use" xml:space="preserve">
     <value>Use BC7 compressed textures</value>
@@ -8479,6 +8406,12 @@ Experimental: these hooks are low level; if anything goes wrong, turn this off (
   <data name="EmptyState.Upcoming.Title" xml:space="preserve">
     <value>Nothing planned this week</value>
   </data>
+  <data name="EmptyState.Directory.NoResult.Hint" xml:space="preserve">
+    <value>Try another word or another category.</value>
+  </data>
+  <data name="EmptyState.WildRp.Hint" xml:space="preserve">
+    <value>Announce yourself so other players can come and meet you.</value>
+  </data>
   <data name="EmptyState.Upcoming.Hint" xml:space="preserve">
     <value>Evenings from directory venues will show up here.</value>
   </data>
@@ -8526,6 +8459,18 @@ Experimental: these hooks are low level; if anything goes wrong, turn this off (
   </data>
   <data name="Ui.TextArea.ResizeHint" xml:space="preserve">
     <value>Drag to resize</value>
+  </data>
+  <data name="Establishment.Detail.DeleteConfirm" xml:space="preserve">
+    <value>Delete "{0}"? This cannot be undone.</value>
+  </data>
+  <data name="Establishment.Detail.DeleteConfirm.Yes" xml:space="preserve">
+    <value>Delete</value>
+  </data>
+  <data name="Establishment.Detail.Fact.Zone" xml:space="preserve">
+    <value>Area: position ({0:F0}, {1:F0}, {2:F0}), radius {3:F0}</value>
+  </data>
+  <data name="Establishment.Syncshell.AutoJoin" xml:space="preserve">
+    <value>When you enter this venue, you automatically join the linked syncshell.</value>
   </data>
   <data name="Establishment.Detail.Section.About" xml:space="preserve">
     <value>About</value>
@@ -8592,6 +8537,21 @@ Experimental: these hooks are low level; if anything goes wrong, turn this off (
   </data>
   <data name="Syncshell.Members.ViewType" xml:space="preserve">
     <value>Type</value>
+  </data>
+  <data name="GroupPair.InviteTooltip" xml:space="preserve">
+    <value>Send a pair request to {0}</value>
+  </data>
+  <data name="GroupPair.Menu.Invite" xml:space="preserve">
+    <value>Send a pair request</value>
+  </data>
+  <data name="GroupPair.Menu.Pause" xml:space="preserve">
+    <value>Pause</value>
+  </data>
+  <data name="GroupPair.Menu.Resume" xml:space="preserve">
+    <value>Resume syncing</value>
+  </data>
+  <data name="Syncshell.Members.OfflineOmitted" xml:space="preserve">
+    <value>{0} offline members are not shown.</value>
   </data>
   <data name="GroupPair.Menu.ModerationHeader" xml:space="preserve">
     <value>Moderation</value>
@@ -10059,22 +10019,16 @@ UmbraSync enforces this limit: a modified plugin could bypass it. Only share wit
     <value>Decor NPCs are not available during a duty.</value>
   </data>
   <data name="DecorNpc.Notif.LimitReached" xml:space="preserve">
-    <value>Too many NPCs are already shown here (limit: {0}). Hide some, then click “Refresh” in this decor's editor.</value>
+    <value>Too many NPCs are already shown here (limit: {0}). Hide some, then choose “Refresh the preview” in the editor's three-dot menu.</value>
   </data>
   <data name="DecorNpc.Editor.Title" xml:space="preserve">
     <value>Decor NPCs</value>
-  </data>
-  <data name="DecorNpc.Editor.Count" xml:space="preserve">
-    <value>{0} of {1} NPCs</value>
   </data>
   <data name="DecorNpc.Editor.LimitReached" xml:space="preserve">
     <value>A decor can hold up to {0} NPCs.</value>
   </data>
   <data name="DecorNpc.Editor.Elsewhere" xml:space="preserve">
     <value>You are not where this decor is set. Go there to add or move its NPCs.</value>
-  </data>
-  <data name="DecorNpc.Editor.Empty" xml:space="preserve">
-    <value>No NPCs in this decor yet. Stand where you want one, then import an appearance.</value>
   </data>
   <data name="DecorNpc.Editor.Opening" xml:space="preserve">
     <value>Opening the decor</value>
@@ -10101,10 +10055,16 @@ UmbraSync enforces this limit: a modified plugin could bypass it. Only share wit
     <value>Add an NPC first.</value>
   </data>
   <data name="DecorNpc.Editor.BackToHousing" xml:space="preserve">
-    <value>Back to the scenes here</value>
+    <value>Scenes here</value>
   </data>
   <data name="DecorNpc.Editor.BackToHousing.Tooltip" xml:space="preserve">
     <value>Leaves this decor and shows your NPC scenes at this spot. Your changes are saved. If this decor is already published, republish it to share them.</value>
+  </data>
+  <data name="DecorNpc.Editor.Status" xml:space="preserve">
+    <value>Stagehand decor, {0} of {1} NPCs</value>
+  </data>
+  <data name="DecorNpc.Editor.RefreshPreview" xml:space="preserve">
+    <value>Refresh the preview</value>
   </data>
   <data name="DecorNpc.Count.One" xml:space="preserve">
     <value>{0} NPC</value>
@@ -10559,6 +10519,9 @@ UmbraSync enforces this limit: a modified plugin could bypass it. Only share wit
   <data name="Places.Ui.Npc.OnlyLatest.Outdoor" xml:space="preserve">
     <value>Within the same area, your visitors see only one of your scenes: the most recent.</value>
   </data>
+  <data name="Places.Ui.Npc.Retrieve.Tooltip" xml:space="preserve">
+    <value>Copies this scene to this computer so you can edit it. Your NPCs' mods are downloaded once you are there.</value>
+  </data>
   <data name="Places.Ui.Npc.PublishedElsewhere" xml:space="preserve">
     <value>Published, no copy on this computer</value>
   </data>
@@ -10742,6 +10705,15 @@ UmbraSync enforces this limit: a modified plugin could bypass it. Only share wit
   <data name="Places.Ui.Visit.Applied" xml:space="preserve">
     <value>Shown on your screen</value>
   </data>
+  <data name="Places.Ui.Visit.Npc.Covered" xml:space="preserve">
+    <value>Replaced by your copy</value>
+  </data>
+  <data name="Places.Ui.Visit.Npc.Covered.Tooltip" xml:space="preserve">
+    <value>You are seeing your copy of this scene, not the online version. To see the online version again, disable your copy in the NPC editor, or turn this switch off and on.</value>
+  </data>
+  <data name="Places.Ui.Visit.Npc.Edit.Tooltip" xml:space="preserve">
+    <value>Opens your copy of the scene in the NPC editor and shows it instead of the online version. Nothing changes for others until you click “Send back to owner”.</value>
+  </data>
   <data name="Places.Ui.Visit.Npc.More" xml:space="preserve">
     <value>NPCs shown: {0}, more available</value>
   </data>
@@ -10817,12 +10789,6 @@ UmbraSync enforces this limit: a modified plugin could bypass it. Only share wit
   <data name="Arrival.Places" xml:space="preserve">
     <value>{0} places near you</value>
   </data>
-  <data name="Arrival.Decor" xml:space="preserve">
-    <value>Catalog decor</value>
-  </data>
-  <data name="Arrival.Decors" xml:space="preserve">
-    <value>Catalog decors near you</value>
-  </data>
   <data name="Arrival.See" xml:space="preserve">
     <value>View</value>
   </data>
@@ -10880,9 +10846,6 @@ UmbraSync enforces this limit: a modified plugin could bypass it. Only share wit
   <data name="Arrival.Others.Places" xml:space="preserve">
     <value>Offer their places</value>
   </data>
-  <data name="Arrival.Others.Catalog" xml:space="preserve">
-    <value>Offer decors from the catalog</value>
-  </data>
   <data name="Arrival.Others.Help" xml:space="preserve">
     <value>Nothing is shown without your consent.</value>
   </data>
@@ -10894,6 +10857,9 @@ UmbraSync enforces this limit: a modified plugin could bypass it. Only share wit
   </data>
   <data name="EmptyState.DecorCatalog.Here.Hint" xml:space="preserve">
     <value>Nobody has published a decor for this area yet.</value>
+  </data>
+  <data name="EmptyState.DecorCatalog.Here.Ward.Hint" xml:space="preserve">
+    <value>Nobody has published a decor in this ward yet. Those from other wards are in the “All” tab.</value>
   </data>
   <data name="HousingLoading.Decor" xml:space="preserve">
     <value>Decor</value>
@@ -11028,7 +10994,7 @@ UmbraSync enforces this limit: a modified plugin could bypass it. Only share wit
     <value>The server refused this decor: its content is invalid or too large.</value>
   </data>
   <data name="Stages.Edit.Error.Conflict" xml:space="preserve">
-    <value>The online version has changed since you last retrieved it. Nothing was sent: retrieve the online version, or publish anyway to replace it.</value>
+    <value>The online version has changed since your last update. Nothing was sent: retrieve the online version, or publish anyway to replace it.</value>
   </data>
   <data name="Stages.Edit.Error.LocalChanges" xml:space="preserve">
     <value>Your file contains changes that were not sent. Confirm to replace it with the online version; a backup copy will be kept.</value>
@@ -11055,7 +11021,7 @@ UmbraSync enforces this limit: a modified plugin could bypass it. Only share wit
     <value>This decor contains invalid data, so it was not saved.</value>
   </data>
   <data name="Stages.Edit.Error.Moved" xml:space="preserve">
-    <value>This decor was moved, rotated or scaled as a whole: it cannot be co-edited without losing its position.</value>
+    <value>This decor was moved, rotated or resized as a whole: it cannot be retrieved or sent back from another copy without losing its position.</value>
   </data>
   <data name="Stages.Edit.Error.Incomplete" xml:space="preserve">
     <value>Some of this decor's mods are unreadable. Nothing was saved, so they are not lost when sending it back.</value>
@@ -11106,10 +11072,10 @@ UmbraSync enforces this limit: a modified plugin could bypass it. Only share wit
     <value>{0} people</value>
   </data>
   <data name="Places.Ui.CoEdit.Intro.Indoor" xml:space="preserve">
-    <value>These people edit the content of this interior with you, taking turns.</value>
+    <value>These people edit the content of this interior with you, taking turns or all at once with “Edit together”.</value>
   </data>
   <data name="Places.Ui.CoEdit.Intro.Outdoor" xml:space="preserve">
-    <value>These people edit the content of this outdoor place with you, taking turns.</value>
+    <value>These people edit the content of this outdoor place with you, taking turns or all at once with “Edit together”.</value>
   </data>
   <data name="Places.Ui.CoEdit.Who" xml:space="preserve">
     <value>Who can edit</value>
@@ -11178,13 +11144,13 @@ UmbraSync enforces this limit: a modified plugin could bypass it. Only share wit
     <value>Saves {0}'s version in your Stagehand library. Your original file is left untouched.</value>
   </data>
   <data name="Places.Ui.CoEdit.Conflict" xml:space="preserve">
-    <value>The online version has changed since you last retrieved it.</value>
+    <value>The online version has changed since your last update.</value>
   </data>
   <data name="Places.Ui.CoEdit.Conflict.By" xml:space="preserve">
     <value>{0} edited this decor. Retrieve their version to start from it.</value>
   </data>
   <data name="Places.Ui.CoEdit.Force.Confirm" xml:space="preserve">
-    <value>Your version will replace the online one, and the other person's changes will be lost.</value>
+    <value>Your version will replace the online one. The changes it contains will be lost.</value>
   </data>
   <data name="Places.Ui.CoEdit.LocalChanges" xml:space="preserve">
     <value>Your file contains changes that were not sent back. A backup will be kept.</value>
@@ -11192,8 +11158,14 @@ UmbraSync enforces this limit: a modified plugin could bypass it. Only share wit
   <data name="Places.Ui.CoEdit.ReplaceFile" xml:space="preserve">
     <value>Replace my file</value>
   </data>
+  <data name="Places.Ui.CoEdit.RetrieveOnline" xml:space="preserve">
+    <value>Retrieve the online version</value>
+  </data>
+  <data name="Places.Ui.CoEdit.Decor.Retrieve.Confirm" xml:space="preserve">
+    <value>The online version of “{0}” will be saved to your Stagehand library and will replace your file for this place. Your unpublished changes are kept separately.</value>
+  </data>
   <data name="Places.Ui.CoEdit.Scene.Retrieve.Confirm" xml:space="preserve">
-    <value>The online version will replace the scene “{0}” on this computer, with no backup. Your unpublished changes will be lost.</value>
+    <value>The online version will replace the scene “{0}” on this computer. If yours is different, a copy will be kept, turned off.</value>
   </data>
   <data name="Places.Ui.CoEdit.Leave" xml:space="preserve">
     <value>Stop editing</value>
@@ -11250,7 +11222,7 @@ UmbraSync enforces this limit: a modified plugin could bypass it. Only share wit
     <value>Offline: your saves will be sent when you reconnect</value>
   </data>
   <data name="Stages.Session.Joined" xml:space="preserve">
-    <value>Session open: open the copy in Stagehand.</value>
+    <value>Session open: open the copy in Stagehand. Every save is sent automatically.</value>
   </data>
   <data name="Stages.Session.Progress.Merging" xml:space="preserve">
     <value>Merging with the online version</value>
@@ -11345,6 +11317,9 @@ UmbraSync enforces this limit: a modified plugin could bypass it. Only share wit
   <data name="ContentUpdate.Outdated" xml:space="preserve">
     <value>Another version has been published in the meantime.</value>
   </data>
+  <data name="ContentUpdate.Confirm.Title" xml:space="preserve">
+    <value>Publish “{0}” anyway?</value>
+  </data>
   <data name="ContentUpdate.Failed.Title" xml:space="preserve">
     <value>Update failed</value>
   </data>
@@ -11356,5 +11331,623 @@ UmbraSync enforces this limit: a modified plugin could bypass it. Only share wit
   </data>
   <data name="ContentUpdate.Scene.Published" xml:space="preserve">
     <value>The scene “{0}” is up to date.</value>
+  </data>
+  <data name="SyncshellAdmin.Failed" xml:space="preserve">
+    <value>The server did not accept this change. Try again in a moment.</value>
+  </data>
+  <data name="SyncshellAdmin.FailedTitle" xml:space="preserve">
+    <value>Change not applied</value>
+  </data>
+  <data name="SyncshellAdmin.Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="SyncshellAdmin.Save" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="SyncshellAdmin.Unsaved" xml:space="preserve">
+    <value>Unsaved changes</value>
+  </data>
+  <data name="SyncshellAdmin.MemberCount" xml:space="preserve">
+    <value>{0} of {1}</value>
+  </data>
+  <data name="SyncshellAdmin.Group.Members" xml:space="preserve">
+    <value>Members</value>
+  </data>
+  <data name="SyncshellAdmin.Group.Access" xml:space="preserve">
+    <value>Access</value>
+  </data>
+  <data name="SyncshellAdmin.Group.Syncshell" xml:space="preserve">
+    <value>Syncshell</value>
+  </data>
+  <data name="SyncshellAdmin.Page.Members" xml:space="preserve">
+    <value>Members</value>
+  </data>
+  <data name="SyncshellAdmin.Page.Bans" xml:space="preserve">
+    <value>Banned</value>
+  </data>
+  <data name="SyncshellAdmin.Page.Cleanup" xml:space="preserve">
+    <value>Cleanup</value>
+  </data>
+  <data name="SyncshellAdmin.Page.Invites" xml:space="preserve">
+    <value>Invitations</value>
+  </data>
+  <data name="SyncshellAdmin.Page.AutoDetect" xml:space="preserve">
+    <value>AutoDetect</value>
+  </data>
+  <data name="SyncshellAdmin.Page.Slots" xml:space="preserve">
+    <value>SyncSlots</value>
+  </data>
+  <data name="SyncshellAdmin.Page.Profile" xml:space="preserve">
+    <value>Profile</value>
+  </data>
+  <data name="SyncshellAdmin.Page.Settings" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="SyncshellAdmin.Users.NoMatch" xml:space="preserve">
+    <value>No member matches this search.</value>
+  </data>
+  <data name="SyncshellAdmin.Users.Staff" xml:space="preserve">
+    <value>Team and pinned</value>
+  </data>
+  <data name="SyncshellAdmin.Users.Others" xml:space="preserve">
+    <value>Members</value>
+  </data>
+  <data name="SyncshellAdmin.Bans.Loading" xml:space="preserve">
+    <value>Loading the list</value>
+  </data>
+  <data name="SyncshellAdmin.Bans.Empty" xml:space="preserve">
+    <value>No one is banned.</value>
+  </data>
+  <data name="SyncshellAdmin.Bans.Details" xml:space="preserve">
+    <value>Banned by {0} on {1}</value>
+  </data>
+  <data name="SyncshellAdmin.Bans.You" xml:space="preserve">
+    <value>you</value>
+  </data>
+  <data name="SyncshellAdmin.Cleanup.InactiveTitle" xml:space="preserve">
+    <value>Inactive members</value>
+  </data>
+  <data name="SyncshellAdmin.Invites.EntryTitle" xml:space="preserve">
+    <value>Entry</value>
+  </data>
+  <data name="SyncshellAdmin.Invites.Accept" xml:space="preserve">
+    <value>Accept new members</value>
+  </data>
+  <data name="SyncshellAdmin.Invites.AcceptHint" xml:space="preserve">
+    <value>When off, the password and codes no longer let anyone in. AutoDetect and SyncSlots stay open until you turn them off.</value>
+  </data>
+  <data name="SyncshellAdmin.Invites.CodesTitle" xml:space="preserve">
+    <value>Single-use invitations</value>
+  </data>
+  <data name="SyncshellAdmin.Invites.Copied" xml:space="preserve">
+    <value>Code copied to the clipboard.</value>
+  </data>
+  <data name="SyncshellAdmin.Owner.PasswordTitle" xml:space="preserve">
+    <value>Password</value>
+  </data>
+  <data name="SyncshellAdmin.Owner.PasswordChanged" xml:space="preserve">
+    <value>Password changed.</value>
+  </data>
+  <data name="SyncshellAdmin.Owner.NameTitle" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="SyncshellAdmin.Owner.DeleteTitle" xml:space="preserve">
+    <value>Deletion</value>
+  </data>
+  <data name="SyncshellAdmin.Owner.DeleteHint" xml:space="preserve">
+    <value>The syncshell disappears for all its members. This cannot be undone.</value>
+  </data>
+  <data name="SyncshellAdmin.Permissions.Title" xml:space="preserve">
+    <value>Synchronization</value>
+  </data>
+  <data name="SyncshellAdmin.Permissions.Hint" xml:space="preserve">
+    <value>Applies to every member of the syncshell.</value>
+  </data>
+  <data name="SyncshellAdmin.AutoDetect.VisibilityTitle" xml:space="preserve">
+    <value>Visibility</value>
+  </data>
+  <data name="SyncshellAdmin.AutoDetect.WhenTitle" xml:space="preserve">
+    <value>When</value>
+  </data>
+  <data name="SyncshellAdmin.AutoDetect.From" xml:space="preserve">
+    <value>From</value>
+  </data>
+  <data name="SyncshellAdmin.AutoDetect.To" xml:space="preserve">
+    <value>to</value>
+  </data>
+  <data name="SyncshellAdmin.AutoDetect.Renew" xml:space="preserve">
+    <value>Restart for {0} h</value>
+  </data>
+  <data name="SyncshellAdmin.Profile.ImagesTitle" xml:space="preserve">
+    <value>Images</value>
+  </data>
+  <data name="SyncshellAdmin.Profile.PresentationTitle" xml:space="preserve">
+    <value>Presentation</value>
+  </data>
+  <data name="SyncshellAdmin.Profile.DiscoveryTitle" xml:space="preserve">
+    <value>Discovery</value>
+  </data>
+  <data name="SyncshellAdmin.Profile.ImageHint" xml:space="preserve">
+    <value>Picture 512 x 512, banner 840 x 260, 2 MB at most each.</value>
+  </data>
+  <data name="SyncshellAdmin.Profile.ImageUnreadable" xml:space="preserve">
+    <value>This image could not be read.</value>
+  </data>
+  <data name="SyncshellAdmin.Profile.LoadFailed" xml:space="preserve">
+    <value>The profile could not be loaded.</value>
+  </data>
+  <data name="SyncshellAdmin.Profile.Retry" xml:space="preserve">
+    <value>Try again</value>
+  </data>
+  <data name="SyncshellAdmin.Profile.RemoveTag" xml:space="preserve">
+    <value>Remove this tag</value>
+  </data>
+  <data name="SyncshellAdmin.Profile.Visible" xml:space="preserve">
+    <value>Profile visible in discovery</value>
+  </data>
+  <data name="SyncshellAdmin.Profile.VisibleHint" xml:space="preserve">
+    <value>When off, the profile is hidden from discovery and from members.</value>
+  </data>
+  <data name="SyncshellAdmin.Slot.Empty" xml:space="preserve">
+    <value>No SyncSlot yet.</value>
+  </data>
+  <data name="SyncshellAdmin.Slot.NoLocation" xml:space="preserve">
+    <value>No location saved</value>
+  </data>
+  <data name="SyncshellAdmin.Slot.Place" xml:space="preserve">
+    <value>{0}, {1}, ward {2}, plot {3} (radius {4} m)</value>
+  </data>
+  <data name="SyncshellAdmin.ListFailed" xml:space="preserve">
+    <value>The list could not be loaded. Use Refresh to try again.</value>
+  </data>
+  <data name="SyncshellAdmin.AutoDetect.Status.Scheduled" xml:space="preserve">
+    <value>A schedule is active. The syncshell is not visible right now.</value>
+  </data>
+  <data name="SyncshellAdmin.AutoDetect.SameTime" xml:space="preserve">
+    <value>The end time must differ from the start time.</value>
+  </data>
+  <data name="SyncshellAdmin.Slot.ApartmentPlace" xml:space="preserve">
+    <value>{0}, {1}, ward {2}, apartment (radius {3} m)</value>
+  </data>
+  <data name="SyncshellAdmin.Profile.ImageFilter" xml:space="preserve">
+    <value>Images</value>
+  </data>
+  <data name="SyncshellAdmin.Profile.HiddenContent" xml:space="preserve">
+    <value>This profile is hidden and the server does not send its content back. Saving here replaces the description, tags and images with what you see.</value>
+  </data>
+  <data name="Syncshell.Cards.DetailsMembers" xml:space="preserve">
+    <value>{0} of {1}</value>
+  </data>
+  <data name="SyncshellAdmin.Profile.ImageDimensions" xml:space="preserve">
+    <value>This image is too large. Each side can be up to {0} pixels.</value>
+  </data>
+  <data name="Syncshell.Cards.DisabledSyncs" xml:space="preserve">
+    <value>Disabled: {0}</value>
+  </data>
+  <data name="SyncshellAdmin.Slot.PlaceMissing" xml:space="preserve">
+    <value>Incomplete location: record the house in step 2 first. For an apartment, also do step 1.</value>
+  </data>
+  <data name="SyncshellAdmin.Profile.ChangedElsewhere" xml:space="preserve">
+    <value>Another manager changed this profile in the meantime. Saving replaces their changes; Cancel shows their version.</value>
+  </data>
+  <data name="Settings.CardTint" xml:space="preserve">
+    <value>Tint pair, syncshell and place cards</value>
+  </data>
+  <data name="Settings.CardTint.Help" xml:space="preserve">
+    <value>Pair cards take the accent color of the RP profile, or the RP name color if there is none, when the RP avatar and name are shown. Syncshells take the color of their icon, places that of their logo or, if there is none, of their category.</value>
+  </data>
+  <data name="Places.Error.SharesChanged" xml:space="preserve">
+    <value>Your shares have just been refreshed: nothing was sent. Check the page, then try again.</value>
+  </data>
+  <data name="Places.Ui.Npc.TurnedOff" xml:space="preserve">
+    <value>turned off</value>
+  </data>
+  <data name="Places.Ui.Npc.Quoted" xml:space="preserve">
+    <value>“{0}”</value>
+  </data>
+  <data name="Places.Ui.Npc.Retrieve.Confirm" xml:space="preserve">
+    <value>“{0}” will be copied to this computer and shown instead of: {1}. If one of them is an older version of this scene, it will be updated, with a copy kept if you had changed it. The others stay here, turned off.</value>
+  </data>
+  <data name="Places.Ui.Npc.PublishOver.Confirm" xml:space="preserve">
+    <value>Your visitors will see “{0}” instead of “{1}”, which will stay online.</value>
+  </data>
+  <data name="HousingNpc.BackupTitle" xml:space="preserve">
+    <value>{0} (copy from {1})</value>
+  </data>
+  <data name="HousingScenario.Success.Retrieved.Backup" xml:space="preserve">
+    <value>Your previous version is kept next to it, turned off.</value>
+  </data>
+  <data name="HousingNpc.Editor.RetrieveOwnVersionTip" xml:space="preserve">
+    <value>Replaces this scene with the online version. If yours is different, a copy is kept, turned off. Hold CTRL to confirm.</value>
+  </data>
+  <data name="HousingNpc.Editor.ActMoveTip" xml:space="preserve">
+    <value>The NPC will walk to where you are standing right now.</value>
+  </data>
+  <data name="HousingNpc.Editor.ActUnknown" xml:space="preserve">
+    <value>Unknown action</value>
+  </data>
+  <data name="HousingNpc.Editor.ActionEnabled" xml:space="preserve">
+    <value>Active</value>
+  </data>
+  <data name="HousingNpc.Editor.ActionEnabledTip" xml:space="preserve">
+    <value>An inactive action stays in the list, but the NPC skips it.</value>
+  </data>
+  <data name="HousingNpc.Editor.AddNpc" xml:space="preserve">
+    <value>Add an NPC</value>
+  </data>
+  <data name="HousingNpc.Editor.AddNpc.Where" xml:space="preserve">
+    <value>Add at your position</value>
+  </data>
+  <data name="HousingNpc.Editor.AllNpcs" xml:space="preserve">
+    <value>All NPCs</value>
+  </data>
+  <data name="HousingNpc.Editor.Animations" xml:space="preserve">
+    <value>Animations</value>
+  </data>
+  <data name="HousingNpc.Editor.ApplyTip" xml:space="preserve">
+    <value>Saves your changes and places the NPCs again to show them.</value>
+  </data>
+  <data name="HousingNpc.Editor.AtYourPosition" xml:space="preserve">
+    <value>Place at my position</value>
+  </data>
+  <data name="HousingNpc.Editor.Busy" xml:space="preserve">
+    <value>An exchange with the server is in progress.</value>
+  </data>
+  <data name="HousingNpc.Editor.ChangeLook" xml:space="preserve">
+    <value>Change</value>
+  </data>
+  <data name="HousingNpc.Editor.ChangeLook.Keeps" xml:space="preserve">
+    <value>Keeps position and actions</value>
+  </data>
+  <data name="HousingNpc.Editor.CustomSpeed" xml:space="preserve">
+    <value>Speed</value>
+  </data>
+  <data name="HousingNpc.Editor.CustomSpeedTip" xml:space="preserve">
+    <value>Movement speed, in yalms per second.</value>
+  </data>
+  <data name="HousingNpc.Editor.DeleteNpc" xml:space="preserve">
+    <value>Delete this NPC</value>
+  </data>
+  <data name="HousingNpc.Editor.DeleteScene" xml:space="preserve">
+    <value>Delete the scene</value>
+  </data>
+  <data name="HousingNpc.Editor.Dismiss" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="HousingNpc.Editor.Duration" xml:space="preserve">
+    <value>Duration</value>
+  </data>
+  <data name="HousingNpc.Editor.FirstNpc.Title" xml:space="preserve">
+    <value>Add your first NPC</value>
+  </data>
+  <data name="HousingNpc.Editor.FirstNpc.Hint" xml:space="preserve">
+    <value>It will appear where you are standing.</value>
+  </data>
+  <data name="HousingNpc.Editor.Group.Look" xml:space="preserve">
+    <value>Appearance</value>
+  </data>
+  <data name="HousingNpc.Editor.Group.Order" xml:space="preserve">
+    <value>In order</value>
+  </data>
+  <data name="HousingNpc.Editor.Group.Placement" xml:space="preserve">
+    <value>Placement</value>
+  </data>
+  <data name="HousingNpc.Editor.IdleHelp" xml:space="preserve">
+    <value>The NPC returns to its pose variant if it has one, then moves on.</value>
+  </data>
+  <data name="HousingNpc.Editor.Look.Base" xml:space="preserve">
+    <value>Basic look, no mods</value>
+  </data>
+  <data name="HousingNpc.Editor.Look.Mods" xml:space="preserve">
+    <value>Full look, with mods</value>
+  </data>
+  <data name="HousingNpc.Editor.Look.NoMods" xml:space="preserve">
+    <value>Full look, no mods</value>
+  </data>
+  <data name="HousingNpc.Editor.LoopDelay" xml:space="preserve">
+    <value>Pause between loops</value>
+  </data>
+  <data name="HousingNpc.Editor.Marker.Hide" xml:space="preserve">
+    <value>Click again to hide its marker.</value>
+  </data>
+  <data name="HousingNpc.Editor.Marker.Show" xml:space="preserve">
+    <value>Click again to show its marker.</value>
+  </data>
+  <data name="HousingNpc.Editor.MoveDown" xml:space="preserve">
+    <value>Move down</value>
+  </data>
+  <data name="HousingNpc.Editor.MoveUp" xml:space="preserve">
+    <value>Move up</value>
+  </data>
+  <data name="HousingNpc.Editor.NoAction" xml:space="preserve">
+    <value>No action yet. The NPC keeps its pose.</value>
+  </data>
+  <data name="HousingNpc.Editor.NoScene.Title" xml:space="preserve">
+    <value>No scene here</value>
+  </data>
+  <data name="HousingNpc.Editor.NoScene.Hint" xml:space="preserve">
+    <value>Create a scene to place NPCs here.</value>
+  </data>
+  <data name="HousingNpc.Editor.PlaceHereTip" xml:space="preserve">
+    <value>Moves the NPC to where you are standing, facing the same way.</value>
+  </data>
+  <data name="HousingNpc.Editor.PositionTip" xml:space="preserve">
+    <value>In order: X, height, Z. You can also move the NPC with its marker in game.</value>
+  </data>
+  <data name="HousingNpc.Editor.PublishMine" xml:space="preserve">
+    <value>Publish mine</value>
+  </data>
+  <data name="HousingNpc.Editor.RemoveAction" xml:space="preserve">
+    <value>Remove</value>
+  </data>
+  <data name="HousingNpc.Editor.Rename" xml:space="preserve">
+    <value>Rename the scene</value>
+  </data>
+  <data name="HousingNpc.Editor.Row.OneAction" xml:space="preserve">
+    <value>{0} · 1 action</value>
+  </data>
+  <data name="HousingNpc.Editor.Row.Actions" xml:space="preserve">
+    <value>{0} · {1} actions</value>
+  </data>
+  <data name="HousingNpc.Editor.Scenes.Delegated" xml:space="preserve">
+    <value>Shared with you for editing</value>
+  </data>
+  <data name="HousingNpc.Editor.Scenes.Elsewhere" xml:space="preserve">
+    <value>From other houses</value>
+  </data>
+  <data name="HousingNpc.Editor.Scenes.Here" xml:space="preserve">
+    <value>Your scenes here</value>
+  </data>
+  <data name="HousingNpc.Editor.Scenes.Off" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="HousingNpc.Editor.Scenes.ToRetrieve" xml:space="preserve">
+    <value>Not retrieved</value>
+  </data>
+  <data name="HousingNpc.Editor.Scenes.Tooltip" xml:space="preserve">
+    <value>Switch scene or create one</value>
+  </data>
+  <data name="HousingNpc.Editor.Shown" xml:space="preserve">
+    <value>NPCs shown here: {0}</value>
+  </data>
+  <data name="HousingNpc.Editor.Shown.WithShared" xml:space="preserve">
+    <value>NPCs shown here: {0}, including {1} from a shared scene</value>
+  </data>
+  <data name="HousingNpc.Editor.Source.Chara" xml:space="preserve">
+    <value>A .chara file</value>
+  </data>
+  <data name="HousingNpc.Editor.Source.Design" xml:space="preserve">
+    <value>A Glamourer design</value>
+  </data>
+  <data name="HousingNpc.Editor.Source.Self" xml:space="preserve">
+    <value>Your look, without mods</value>
+  </data>
+  <data name="HousingNpc.Editor.Source.SelfMods" xml:space="preserve">
+    <value>Your look, with mods</value>
+  </data>
+  <data name="HousingNpc.Editor.Speed" xml:space="preserve">
+    <value>Pace</value>
+  </data>
+  <data name="HousingNpc.Editor.Status.UpToDate" xml:space="preserve">
+    <value>Online, up to date</value>
+  </data>
+  <data name="HousingNpc.Editor.Status.UpToDate.Delegated" xml:space="preserve">
+    <value>Shared for editing, up to date</value>
+  </data>
+  <data name="HousingNpc.Editor.Status.Edited" xml:space="preserve">
+    <value>Online, changes to publish</value>
+  </data>
+  <data name="HousingNpc.Editor.Status.Edited.Delegated" xml:space="preserve">
+    <value>Shared for editing, changes to send</value>
+  </data>
+  <data name="HousingNpc.Editor.Status.Outdated" xml:space="preserve">
+    <value>Online, newer version available</value>
+  </data>
+  <data name="HousingNpc.Editor.Status.Outdated.Delegated" xml:space="preserve">
+    <value>Shared for editing, newer version</value>
+  </data>
+  <data name="HousingNpc.Editor.Status.NotPublished" xml:space="preserve">
+    <value>Not published yet</value>
+  </data>
+  <data name="HousingNpc.Editor.Status.NotPublished.Tooltip" xml:space="preserve">
+    <value>Only you can see this scene. Publish it from your places in the hub.</value>
+  </data>
+  <data name="HousingNpc.Editor.Status.NoLongerPublished" xml:space="preserve">
+    <value>No longer published</value>
+  </data>
+  <data name="HousingNpc.Editor.Status.WithOne" xml:space="preserve">
+    <value>{0} is editing with you</value>
+  </data>
+  <data name="HousingNpc.Editor.Status.WithMany" xml:space="preserve">
+    <value>{0} are editing with you</value>
+  </data>
+  <data name="HousingNpc.Editor.Status.SentAt" xml:space="preserve">
+    <value>Sent at {0}</value>
+  </data>
+  <data name="HousingNpc.Editor.Status.CurrentAt" xml:space="preserve">
+    <value>Up to date at {0}</value>
+  </data>
+  <data name="Places.Ui.Session.Npc.Automatic" xml:space="preserve">
+    <value>Co-editing: your changes are saved and sent automatically.</value>
+  </data>
+  <data name="Places.Ui.Session.Automatic" xml:space="preserve">
+    <value>Co-editing: every save in Stagehand is sent automatically.</value>
+  </data>
+  <data name="HousingNpc.Editor.Summary.Animations" xml:space="preserve">
+    <value>Animations selected: {0}</value>
+  </data>
+  <data name="HousingNpc.Editor.Summary.Held" xml:space="preserve">
+    <value>{0}, pose held</value>
+  </data>
+  <data name="HousingNpc.Editor.Summary.Repeated" xml:space="preserve">
+    <value>{0}, repeated</value>
+  </data>
+  <data name="HousingNpc.Editor.Summary.Hidden" xml:space="preserve">
+    <value>Hidden</value>
+  </data>
+  <data name="HousingNpc.Editor.Summary.Idle" xml:space="preserve">
+    <value>Returns to its pose variant</value>
+  </data>
+  <data name="HousingNpc.Editor.Summary.Off" xml:space="preserve">
+    <value>Inactive</value>
+  </data>
+  <data name="HousingNpc.Editor.Summary.Points" xml:space="preserve">
+    <value>Waypoints: {0}</value>
+  </data>
+  <data name="HousingNpc.Editor.Summary.Sync" xml:space="preserve">
+    <value>Waits for the other NPCs</value>
+  </data>
+  <data name="HousingNpc.Editor.Tab.Settings" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="HousingNpc.Editor.Tab.Sequence" xml:space="preserve">
+    <value>Sequence ({0})</value>
+  </data>
+  <data name="HousingNpc.Editor.Target" xml:space="preserve">
+    <value>Destination</value>
+  </data>
+  <data name="HousingNpc.Editor.UseMyFacingTip" xml:space="preserve">
+    <value>Uses the direction you are facing.</value>
+  </data>
+  <data name="HousingNpc.Editor.UseMyPosition" xml:space="preserve">
+    <value>My position</value>
+  </data>
+  <data name="HousingNpc.Editor.UseMyPositionTip" xml:space="preserve">
+    <value>The NPC will walk to where you are standing right now.</value>
+  </data>
+  <data name="HousingNpc.Editor.NpcToggleTip" xml:space="preserve">
+    <value>Shows or hides this NPC. When hidden, it keeps all its settings, and your visitors will no longer see it once your changes are published.</value>
+  </data>
+  <data name="HousingNpc.Editor.TargetTip" xml:space="preserve">
+    <value>In order: X, height, Z.</value>
+  </data>
+  <data name="HousingNpc.Editor.DisableAllScenesTip.Delegated" xml:space="preserve">
+    <value>For a scene shared with you for editing, the online version shows again.</value>
+  </data>
+  <data name="HousingNpc.Editor.Row.Off" xml:space="preserve">
+    <value>Hidden</value>
+  </data>
+  <data name="HousingNpc.Editor.TooFar" xml:space="preserve">
+    <value>Move closer to your house to place an NPC. Pose and sequence can still be changed.</value>
+  </data>
+  <data name="HousingNpc.Editor.RefreshTip" xml:space="preserve">
+    <value>Places the NPCs of your scenes again, including those you removed. Your pending changes are saved.</value>
+  </data>
+  <data name="HousingNpc.Editor.DeleteSceneTip.Published" xml:space="preserve">
+    <value>Ctrl+click to delete the scene from this computer. Its online version stays visible: remove it from the hub.</value>
+  </data>
+  <data name="HousingNpc.Editor.DeleteSceneTip.Delegated" xml:space="preserve">
+    <value>Ctrl+click to delete your copy. The online version is not affected.</value>
+  </data>
+  <data name="Places.Ui.Furniture.Missing.One" xml:space="preserve">
+    <value>{0} published item is not in this scan.</value>
+  </data>
+  <data name="Places.Ui.Furniture.Missing.Many" xml:space="preserve">
+    <value>{0} published items are not in this scan.</value>
+  </data>
+  <data name="Places.Ui.Furniture.Missing.Remove" xml:space="preserve">
+    <value>Remove them</value>
+  </data>
+  <data name="Places.Ui.Furniture.Missing.Keep" xml:space="preserve">
+    <value>Keep them</value>
+  </data>
+  <data name="Places.Ui.Furniture.NothingFound" xml:space="preserve">
+    <value>No modded furniture found in this computer's default collection.</value>
+  </data>
+  <data name="HousingShare.Error.NotSent" xml:space="preserve">
+    <value>Publication cancelled: {0} file(s) could not be sent. Scan your furniture again, then retry.</value>
+  </data>
+  <data name="Places.Ui.NoCopy" xml:space="preserve">
+    <value>no copy on this computer</value>
+  </data>
+  <data name="HousingShare.Error.Refused" xml:space="preserve">
+    <value>Publication cancelled: the server refuses {0} file(s). Disable these mods, then scan your furniture again: {1}.</value>
+  </data>
+  <data name="Places.Ui.Furniture.Unreadable" xml:space="preserve">
+    <value>Your online furniture cannot be read. Replace it with this scan?</value>
+  </data>
+  <data name="Places.Ui.Furniture.Unreadable.Replace" xml:space="preserve">
+    <value>Replace</value>
+  </data>
+  <data name="Places.Ui.CoEdit.Conflict.Unknown" xml:space="preserve">
+    <value>This computer cannot tell whether your file matches the online version.</value>
+  </data>
+  <data name="Stages.Edit.Error.UnknownVersion" xml:space="preserve">
+    <value>This computer cannot tell whether your file matches the online version. Nothing was sent: retrieve the online version, or publish anyway to replace it.</value>
+  </data>
+  <data name="Places.Ui.Session.Npc.Join.Tooltip" xml:space="preserve">
+    <value>Your changes are sent as you make them, and everyone else's appear for you automatically. With the people listed under “Co-editing”.</value>
+  </data>
+  <data name="Places.Ui.Session.Npc.Join.Switch" xml:space="preserve">
+    <value>You will leave the session open on the other scene.</value>
+  </data>
+  <data name="Places.Ui.Session.Npc.Leave.Tooltip" xml:space="preserve">
+    <value>Your changes will no longer be sent automatically. The scene stays on your computer.</value>
+  </data>
+  <data name="Places.Ui.Session.Npc.Live" xml:space="preserve">
+    <value>Editing together, up to date at {0}</value>
+  </data>
+  <data name="Places.Ui.Session.Npc.Offline" xml:space="preserve">
+    <value>Offline: your changes will be sent when you reconnect</value>
+  </data>
+  <data name="Places.Ui.Session.Npc.Failed" xml:space="preserve">
+    <value>The last exchange failed: it will be retried at your next change</value>
+  </data>
+  <data name="HousingScenario.Session.Backup.Title" xml:space="preserve">
+    <value>Copy of your scene kept</value>
+  </data>
+  <data name="HousingScenario.Session.Backup.Body" xml:space="preserve">
+    <value>Someone else removed an NPC or changed how it looks. Your previous version is kept next to it, turned off.</value>
+  </data>
+  <data name="HousingScenario.Session.NameLocked" xml:space="preserve">
+    <value>During the session, only the owner can rename the scene.</value>
+  </data>
+  <data name="HousingScenario.Session.Joined" xml:space="preserve">
+    <value>Session open: your changes are saved and sent automatically.</value>
+  </data>
+  <data name="HousingScenario.Session.Error.Unavailable" xml:space="preserve">
+    <value>This scene cannot be edited together: the server is not up to date yet, or you are no longer allowed to edit it.</value>
+  </data>
+  <data name="HousingScenario.Session.Error.PublishFirst" xml:space="preserve">
+    <value>Your changes have not been sent, and a newer version is online. Retrieve it or impose yours, then open the session.</value>
+  </data>
+  <data name="HousingScenario.Session.Error.LeaveFirst" xml:space="preserve">
+    <value>Leave the shared session on this scene first.</value>
+  </data>
+  <data name="HousingScenario.Session.Error.Empty" xml:space="preserve">
+    <value>Keep at least one NPC: an empty scene cannot be sent.</value>
+  </data>
+  <data name="HousingScenario.Session.Ended.Refused" xml:space="preserve">
+    <value>You can no longer edit this scene with others. Yours is kept.</value>
+  </data>
+  <data name="HousingScenario.Session.Ended.NoCopy" xml:space="preserve">
+    <value>The scene is no longer on your computer, or no longer linked to its online version.</value>
+  </data>
+  <data name="HousingScenario.Session.Overlap.Body" xml:space="preserve">
+    <value>Edited at the same time by you and someone else: {0}. Your version was kept.</value>
+  </data>
+  <data name="HousingScenario.Session.Restored.Body" xml:space="preserve">
+    <value>Deleted by one of you, but edited by the other: {0}. The NPC was kept. Delete it again if needed.</value>
+  </data>
+  <data name="HousingScenario.Session.Unnamed" xml:space="preserve">
+    <value>unnamed NPC</value>
+  </data>
+  <data name="Places.Ui.Author" xml:space="preserve">
+    <value>Author: {0}</value>
+  </data>
+  <data name="Places.Ui.Decor.NotOwner" xml:space="preserve">
+    <value>You must own this home, share it or have permissions on it to add a decor here. Once the decor is published, your other characters can edit it.</value>
+  </data>
+  <data name="Places.Ui.Ground.AuthorAway" xml:space="preserve">
+    <value>Publishing refused. This character has no permissions on this plot: they can edit what you published there, but without leaving the plot or the limit around it ({0} m for a small, medium or large house).</value>
+  </data>
+  <data name="Places.Error.ServerLimit" xml:space="preserve">
+    <value>The server refused this new publication. Your account may have reached the allowed number of decors, scenes or addresses, or this place no longer exists. Reopen the window to check your places and publications, then try again.</value>
+  </data>
+  <data name="HousingScenario.Error.OtherAddress" xml:space="preserve">
+    <value>This scene is published at another address. Remove the former publication, then publish it here.</value>
+  </data>
+  <data name="Places.Ui.Npc.AuthorAway" xml:space="preserve">
+    <value>Move closer to where this scene is published to place an NPC. Pose and sequence can still be changed.</value>
   </data>
 </root>

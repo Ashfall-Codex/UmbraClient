@@ -4,11 +4,12 @@ using System.Numerics;
 using UmbraSync.API.Dto.CharaData;
 using UmbraSync.API.Dto.Place;
 using UmbraSync.Localization;
+using UmbraSync.MareConfiguration;
 using UmbraSync.Services;
 
 namespace UmbraSync.Modules.Housing.Services;
 
-public sealed class HousingGroundService(ILogger<HousingGroundService> logger, IDataManager gameData, DalamudUtilService dalamudUtil)
+public sealed class HousingGroundService(ILogger<HousingGroundService> logger, IDataManager gameData, DalamudUtilService dalamudUtil, UmbraConfigService config)
 {
     private const long LifetimeMs = 250;
     private const int MaxNamesShown = 6;
@@ -22,6 +23,26 @@ public sealed class HousingGroundService(ILogger<HousingGroundService> logger, I
 
     public bool IsOffOwnGround()
         => Here().Ground is { } ground && (dalamudUtil.GetPlayerPosition() is not { } position || !ground.IsWithinReach(position));
+
+    private bool IsOtherCharacter(Guid shareId)
+        => ShareAuthors.Of(config, shareId) is { Length: > 0 } author && dalamudUtil.GetPlayerPosition() != null && !string.Equals(author, dalamudUtil.GetPlayerName(), StringComparison.Ordinal);
+
+    public bool IsOffGroundOf(IReadOnlyCollection<Vector3> published, Guid shareId)
+        => IsOffOwnGround() && !(Here().Ground is { } ground && dalamudUtil.GetPlayerPosition() is { } position && ground.AllowsAuthor([position], published, IsOtherCharacter(shareId)));
+
+    public string PlacementHintFor(IReadOnlyCollection<Vector3> published, Guid shareId)
+        => Here().Ground?.IsAuthorAway(published, IsOtherCharacter(shareId)) == true ? Loc.Get("Places.Ui.Npc.AuthorAway") : PlacementHint;
+
+    public Task<string> GetCharacterNameAsync() => dalamudUtil.RunOnFrameworkThread(() => dalamudUtil.GetPlayerPosition() == null ? string.Empty : dalamudUtil.GetPlayerName());
+
+    public async Task<string?> FindCreationRefusalAsync(PlaceKey? place, string notHereKey, string notOwnerKey)
+    {
+        if (place is not { Kind: PlaceKind.Indoor } home) return null;
+        var (isHere, hasRights) = await dalamudUtil.RunOnFrameworkThread(() => (PlaceKey.From(dalamudUtil.GetMapData()) == home, dalamudUtil.OwnsCurrentHouse())).ConfigureAwait(false);
+        if (isHere && hasRights) return null;
+        logger.LogInformation("Première publication refusée : sur place {IsHere}, droits sur le logement {HasRights}", isHere, hasRights);
+        return Loc.Get(isHere ? notOwnerKey : notHereKey);
+    }
 
     public string? ToleratedNotice()
         => Here().Ground is { } ground && dalamudUtil.GetPlayerPosition() is { } position && ground.RefusalOf(position) == GroundRefusal.Neighbour
@@ -42,7 +63,8 @@ public sealed class HousingGroundService(ILogger<HousingGroundService> logger, I
         => here is { Kind: PlaceKind.Outdoor } area && area.World == place.World && area.District == place.District && area.Ward == place.Ward;
 
     public async Task<GroundProblem?> FindProblemAsync(PlaceKey? place, IReadOnlyCollection<GroundElement> elements, string? delegatedKey = null,
-        IReadOnlyList<Vector3>? published = null, string notHereKey = "Places.Ui.Npc.NotHere", string? tooFarHintKey = null, string? acceptedProblem = null)
+        IReadOnlyList<Vector3>? published = null, string notHereKey = "Places.Ui.Npc.NotHere", string? tooFarHintKey = null, string? acceptedProblem = null,
+        Func<Task<IReadOnlyList<Vector3>?>>? readAuthorSpots = null, Guid shareId = default)
     {
         if (place is { Kind: PlaceKind.Indoor } or { IsResidential: false }) return null;
 
@@ -62,6 +84,14 @@ public sealed class HousingGroundService(ILogger<HousingGroundService> logger, I
         var neighbour = elements.Except(tooFar).Except(amongNeighbours).Where(e => e.Points.Any(p => ground.RefusalOf(p) == GroundRefusal.Neighbour)).ToList();
         if (neighbour.Count == 0 && amongNeighbours.Count == 0 && tooFar.Count == 0) return null;
 
+        bool isAuthorAway = false;
+        if (readAuthorSpots != null && await readAuthorSpots().ConfigureAwait(false) is { } authorSpots)
+        {
+            bool isOther = await dalamudUtil.RunOnFrameworkThread(() => IsOtherCharacter(shareId)).ConfigureAwait(false);
+            if (ground.AllowsAuthor([.. elements.SelectMany(e => e.Points)], authorSpots, isOther)) return null;
+            isAuthorAway = ground.IsAuthorAway(authorSpots, isOther);
+        }
+
         if (tooFar.Count == 0 && amongNeighbours.Count == 0)
         {
             string message = Loc.Get("Places.Ui.Ground.ToConfirm") + " " + DescribeNeighbour(ground, neighbour);
@@ -69,14 +99,21 @@ public sealed class HousingGroundService(ILogger<HousingGroundService> logger, I
         }
 
         logger.LogInformation("Publication refusée : {Neighbour} élément(s) plus proches d'un voisin, {AmongNeighbours} trop loin chez les voisins, {TooFar} trop loin de la maison", neighbour.Count, amongNeighbours.Count, tooFar.Count);
+        if (isAuthorAway) return new GroundProblem(Loc.Get("Places.Ui.Ground.AuthorAway", ReachRange));
         List<string> problems = [];
         if (neighbour.Count > 0) problems.Add(DescribeNeighbour(ground, neighbour));
-        var sizes = ground.OwnedSizes is { Count: > 0 } owned ? owned : HousingGround.AllSizes;
+        var sizes = ground.GetOwnedSizes() is { Count: > 0 } owned ? owned : HousingGround.AllSizes;
         if (amongNeighbours.Count > 0)
             problems.Add(Loc.Get("Places.Ui.Ground.TooFarAmongNeighbours", string.Join(" / ", sizes.Select(size => HousingGround.NeighbourReachOf(ground.District, size))), Describe(amongNeighbours)));
         if (tooFar.Count > 0) problems.Add(Loc.Get("Places.Ui.Ground.TooFar", DescribeReach(sizes), Describe(tooFar)));
         if (tooFar.Count > 0 && tooFarHintKey != null) problems.Add(Loc.Get(tooFarHintKey));
         return new GroundProblem(Loc.Get("Places.Ui.Ground.Refused") + " " + string.Join(' ', problems));
+    }
+
+    public static string DetailOf(string problem)
+    {
+        string question = Loc.Get("Places.Ui.Ground.ToConfirm");
+        return problem.StartsWith(question, StringComparison.Ordinal) ? problem[question.Length..].TrimStart() : problem;
     }
 
     private static string DescribeReach(IReadOnlyList<HouseSize> sizes) => string.Join(" / ", sizes.Select(HousingGround.ReachOf));
@@ -115,7 +152,7 @@ public sealed class HousingGroundService(ILogger<HousingGroundService> logger, I
     private void LogGround(PlaceKey here, HousingGround ground)
     {
         int nearest = dalamudUtil.GetPlayerPosition() is { } position ? HousingShareSpots.PlotAt(ground.Plots, position) : -1;
-        string state = $"quartier {here.District}, secteur {here.Ward}, terrains autorisés [{string.Join(", ", ground.Owned.Order().Select(p => p + 1))}] ({string.Join(", ", ground.OwnedSizes)}), terrain le plus proche {nearest + 1}, terrain selon le jeu {dalamudUtil.GetCurrentPlotIndex() + 1}";
+        string state = $"quartier {here.District}, secteur {here.Ward}, terrains autorisés [{string.Join(", ", ground.Owned.Order().Select(p => p + 1))}] ({string.Join(", ", ground.GetOwnedSizes())}), terrain le plus proche {nearest + 1}, terrain selon le jeu {dalamudUtil.GetCurrentPlotIndex() + 1}";
         if (string.Equals(state, _logged, StringComparison.Ordinal)) return;
         _logged = state;
         logger.LogDebug("Périmètre des maisons : {State}", state);

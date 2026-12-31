@@ -784,7 +784,7 @@ Veuillez conserver une copie de votre clé secrète au cas où vous auriez besoi
     <value>Joueur hors ligne</value>
   </data>
   <data name="DrawUserPair.NotMutual" xml:space="preserve">
-    <value>{0} ne t'a pas apparié en retour</value>
+    <value>{0} ne vous a pas apparié en retour</value>
   </data>
   <data name="DrawUserPair.Paused" xml:space="preserve">
     <value>Appairage en pause avec {0}</value>
@@ -1000,25 +1000,25 @@ Veuillez conserver une copie de votre clé secrète au cas où vous auriez besoi
     <value>Syncshell temporaire</value>
   </data>
   <data name="SelectGroupForPair.Title" xml:space="preserve">
-    <value />
+    <value>Choisir les groupes de {0}</value>
   </data>
   <data name="SelectGroupForPair.Instruction" xml:space="preserve">
-    <value />
+    <value>Sélectionnez les groupes dans lesquels placer {0}.</value>
   </data>
   <data name="SelectGroupForPair.CreateInstruction" xml:space="preserve">
-    <value />
+    <value>Créer un nouveau groupe pour {0}.</value>
   </data>
   <data name="SelectGroupForPair.NewGroupPlaceholder" xml:space="preserve">
-    <value />
+    <value>Nouveau groupe</value>
   </data>
   <data name="SelectPairForGroup.Title" xml:space="preserve">
-    <value />
+    <value>Choisir les personnes du groupe {0}</value>
   </data>
   <data name="SelectPairForGroup.Instruction" xml:space="preserve">
-    <value />
+    <value>Sélectionnez les personnes du groupe {0}</value>
   </data>
   <data name="SelectPairForGroup.FilterPlaceholder" xml:space="preserve">
-    <value />
+    <value>Filtrer</value>
   </data>
   <data name="CompactUi.SyncDefaults.AnimationLabel" xml:space="preserve">
     <value>Anim</value>
@@ -1105,16 +1105,16 @@ Veuillez conserver une copie de votre clé secrète au cas où vous auriez besoi
     <value>VERSION NON SUPPORTÉE</value>
   </data>
   <data name="BanUserPopup.BanNotice" xml:space="preserve">
-    <value />
+    <value>{0} sera banni et retiré de cette syncshell.</value>
   </data>
   <data name="BanUserPopup.ReasonInfo" xml:space="preserve">
-    <value />
+    <value>Le motif apparaît dans la liste des bannis, avec le nom actuel de la personne.</value>
   </data>
   <data name="BanUserPopup.ReasonPlaceholder" xml:space="preserve">
-    <value />
+    <value>Motif du bannissement</value>
   </data>
   <data name="BanUserPopup.SubmitButton" xml:space="preserve">
-    <value />
+    <value>Bannir</value>
   </data>
   <data name="SlotPopup.Title" xml:space="preserve">
     <value>SyncSlot</value>
@@ -1219,7 +1219,7 @@ Veuillez conserver une copie de votre clé secrète au cas où vous auriez besoi
     <value>Emplacement</value>
   </data>
   <data name="SyncshellAdmin.Slot.Step1Outside" xml:space="preserve">
-    <value>Étape 1 (appartement seulement) : Capturer les coordonnées extérieures</value>
+    <value>Étape 1 : dehors (appartement)</value>
   </data>
   <data name="SyncshellAdmin.Slot.GetOutsidePos" xml:space="preserve">
     <value>Obtenir la position extérieure</value>
@@ -1228,7 +1228,7 @@ Veuillez conserver une copie de votre clé secrète au cas où vous auriez besoi
     <value>Pour un appartement, placez-vous devant l'entrée à l'extérieur et cliquez sur ce bouton. Pour une maison, passez à l'étape 2 : la zone est placée au centre de la parcelle.</value>
   </data>
   <data name="SyncshellAdmin.Slot.Step2Inside" xml:space="preserve">
-    <value>Étape 2 : Capturer les informations de housing</value>
+    <value>Étape 2 : à l'intérieur</value>
   </data>
   <data name="SyncshellAdmin.Slot.GetHousingInfo" xml:space="preserve">
     <value>Obtenir les infos de housing</value>
@@ -1291,7 +1291,7 @@ Veuillez conserver une copie de votre clé secrète au cas où vous auriez besoi
     <value>Le Slot a été supprimé avec succès.</value>
   </data>
   <data name="SyncshellAdmin.Slot.AddButton" xml:space="preserve">
-    <value>Ajouter un nouveau Slot</value>
+    <value>Ajouter un SyncSlot</value>
   </data>
   <data name="SyncshellAdmin.Slot.AddingNew" xml:space="preserve">
     <value>Ajout d'un nouveau Slot</value>
@@ -1372,7 +1372,7 @@ Veuillez conserver une copie de votre clé secrète au cas où vous auriez besoi
     <value>Aucune présence UmbraSync à proximité détectée pour le moment.</value>
   </data>
   <data name="AutoDetectUi.Nearby.InviteButton" xml:space="preserve">
-    <value>Envoyer une invitation</value>
+    <value>Inviter</value>
   </data>
   <data name="AutoDetectUi.Nearby.InviteTooltip" xml:space="preserve">
     <value>Envoie une demande d'appairage via AutoDetect.</value>
@@ -3312,13 +3312,13 @@ Note : Les armes ne s'afficheront pas correctement sauf si vous utilisez le m&#x
     <value>La Syncshell reste visible en permanence jusqu'à désactivation manuelle.</value>
   </data>
   <data name="SyncshellAdmin.AutoDetect.Duration" xml:space="preserve">
-    <value>Ponctuel (durée)</value>
+    <value>Ponctuel</value>
   </data>
   <data name="SyncshellAdmin.AutoDetect.DurationModeHelp" xml:space="preserve">
     <value>La Syncshell est visible pendant un nombre d'heures défini, puis se désactive automatiquement.</value>
   </data>
   <data name="SyncshellAdmin.AutoDetect.Recurring" xml:space="preserve">
-    <value>Planning récurrent</value>
+    <value>Récurrent</value>
   </data>
   <data name="SyncshellAdmin.AutoDetect.RecurringHelp" xml:space="preserve">
     <value>La Syncshell est visible les jours choisis dans une plage horaire, répétée chaque semaine.</value>
@@ -3327,7 +3327,7 @@ Note : Les armes ne s'afficheront pas correctement sauf si vous utilisez le m&#x
     <value>Visibilité permanente (toujours active).</value>
   </data>
   <data name="SyncshellAdmin.AutoDetect.Refresh" xml:space="preserve">
-    <value>Recharger l'état</value>
+    <value>Actualiser</value>
   </data>
   <data name="SyncshellAdmin.AutoDetect.RefreshError" xml:space="preserve">
     <value>Erreur lors du rechargement : {0}</value>
@@ -3375,7 +3375,7 @@ Note : Les armes ne s'afficheront pas correctement sauf si vous utilisez le m&#x
     <value>Impossible d'envoyer les paramètres AutoDetect.</value>
   </data>
   <data name="SyncshellAdmin.AutoDetect.TimeRangeHelp" xml:space="preserve">
-    <value>Exemple : 21:00 à 23:00. Fuseau horaire : Europe/Paris (avec heure d'été).</value>
+    <value>Heure de Paris ({0}). Exemple : 21:00 à 23:00.</value>
   </data>
   <data name="SyncshellAdmin.AutoDetect.TimeRangeLabel" xml:space="preserve">
     <value>Plage horaire (heure locale Europe/Paris) :</value>
@@ -3456,46 +3456,46 @@ Note : Les armes ne s'afficheront pas correctement sauf si vous utilisez le m&#x
     <value />
   </data>
   <data name="SyncshellAdmin.Bans.Refresh" xml:space="preserve">
-    <value />
+    <value>Actualiser</value>
   </data>
   <data name="SyncshellAdmin.Bans.Tree" xml:space="preserve">
     <value />
   </data>
   <data name="SyncshellAdmin.Bans.Unban" xml:space="preserve">
-    <value />
+    <value>Débannir</value>
   </data>
   <data name="SyncshellAdmin.Cleanup.Clear" xml:space="preserve">
-    <value />
+    <value>Vider la syncshell</value>
   </data>
   <data name="SyncshellAdmin.Cleanup.ClearTooltip" xml:space="preserve">
-    <value />
+    <value>Retire tous les membres, sauf le propriétaire, les modérateurs et les membres épinglés.</value>
   </data>
   <data name="SyncshellAdmin.Cleanup.CheckInactive" xml:space="preserve">
-    <value />
+    <value>Rechercher</value>
   </data>
   <data name="SyncshellAdmin.Cleanup.CtrlHint" xml:space="preserve">
-    <value />
+    <value>Maintenez CTRL pour activer ce bouton.</value>
   </data>
   <data name="SyncshellAdmin.Cleanup.PruneCalculating" xml:space="preserve">
-    <value />
+    <value>Recherche des membres inactifs</value>
   </data>
   <data name="SyncshellAdmin.Cleanup.PruneDaysEntry" xml:space="preserve">
-    <value />
+    <value>{0} jours</value>
   </data>
   <data name="SyncshellAdmin.Cleanup.PruneDaysLabel" xml:space="preserve">
-    <value />
+    <value>Sans connexion depuis</value>
   </data>
   <data name="SyncshellAdmin.Cleanup.PruneExecute" xml:space="preserve">
-    <value />
+    <value>Retirer les membres inactifs ({0})</value>
   </data>
   <data name="SyncshellAdmin.Cleanup.PruneExecuteTooltip" xml:space="preserve">
-    <value />
+    <value>Membres inactifs à retirer : {0}</value>
   </data>
   <data name="SyncshellAdmin.Cleanup.PruneFound" xml:space="preserve">
-    <value />
+    <value>Membres sans connexion depuis {1} jours : {0}</value>
   </data>
   <data name="SyncshellAdmin.Cleanup.PruneNote" xml:space="preserve">
-    <value />
+    <value>Les modérateurs et les membres épinglés ne sont jamais retirés.</value>
   </data>
   <data name="SyncshellAdmin.Cleanup.PruneReview" xml:space="preserve">
     <value />
@@ -3504,58 +3504,58 @@ Note : Les armes ne s'afficheront pas correctement sauf si vous utilisez le m&#x
     <value />
   </data>
   <data name="SyncshellAdmin.Cleanup.PrunedResult" xml:space="preserve">
-    <value />
+    <value>Membres inactifs retirés : {0}</value>
   </data>
   <data name="SyncshellAdmin.Cleanup.Pruning" xml:space="preserve">
-    <value />
+    <value>Retrait des membres inactifs</value>
   </data>
   <data name="SyncshellAdmin.Cleanup.Tree" xml:space="preserve">
     <value />
   </data>
   <data name="SyncshellAdmin.Invites.Copy" xml:space="preserve">
-    <value />
+    <value>Tout copier</value>
   </data>
   <data name="SyncshellAdmin.Invites.Description" xml:space="preserve">
-    <value />
+    <value>Chaque code sert une seule fois, pendant 24 heures. Il remplace le mot de passe, que vous pouvez garder pour vous.</value>
   </data>
   <data name="SyncshellAdmin.Invites.GeneratedLabel" xml:space="preserve">
-    <value />
+    <value>Codes générés</value>
   </data>
   <data name="SyncshellAdmin.Invites.Lock" xml:space="preserve">
     <value />
   </data>
   <data name="SyncshellAdmin.Invites.Multi" xml:space="preserve">
-    <value />
+    <value>Générer {0} codes</value>
   </data>
   <data name="SyncshellAdmin.Invites.Single" xml:space="preserve">
-    <value />
+    <value>Copier un code</value>
   </data>
   <data name="SyncshellAdmin.Invites.SingleTooltip" xml:space="preserve">
-    <value />
+    <value>Crée un code valable 24 heures et le copie dans le presse-papiers.</value>
   </data>
   <data name="SyncshellAdmin.Invites.Unlock" xml:space="preserve">
     <value />
   </data>
   <data name="SyncshellAdmin.Owner.ChangePassword" xml:space="preserve">
-    <value />
+    <value>Modifier</value>
   </data>
   <data name="SyncshellAdmin.Owner.ChangePasswordFailed" xml:space="preserve">
-    <value />
+    <value>Le mot de passe n'a pas été modifié. Il faut au moins 10 caractères.</value>
   </data>
   <data name="SyncshellAdmin.Owner.ChangePasswordTooltip" xml:space="preserve">
-    <value />
+    <value>10 caractères au moins. L'ancien mot de passe cesse aussitôt de fonctionner.</value>
   </data>
   <data name="SyncshellAdmin.Owner.DeleteSyncshell" xml:space="preserve">
-    <value />
+    <value>Supprimer la syncshell</value>
   </data>
   <data name="SyncshellAdmin.Owner.DeleteTooltip" xml:space="preserve">
-    <value />
+    <value>Maintenez CTRL et Maj, puis cliquez. Cette action est irréversible.</value>
   </data>
   <data name="SyncshellAdmin.Owner.NewPassword" xml:space="preserve">
     <value />
   </data>
   <data name="SyncshellAdmin.Owner.PasswordPlaceholder" xml:space="preserve">
-    <value />
+    <value>Nouveau mot de passe, 10 caractères au moins</value>
   </data>
   <data name="SyncshellAdmin.Owner.NewAlias" xml:space="preserve">
     <value>Nouveau nom</value>
@@ -3579,7 +3579,7 @@ Note : Les armes ne s'afficheront pas correctement sauf si vous utilisez le m&#x
     <value>La syncshell s'appelle désormais « {0} ».</value>
   </data>
   <data name="SyncshellAdmin.Permissions.Animation" xml:space="preserve">
-    <value />
+    <value>Animations</value>
   </data>
   <data name="SyncshellAdmin.Permissions.DisableAnimation" xml:space="preserve">
     <value />
@@ -3600,10 +3600,10 @@ Note : Les armes ne s'afficheront pas correctement sauf si vous utilisez le m&#x
     <value />
   </data>
   <data name="SyncshellAdmin.Permissions.Sound" xml:space="preserve">
-    <value />
+    <value>Sons</value>
   </data>
   <data name="SyncshellAdmin.Permissions.Vfx" xml:space="preserve">
-    <value />
+    <value>Effets visuels</value>
   </data>
   <data name="SyncshellAdmin.Tab.AutoDetect" xml:space="preserve">
     <value>AutoDetect</value>
@@ -3642,7 +3642,7 @@ Note : Les armes ne s'afficheront pas correctement sauf si vous utilisez le m&#x
     <value />
   </data>
   <data name="SyncshellAdmin.Users.Empty" xml:space="preserve">
-    <value />
+    <value>Aucun membre dans cette syncshell pour le moment.</value>
   </data>
   <data name="SyncshellAdmin.Users.Mod" xml:space="preserve">
     <value />
@@ -3675,7 +3675,7 @@ Note : Les armes ne s'afficheront pas correctement sauf si vous utilisez le m&#x
     <value />
   </data>
   <data name="SyncshellAdmin.WindowTitle" xml:space="preserve">
-    <value />
+    <value>Gérer « {0} »</value>
   </data>
   <data name="SyncshellAdmin.Unavailable" xml:space="preserve">
     <value>Cette syncshell est indisponible. Vous ne la gérez plus, ou la connexion au serveur est interrompue.</value>
@@ -3690,7 +3690,9 @@ Note : Les armes ne s'afficheront pas correctement sauf si vous utilisez le m&#x
     <value>Vu sous : {0}</value>
   </data>
   <data name="UidDisplay.Tooltip.Main" xml:space="preserve">
-    <value>Clic gauche pour alterner entre l'UID et le surnom&#x0A;Clic droit pour changer le surnom de {0}&#x0A;Clic molette pour ouvrir le profil dans une fenêtre séparée</value>
+    <value>Clic gauche pour alterner entre le nom affiché et l'alias (ou l'UID)
+Clic droit pour changer le surnom de {0}
+Clic molette pour ouvrir le profil dans une fenêtre séparée</value>
   </data>
   <data name="TypingOverlay.WindowTitle" xml:space="preserve">
     <value />
@@ -4831,10 +4833,10 @@ Note : Les armes ne s'afficheront pas correctement sauf si vous utilisez le m&#x
     <value>Aucune image</value>
   </data>
   <data name="SyncshellAdmin.Profile.UploadImage" xml:space="preserve">
-    <value>Téléverser...</value>
+    <value>Choisir une photo</value>
   </data>
   <data name="SyncshellAdmin.Profile.ClearImage" xml:space="preserve">
-    <value>Supprimer</value>
+    <value>Retirer la photo</value>
   </data>
   <data name="SyncshellAdmin.Profile.BannerImage" xml:space="preserve">
     <value>Bannière (840x260)</value>
@@ -4843,10 +4845,10 @@ Note : Les armes ne s'afficheront pas correctement sauf si vous utilisez le m&#x
     <value>Aucune bannière</value>
   </data>
   <data name="SyncshellAdmin.Profile.UploadBanner" xml:space="preserve">
-    <value>Téléverser une bannière...</value>
+    <value>Choisir une bannière</value>
   </data>
   <data name="SyncshellAdmin.Profile.ClearBanner" xml:space="preserve">
-    <value>Supprimer</value>
+    <value>Retirer la bannière</value>
   </data>
   <data name="SyncshellAdmin.Profile.Description" xml:space="preserve">
     <value>Description</value>
@@ -6111,6 +6113,9 @@ Le serveur est prêt, en attente de l'intégration avec A Quest Reborn.</value>
   <data name="Establishment.Directory.NoOwned" xml:space="preserve">
     <value>Vous n'avez aucun &#xE9;tablissement enregistr&#xE9;.</value>
   </data>
+  <data name="Establishment.Directory.ByOwner" xml:space="preserve">
+    <value>par {0}</value>
+  </data>
   <data name="Establishment.Directory.ViewDetail" xml:space="preserve">
     <value>Voir le d&#xE9;tail</value>
   </data>
@@ -6555,29 +6560,14 @@ Le serveur est prêt, en attente de l'intégration avec A Quest Reborn.</value>
   <data name="HousingNpc.Editor.EnterHousing" xml:space="preserve">
     <value>Éditeur indisponible pendant une mission ou un changement de zone.</value>
   </data>
-  <data name="HousingNpc.Editor.RoomInfo" xml:space="preserve">
-    <value>Pièce - Serveur {0}, Ward {1}, Parcelle {2}, Division {3}, Chambre {4}</value>
-  </data>
   <data name="HousingNpc.Editor.NewScene" xml:space="preserve">
     <value>Nouvelle scène</value>
-  </data>
-  <data name="HousingNpc.Editor.ReplaceAppearance" xml:space="preserve">
-    <value>Changer l'apparence de ce PNJ :</value>
-  </data>
-  <data name="HousingNpc.Editor.ReplaceFromDesign" xml:space="preserve">
-    <value>Design Glamourer</value>
   </data>
   <data name="HousingNpc.Editor.ReplaceFromDesignTip" xml:space="preserve">
     <value>Rhabille ce PNJ avec un de vos designs Glamourer.&#x0A;Sa position, son orientation et ses actions sont conservées.</value>
   </data>
-  <data name="HousingNpc.Editor.ReplaceFromSelfLive" xml:space="preserve">
-    <value>Comme moi (avec mods)</value>
-  </data>
   <data name="HousingNpc.Editor.ReplaceFromSelfLiveTip" xml:space="preserve">
     <value>Reprend votre apparence actuelle, mods compris.&#x0A;Sa position, son orientation et ses actions sont conservées.</value>
-  </data>
-  <data name="HousingNpc.Editor.ReplaceFromSelf" xml:space="preserve">
-    <value>Comme moi (sans mods)</value>
   </data>
   <data name="HousingNpc.Editor.ReplaceFromSelfTip" xml:space="preserve">
     <value>Reprend votre apparence actuelle sans les mods.&#x0A;Sa position, son orientation et ses actions sont conservées.</value>
@@ -6585,50 +6575,35 @@ Le serveur est prêt, en attente de l'intégration avec A Quest Reborn.</value>
   <data name="HousingNpc.Notif.AppearanceReplaced" xml:space="preserve">
     <value>Apparence du PNJ mise à jour.</value>
   </data>
-  <data name="HousingNpc.Editor.ReplaceFromChara" xml:space="preserve">
-    <value>Fichier .chara</value>
-  </data>
   <data name="HousingNpc.Editor.ReplaceFromCharaTip" xml:space="preserve">
     <value>Rhabille ce PNJ depuis un fichier Anamnesis.&#x0A;Attention : ce format ne contient pas de mods, ceux du PNJ sont donc retirés.&#x0A;Sa position, son orientation et ses actions sont conservées.</value>
-  </data>
-  <data name="HousingNpc.Editor.EmoteSec" xml:space="preserve">
-    <value>Durée (s)</value>
   </data>
   <data name="HousingNpc.Editor.EmoteSecTip" xml:space="preserve">
     <value>Temps passé sur cette émote avant de continuer.&#x0A;0 : on attend qu'elle se termine d'elle-même — utile pour les émotes courtes.&#x0A;Indispensable pour les émotes qui ne finissent jamais (attendre les ordres, expliquer son plan, s'asseoir) :&#x0A;sans durée, la séquence passe tout de même à la suite au bout de 20 secondes.</value>
   </data>
-  <data name="HousingNpc.Editor.NoScenes" xml:space="preserve">
-    <value>Aucune scène ici. Créez-en une pour commencer.</value>
-  </data>
   <data name="HousingNpc.Editor.SceneToggleTip" xml:space="preserve">
-    <value>Activer/désactiver cette scène (spawn ou non).</value>
+    <value>Affiche ou masque les PNJ de cette scène.</value>
   </data>
   <data name="HousingNpc.Editor.NoneSpawned" xml:space="preserve">
-    <value>UmbraSync n'affiche aucun PNJ ici.</value>
+    <value>Aucun PNJ de scène affiché ici.</value>
   </data>
   <data name="HousingNpc.Editor.NoneSpawnedTip" xml:space="preserve">
-    <value>Si vous voyez malgré tout des PNJ ici, ils sont placés par un autre plugin&amp;#x0A;(A Realm Repopulated, Brio...) : ils ne peuvent être retirés que depuis celui-ci.</value>
-  </data>
-  <data name="HousingNpc.Editor.SpawnedSummary" xml:space="preserve">
-    <value>{0} PNJ affiché(s) ici par UmbraSync.</value>
-  </data>
-  <data name="HousingNpc.Editor.SpawnedSummaryWithShared" xml:space="preserve">
-    <value>{0} PNJ affiché(s) ici par UmbraSync, dont {1} venant d'une scène partagée.</value>
+    <value>Si vous voyez malgré tout des PNJ ici, ils font partie d'un décor (masquez-les depuis le hub)&#x0A;ou sont placés par un autre plugin (A Realm Repopulated, Brio...).</value>
   </data>
   <data name="HousingNpc.Editor.SpawnedSummaryTip" xml:space="preserve">
-    <value>Vos scènes activées replacent leurs PNJ à chacun de vos passages ici,&amp;#x0A;que le scénario soit partagé ou non. Couper le partage ne les enlève donc pas de chez vous.</value>
+    <value>Vos scènes activées replacent leurs PNJ à chacun de vos passages ici,&#x0A;que le scénario soit partagé ou non. Couper le partage ne les enlève donc pas de chez vous.</value>
   </data>
   <data name="HousingNpc.Editor.DespawnVisible" xml:space="preserve">
     <value>Retirer les PNJ affichés</value>
   </data>
   <data name="HousingNpc.Editor.DespawnVisibleTip" xml:space="preserve">
-    <value>Fait disparaître les PNJ maintenant, sans rien supprimer.&amp;#x0A;Ils reviendront à votre prochain passage ici si leur scène reste activée.</value>
+    <value>Fait disparaître les PNJ maintenant, sans rien supprimer.&#x0A;Ils reviendront à votre prochain passage ici si leur scène reste activée.</value>
   </data>
   <data name="HousingNpc.Editor.DisableAllScenes" xml:space="preserve">
     <value>Désactiver toutes les scènes</value>
   </data>
   <data name="HousingNpc.Editor.DisableAllScenesTip" xml:space="preserve">
-    <value>Désactive les {0} scène(s) d'ici : leurs PNJ disparaissent et ne reviendront plus.&amp;#x0A;Rien n'est supprimé, il suffit de les réactiver pour les retrouver.</value>
+    <value>Désactive les scènes d'ici ({0}) : leurs PNJ disparaissent et ne reviendront plus.&#x0A;Rien n'est supprimé, il suffit de les réactiver pour les retrouver.</value>
   </data>
   <data name="HousingNpc.Editor.DeleteSceneTip" xml:space="preserve">
     <value>Ctrl+clic pour supprimer la scène.</value>
@@ -6636,17 +6611,11 @@ Le serveur est prêt, en attente de l'intégration avec A Quest Reborn.</value>
   <data name="HousingNpc.Editor.SceneName" xml:space="preserve">
     <value>Nom de la scène</value>
   </data>
-  <data name="HousingNpc.Editor.CaptureSelf" xml:space="preserve">
-    <value>Importer SANS mods</value>
-  </data>
   <data name="HousingNpc.Editor.CaptureSelfTip" xml:space="preserve">
     <value>Ajoute un PNJ avec votre apparence actuelle SANS les mods, à votre position. Le design Glamourer est conservé, seuls les mods Penumbra sont retirés.</value>
   </data>
   <data name="HousingNpc.Editor.Refresh" xml:space="preserve">
     <value>Rafraîchir</value>
-  </data>
-  <data name="HousingNpc.Editor.NoNpc" xml:space="preserve">
-    <value>Aucun PNJ dans cette scène. Placez-vous à l'endroit voulu et cliquez « Capturer ».</value>
   </data>
   <data name="HousingNpc.Editor.NpcName" xml:space="preserve">
     <value>Nom du PNJ</value>
@@ -6658,7 +6627,7 @@ Le serveur est prêt, en attente de l'intégration avec A Quest Reborn.</value>
     <value>Rotation</value>
   </data>
   <data name="HousingNpc.Editor.Emote" xml:space="preserve">
-    <value>Emote</value>
+    <value>Émote</value>
   </data>
   <data name="HousingNpc.Editor.EmoteNone" xml:space="preserve">
     <value>Aucune</value>
@@ -6670,19 +6639,19 @@ Le serveur est prêt, en attente de l'intégration avec A Quest Reborn.</value>
     <value>Répéter</value>
   </data>
   <data name="HousingNpc.Editor.LoopTip" xml:space="preserve">
-    <value>Rejoue l'émote sans fin : à réserver aux animations qui se terminent (danses, salutations).&#x0A;Sur une pose (assis, accoudé), elle relèverait le PNJ pour le rasseoir en boucle : utilisez « Garder la pose ».</value>
+    <value>Rejoue l'émote pendant la durée choisie, ou 20 secondes si elle est à 0 : à réserver aux animations qui se terminent (danses, salutations).&#x0A;Sur une pose (assis, accoudé), elle relèverait le PNJ pour le rasseoir en boucle : utilisez « Garder la pose ».</value>
   </data>
   <data name="HousingNpc.Editor.BasePose" xml:space="preserve">
     <value>Pose</value>
   </data>
   <data name="HousingNpc.Editor.BasePoseTip" xml:space="preserve">
-    <value>Pose que le PNJ tient quand il n'a rien d'autre à faire : assis, allongé, adossé. Elle est prise avant le reste de la séquence et reprise après chaque action. Laissez sur « Aucune » pour un PNJ debout.</value>
+    <value>Pose que le PNJ tient quand il n'a rien d'autre à faire : assis, allongé, adossé. Elle est prise au début de la séquence, puis à chaque tour si la séquence boucle. Laissez sur « Aucune » pour un PNJ debout.</value>
   </data>
   <data name="HousingNpc.Editor.PoseVariant" xml:space="preserve">
     <value>Variante</value>
   </data>
   <data name="HousingNpc.Editor.PoseVariantTip" xml:space="preserve">
-    <value>Variante de posture tenue au repos — les poses que /changepose fait défiler. Elle remplace la pose de base ci-dessus et est reprise après chaque action. Cliquez sur Appliquer pour prendre effet.</value>
+    <value>Variante de posture tenue au repos, comme celles que /changepose fait défiler. Elle remplace la pose de base et revient après chaque action.</value>
   </data>
   <data name="HousingNpc.Editor.PoseVariantDefault" xml:space="preserve">
     <value>Pose par défaut</value>
@@ -6712,7 +6681,7 @@ Le serveur est prêt, en attente de l'intégration avec A Quest Reborn.</value>
     <value>Publier quand même</value>
   </data>
   <data name="HousingNpc.Editor.ForceRepublishTip" xml:space="preserve">
-    <value>Écrase la version en ligne par la vôtre, en abandonnant ce que l'autre éditeur a publié. Maintenez CTRL pour confirmer.</value>
+    <value>Remplace la version en ligne par la vôtre : les changements qu'elle contient seront perdus. Maintenez CTRL pour confirmer.</value>
   </data>
   <data name="HousingNpc.Editor.FacePlayer" xml:space="preserve">
     <value>Regarder le joueur</value>
@@ -6724,16 +6693,16 @@ Le serveur est prêt, en attente de l'intégration avec A Quest Reborn.</value>
     <value>Masquer les armes</value>
   </data>
   <data name="HousingNpc.Editor.HideWeaponTip" xml:space="preserve">
-    <value>Masque les armes du PNJ, quelle que soit l'apparence capturée. Cliquez sur Appliquer pour prendre effet.</value>
+    <value>Masque les armes du PNJ, quelle que soit son apparence.</value>
   </data>
   <data name="HousingNpc.Editor.Patrol" xml:space="preserve">
     <value>Ronde - {0} point(s)</value>
   </data>
   <data name="HousingNpc.Editor.AddWaypoint" xml:space="preserve">
-    <value>Ajouter un point</value>
+    <value>Ajouter un point ici</value>
   </data>
   <data name="HousingNpc.Editor.AddWaypointTip" xml:space="preserve">
-    <value>Le PNJ fera une ronde en boucle entre son point de départ et les points ajoutés. À chaque point, il peut jouer une emote.</value>
+    <value>Ajoute un point là où vous vous tenez. Le PNJ passe par les points dans l'ordre, puis continue sa séquence.</value>
   </data>
   <data name="HousingNpc.Editor.Run" xml:space="preserve">
     <value>Courir</value>
@@ -6745,19 +6714,16 @@ Le serveur est prêt, en attente de l'intégration avec A Quest Reborn.</value>
     <value>Temps d'arrêt au point, en secondes (laisse jouer l'emote).</value>
   </data>
   <data name="HousingNpc.Editor.PlaceHere" xml:space="preserve">
-    <value>Placer à moi</value>
-  </data>
-  <data name="HousingNpc.Editor.Delete" xml:space="preserve">
-    <value>Supprimer</value>
+    <value>Placer ici</value>
   </data>
   <data name="HousingNpc.Editor.DeleteTip" xml:space="preserve">
     <value>Ctrl+clic pour supprimer.</value>
   </data>
   <data name="HousingNpc.Editor.Apply" xml:space="preserve">
-    <value>Appliquer &amp; aperçu</value>
+    <value>Appliquer</value>
   </data>
   <data name="HousingNpc.Editor.Unsaved" xml:space="preserve">
-    <value>modifs non appliquées</value>
+    <value>Changements pas encore visibles en jeu</value>
   </data>
   <data name="HousingNpc.Notif.Title" xml:space="preserve">
     <value>Scène PNJ</value>
@@ -6819,9 +6785,6 @@ Le serveur est prêt, en attente de l'intégration avec A Quest Reborn.</value>
   <data name="HousingNpc.Notif.NothingToClear" xml:space="preserve">
     <value>Rien à vider ici.</value>
   </data>
-  <data name="HousingNpc.Editor.ImportChara" xml:space="preserve">
-    <value>Importer un .chara</value>
-  </data>
   <data name="HousingNpc.Editor.ImportCharaTip" xml:space="preserve">
     <value>Importe l'apparence depuis un fichier .chara (Anamnesis / Brio / Ktisis) et place le PNJ à votre position.</value>
   </data>
@@ -6831,23 +6794,8 @@ Le serveur est prêt, en attente de l'intégration avec A Quest Reborn.</value>
   <data name="HousingNpc.Notif.ImportFailed" xml:space="preserve">
     <value>Import du .chara échoué (voir journaux).</value>
   </data>
-  <data name="HousingNpc.Editor.CollapseTip" xml:space="preserve">
-    <value>Réduire / déployer ce PNJ</value>
-  </data>
-  <data name="HousingNpc.Editor.CollapseAll" xml:space="preserve">
-    <value>Tout réduire</value>
-  </data>
-  <data name="HousingNpc.Editor.ExpandAll" xml:space="preserve">
-    <value>Tout déployer</value>
-  </data>
-  <data name="HousingNpc.Editor.CaptureSelfLive" xml:space="preserve">
-    <value>Importer AVEC mods</value>
-  </data>
   <data name="HousingNpc.Editor.CaptureSelfLiveTip" xml:space="preserve">
     <value>Ajoute un PNJ avec votre apparence Umbra COMPLÈTE (mods Penumbra + Glamourer + Customize+), pas seulement l'apparence de base. Nécessite Penumbra et Glamourer.</value>
-  </data>
-  <data name="HousingNpc.Editor.CaptureGlamourer" xml:space="preserve">
-    <value>Importer depuis Glamourer</value>
   </data>
   <data name="HousingNpc.Editor.CaptureGlamourerTip" xml:space="preserve">
     <value>Ajoute un PNJ à partir d'un de vos designs Glamourer, avec vos mods Penumbra actuels. Nécessite Penumbra et Glamourer.</value>
@@ -6856,7 +6804,7 @@ Le serveur est prêt, en attente de l'intégration avec A Quest Reborn.</value>
     <value>Choisissez un design Glamourer :</value>
   </data>
   <data name="HousingNpc.Editor.CaptureGlamourerLoading" xml:space="preserve">
-    <value>Chargement des designs...</value>
+    <value>Chargement des designs</value>
   </data>
   <data name="HousingNpc.Editor.CaptureGlamourerEmpty" xml:space="preserve">
     <value>Aucun design Glamourer trouvé.</value>
@@ -6864,23 +6812,20 @@ Le serveur est prêt, en attente de l'intégration avec A Quest Reborn.</value>
   <data name="HousingNpc.Editor.Filter" xml:space="preserve">
     <value>Rechercher</value>
   </data>
-  <data name="HousingNpc.Editor.Sequence" xml:space="preserve">
-    <value>Séquence - {0} action(s)</value>
-  </data>
   <data name="HousingNpc.Editor.LoopSeq" xml:space="preserve">
     <value>Boucler la séquence</value>
   </data>
   <data name="HousingNpc.Editor.LoopSeqTip" xml:space="preserve">
-    <value>Rejoue la séquence d'actions en boucle. Décoché : le PNJ s'arrête après la dernière action.</value>
+    <value>Rejoue la séquence d'actions en boucle. Désactivé, le PNJ s'arrête après la dernière action.</value>
   </data>
   <data name="HousingNpc.Editor.LoopDelayTip" xml:space="preserve">
     <value>Pause entre deux itérations de la boucle (secondes).</value>
   </data>
   <data name="HousingNpc.Editor.AddAction" xml:space="preserve">
-    <value>Ajouter</value>
+    <value>Ajouter une action</value>
   </data>
   <data name="HousingNpc.Editor.ActEmote" xml:space="preserve">
-    <value>Emote</value>
+    <value>Émote</value>
   </data>
   <data name="HousingNpc.Editor.ActMove" xml:space="preserve">
     <value>Déplacement</value>
@@ -6901,7 +6846,7 @@ Le serveur est prêt, en attente de l'intégration avec A Quest Reborn.</value>
     <value>Garder la pose</value>
   </data>
   <data name="HousingNpc.Editor.StayPoseTip" xml:space="preserve">
-    <value>Joue l'émote une seule fois et laisse le PNJ dedans, sans jamais la relancer.&#x0A;C'est l'option des poses qui ne se terminent pas d'elles-mêmes : assis, accoudé, allongé.&#x0A;Prioritaire sur « Répéter » si les deux sont cochées.</value>
+    <value>Joue l'émote une seule fois et laisse le PNJ dedans, sans jamais la relancer.&#x0A;C'est l'option des poses qui ne se terminent pas d'elles-mêmes : assis, accoudé, allongé.&#x0A;Prioritaire sur « Répéter » si les deux sont activés.</value>
   </data>
   <data name="HousingNpc.Editor.SpeedWalk" xml:space="preserve">
     <value>Marche</value>
@@ -6910,16 +6855,13 @@ Le serveur est prêt, en attente de l'intégration avec A Quest Reborn.</value>
     <value>Course</value>
   </data>
   <data name="HousingNpc.Editor.SpeedCustom" xml:space="preserve">
-    <value>Perso</value>
+    <value>Personnalisée</value>
   </data>
   <data name="HousingNpc.Editor.UseMyFacing" xml:space="preserve">
     <value>Mon orientation</value>
   </data>
-  <data name="HousingNpc.Editor.WaitSec" xml:space="preserve">
-    <value>Attente (s)</value>
-  </data>
   <data name="HousingNpc.Editor.ImportArr" xml:space="preserve">
-    <value>Importer scénario ARR</value>
+    <value>Importer un scénario ARR</value>
   </data>
   <data name="HousingNpc.Editor.ImportArrTip" xml:space="preserve">
     <value>Importe un scénario A Realm Repopulated (.json) dans une nouvelle scène, rattachée à l'endroit où vous êtes.</value>
@@ -6955,7 +6897,7 @@ Le serveur est prêt, en attente de l'intégration avec A Quest Reborn.</value>
     <value>Vos partages : {0}</value>
   </data>
   <data name="HousingScenario.Success.ImportedForEditing.Detail" xml:space="preserve">
-    <value>Elle apparaît dans l'éditeur de scènes.</value>
+    <value>Elle est prête dans l'éditeur de PNJ.</value>
   </data>
   <data name="HousingScenario.Success.Updated" xml:space="preserve">
     <value>Scénario mis à jour.</value>
@@ -6981,9 +6923,6 @@ Le serveur est prêt, en attente de l'intégration avec A Quest Reborn.</value>
   <data name="HousingNpc.Editor.DelegatedHeader" xml:space="preserve">
     <value>Scènes que d'autres joueurs vous ont autorisé à modifier</value>
   </data>
-  <data name="HousingNpc.Editor.DelegatedImport" xml:space="preserve">
-    <value>Récupérer pour modifier</value>
-  </data>
   <data name="HousingNpc.Editor.DelegatedImportTip" xml:space="preserve">
     <value>Copie la scène de {0} dans votre éditeur.&#x0A;Vos modifications ne partiront que lorsque vous cliquerez sur « Renvoyer au propriétaire ».</value>
   </data>
@@ -6993,14 +6932,11 @@ Le serveur est prêt, en attente de l'intégration avec A Quest Reborn.</value>
   <data name="HousingNpc.Editor.DelegatedRepublishTip" xml:space="preserve">
     <value>Renvoie votre version de la scène : tous les visiteurs la verront.&#x0A;La localisation et les autorisations restent celles du propriétaire. Votre contenu et ses mods sont diffusés sous son nom.</value>
   </data>
-  <data name="HousingNpc.Editor.DelegatedBadge" xml:space="preserve">
-    <value>déléguée</value>
-  </data>
   <data name="HousingNpc.Editor.DelegatedBadgeTip" xml:space="preserve">
-    <value>Copie de travail d'une scène partagée par quelqu'un d'autre.&#x0A;Elle ne fait pas apparaître de PNJ chez vous : les PNJ visibles sont ceux du partage.</value>
+    <value>Copie de travail d'une scène partagée par quelqu'un d'autre.&#x0A;Activée, elle remplace la scène partagée sur votre écran. Désactivée, vous revoyez la version en ligne.</value>
   </data>
   <data name="HousingScenario.Error.Conflict" xml:space="preserve">
-    <value>Quelqu'un d'autre a modifié cette scène pendant que vous travailliez dessus. Vos changements n'ont pas été envoyés : récupérez la dernière version pour repartir de là, ou publiez quand même pour imposer la vôtre.</value>
+    <value>La version en ligne a changé depuis votre dernière mise à jour. Vos changements n'ont pas été envoyés : récupérez la version en ligne pour repartir de là, ou publiez la vôtre pour la remplacer.</value>
   </data>
   <data name="HousingScenario.Error.Forbidden" xml:space="preserve">
     <value>Le serveur a refusé la publication : vous n'avez pas (ou plus) le droit de modifier cette scène.</value>
@@ -7057,19 +6993,13 @@ Le serveur est prêt, en attente de l'intégration avec A Quest Reborn.</value>
     <value>Scène ré-attribuée à ce logement.</value>
   </data>
   <data name="HousingNpc.Notif.OrphanScenes" xml:space="preserve">
-    <value>{0} scène(s) rattachée(s) à un autre logement. Ouvrez l'éditeur de scènes pour les déplacer ici.</value>
-  </data>
-  <data name="HousingNpc.Editor.OrphanHeader" xml:space="preserve">
-    <value>Scènes d'autres logements ({0})</value>
+    <value>{0} scène(s) rattachée(s) à un autre logement. Ouvrez l'éditeur de PNJ, puis le menu du nom de la scène, pour les déplacer ici.</value>
   </data>
   <data name="HousingNpc.Editor.OrphanHelp" xml:space="preserve">
     <value>Ces scènes ont été créées dans un autre logement. Rien n'est perdu après un déménagement : déplacez-les ici pour les réutiliser. Les positions des PNJ sont conservées telles quelles, elles ne restent valables que si le plan intérieur est identique.</value>
   </data>
   <data name="HousingNpc.Editor.OrphanMoveHere" xml:space="preserve">
     <value>Déplacer ici</value>
-  </data>
-  <data name="HousingNpc.Editor.OrphanOrigin" xml:space="preserve">
-    <value>— origine : S{0} P{1} M{2} Ch{3}</value>
   </data>
   <data name="HousingNpc.Editor.OrphanMoveTipSameLayout" xml:space="preserve">
     <value>Même plan intérieur que ce logement : les positions des PNJ restent exactes.</value>
@@ -7102,7 +7032,7 @@ Le serveur est prêt, en attente de l'intégration avec A Quest Reborn.</value>
     <value>Affiche ou masque le PNJ. Il continue sa séquence même masqué.</value>
   </data>
   <data name="HousingNpc.Editor.TimelineIdsHint" xml:space="preserve">
-    <value>ID(s)</value>
+    <value>Numéros</value>
   </data>
   <data name="HousingNpc.Editor.TimelineFind" xml:space="preserve">
     <value>Chercher</value>
@@ -7114,7 +7044,7 @@ Le serveur est prêt, en attente de l'intégration avec A Quest Reborn.</value>
     <value>Trop de résultats — affinez la recherche.</value>
   </data>
   <data name="HousingNpc.Editor.TimelineIdsTip" xml:space="preserve">
-    <value>Identifiants d'animation du jeu (ActionTimeline), séparés par des virgules. Permet les animations autres que les emotes.</value>
+    <value>Numéros des animations, séparés par des virgules. Utilisez « Chercher » pour les trouver.</value>
   </data>
   <data name="HousingNpc.Editor.SyncHelp" xml:space="preserve">
     <value>Attend que tous les PNJ de la scène soient arrivés à leur rendez-vous, puis tout le monde repart ensemble.</value>
@@ -7130,9 +7060,6 @@ Le serveur est prêt, en attente de l'intégration avec A Quest Reborn.</value>
   </data>
   <data name="HousingNpc.Editor.GizmoRotateTip" xml:space="preserve">
     <value>Bascule le repère en monde entre déplacement et rotation. Déployez une card pour choisir le PNJ manipulé.</value>
-  </data>
-  <data name="HousingNpc.Editor.SelectTip" xml:space="preserve">
-    <value>Sélectionne le PNJ pour éditer sa position</value>
   </data>
   <data name="Settings.Performance.Bc7.Use" xml:space="preserve">
     <value>Utiliser les textures compressées BC7</value>
@@ -8395,6 +8322,12 @@ Expérimental : ces hooks sont bas niveau ; en cas de souci, désactivez l'optio
   <data name="EmptyState.Upcoming.Title" xml:space="preserve">
     <value>Rien de prévu cette semaine</value>
   </data>
+  <data name="EmptyState.Directory.NoResult.Hint" xml:space="preserve">
+    <value>Essayez un autre mot ou une autre catégorie.</value>
+  </data>
+  <data name="EmptyState.WildRp.Hint" xml:space="preserve">
+    <value>Annoncez-vous pour que d'autres joueurs viennent à votre rencontre.</value>
+  </data>
   <data name="EmptyState.Upcoming.Hint" xml:space="preserve">
     <value>Les soirées des lieux de l'annuaire apparaîtront ici.</value>
   </data>
@@ -8442,6 +8375,18 @@ Expérimental : ces hooks sont bas niveau ; en cas de souci, désactivez l'optio
   </data>
   <data name="Ui.TextArea.ResizeHint" xml:space="preserve">
     <value>Glisser pour agrandir ou réduire</value>
+  </data>
+  <data name="Establishment.Detail.DeleteConfirm" xml:space="preserve">
+    <value>Supprimer « {0} » ? Cette action est irréversible.</value>
+  </data>
+  <data name="Establishment.Detail.DeleteConfirm.Yes" xml:space="preserve">
+    <value>Supprimer</value>
+  </data>
+  <data name="Establishment.Detail.Fact.Zone" xml:space="preserve">
+    <value>Zone : position ({0:F0}, {1:F0}, {2:F0}), rayon {3:F0}</value>
+  </data>
+  <data name="Establishment.Syncshell.AutoJoin" xml:space="preserve">
+    <value>Quand vous entrez dans cet établissement, vous rejoignez automatiquement la syncshell liée.</value>
   </data>
   <data name="Establishment.Detail.Section.About" xml:space="preserve">
     <value>Présentation</value>
@@ -8508,6 +8453,21 @@ Expérimental : ces hooks sont bas niveau ; en cas de souci, désactivez l'optio
   </data>
   <data name="Syncshell.Members.ViewType" xml:space="preserve">
     <value>Type</value>
+  </data>
+  <data name="GroupPair.InviteTooltip" xml:space="preserve">
+    <value>Envoyer une demande de paire à {0}</value>
+  </data>
+  <data name="GroupPair.Menu.Invite" xml:space="preserve">
+    <value>Envoyer une demande de paire</value>
+  </data>
+  <data name="GroupPair.Menu.Pause" xml:space="preserve">
+    <value>Mettre en pause</value>
+  </data>
+  <data name="GroupPair.Menu.Resume" xml:space="preserve">
+    <value>Reprendre la synchronisation</value>
+  </data>
+  <data name="Syncshell.Members.OfflineOmitted" xml:space="preserve">
+    <value>{0} membres hors ligne ne sont pas affichés.</value>
   </data>
   <data name="GroupPair.Menu.ModerationHeader" xml:space="preserve">
     <value>Modération</value>
@@ -9975,22 +9935,16 @@ C'est UmbraSync qui applique cette limite : un plugin modifié pourrait la conto
     <value>Les PNJ de décor ne sont pas disponibles pendant une mission.</value>
   </data>
   <data name="DecorNpc.Notif.LimitReached" xml:space="preserve">
-    <value>Trop de PNJ sont déjà affichés ici (limite : {0}). Masquez-en, puis cliquez sur « Rafraîchir » dans l'éditeur de ce décor.</value>
+    <value>Trop de PNJ sont déjà affichés ici (limite : {0}). Masquez-en, puis choisissez « Rafraîchir l'aperçu » dans le menu à trois points de l'éditeur.</value>
   </data>
   <data name="DecorNpc.Editor.Title" xml:space="preserve">
     <value>PNJ du décor</value>
-  </data>
-  <data name="DecorNpc.Editor.Count" xml:space="preserve">
-    <value>{0} PNJ sur {1}</value>
   </data>
   <data name="DecorNpc.Editor.LimitReached" xml:space="preserve">
     <value>Un décor peut contenir jusqu'à {0} PNJ.</value>
   </data>
   <data name="DecorNpc.Editor.Elsewhere" xml:space="preserve">
     <value>Vous n'êtes pas sur les lieux de ce décor. Rendez-vous sur place pour ajouter ou déplacer ses PNJ.</value>
-  </data>
-  <data name="DecorNpc.Editor.Empty" xml:space="preserve">
-    <value>Aucun PNJ dans ce décor. Placez-vous à l'endroit voulu, puis importez une apparence.</value>
   </data>
   <data name="DecorNpc.Editor.Opening" xml:space="preserve">
     <value>Ouverture du décor</value>
@@ -10017,10 +9971,16 @@ C'est UmbraSync qui applique cette limite : un plugin modifié pourrait la conto
     <value>Ajoutez d'abord un PNJ.</value>
   </data>
   <data name="DecorNpc.Editor.BackToHousing" xml:space="preserve">
-    <value>Revenir aux scènes d'ici</value>
+    <value>Scènes d'ici</value>
   </data>
   <data name="DecorNpc.Editor.BackToHousing.Tooltip" xml:space="preserve">
     <value>Quitte ce décor et affiche vos scènes PNJ à cet endroit. Vos modifications sont enregistrées. Si ce décor est déjà publié, republiez-le pour les partager.</value>
+  </data>
+  <data name="DecorNpc.Editor.Status" xml:space="preserve">
+    <value>Décor Stagehand, {0} PNJ sur {1}</value>
+  </data>
+  <data name="DecorNpc.Editor.RefreshPreview" xml:space="preserve">
+    <value>Rafraîchir l'aperçu</value>
   </data>
   <data name="DecorNpc.Count.One" xml:space="preserve">
     <value>{0} PNJ</value>
@@ -10475,6 +10435,9 @@ C'est UmbraSync qui applique cette limite : un plugin modifié pourrait la conto
   <data name="Places.Ui.Npc.OnlyLatest.Outdoor" xml:space="preserve">
     <value>Dans une même zone, vos visiteurs voient une seule de vos scènes : la plus récente.</value>
   </data>
+  <data name="Places.Ui.Npc.Retrieve.Tooltip" xml:space="preserve">
+    <value>Copie cette scène sur cet ordinateur pour pouvoir la modifier. Les mods de vos PNJ sont téléchargés quand vous êtes sur place.</value>
+  </data>
   <data name="Places.Ui.Npc.PublishedElsewhere" xml:space="preserve">
     <value>Publiée, sans copie sur cet ordinateur</value>
   </data>
@@ -10658,11 +10621,20 @@ C'est UmbraSync qui applique cette limite : un plugin modifié pourrait la conto
   <data name="Places.Ui.Visit.Applied" xml:space="preserve">
     <value>Affiché sur votre écran</value>
   </data>
+  <data name="Places.Ui.Visit.Npc.Covered" xml:space="preserve">
+    <value>Remplacés par votre copie</value>
+  </data>
+  <data name="Places.Ui.Visit.Npc.Covered.Tooltip" xml:space="preserve">
+    <value>Vous voyez votre copie de cette scène, pas la version en ligne. Pour revoir la version en ligne, désactivez votre copie dans l'éditeur de PNJ, ou coupez puis remettez cet interrupteur.</value>
+  </data>
+  <data name="Places.Ui.Visit.Npc.Edit.Tooltip" xml:space="preserve">
+    <value>Ouvre votre copie de la scène dans l'éditeur de PNJ et l'affiche à la place de la version en ligne. Rien ne change pour les autres tant que vous ne cliquez pas sur « Renvoyer au propriétaire ».</value>
+  </data>
   <data name="Places.Ui.Visit.Npc.More" xml:space="preserve">
     <value>PNJ affichés : {0}, d'autres disponibles</value>
   </data>
   <data name="Places.Ui.Visit.Npc.More.Tooltip" xml:space="preserve">
-    <value>Coupez l'interrupteur puis rallumez-le pour tout afficher.</value>
+    <value>Désactivez l'interrupteur puis réactivez-le pour tout afficher.</value>
   </data>
   <data name="Places.Ui.Visit.Offer" xml:space="preserve">
     <value>Hors de vos paires et syncshells</value>
@@ -10733,12 +10705,6 @@ C'est UmbraSync qui applique cette limite : un plugin modifié pourrait la conto
   <data name="Arrival.Places" xml:space="preserve">
     <value>{0} lieux proches de vous</value>
   </data>
-  <data name="Arrival.Decor" xml:space="preserve">
-    <value>Décor du catalogue</value>
-  </data>
-  <data name="Arrival.Decors" xml:space="preserve">
-    <value>Décors du catalogue proches de vous</value>
-  </data>
   <data name="Arrival.See" xml:space="preserve">
     <value>Voir</value>
   </data>
@@ -10796,9 +10762,6 @@ C'est UmbraSync qui applique cette limite : un plugin modifié pourrait la conto
   <data name="Arrival.Others.Places" xml:space="preserve">
     <value>Proposer leurs lieux</value>
   </data>
-  <data name="Arrival.Others.Catalog" xml:space="preserve">
-    <value>Proposer les décors du catalogue</value>
-  </data>
   <data name="Arrival.Others.Help" xml:space="preserve">
     <value>Rien ne s'affiche sans votre accord.</value>
   </data>
@@ -10810,6 +10773,9 @@ C'est UmbraSync qui applique cette limite : un plugin modifié pourrait la conto
   </data>
   <data name="EmptyState.DecorCatalog.Here.Hint" xml:space="preserve">
     <value>Personne n'a encore publié de décor pour cette zone.</value>
+  </data>
+  <data name="EmptyState.DecorCatalog.Here.Ward.Hint" xml:space="preserve">
+    <value>Personne n'a encore publié de décor dans ce secteur. Ceux des autres secteurs sont dans l'onglet « Tous ».</value>
   </data>
   <data name="HousingLoading.Decor" xml:space="preserve">
     <value>Décor</value>
@@ -10944,7 +10910,7 @@ C'est UmbraSync qui applique cette limite : un plugin modifié pourrait la conto
     <value>Le serveur a refusé ce décor : son contenu n'est pas valide ou il est trop volumineux.</value>
   </data>
   <data name="Stages.Edit.Error.Conflict" xml:space="preserve">
-    <value>La version en ligne a changé depuis votre dernière récupération. Rien n'a été envoyé : récupérez la version en ligne, ou publiez quand même pour la remplacer.</value>
+    <value>La version en ligne a changé depuis votre dernière mise à jour. Rien n'a été envoyé : récupérez la version en ligne, ou publiez quand même pour la remplacer.</value>
   </data>
   <data name="Stages.Edit.Error.LocalChanges" xml:space="preserve">
     <value>Votre fichier contient des changements qui n'ont pas été envoyés. Confirmez pour le remplacer par la version en ligne ; une copie de sauvegarde sera gardée.</value>
@@ -10971,7 +10937,7 @@ C'est UmbraSync qui applique cette limite : un plugin modifié pourrait la conto
     <value>Ce décor contient des données non conformes : il n'a pas été enregistré.</value>
   </data>
   <data name="Stages.Edit.Error.Moved" xml:space="preserve">
-    <value>Ce décor a été déplacé, tourné ou redimensionné en bloc : il ne peut pas être co-édité sans perdre sa position.</value>
+    <value>Ce décor a été déplacé, tourné ou redimensionné en bloc : il ne peut pas être récupéré ni renvoyé depuis une autre copie sans perdre sa position.</value>
   </data>
   <data name="Stages.Edit.Error.Incomplete" xml:space="preserve">
     <value>Une partie des mods de ce décor est illisible. Rien n'a été enregistré, pour ne pas les perdre au renvoi.</value>
@@ -11022,10 +10988,10 @@ C'est UmbraSync qui applique cette limite : un plugin modifié pourrait la conto
     <value>{0} personnes</value>
   </data>
   <data name="Places.Ui.CoEdit.Intro.Indoor" xml:space="preserve">
-    <value>Ces personnes modifient avec vous le contenu de cet intérieur, chacune à son tour.</value>
+    <value>Ces personnes modifient avec vous le contenu de cet intérieur, chacune à son tour ou toutes en même temps avec « Modifier à plusieurs ».</value>
   </data>
   <data name="Places.Ui.CoEdit.Intro.Outdoor" xml:space="preserve">
-    <value>Ces personnes modifient avec vous le contenu de cet extérieur, chacune à son tour.</value>
+    <value>Ces personnes modifient avec vous le contenu de cet extérieur, chacune à son tour ou toutes en même temps avec « Modifier à plusieurs ».</value>
   </data>
   <data name="Places.Ui.CoEdit.Who" xml:space="preserve">
     <value>Qui peut modifier</value>
@@ -11094,13 +11060,13 @@ C'est UmbraSync qui applique cette limite : un plugin modifié pourrait la conto
     <value>Enregistre la version de {0} dans votre bibliothèque Stagehand. Votre fichier d'origine n'est pas touché.</value>
   </data>
   <data name="Places.Ui.CoEdit.Conflict" xml:space="preserve">
-    <value>La version en ligne a changé depuis votre dernière récupération.</value>
+    <value>La version en ligne a changé depuis votre dernière mise à jour.</value>
   </data>
   <data name="Places.Ui.CoEdit.Conflict.By" xml:space="preserve">
     <value>{0} a modifié ce décor. Récupérez sa version pour repartir de là.</value>
   </data>
   <data name="Places.Ui.CoEdit.Force.Confirm" xml:space="preserve">
-    <value>Votre version remplacera celle qui est en ligne, et les changements de l'autre personne seront perdus.</value>
+    <value>Votre version remplacera celle qui est en ligne. Les changements qu'elle contient seront perdus.</value>
   </data>
   <data name="Places.Ui.CoEdit.LocalChanges" xml:space="preserve">
     <value>Votre fichier contient des changements qui n'ont pas été renvoyés. Une sauvegarde en sera gardée.</value>
@@ -11108,8 +11074,14 @@ C'est UmbraSync qui applique cette limite : un plugin modifié pourrait la conto
   <data name="Places.Ui.CoEdit.ReplaceFile" xml:space="preserve">
     <value>Remplacer mon fichier</value>
   </data>
+  <data name="Places.Ui.CoEdit.RetrieveOnline" xml:space="preserve">
+    <value>Récupérer la version en ligne</value>
+  </data>
+  <data name="Places.Ui.CoEdit.Decor.Retrieve.Confirm" xml:space="preserve">
+    <value>La version en ligne de « {0} » sera enregistrée dans votre bibliothèque Stagehand et remplacera votre fichier pour ce lieu. Vos changements non publiés sont gardés à part.</value>
+  </data>
   <data name="Places.Ui.CoEdit.Scene.Retrieve.Confirm" xml:space="preserve">
-    <value>La version en ligne remplacera la scène « {0} » sur cet ordinateur, sans sauvegarde. Vos changements non publiés seront perdus.</value>
+    <value>La version en ligne remplacera la scène « {0} » sur cet ordinateur. Si la vôtre est différente, une copie en sera gardée, désactivée.</value>
   </data>
   <data name="Places.Ui.CoEdit.Leave" xml:space="preserve">
     <value>Ne plus modifier</value>
@@ -11166,7 +11138,7 @@ C'est UmbraSync qui applique cette limite : un plugin modifié pourrait la conto
     <value>Hors ligne : vos enregistrements partiront à la reconnexion</value>
   </data>
   <data name="Stages.Session.Joined" xml:space="preserve">
-    <value>Session ouverte : ouvrez la copie dans Stagehand.</value>
+    <value>Session ouverte : ouvrez la copie dans Stagehand. Chaque enregistrement est envoyé automatiquement.</value>
   </data>
   <data name="Stages.Session.Progress.Merging" xml:space="preserve">
     <value>Fusion avec la version en ligne</value>
@@ -11261,6 +11233,9 @@ C'est UmbraSync qui applique cette limite : un plugin modifié pourrait la conto
   <data name="ContentUpdate.Outdated" xml:space="preserve">
     <value>Une autre version a été publiée entre-temps.</value>
   </data>
+  <data name="ContentUpdate.Confirm.Title" xml:space="preserve">
+    <value>Publier « {0} » quand même ?</value>
+  </data>
   <data name="ContentUpdate.Failed.Title" xml:space="preserve">
     <value>Mise à jour impossible</value>
   </data>
@@ -11272,5 +11247,677 @@ C'est UmbraSync qui applique cette limite : un plugin modifié pourrait la conto
   </data>
   <data name="ContentUpdate.Scene.Published" xml:space="preserve">
     <value>La scène « {0} » est à jour.</value>
+  </data>
+  <data name="SyncshellAdmin.Failed" xml:space="preserve">
+    <value>Le serveur n'a pas accepté cette modification. Réessayez dans un instant.</value>
+  </data>
+  <data name="SyncshellAdmin.FailedTitle" xml:space="preserve">
+    <value>Modification non appliquée</value>
+  </data>
+  <data name="SyncshellAdmin.Cancel" xml:space="preserve">
+    <value>Annuler</value>
+  </data>
+  <data name="SyncshellAdmin.Save" xml:space="preserve">
+    <value>Enregistrer</value>
+  </data>
+  <data name="SyncshellAdmin.Unsaved" xml:space="preserve">
+    <value>Modifications non enregistrées</value>
+  </data>
+  <data name="SyncshellAdmin.MemberCount" xml:space="preserve">
+    <value>{0} sur {1}</value>
+  </data>
+  <data name="SyncshellAdmin.Group.Members" xml:space="preserve">
+    <value>Membres</value>
+  </data>
+  <data name="SyncshellAdmin.Group.Access" xml:space="preserve">
+    <value>Accès</value>
+  </data>
+  <data name="SyncshellAdmin.Group.Syncshell" xml:space="preserve">
+    <value>Syncshell</value>
+  </data>
+  <data name="SyncshellAdmin.Page.Members" xml:space="preserve">
+    <value>Membres</value>
+  </data>
+  <data name="SyncshellAdmin.Page.Bans" xml:space="preserve">
+    <value>Bannis</value>
+  </data>
+  <data name="SyncshellAdmin.Page.Cleanup" xml:space="preserve">
+    <value>Nettoyage</value>
+  </data>
+  <data name="SyncshellAdmin.Page.Invites" xml:space="preserve">
+    <value>Invitations</value>
+  </data>
+  <data name="SyncshellAdmin.Page.AutoDetect" xml:space="preserve">
+    <value>AutoDetect</value>
+  </data>
+  <data name="SyncshellAdmin.Page.Slots" xml:space="preserve">
+    <value>SyncSlots</value>
+  </data>
+  <data name="SyncshellAdmin.Page.Profile" xml:space="preserve">
+    <value>Profil</value>
+  </data>
+  <data name="SyncshellAdmin.Page.Settings" xml:space="preserve">
+    <value>Réglages</value>
+  </data>
+  <data name="SyncshellAdmin.Users.NoMatch" xml:space="preserve">
+    <value>Aucun membre ne correspond à cette recherche.</value>
+  </data>
+  <data name="SyncshellAdmin.Users.Staff" xml:space="preserve">
+    <value>Équipe et épinglés</value>
+  </data>
+  <data name="SyncshellAdmin.Users.Others" xml:space="preserve">
+    <value>Membres</value>
+  </data>
+  <data name="SyncshellAdmin.Bans.Loading" xml:space="preserve">
+    <value>Chargement de la liste</value>
+  </data>
+  <data name="SyncshellAdmin.Bans.Empty" xml:space="preserve">
+    <value>Personne n'est banni.</value>
+  </data>
+  <data name="SyncshellAdmin.Bans.Details" xml:space="preserve">
+    <value>Banni par {0} le {1}</value>
+  </data>
+  <data name="SyncshellAdmin.Bans.You" xml:space="preserve">
+    <value>vous</value>
+  </data>
+  <data name="SyncshellAdmin.Cleanup.InactiveTitle" xml:space="preserve">
+    <value>Membres inactifs</value>
+  </data>
+  <data name="SyncshellAdmin.Invites.EntryTitle" xml:space="preserve">
+    <value>Entrées</value>
+  </data>
+  <data name="SyncshellAdmin.Invites.Accept" xml:space="preserve">
+    <value>Accepter de nouveaux membres</value>
+  </data>
+  <data name="SyncshellAdmin.Invites.AcceptHint" xml:space="preserve">
+    <value>Désactivé, le mot de passe et les codes ne permettent plus d'entrer. L'AutoDetect et les SyncSlots restent ouverts tant que vous ne les coupez pas.</value>
+  </data>
+  <data name="SyncshellAdmin.Invites.CodesTitle" xml:space="preserve">
+    <value>Invitations à usage unique</value>
+  </data>
+  <data name="SyncshellAdmin.Invites.Copied" xml:space="preserve">
+    <value>Code copié dans le presse-papiers.</value>
+  </data>
+  <data name="SyncshellAdmin.Owner.PasswordTitle" xml:space="preserve">
+    <value>Mot de passe</value>
+  </data>
+  <data name="SyncshellAdmin.Owner.PasswordChanged" xml:space="preserve">
+    <value>Mot de passe modifié.</value>
+  </data>
+  <data name="SyncshellAdmin.Owner.NameTitle" xml:space="preserve">
+    <value>Nom</value>
+  </data>
+  <data name="SyncshellAdmin.Owner.DeleteTitle" xml:space="preserve">
+    <value>Suppression</value>
+  </data>
+  <data name="SyncshellAdmin.Owner.DeleteHint" xml:space="preserve">
+    <value>La syncshell disparaît pour tous ses membres. Cette action est irréversible.</value>
+  </data>
+  <data name="SyncshellAdmin.Permissions.Title" xml:space="preserve">
+    <value>Synchronisation</value>
+  </data>
+  <data name="SyncshellAdmin.Permissions.Hint" xml:space="preserve">
+    <value>S'applique à tous les membres de la syncshell.</value>
+  </data>
+  <data name="SyncshellAdmin.AutoDetect.VisibilityTitle" xml:space="preserve">
+    <value>Visibilité</value>
+  </data>
+  <data name="SyncshellAdmin.AutoDetect.WhenTitle" xml:space="preserve">
+    <value>Quand</value>
+  </data>
+  <data name="SyncshellAdmin.AutoDetect.From" xml:space="preserve">
+    <value>De</value>
+  </data>
+  <data name="SyncshellAdmin.AutoDetect.To" xml:space="preserve">
+    <value>à</value>
+  </data>
+  <data name="SyncshellAdmin.AutoDetect.Renew" xml:space="preserve">
+    <value>Relancer pour {0} h</value>
+  </data>
+  <data name="SyncshellAdmin.Profile.ImagesTitle" xml:space="preserve">
+    <value>Images</value>
+  </data>
+  <data name="SyncshellAdmin.Profile.PresentationTitle" xml:space="preserve">
+    <value>Présentation</value>
+  </data>
+  <data name="SyncshellAdmin.Profile.DiscoveryTitle" xml:space="preserve">
+    <value>Découverte</value>
+  </data>
+  <data name="SyncshellAdmin.Profile.ImageHint" xml:space="preserve">
+    <value>Photo 512 x 512, bannière 840 x 260, 2 Mo au maximum chacune.</value>
+  </data>
+  <data name="SyncshellAdmin.Profile.ImageUnreadable" xml:space="preserve">
+    <value>Cette image n'a pas pu être lue.</value>
+  </data>
+  <data name="SyncshellAdmin.Profile.LoadFailed" xml:space="preserve">
+    <value>Le profil n'a pas pu être chargé.</value>
+  </data>
+  <data name="SyncshellAdmin.Profile.Retry" xml:space="preserve">
+    <value>Réessayer</value>
+  </data>
+  <data name="SyncshellAdmin.Profile.RemoveTag" xml:space="preserve">
+    <value>Retirer ce tag</value>
+  </data>
+  <data name="SyncshellAdmin.Profile.Visible" xml:space="preserve">
+    <value>Profil visible dans la découverte</value>
+  </data>
+  <data name="SyncshellAdmin.Profile.VisibleHint" xml:space="preserve">
+    <value>Désactivé, le profil est masqué dans la découverte et pour les membres.</value>
+  </data>
+  <data name="SyncshellAdmin.Slot.Empty" xml:space="preserve">
+    <value>Aucun SyncSlot pour le moment.</value>
+  </data>
+  <data name="SyncshellAdmin.Slot.NoLocation" xml:space="preserve">
+    <value>Aucun emplacement enregistré</value>
+  </data>
+  <data name="SyncshellAdmin.Slot.Place" xml:space="preserve">
+    <value>{0}, {1}, secteur {2}, parcelle {3} (rayon {4} m)</value>
+  </data>
+  <data name="SyncshellAdmin.ListFailed" xml:space="preserve">
+    <value>La liste n'a pas pu être chargée. Utilisez « Actualiser » pour réessayer.</value>
+  </data>
+  <data name="SyncshellAdmin.AutoDetect.Status.Scheduled" xml:space="preserve">
+    <value>Une programmation est active. La syncshell n'est pas visible en ce moment.</value>
+  </data>
+  <data name="SyncshellAdmin.AutoDetect.SameTime" xml:space="preserve">
+    <value>L'heure de fin doit être différente de l'heure de début.</value>
+  </data>
+  <data name="SyncshellAdmin.Slot.ApartmentPlace" xml:space="preserve">
+    <value>{0}, {1}, secteur {2}, appartement (rayon {3} m)</value>
+  </data>
+  <data name="SyncshellAdmin.Profile.ImageFilter" xml:space="preserve">
+    <value>Images</value>
+  </data>
+  <data name="SyncshellAdmin.Profile.HiddenContent" xml:space="preserve">
+    <value>Ce profil est masqué et le serveur ne renvoie pas son contenu. Enregistrer ici remplace la description, les tags et les images par ce que vous voyez.</value>
+  </data>
+  <data name="Syncshell.Cards.DetailsMembers" xml:space="preserve">
+    <value>{0} sur {1}</value>
+  </data>
+  <data name="SyncshellAdmin.Profile.ImageDimensions" xml:space="preserve">
+    <value>Cette image est trop grande. Chaque côté peut mesurer jusqu'à {0} pixels.</value>
+  </data>
+  <data name="Syncshell.Cards.DisabledSyncs" xml:space="preserve">
+    <value>Désactivé : {0}</value>
+  </data>
+  <data name="Syncshell.Tooltip.CreateDenied" xml:space="preserve">
+    <value>Vous ne pouvez pas créer plus de {0} syncshells</value>
+  </data>
+  <data name="Syncshell.Tooltip.JoinDenied" xml:space="preserve">
+    <value>Vous ne pouvez pas rejoindre plus de {0} syncshells</value>
+  </data>
+  <data name="Syncshell.Join.Error" xml:space="preserve">
+    <value>Impossible de rejoindre cette syncshell : vous avez atteint le maximum de syncshells ({0}), elle n'existe pas, le mot de passe est incorrect, vous en êtes déjà membre, elle est complète ({1} personnes) ou ses invitations sont fermées.</value>
+  </data>
+  <data name="Syncshell.Create.Error.General" xml:space="preserve">
+    <value>Vous possédez ou avez rejoint le nombre maximal de syncshells. Cédez-en la propriété ou quittez-en une.</value>
+  </data>
+  <data name="DrawUserPair.SharedData" xml:space="preserve">
+    <value>Cette personne a partagé {0} jeux de données de personnage avec vous.</value>
+  </data>
+  <data name="PairGroups.Pause.All" xml:space="preserve">
+    <value>Mettre en pause toutes les paires de {0}</value>
+  </data>
+  <data name="PairGroups.Pause.ResumeAll" xml:space="preserve">
+    <value>Reprendre la synchronisation avec toutes les paires de {0}</value>
+  </data>
+  <data name="PairGroups.AddPeople" xml:space="preserve">
+    <value>Ajouter des personnes à {0}</value>
+  </data>
+  <data name="PairGroups.AddPeopleTooltip" xml:space="preserve">
+    <value>Ajouter d'autres personnes au groupe {0}</value>
+  </data>
+  <data name="PairGroups.DeleteGroup" xml:space="preserve">
+    <value>Supprimer {0}</value>
+  </data>
+  <data name="PairGroups.DeleteGroupTooltip" xml:space="preserve">
+    <value>Supprimer le groupe {0} (vos paires sont conservées)</value>
+  </data>
+  <data name="PairGroups.DeleteGroupTooltip.Ctrl" xml:space="preserve">
+    <value>Maintenez CTRL pour supprimer</value>
+  </data>
+  <data name="PairGroups.Tag.Contacts" xml:space="preserve">
+    <value>Contacts</value>
+  </data>
+  <data name="PairGroups.Tag.Visible" xml:space="preserve">
+    <value>Visibles</value>
+  </data>
+  <data name="PairGroups.Tooltip.Group" xml:space="preserve">
+    <value>Groupe {0}</value>
+  </data>
+  <data name="PairGroups.Tooltip.Visible" xml:space="preserve">
+    <value>{0} paires visibles</value>
+  </data>
+  <data name="PairGroups.Tooltip.Online" xml:space="preserve">
+    <value>{0} paires en ligne ou en pause</value>
+  </data>
+  <data name="PairGroups.Tooltip.Total" xml:space="preserve">
+    <value>{0} paires au total</value>
+  </data>
+  <data name="SyncshellAdmin.Slot.PlaceMissing" xml:space="preserve">
+    <value>Emplacement incomplet : enregistrez d'abord la maison à l'étape 2. Pour un appartement, faites aussi l'étape 1.</value>
+  </data>
+  <data name="SyncshellAdmin.Profile.ChangedElsewhere" xml:space="preserve">
+    <value>Un autre responsable a modifié ce profil entre-temps. Enregistrer remplace ses changements ; Annuler affiche sa version.</value>
+  </data>
+  <data name="Settings.CardTint" xml:space="preserve">
+    <value>Teinter les cartes des paires, des syncshells et des lieux</value>
+  </data>
+  <data name="Settings.CardTint.Help" xml:space="preserve">
+    <value>Les paires prennent la couleur d'accent de leur profil RP ou, à défaut, celle de leur nom RP, si l'avatar et le nom RP sont affichés. Les syncshells prennent la couleur de leur icône, les lieux celle de leur logo ou, à défaut, de leur catégorie.</value>
+  </data>
+  <data name="Places.Error.SharesChanged" xml:space="preserve">
+    <value>Vos partages viennent d'être actualisés : rien n'a été envoyé. Vérifiez la page, puis recommencez.</value>
+  </data>
+  <data name="Places.Ui.Npc.TurnedOff" xml:space="preserve">
+    <value>désactivée</value>
+  </data>
+  <data name="Places.Ui.Npc.Quoted" xml:space="preserve">
+    <value>« {0} »</value>
+  </data>
+  <data name="Places.Ui.Npc.Retrieve.Confirm" xml:space="preserve">
+    <value>« {0} » sera copiée sur cet ordinateur et affichée à la place de : {1}. Si l'une d'elles est une ancienne version de cette scène, elle sera mise à jour, avec une copie gardée si vous l'aviez modifiée. Les autres restent ici, désactivées.</value>
+  </data>
+  <data name="Places.Ui.Npc.PublishOver.Confirm" xml:space="preserve">
+    <value>Vos visiteurs verront « {0} » à la place de « {1} », qui restera en ligne.</value>
+  </data>
+  <data name="HousingNpc.BackupTitle" xml:space="preserve">
+    <value>{0} (copie du {1})</value>
+  </data>
+  <data name="HousingScenario.Success.Retrieved.Backup" xml:space="preserve">
+    <value>Votre version précédente est gardée à côté, désactivée.</value>
+  </data>
+  <data name="HousingNpc.Editor.RetrieveOwnVersionTip" xml:space="preserve">
+    <value>Remplace cette scène par la version en ligne. Si la vôtre est différente, une copie en est gardée, désactivée. Maintenez CTRL pour confirmer.</value>
+  </data>
+  <data name="HousingNpc.Editor.ActMoveTip" xml:space="preserve">
+    <value>Le PNJ ira là où vous vous tenez en ce moment.</value>
+  </data>
+  <data name="HousingNpc.Editor.ActUnknown" xml:space="preserve">
+    <value>Action inconnue</value>
+  </data>
+  <data name="HousingNpc.Editor.ActionEnabled" xml:space="preserve">
+    <value>Active</value>
+  </data>
+  <data name="HousingNpc.Editor.ActionEnabledTip" xml:space="preserve">
+    <value>Une action inactive reste dans la liste, mais le PNJ la saute.</value>
+  </data>
+  <data name="HousingNpc.Editor.AddNpc" xml:space="preserve">
+    <value>Ajouter un PNJ</value>
+  </data>
+  <data name="HousingNpc.Editor.AddNpc.Where" xml:space="preserve">
+    <value>Ajouter à votre position</value>
+  </data>
+  <data name="HousingNpc.Editor.AllNpcs" xml:space="preserve">
+    <value>Tous les PNJ</value>
+  </data>
+  <data name="HousingNpc.Editor.Animations" xml:space="preserve">
+    <value>Animations</value>
+  </data>
+  <data name="HousingNpc.Editor.ApplyTip" xml:space="preserve">
+    <value>Enregistre vos changements et replace les PNJ pour les montrer.</value>
+  </data>
+  <data name="HousingNpc.Editor.AtYourPosition" xml:space="preserve">
+    <value>Placer à ma position</value>
+  </data>
+  <data name="HousingNpc.Editor.Busy" xml:space="preserve">
+    <value>Un échange avec le serveur est en cours.</value>
+  </data>
+  <data name="HousingNpc.Editor.ChangeLook" xml:space="preserve">
+    <value>Changer</value>
+  </data>
+  <data name="HousingNpc.Editor.ChangeLook.Keeps" xml:space="preserve">
+    <value>Garde position et actions</value>
+  </data>
+  <data name="HousingNpc.Editor.CustomSpeed" xml:space="preserve">
+    <value>Vitesse</value>
+  </data>
+  <data name="HousingNpc.Editor.CustomSpeedTip" xml:space="preserve">
+    <value>Vitesse de déplacement, en yalms par seconde.</value>
+  </data>
+  <data name="HousingNpc.Editor.DeleteNpc" xml:space="preserve">
+    <value>Supprimer ce PNJ</value>
+  </data>
+  <data name="HousingNpc.Editor.DeleteScene" xml:space="preserve">
+    <value>Supprimer la scène</value>
+  </data>
+  <data name="HousingNpc.Editor.Dismiss" xml:space="preserve">
+    <value>Fermer</value>
+  </data>
+  <data name="HousingNpc.Editor.Duration" xml:space="preserve">
+    <value>Durée</value>
+  </data>
+  <data name="HousingNpc.Editor.FirstNpc.Title" xml:space="preserve">
+    <value>Ajoutez votre premier PNJ</value>
+  </data>
+  <data name="HousingNpc.Editor.FirstNpc.Hint" xml:space="preserve">
+    <value>Il apparaîtra là où vous vous tenez.</value>
+  </data>
+  <data name="HousingNpc.Editor.Group.Look" xml:space="preserve">
+    <value>Apparence</value>
+  </data>
+  <data name="HousingNpc.Editor.Group.Order" xml:space="preserve">
+    <value>Dans l'ordre</value>
+  </data>
+  <data name="HousingNpc.Editor.Group.Placement" xml:space="preserve">
+    <value>Placement</value>
+  </data>
+  <data name="HousingNpc.Editor.IdleHelp" xml:space="preserve">
+    <value>Le PNJ reprend sa variante de pose s'il en a une, puis passe à la suite.</value>
+  </data>
+  <data name="HousingNpc.Editor.Look.Base" xml:space="preserve">
+    <value>Apparence simple, sans mods</value>
+  </data>
+  <data name="HousingNpc.Editor.Look.Mods" xml:space="preserve">
+    <value>Apparence complète, avec mods</value>
+  </data>
+  <data name="HousingNpc.Editor.Look.NoMods" xml:space="preserve">
+    <value>Apparence complète, sans mods</value>
+  </data>
+  <data name="HousingNpc.Editor.LoopDelay" xml:space="preserve">
+    <value>Pause entre deux boucles</value>
+  </data>
+  <data name="HousingNpc.Editor.Marker.Hide" xml:space="preserve">
+    <value>Cliquez encore pour masquer son repère.</value>
+  </data>
+  <data name="HousingNpc.Editor.Marker.Show" xml:space="preserve">
+    <value>Cliquez encore pour afficher son repère.</value>
+  </data>
+  <data name="HousingNpc.Editor.MoveDown" xml:space="preserve">
+    <value>Descendre</value>
+  </data>
+  <data name="HousingNpc.Editor.MoveUp" xml:space="preserve">
+    <value>Monter</value>
+  </data>
+  <data name="HousingNpc.Editor.NoAction" xml:space="preserve">
+    <value>Aucune action pour le moment. Le PNJ garde sa pose.</value>
+  </data>
+  <data name="HousingNpc.Editor.NoScene.Title" xml:space="preserve">
+    <value>Aucune scène ici</value>
+  </data>
+  <data name="HousingNpc.Editor.NoScene.Hint" xml:space="preserve">
+    <value>Créez une scène pour placer des PNJ à cet endroit.</value>
+  </data>
+  <data name="HousingNpc.Editor.PlaceHereTip" xml:space="preserve">
+    <value>Déplace le PNJ là où vous vous tenez, tourné comme vous.</value>
+  </data>
+  <data name="HousingNpc.Editor.PositionTip" xml:space="preserve">
+    <value>Dans l'ordre : X, hauteur, Z. Le repère en jeu permet aussi de déplacer le PNJ.</value>
+  </data>
+  <data name="HousingNpc.Editor.PublishMine" xml:space="preserve">
+    <value>Publier la mienne</value>
+  </data>
+  <data name="HousingNpc.Editor.RemoveAction" xml:space="preserve">
+    <value>Retirer</value>
+  </data>
+  <data name="HousingNpc.Editor.Rename" xml:space="preserve">
+    <value>Renommer la scène</value>
+  </data>
+  <data name="HousingNpc.Editor.Row.OneAction" xml:space="preserve">
+    <value>{0} · 1 action</value>
+  </data>
+  <data name="HousingNpc.Editor.Row.Actions" xml:space="preserve">
+    <value>{0} · {1} actions</value>
+  </data>
+  <data name="HousingNpc.Editor.Scenes.Delegated" xml:space="preserve">
+    <value>Confiées par d'autres joueurs</value>
+  </data>
+  <data name="HousingNpc.Editor.Scenes.Elsewhere" xml:space="preserve">
+    <value>D'autres logements</value>
+  </data>
+  <data name="HousingNpc.Editor.Scenes.Here" xml:space="preserve">
+    <value>Vos scènes ici</value>
+  </data>
+  <data name="HousingNpc.Editor.Scenes.Off" xml:space="preserve">
+    <value>Désactivée</value>
+  </data>
+  <data name="HousingNpc.Editor.Scenes.ToRetrieve" xml:space="preserve">
+    <value>À récupérer</value>
+  </data>
+  <data name="HousingNpc.Editor.Scenes.Tooltip" xml:space="preserve">
+    <value>Changer de scène ou en créer une</value>
+  </data>
+  <data name="HousingNpc.Editor.Shown" xml:space="preserve">
+    <value>PNJ affichés ici : {0}</value>
+  </data>
+  <data name="HousingNpc.Editor.Shown.WithShared" xml:space="preserve">
+    <value>PNJ affichés ici : {0}, dont {1} d'une scène partagée</value>
+  </data>
+  <data name="HousingNpc.Editor.Source.Chara" xml:space="preserve">
+    <value>Un fichier .chara</value>
+  </data>
+  <data name="HousingNpc.Editor.Source.Design" xml:space="preserve">
+    <value>Un design Glamourer</value>
+  </data>
+  <data name="HousingNpc.Editor.Source.Self" xml:space="preserve">
+    <value>Votre apparence, sans mods</value>
+  </data>
+  <data name="HousingNpc.Editor.Source.SelfMods" xml:space="preserve">
+    <value>Votre apparence, avec mods</value>
+  </data>
+  <data name="HousingNpc.Editor.Speed" xml:space="preserve">
+    <value>Allure</value>
+  </data>
+  <data name="HousingNpc.Editor.Status.UpToDate" xml:space="preserve">
+    <value>En ligne, à jour</value>
+  </data>
+  <data name="HousingNpc.Editor.Status.UpToDate.Delegated" xml:space="preserve">
+    <value>Scène confiée, à jour</value>
+  </data>
+  <data name="HousingNpc.Editor.Status.Edited" xml:space="preserve">
+    <value>En ligne, changements à publier</value>
+  </data>
+  <data name="HousingNpc.Editor.Status.Edited.Delegated" xml:space="preserve">
+    <value>Scène confiée, changements à envoyer</value>
+  </data>
+  <data name="HousingNpc.Editor.Status.Outdated" xml:space="preserve">
+    <value>En ligne, version plus récente</value>
+  </data>
+  <data name="HousingNpc.Editor.Status.Outdated.Delegated" xml:space="preserve">
+    <value>Scène confiée, version plus récente</value>
+  </data>
+  <data name="HousingNpc.Editor.Status.NotPublished" xml:space="preserve">
+    <value>Pas encore publiée</value>
+  </data>
+  <data name="HousingNpc.Editor.Status.NotPublished.Tooltip" xml:space="preserve">
+    <value>Vous seul voyez cette scène. Publiez-la depuis les lieux du hub.</value>
+  </data>
+  <data name="HousingNpc.Editor.Status.NoLongerPublished" xml:space="preserve">
+    <value>N'est plus publiée</value>
+  </data>
+  <data name="HousingNpc.Editor.Status.WithOne" xml:space="preserve">
+    <value>{0} modifie avec vous</value>
+  </data>
+  <data name="HousingNpc.Editor.Status.WithMany" xml:space="preserve">
+    <value>{0} modifient avec vous</value>
+  </data>
+  <data name="HousingNpc.Editor.Status.SentAt" xml:space="preserve">
+    <value>Envoyé à {0}</value>
+  </data>
+  <data name="HousingNpc.Editor.Status.CurrentAt" xml:space="preserve">
+    <value>À jour à {0}</value>
+  </data>
+  <data name="Places.Ui.Session.Npc.Automatic" xml:space="preserve">
+    <value>Co-édition : vos changements sont enregistrés et envoyés automatiquement.</value>
+  </data>
+  <data name="Places.Ui.Session.Automatic" xml:space="preserve">
+    <value>Co-édition : chaque enregistrement dans Stagehand est envoyé automatiquement.</value>
+  </data>
+  <data name="HousingNpc.Editor.Summary.Animations" xml:space="preserve">
+    <value>Animations choisies : {0}</value>
+  </data>
+  <data name="HousingNpc.Editor.Summary.Held" xml:space="preserve">
+    <value>{0}, pose gardée</value>
+  </data>
+  <data name="HousingNpc.Editor.Summary.Repeated" xml:space="preserve">
+    <value>{0}, répétée</value>
+  </data>
+  <data name="HousingNpc.Editor.Summary.Hidden" xml:space="preserve">
+    <value>Masqué</value>
+  </data>
+  <data name="HousingNpc.Editor.Summary.Idle" xml:space="preserve">
+    <value>Reprend sa variante de pose</value>
+  </data>
+  <data name="HousingNpc.Editor.Summary.Off" xml:space="preserve">
+    <value>Inactive</value>
+  </data>
+  <data name="HousingNpc.Editor.Summary.Points" xml:space="preserve">
+    <value>Points de passage : {0}</value>
+  </data>
+  <data name="HousingNpc.Editor.Summary.Sync" xml:space="preserve">
+    <value>Attend les autres PNJ</value>
+  </data>
+  <data name="HousingNpc.Editor.Tab.Settings" xml:space="preserve">
+    <value>Réglages</value>
+  </data>
+  <data name="HousingNpc.Editor.Tab.Sequence" xml:space="preserve">
+    <value>Séquence ({0})</value>
+  </data>
+  <data name="HousingNpc.Editor.Target" xml:space="preserve">
+    <value>Arrivée</value>
+  </data>
+  <data name="HousingNpc.Editor.UseMyFacingTip" xml:space="preserve">
+    <value>Reprend la direction dans laquelle vous regardez.</value>
+  </data>
+  <data name="HousingNpc.Editor.UseMyPosition" xml:space="preserve">
+    <value>Ma position</value>
+  </data>
+  <data name="HousingNpc.Editor.UseMyPositionTip" xml:space="preserve">
+    <value>Le PNJ ira là où vous vous tenez en ce moment.</value>
+  </data>
+  <data name="HousingNpc.Editor.NpcToggleTip" xml:space="preserve">
+    <value>Affiche ou masque ce PNJ. Masqué, il garde tous ses réglages, et vos visiteurs ne le verront plus dès que vos changements seront publiés.</value>
+  </data>
+  <data name="HousingNpc.Editor.TargetTip" xml:space="preserve">
+    <value>Dans l'ordre : X, hauteur, Z.</value>
+  </data>
+  <data name="HousingNpc.Editor.DisableAllScenesTip.Delegated" xml:space="preserve">
+    <value>Pour une scène confiée, la version en ligne réapparaît.</value>
+  </data>
+  <data name="HousingNpc.Editor.Row.Off" xml:space="preserve">
+    <value>Masqué</value>
+  </data>
+  <data name="HousingNpc.Editor.TooFar" xml:space="preserve">
+    <value>Rapprochez-vous de votre maison pour placer un PNJ. Pose et séquence restent modifiables.</value>
+  </data>
+  <data name="HousingNpc.Editor.RefreshTip" xml:space="preserve">
+    <value>Replace les PNJ de vos scènes, y compris ceux que vous avez retirés. Vos changements en attente sont enregistrés.</value>
+  </data>
+  <data name="HousingNpc.Editor.DeleteSceneTip.Published" xml:space="preserve">
+    <value>Ctrl+clic pour supprimer la scène de cet ordinateur. Sa version en ligne reste visible : retirez-la depuis le hub.</value>
+  </data>
+  <data name="HousingNpc.Editor.DeleteSceneTip.Delegated" xml:space="preserve">
+    <value>Ctrl+clic pour supprimer votre copie. La version en ligne n'est pas touchée.</value>
+  </data>
+  <data name="Places.Ui.Furniture.Missing.One" xml:space="preserve">
+    <value>{0} meuble déjà publié n'est pas dans ce relevé.</value>
+  </data>
+  <data name="Places.Ui.Furniture.Missing.Many" xml:space="preserve">
+    <value>{0} meubles déjà publiés ne sont pas dans ce relevé.</value>
+  </data>
+  <data name="Places.Ui.Furniture.Missing.Remove" xml:space="preserve">
+    <value>Les retirer</value>
+  </data>
+  <data name="Places.Ui.Furniture.Missing.Keep" xml:space="preserve">
+    <value>Les garder</value>
+  </data>
+  <data name="Places.Ui.Furniture.NothingFound" xml:space="preserve">
+    <value>Aucun meuble moddé trouvé dans la collection par défaut de cet ordinateur.</value>
+  </data>
+  <data name="HousingShare.Error.NotSent" xml:space="preserve">
+    <value>Publication annulée : {0} fichier(s) n'ont pas pu être envoyés. Relevez à nouveau vos meubles, puis recommencez.</value>
+  </data>
+  <data name="Places.Ui.NoCopy" xml:space="preserve">
+    <value>sans copie sur cet ordinateur</value>
+  </data>
+  <data name="HousingShare.Error.Refused" xml:space="preserve">
+    <value>Publication annulée : le serveur refuse {0} fichier(s). Désactivez ces mods, puis relevez à nouveau vos meubles : {1}.</value>
+  </data>
+  <data name="Places.Ui.Furniture.Unreadable" xml:space="preserve">
+    <value>Vos meubles en ligne sont illisibles. Les remplacer par ce relevé ?</value>
+  </data>
+  <data name="Places.Ui.Furniture.Unreadable.Replace" xml:space="preserve">
+    <value>Remplacer</value>
+  </data>
+  <data name="Places.Ui.CoEdit.Conflict.Unknown" xml:space="preserve">
+    <value>Cet ordinateur ne sait pas si votre fichier correspond à la version en ligne.</value>
+  </data>
+  <data name="Stages.Edit.Error.UnknownVersion" xml:space="preserve">
+    <value>Cet ordinateur ne sait pas si votre fichier correspond à la version en ligne. Rien n'a été envoyé : récupérez la version en ligne, ou publiez quand même pour la remplacer.</value>
+  </data>
+  <data name="Places.Ui.Session.Npc.Join.Tooltip" xml:space="preserve">
+    <value>Vos changements sont envoyés au fur et à mesure, et ceux des autres apparaissent chez vous sans rien faire. Avec les mêmes personnes que dans « Co-édition ».</value>
+  </data>
+  <data name="Places.Ui.Session.Npc.Join.Switch" xml:space="preserve">
+    <value>Vous quitterez la session ouverte sur l'autre scène.</value>
+  </data>
+  <data name="Places.Ui.Session.Npc.Leave.Tooltip" xml:space="preserve">
+    <value>Vos changements ne seront plus envoyés automatiquement. La scène reste sur votre ordinateur.</value>
+  </data>
+  <data name="Places.Ui.Session.Npc.Live" xml:space="preserve">
+    <value>Modification à plusieurs, à jour à {0}</value>
+  </data>
+  <data name="Places.Ui.Session.Npc.Offline" xml:space="preserve">
+    <value>Hors ligne : vos changements partiront à la reconnexion</value>
+  </data>
+  <data name="Places.Ui.Session.Npc.Failed" xml:space="preserve">
+    <value>Dernier échange non abouti : il sera retenté à votre prochain changement</value>
+  </data>
+  <data name="HousingScenario.Session.Backup.Title" xml:space="preserve">
+    <value>Copie de votre scène gardée</value>
+  </data>
+  <data name="HousingScenario.Session.Backup.Body" xml:space="preserve">
+    <value>Une autre personne a retiré un PNJ ou changé son apparence. Votre version précédente est gardée à côté, désactivée.</value>
+  </data>
+  <data name="HousingScenario.Session.NameLocked" xml:space="preserve">
+    <value>Pendant la session, seul le propriétaire peut renommer la scène.</value>
+  </data>
+  <data name="HousingScenario.Session.Joined" xml:space="preserve">
+    <value>Session ouverte : vos changements sont enregistrés et envoyés automatiquement.</value>
+  </data>
+  <data name="HousingScenario.Session.Error.Unavailable" xml:space="preserve">
+    <value>Modification à plusieurs impossible pour cette scène : le serveur n'est pas encore à jour, ou vous n'avez plus le droit de la modifier.</value>
+  </data>
+  <data name="HousingScenario.Session.Error.PublishFirst" xml:space="preserve">
+    <value>Vos changements n'ont pas été envoyés, et une version plus récente est en ligne. Récupérez-la ou imposez la vôtre, puis ouvrez la session.</value>
+  </data>
+  <data name="HousingScenario.Session.Error.LeaveFirst" xml:space="preserve">
+    <value>Quittez d'abord la session à plusieurs sur cette scène.</value>
+  </data>
+  <data name="HousingScenario.Session.Error.Empty" xml:space="preserve">
+    <value>Gardez au moins un PNJ : une scène vide ne peut pas être envoyée.</value>
+  </data>
+  <data name="HousingScenario.Session.Ended.Refused" xml:space="preserve">
+    <value>Vous ne pouvez plus modifier cette scène avec les autres. La vôtre est conservée.</value>
+  </data>
+  <data name="HousingScenario.Session.Ended.NoCopy" xml:space="preserve">
+    <value>La scène n'est plus sur votre ordinateur, ou n'est plus reliée à sa version en ligne.</value>
+  </data>
+  <data name="HousingScenario.Session.Overlap.Body" xml:space="preserve">
+    <value>Modifié en même temps par vous et par une autre personne : {0}. Votre version a été gardée.</value>
+  </data>
+  <data name="HousingScenario.Session.Restored.Body" xml:space="preserve">
+    <value>Supprimé par l'un de vous, mais modifié par l'autre : {0}. Le PNJ a été conservé. Supprimez-le de nouveau si besoin.</value>
+  </data>
+  <data name="HousingScenario.Session.Unnamed" xml:space="preserve">
+    <value>PNJ sans nom</value>
+  </data>
+  <data name="Places.Ui.Author" xml:space="preserve">
+    <value>Auteur : {0}</value>
+  </data>
+  <data name="Places.Ui.Decor.NotOwner" xml:space="preserve">
+    <value>Vous devez être propriétaire, colocataire ou avoir des droits sur ce logement pour y ajouter un décor. Une fois le décor publié, vos autres personnages pourront le modifier.</value>
+  </data>
+  <data name="Places.Ui.Ground.AuthorAway" xml:space="preserve">
+    <value>Publication refusée. Ce personnage n'a pas de droits sur ce terrain : il peut modifier ce que vous y avez publié, mais sans sortir du terrain ni de la limite autour de lui ({0} m pour une petite, moyenne ou grande maison).</value>
+  </data>
+  <data name="Places.Error.ServerLimit" xml:space="preserve">
+    <value>Le serveur a refusé cette nouvelle publication. Votre compte a peut-être atteint le nombre de décors, de scènes ou d'adresses autorisé, ou ce lieu n'existe plus. Rouvrez la fenêtre pour vérifier vos lieux et vos publications, puis réessayez.</value>
+  </data>
+  <data name="HousingScenario.Error.OtherAddress" xml:space="preserve">
+    <value>Cette scène est publiée à une autre adresse. Retirez l'ancienne publication, puis publiez-la ici.</value>
+  </data>
+  <data name="Places.Ui.Npc.AuthorAway" xml:space="preserve">
+    <value>Rapprochez-vous de l'endroit où cette scène est publiée pour y placer un PNJ. Pose et séquence restent modifiables.</value>
   </data>
 </root>

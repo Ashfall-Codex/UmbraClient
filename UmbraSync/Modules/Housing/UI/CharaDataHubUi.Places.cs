@@ -852,5 +852,5 @@ public sealed partial class CharaDataHubUi
     private static string FormatCount(string key, int count)
         => count == 1 ? Loc.Get(key + ".One", count) : Loc.Get(key + ".Many", count);
 
-    private static string FormatPlaceDate(DateTime utc) => utc.ToLocalTime().ToString("g", CultureInfo.CurrentCulture);
+    private static string FormatPlaceDate(DateTime utc) => utc.ToLocalTime().ToString("g", Loc.CurrentCulture);
 }

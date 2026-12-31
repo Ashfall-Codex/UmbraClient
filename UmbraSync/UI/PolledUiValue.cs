@@ -18,6 +18,7 @@ public sealed class PolledUiValue<T>
         Value = initialValue;
     }
     public T Value { get; private set; }
+    public bool HasValue { get; private set; }
     
     public T Poll(ILogger? logger = null)
     {
@@ -29,6 +30,7 @@ public sealed class PolledUiValue<T>
             if (finished.IsCompletedSuccessfully)
             {
                 Value = finished.Result;
+                HasValue = true;
             }
             else
             {

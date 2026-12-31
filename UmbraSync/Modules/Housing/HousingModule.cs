@@ -51,7 +51,8 @@ public sealed class HousingModule : IUmbraModule
         services.AddSingleton<NativeNpcSpawner>();
         services.AddSingleton<LookAtService>();
         services.AddSingleton<NpcLiveAppearanceService>();
-        services.AddSingleton<HousingNpcScenarioStore>();
+        services.AddSingleton(sp => new HousingNpcScenarioStore(sp.GetRequiredService<ILogger<HousingNpcScenarioStore>>(),
+            sp.GetRequiredService<IDalamudPluginInterface>().ConfigDirectory.FullName));
         services.AddSingleton(sp => new DecorNpcStore(sp.GetRequiredService<ILogger<DecorNpcStore>>(),
             sp.GetRequiredService<IDalamudPluginInterface>().ConfigDirectory.FullName));
         services.AddSingleton<NpcPoseCatalog>();

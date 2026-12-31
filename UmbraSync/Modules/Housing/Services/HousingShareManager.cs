@@ -21,6 +21,13 @@ using UmbraSync.WebAPI.Files.Models;
 
 namespace UmbraSync.Modules.Housing.Services;
 
+public enum MissingFurniture
+{
+    Ask,
+    Keep,
+    Remove,
+}
+
 public sealed class HousingShareManager : IDisposable
 {
     internal const string HousingModPrefix = HousingScanPolicy.GeneratedModPrefix;
@@ -32,6 +39,7 @@ public sealed class HousingShareManager : IDisposable
     private const byte PayloadVersionFileTransfer = 1;
     private const int MaxPayloadEntries = 50_000;
     private const string UnavailableError = "HousingShare.Error.Unavailable";
+    private const string NoAnswerError = "HousingScenario.Error.NoAnswer";
     private static readonly MessagePackSerializerOptions UntrustedPayloadOptions =
         MessagePackSerializerOptions.Standard.WithSecurity(MessagePackSecurity.UntrustedData);
 
@@ -69,6 +77,7 @@ public sealed class HousingShareManager : IDisposable
 
     private sealed record ShareContent(IReadOnlyDictionary<string, string> Hashes, IReadOnlyCollection<string> UnavailablePaths, IReadOnlyList<Vector3> Spots);
     private sealed record PreparedShares(LocationInfo Location, List<HousingShareEntryDto> Shares, DateTime FetchedUtc);
+    public sealed record MissingFurnitureChoice(Guid ShareId, int Count);
     public sealed record ShownFurniture(Guid ShareId, Guid? PlaceId, IReadOnlyList<Vector3> Spots);
 
     public HousingShareManager(ILogger<HousingShareManager> logger, ApiController apiController,
@@ -105,6 +114,8 @@ public sealed class HousingShareManager : IDisposable
     public LocationInfo? AppliedLocation { get; private set; }
     public ShownFurniture? Shown => IsApplied && !IsCleanupPending ? _shown : null;
     public void ClearError() => LastError = null;
+    public MissingFurnitureChoice? PendingChoice { get; private set; }
+    public void DismissChoice() => PendingChoice = null;
     public IReadOnlyList<HousingShareEntryDto> AvailableHere => _offers.Available;
     public HousingLoadTracker Load { get; } = new();
     public bool IsApplyDeferred => _recheckAfterCleanup;
@@ -128,11 +139,45 @@ public sealed class HousingShareManager : IDisposable
         return true;
     }
 
-    public Task PublishAsync(LocationInfo location, string description, List<string> allowedIndividuals, List<string> allowedSyncshells, bool disableSourceMods = false,
-        Guid? existingShareId = null, Guid? placeId = null)
+    private HashSet<Guid> OwnSharesAt(LocationInfo location)
+        => [.. _ownShares.Where(s => LocationMatches(s.Location, location)).Select(s => s.Id)];
+
+    private async Task<bool> CheckOwnSharesAsync(LocationInfo address, Guid? existingShareId)
     {
-        return RunOperation(async () =>
+        var known = OwnSharesAt(address);
+        if (!await InternalRefreshAsync().ConfigureAwait(false))
         {
+            LastError = Loc.Get(NoAnswerError);
+            return false;
+        }
+        if (known.SetEquals(OwnSharesAt(address)) && (existingShareId is not { } existing || _ownShares.Any(s => s.Id == existing))) return true;
+        LastError = Loc.Get("Places.Error.SharesChanged");
+        return false;
+    }
+
+    private async Task<Dictionary<string, string>?> ReadMissingAsync(HousingShareEntryDto share, Dictionary<string, string> scanned, bool outdoor)
+    {
+        var (cached, error) = await GetContentAsync(share, CancellationToken.None).ConfigureAwait(false);
+        var online = cached == null ? null : ReadContent(cached.Content, share.Id);
+        if (online != null) return HousingScanPolicy.MissingFrom(scanned, online.Hashes, outdoor);
+        if (cached != null) _contentCache.Remove(share.Id);
+        if (cached == null && !_apiController.IsConnected)
+        {
+            LastError = Loc.Get(NoAnswerError);
+            return null;
+        }
+        _logger.LogWarning("Housing share {ShareId} : contenu en ligne illisible ({Error}), remplacement proposé", share.Id, error ?? "format");
+        PendingChoice = new MissingFurnitureChoice(share.Id, 0);
+        return null;
+    }
+
+    public async Task<bool> PublishAsync(LocationInfo location, string description, List<string> allowedIndividuals, List<string> allowedSyncshells, bool disableSourceMods = false,
+        Guid? existingShareId = null, Guid? placeId = null, MissingFurniture missingFurniture = MissingFurniture.Ask)
+    {
+        bool isPublished = false;
+        await RunOperation(async () =>
+        {
+            PendingChoice = null;
             if (!_dalamudUtil.IsInHousingMode)
             {
                 LastError = Loc.Get("HousingShare.Error.NotInHousingMode");
@@ -147,6 +192,7 @@ public sealed class HousingShareManager : IDisposable
 
             bool outdoor = OutdoorAreas.IsOutdoor(address);
             if (outdoor && await IsOffOwnGroundAsync().ConfigureAwait(false)) return;
+            if (!await CheckOwnSharesAsync(address, existingShareId).ConfigureAwait(false)) return;
             var collectedPaths = _scanner.GetCollectedPaths();
             var modPaths = collectedPaths.Where(p => HousingSharePathPolicy.BelongsTo(p.Key, outdoor)).ToDictionary(StringComparer.Ordinal);
             if (modPaths.Count == 0)
@@ -229,6 +275,17 @@ public sealed class HousingShareManager : IDisposable
             }
 
             var hashList = new HashSet<string>(hashPaths.Values, StringComparer.Ordinal);
+            var replacedShare = _ownShares.FirstOrDefault(s => s.Id == existingShareId);
+            if (replacedShare != null && missingFurniture != MissingFurniture.Remove)
+            {
+                if (await ReadMissingAsync(replacedShare, hashPaths, outdoor).ConfigureAwait(false) is not { } missing) return;
+                if (missing.Count > 0 && missingFurniture == MissingFurniture.Ask)
+                {
+                    PendingChoice = new MissingFurnitureChoice(replacedShare.Id, HousingScanPolicy.CountFurniture(missing.Keys));
+                    return;
+                }
+                foreach (var (gamePath, hash) in missing) hashPaths[gamePath] = hash;
+            }
 
             // Upload des fichiers sur le serveur
             ProgressStatus = Loc.Get("HousingShare.Progress.Uploading");
@@ -245,7 +302,13 @@ public sealed class HousingShareManager : IDisposable
 
             if (missingLocally.Count > 0)
             {
-                _logger.LogWarning("{Count} fichiers manquants localement lors de l'upload housing", missingLocally.Count);
+                _logger.LogWarning("PublishAsync : {Count} fichier(s) non envoyé(s), publication annulée", missingLocally.Count);
+                var refused = missingLocally.Where(h => _fileCacheManager.GetFileCacheByHash(h) != null).ToHashSet(StringComparer.Ordinal);
+                var refusedMods = contributingMods.Where(m => hashPaths.TryGetValue(m.Key, out string? hash) && refused.Contains(hash)).Select(m => m.Value).Distinct(StringComparer.OrdinalIgnoreCase);
+                LastError = refused.Count > 0
+                    ? Loc.Get("HousingShare.Error.Refused", refused.Count, string.Join(", ", refusedMods))
+                    : Loc.Get("HousingShare.Error.NotSent", missingLocally.Count);
+                return;
             }
 
             // Sérialiser avec préfixe de version v1
@@ -257,7 +320,7 @@ public sealed class HousingShareManager : IDisposable
                 : [];
             byte[] dataBytes = [PayloadVersionFileTransfer, .. MessagePackSerializer.Serialize(hashPaths), .. HousingShareSpots.Write(spots)];
 
-            var shareId = existingShareId is { } existing && _ownShares.Any(s => s.Id == existing) ? existing : Guid.NewGuid();
+            var shareId = replacedShare?.Id ?? Guid.NewGuid();
             byte[] salt = RandomNumberGenerator.GetBytes(16);
             byte[] nonce = RandomNumberGenerator.GetBytes(12);
             byte[] key = ShareCryptoHelper.DeriveKey(shareId, salt);
@@ -285,7 +348,13 @@ public sealed class HousingShareManager : IDisposable
             };
 
             await _apiController.HousingShareUpload(uploadDto).ConfigureAwait(false);
-            await InternalRefreshAsync().ConfigureAwait(false);
+            if (!await InternalRefreshAsync().ConfigureAwait(false) || _ownShares.FirstOrDefault(s => s.Id == shareId) is not { } sent
+                || (replacedShare != null && ModifiedUtcOf(sent) == ModifiedUtcOf(replacedShare)))
+            {
+                LastError = Loc.Get(NoAnswerError);
+                return;
+            }
+            isPublished = true;
             // Compter ce qui part réellement dans le share, pas ce que le scan avait collecté :
             // les meubles incomplets viennent d'en être écartés.
             var furnitureCount = CountDistinctFurniture(hashPaths.Keys);
@@ -348,7 +417,8 @@ public sealed class HousingShareManager : IDisposable
                 string.Join(" ", sourceNotes.Prepend(message)),
                 NotificationType.Success,
                 TimeSpan.FromSeconds(sourceNotes.Count > 0 ? 12 : 4)));
-        });
+        }).ConfigureAwait(false);
+        return isPublished;
     }
 
     private void RememberDisabledMods(Guid shareId, List<string> disabledMods)
@@ -955,7 +1025,8 @@ public sealed class HousingShareManager : IDisposable
             var result = await _apiController.HousingShareDelete(shareId).ConfigureAwait(false);
             if (!result)
             {
-                LastError = Loc.Get("HousingShare.Error.DeleteRefused");
+                if (await InternalRefreshAsync().ConfigureAwait(false) && !_ownShares.Any(s => s.Id == shareId)) LastSuccess = HubSuccess.For(Loc.Get("HousingShare.Success.Refreshed"));
+                else LastError = Loc.Get("HousingShare.Error.DeleteRefused");
                 return;
             }
 

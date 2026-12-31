@@ -34,6 +34,7 @@ public sealed class DecorCatalogManager : IDisposable
     private readonly ConcurrentDictionary<Guid, byte> _previewFailures = new();
     private readonly SemaphoreSlim _operationSemaphore = new(1, 1);
     private IReadOnlyList<DecorCatalogEntryDto> _entries = [];
+    private DecorAddress? _lastAddress;
     private Task? _currentTask;
     private bool _disposed;
 
@@ -70,22 +71,45 @@ public sealed class DecorCatalogManager : IDisposable
     public HubSuccess? LastSuccess { get; private set; }
     public bool IsStagehandAvailable => _stageShareManager.IsStagehandAvailable;
 
-    public Task SearchAsync(DecorCatalogListRequestDto request)
+    public Task SearchAsync(DecorCatalogListRequestDto request, DecorAddress? address = null)
     {
         request.PageSize = PageSize;
         request.Page = Math.Max(0, request.Page);
         return RunOperation(async () =>
         {
             LastRequest = request;
-            var response = await _apiController.DecorCatalogList(request).ConfigureAwait(false);
-            if (response.TotalCount < 0)
-            {
-                LastError = Loc.Get("DecorCatalog.Error.ListFailed");
-                return;
-            }
-
-            KeepResponse(request, response);
+            _lastAddress = address;
+            if (!await ReadListAsync(request, address).ConfigureAwait(false)) LastError = Loc.Get("DecorCatalog.Error.ListFailed");
         });
+    }
+
+    private async Task<bool> ReadListAsync(DecorCatalogListRequestDto request, DecorAddress? address)
+    {
+        if (address is { IsResidential: true } ward)
+        {
+            var listed = await ListAllAsync(page => new DecorCatalogListRequestDto
+            {
+                SearchText = request.SearchText,
+                Sort = request.Sort,
+                OnlyMine = request.OnlyMine,
+                OnlyFavorites = request.OnlyFavorites,
+                Territory = ward.Territory,
+                Page = page,
+                PageSize = ZonePageSize,
+            }, ward.Holds, CancellationToken.None).ConfigureAwait(false);
+            if (listed == null) return false;
+
+            List<DecorCatalogEntryDto> here = [.. listed.DistinctBy(e => e.Id)];
+            _entries = [.. here.Skip(request.Page * PageSize).Take(PageSize)];
+            TotalCount = here.Count;
+            Page = request.Page;
+            return true;
+        }
+
+        var response = await _apiController.DecorCatalogList(request).ConfigureAwait(false);
+        if (response.TotalCount < 0) return false;
+        KeepResponse(request, response);
+        return true;
     }
 
     private void KeepResponse(DecorCatalogListRequestDto request, DecorCatalogListResponseDto response)
@@ -97,41 +121,26 @@ public sealed class DecorCatalogManager : IDisposable
         Page = response.Page;
     }
 
-    public Task RefreshAsync() => SearchAsync(LastRequest);
+    public Task RefreshAsync() => SearchAsync(LastRequest, _lastAddress);
 
-    public async Task<IReadOnlyList<DecorCatalogEntryDto>?> ListAtAsync(uint territoryId, CancellationToken token)
+    public Task<IReadOnlyList<DecorCatalogEntryDto>?> ListAtAsync(uint territoryId, CancellationToken token)
+        => ListAllAsync(page => new DecorCatalogListRequestDto { Territory = (int)territoryId, Sort = DecorCatalogSort.Popular, Page = page, PageSize = ZonePageSize },
+            e => e.Territory == territoryId, token);
+
+    public Task<IReadOnlyList<DecorCatalogEntryDto>?> ListMineAsync(CancellationToken token)
+        => ListAllAsync(page => new DecorCatalogListRequestDto { OnlyMine = true, Page = page, PageSize = ZonePageSize }, e => e.IsOwner, token);
+
+    private async Task<IReadOnlyList<DecorCatalogEntryDto>?> ListAllAsync(Func<int, DecorCatalogListRequestDto> requestOf, Predicate<DecorCatalogEntryDto> isWanted, CancellationToken token)
     {
         List<DecorCatalogEntryDto> found = [];
         for (int page = 0; page < MaxPagesPerZone; page++)
         {
             token.ThrowIfCancellationRequested();
-            var response = await _apiController.DecorCatalogList(new DecorCatalogListRequestDto
-            {
-                Territory = (int)territoryId,
-                Sort = DecorCatalogSort.Popular,
-                Page = page,
-                PageSize = ZonePageSize,
-            }).ConfigureAwait(false);
+            var response = await _apiController.DecorCatalogList(requestOf(page)).ConfigureAwait(false);
             if (response.TotalCount < 0) return null;
 
-            var entries = (response.Entries ?? []).Where(e => e != null && e.Territory == territoryId).ToList();
-            found.AddRange(entries);
-            if (entries.Count == 0 || (page + 1) * ZonePageSize >= response.TotalCount) break;
-        }
-        return found;
-    }
-
-    public async Task<IReadOnlyList<DecorCatalogEntryDto>?> ListMineAsync(CancellationToken token)
-    {
-        List<DecorCatalogEntryDto> found = [];
-        for (int page = 0; page < MaxPagesPerZone; page++)
-        {
-            token.ThrowIfCancellationRequested();
-            var response = await _apiController.DecorCatalogList(new DecorCatalogListRequestDto { OnlyMine = true, Page = page, PageSize = ZonePageSize }).ConfigureAwait(false);
-            if (response.TotalCount < 0) return null;
-
-            var entries = (response.Entries ?? []).Where(e => e is { IsOwner: true }).ToList();
-            found.AddRange(entries);
+            var entries = response.Entries ?? [];
+            found.AddRange(entries.Where(e => e != null && isWanted(e)));
             if (entries.Count == 0 || (page + 1) * ZonePageSize >= response.TotalCount) break;
         }
         return found;
@@ -426,9 +435,7 @@ public sealed class DecorCatalogManager : IDisposable
 
     private async Task ReloadInternalAsync()
     {
-        var response = await _apiController.DecorCatalogList(LastRequest).ConfigureAwait(false);
-        if (response.TotalCount < 0) return;
-        KeepResponse(LastRequest, response);
+        await ReadListAsync(LastRequest, _lastAddress).ConfigureAwait(false);
     }
 
     private static string Truncate(string value, int maxLength)

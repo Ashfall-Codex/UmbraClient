@@ -8,6 +8,7 @@ public sealed record StageShareLink
     public string? OriginalPath { get; init; }
     public string FileHash { get; init; } = string.Empty;
     public string? NpcHash { get; init; }
+    public string? LocalNpcHash { get; init; }
     public int? BaseRevision { get; init; }
     public bool IsDelegated { get; init; }
     public bool IsRetrieved { get; init; }

@@ -1103,7 +1103,7 @@ public sealed class PairManager : DisposableMediatorSubscriberBase
     {
         return new Lazy<Dictionary<GroupFullInfoDto, List<Pair>>>(() =>
         {
-            Dictionary<GroupFullInfoDto, List<Pair>> outDict = new();
+            Dictionary<GroupFullInfoDto, List<Pair>> outDict = new(GroupDtoComparer.Instance);
             foreach (var group in _allGroups)
             {
                 outDict[group.Value] = _allClientPairs.Select(p => p.Value).Where(p => p.GroupPair.Any(g => GroupDataComparer.Instance.Equals(group.Key, g.Key.Group))).ToList();

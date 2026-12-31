@@ -25,6 +25,7 @@ public sealed class HousingNpcGizmoOverlayUi : WindowMediatorSubscriberBase
     private Vector3 _gizmoScale = Vector3.One;
     private bool _wasManipulating;
     private bool _manipulationChanged;
+    private string _manipulatedEntryId = string.Empty;
     private bool _manipulatedWholeScene;
     private string _manipulatedDecorSceneId = string.Empty;
     private float _groupYaw;
@@ -140,26 +141,28 @@ public sealed class HousingNpcGizmoOverlayUi : WindowMediatorSubscriberBase
         if (manipulating)
         {
             _manipulatedDecorSceneId = _editor.PlaceableDecorScene?.Id ?? string.Empty;
+            _manipulatedEntryId = _service.SelectedEntryId;
             _manipulatedWholeScene = string.Equals(_service.SelectedEntryId, HousingNpcScenarioService.WholeSceneSelection, StringComparison.Ordinal);
         }
         else
         {
-            if (_wasManipulating) CommitManipulation(_manipulatedDecorSceneId, _manipulatedWholeScene, _manipulationChanged);
+            if (_wasManipulating) CommitManipulation(_manipulatedDecorSceneId, _manipulatedEntryId, _manipulatedWholeScene, _manipulationChanged);
             _manipulationChanged = false;
             _groupYaw = 0f;
         }
         _wasManipulating = manipulating;
     }
 
-    private void CommitManipulation(string decorSceneId, bool wholeScene, bool changed)
+    private void CommitManipulation(string decorSceneId, string entryId, bool wholeScene, bool changed)
     {
+        if (!changed) return;
         if (decorSceneId.Length == 0)
         {
-            _ = RunSafeAsync(_service.PersistAndRefreshAsync);
+            bool isOff = !wholeScene && _service.ScenesForCurrentRoom().Exists(s => s.Entries.Exists(e => e.IsOff && string.Equals(e.Id, entryId, StringComparison.Ordinal)));
+            _ = RunSafeAsync(isOff ? () => Task.Run(_service.PersistScenes) : _service.PersistAndRefreshAsync);
             return;
         }
 
-        if (!changed) return;
         _ = RunSafeAsync(() => Task.Run(async () =>
         {
             if (wholeScene) await _service.PersistAndRefreshAsync(decorSceneId).ConfigureAwait(false);

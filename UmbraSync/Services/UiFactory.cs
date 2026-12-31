@@ -9,6 +9,8 @@ using UmbraSync.Modules.Discovery.Services;
 using UmbraSync.Modules.Rp.Services;
 using UmbraSync.Services.ServerConfiguration;
 using UmbraSync.UI;
+using UmbraSync.UI.Components;
+using UmbraSync.UI.Handlers;
 
 namespace UmbraSync.Services;
 
@@ -25,6 +27,8 @@ public class UiFactory(
     FileDialogManager fileDialogManager,
     IpcManager ipcManager,
     UmbraConfigService mareConfigService,
+    UidDisplayHandler uidDisplayHandler,
+    CharaDataManager charaDataManager,
     SyncshellDiscoveryService? syncshellDiscoveryService = null,
     RpJournalService? rpJournalService = null)
 {
@@ -32,7 +36,12 @@ public class UiFactory(
     {
         return new SyncshellAdminUI(loggerFactory.CreateLogger<SyncshellAdminUI>(), mareMediator,
             apiController, uiSharedService, pairManager, syncshellDiscoveryService, dto, performanceCollectorService,
-            dalamudUtilService, fileDialogManager, umbraProfileManager);
+            dalamudUtilService, fileDialogManager, umbraProfileManager, uidDisplayHandler,
+            (pair, group, member) => new DrawGroupPair("admin" + group.GID + pair.UserData.UID, pair, apiController, mareMediator, group, member,
+                uidDisplayHandler, uiSharedService, charaDataManager, autoDetectRequestService: null, serverConfigManager, mareConfigService, loggerFactory.CreateLogger<DrawGroupPair>())
+            {
+                ModerationOnly = true,
+            });
     }
 
     public StandaloneProfileUi CreateStandaloneProfileUi(Pair pair)
