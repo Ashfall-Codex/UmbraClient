@@ -221,9 +221,7 @@ public partial class CompactUi
         {
             if (p.UserPair == null) return false;
             if (_characterOrCommentFilter.IsNullOrEmpty()) return true;
-            return p.UserData.AliasOrUID.Contains(_characterOrCommentFilter, StringComparison.OrdinalIgnoreCase) ||
-                   (p.GetNote()?.Contains(_characterOrCommentFilter, StringComparison.OrdinalIgnoreCase) ?? false) ||
-                   (p.PlayerName?.Contains(_characterOrCommentFilter, StringComparison.OrdinalIgnoreCase) ?? false);
+            return _uidDisplayHandler.MatchesFilter(p, _characterOrCommentFilter);
         }).ToList();
     }
 

@@ -16,7 +16,7 @@ public partial class ApiController
     public async Task GroupChangeGroupPermissionState(GroupPermissionDto dto)
     {
         CheckConnection();
-        await _mareHub!.SendAsync(nameof(GroupChangeGroupPermissionState), dto).ConfigureAwait(false);
+        await _mareHub!.InvokeAsync(nameof(GroupChangeGroupPermissionState), dto).ConfigureAwait(false);
     }
 
     public async Task GroupChangeIndividualPermissionState(GroupPairUserPermissionDto dto)
@@ -29,7 +29,7 @@ public partial class ApiController
     public async Task GroupChangeOwnership(GroupPairDto groupPair)
     {
         CheckConnection();
-        await _mareHub!.SendAsync(nameof(GroupChangeOwnership), groupPair).ConfigureAwait(false);
+        await _mareHub!.InvokeAsync(nameof(GroupChangeOwnership), groupPair).ConfigureAwait(false);
     }
 
     public async Task<bool> GroupChangePassword(GroupPasswordDto groupPassword)
@@ -47,7 +47,7 @@ public partial class ApiController
     public async Task GroupClear(GroupDto group)
     {
         CheckConnection();
-        await _mareHub!.SendAsync(nameof(GroupClear), group).ConfigureAwait(false);
+        await _mareHub!.InvokeAsync(nameof(GroupClear), group).ConfigureAwait(false);
     }
 
     public Task<GroupPasswordDto> GroupCreate()
@@ -76,7 +76,7 @@ public partial class ApiController
     public async Task GroupDelete(GroupDto group)
     {
         CheckConnection();
-        await _mareHub!.SendAsync(nameof(GroupDelete), group).ConfigureAwait(false);
+        await _mareHub!.InvokeAsync(nameof(GroupDelete), group).ConfigureAwait(false);
     }
 
     public async Task<List<BannedGroupUserDto>> GroupGetBannedUsers(GroupDto group)
@@ -100,13 +100,13 @@ public partial class ApiController
     public async Task GroupRemoveUser(GroupPairDto groupPair)
     {
         CheckConnection();
-        await _mareHub!.SendAsync(nameof(GroupRemoveUser), groupPair).ConfigureAwait(false);
+        await _mareHub!.InvokeAsync(nameof(GroupRemoveUser), groupPair).ConfigureAwait(false);
     }
 
     public async Task GroupSetUserInfo(GroupPairUserInfoDto groupPair)
     {
         CheckConnection();
-        await _mareHub!.SendAsync(nameof(GroupSetUserInfo), groupPair).ConfigureAwait(false);
+        await _mareHub!.InvokeAsync(nameof(GroupSetUserInfo), groupPair).ConfigureAwait(false);
     }
 
     public async Task<int> GroupPrune(GroupDto group, int days, bool execute)
@@ -136,7 +136,7 @@ public partial class ApiController
     public async Task GroupUnbanUser(GroupPairDto groupPair)
     {
         CheckConnection();
-        await _mareHub!.SendAsync(nameof(GroupUnbanUser), groupPair).ConfigureAwait(false);
+        await _mareHub!.InvokeAsync(nameof(GroupUnbanUser), groupPair).ConfigureAwait(false);
     }
 
     public async Task<GroupProfileDto?> GroupGetProfile(GroupDto group)
@@ -148,7 +148,7 @@ public partial class ApiController
     public async Task GroupSetProfile(GroupProfileDto profile)
     {
         CheckConnection();
-        await _mareHub!.SendAsync(nameof(GroupSetProfile), profile).ConfigureAwait(false);
+        await _mareHub!.InvokeAsync(nameof(GroupSetProfile), profile).ConfigureAwait(false);
     }
 
     private void CheckConnection()

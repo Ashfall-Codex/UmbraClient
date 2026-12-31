@@ -49,12 +49,19 @@ public partial class ApiController
         }
     }
 
+    // Contrairement à SlotGetInfoForGroup, laisse remonter l'échec au lieu de renvoyer une liste vide.
+    public async Task<List<SlotInfoResponseDto>> LoadSlotsForGroup(GroupDto group)
+    {
+        CheckConnection();
+        return await _mareHub!.InvokeAsync<List<SlotInfoResponseDto>>(nameof(SlotGetInfoForGroup), group).ConfigureAwait(false);
+    }
+
     public async Task<List<SlotInfoResponseDto>> SlotGetInfoForGroup(GroupDto group)
     {
         if (!IsConnected) return [];
         try
         {
-            return await _mareHub!.InvokeAsync<List<SlotInfoResponseDto>>(nameof(SlotGetInfoForGroup), group).ConfigureAwait(false);
+            return await LoadSlotsForGroup(group).ConfigureAwait(false);
         }
         catch (Exception ex)
         {

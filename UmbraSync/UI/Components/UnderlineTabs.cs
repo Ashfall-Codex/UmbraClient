@@ -15,20 +15,23 @@ internal static class UnderlineTabs
         var drawList = ImGui.GetWindowDrawList();
         var origin = ImGui.GetCursorScreenPos();
         float width = ImGui.GetContentRegionAvail().X;
-        float tabWidth = width / labels.Length;
         float underline = 2f * scale;
         float height = ImGui.GetFrameHeight() + (6f * scale);
         float gap = 5f * scale;
         float inset = 6f * scale;
+        var widths = MeasureTabs(labels, icons, width, gap, inset, out bool showIcons);
 
         drawList.AddLine(new Vector2(origin.X, origin.Y + height - (0.5f * scale)),
             new Vector2(origin.X + width, origin.Y + height - (0.5f * scale)),
             ImGui.GetColorU32(UiSharedService.ThemeSeparator), scale);
 
+        float left = 0f;
         for (int i = 0; i < labels.Length; i++)
         {
             using var tabId = ImRaii.PushId(i);
-            var min = origin + new Vector2(i * tabWidth, 0f);
+            float tabWidth = widths[i];
+            var min = origin + new Vector2(left, 0f);
+            left += tabWidth;
             ImGui.SetCursorScreenPos(min);
             bool clicked = ImGui.InvisibleButton($"##{id}", new Vector2(tabWidth, height));
             bool hovered = ImGui.IsItemHovered();
@@ -42,16 +45,19 @@ internal static class UnderlineTabs
             else textTint = UiSharedService.ThemeNavText;
             var textColor = ImGui.GetColorU32(textTint);
             string icon = icons[i].ToIconString();
-            Vector2 iconSize;
-            using (ImRaii.PushFont(UiBuilder.IconFont))
-                iconSize = ImGui.CalcTextSize(icon);
-            var labelSize = ImGui.CalcTextSize(labels[i]);
-            float x = min.X + ((tabWidth - (iconSize.X + gap + labelSize.X)) / 2f);
+            var iconSize = showIcons ? IconSize(icons[i]) : Vector2.Zero;
+            float iconWidth = showIcons ? iconSize.X + gap : 0f;
+            var label = UiSharedService.TruncateToWidth(labels[i], tabWidth - iconWidth);
+            var labelSize = ImGui.CalcTextSize(label);
+            float x = min.X + ((tabWidth - (iconWidth + labelSize.X)) / 2f);
             float contentHeight = height - underline;
 
-            using (ImRaii.PushFont(UiBuilder.IconFont))
+            if (showIcons)
+            {
+                using var iconFont = ImRaii.PushFont(UiBuilder.IconFont);
                 drawList.AddText(new Vector2(x, min.Y + ((contentHeight - iconSize.Y) / 2f)), textColor, icon);
-            drawList.AddText(new Vector2(x + iconSize.X + gap, min.Y + ((contentHeight - labelSize.Y) / 2f)), textColor, labels[i]);
+            }
+            drawList.AddText(new Vector2(x + iconWidth, min.Y + ((contentHeight - labelSize.Y) / 2f)), textColor, label);
 
             if (isActive || hovered)
             {
@@ -63,5 +69,25 @@ internal static class UnderlineTabs
 
         ImGui.SetCursorScreenPos(origin);
         ImGui.Dummy(new Vector2(width, height));
+    }
+
+    // Onglets de même largeur tant que tout tient ; sinon chacun prend la place de son texte, puis les icônes disparaissent.
+    private static float[] MeasureTabs(string[] labels, FontAwesomeIcon[] icons, float width, float gap, float inset, out bool showIcons)
+    {
+        var texts = labels.Select(label => ImGui.CalcTextSize(label).X + inset * 2f).ToArray();
+        var full = texts.Select((text, i) => text + IconSize(icons[i]).X + gap).ToArray();
+        float even = width / labels.Length;
+        showIcons = full.Max() <= even || full.Sum() <= width;
+        if (full.Max() <= even) return Enumerable.Repeat(even, labels.Length).ToArray();
+
+        var natural = showIcons ? full : texts;
+        float spare = (width - natural.Sum()) / labels.Length;
+        return spare >= 0f ? natural.Select(w => w + spare).ToArray() : natural.Select(w => w * width / natural.Sum()).ToArray();
+    }
+
+    private static Vector2 IconSize(FontAwesomeIcon icon)
+    {
+        using var font = ImRaii.PushFont(UiBuilder.IconFont);
+        return ImGui.CalcTextSize(icon.ToIconString());
     }
 }

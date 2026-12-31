@@ -17,6 +17,7 @@ internal static class PopupMenu
     {
         float scale = ImGuiHelpers.GlobalScale;
         var scope = new StyleScope();
+        scope.Add(UiSharedService.PushPopupFont());
         scope.Add(ImRaii.PushColor(ImGuiCol.PopupBg, UiSharedService.WithAlpha(UiSharedService.ThemeWindowBg, 0.98f)));
         scope.Add(ImRaii.PushColor(ImGuiCol.Border, UiSharedService.AccentColor with { W = 0.7f }));
         scope.Add(ImRaii.PushStyle(ImGuiStyleVar.WindowPadding, new Vector2(8f, 8f) * scale));
@@ -35,6 +36,7 @@ internal static class PopupMenu
         var pos = ImGui.GetCursorScreenPos();
         bool clicked = ImGui.Selectable($"##{id}", false, ImGuiSelectableFlags.None, new Vector2(width, height));
         bool hovered = ImGui.IsItemHovered();
+        UiSharedService.ShowHandOnHover();
 
         var dl = ImGui.GetWindowDrawList();
         DrawIconAndLabel(dl, pos, height, icon, label,
@@ -51,6 +53,7 @@ internal static class PopupMenu
         var pos = ImGui.GetCursorScreenPos();
         bool clicked = ImGui.Selectable($"##{id}", false, ImGuiSelectableFlags.None, new Vector2(width, height));
         bool hovered = ImGui.IsItemHovered();
+        UiSharedService.ShowHandOnHover();
 
         var dl = ImGui.GetWindowDrawList();
         DrawIconAndLabel(dl, pos, height, icon, label,

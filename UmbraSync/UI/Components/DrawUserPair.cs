@@ -1,10 +1,8 @@
 ﻿using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 using Dalamud.Interface.Colors;
-using Dalamud.Interface.Utility;
 using Dalamud.Interface.Utility.Raii;
 using System.Globalization;
-using System.Numerics;
 using UmbraSync.API.Data.Extensions;
 using UmbraSync.API.Dto.User;
 using UmbraSync.Localization;
@@ -19,312 +17,63 @@ namespace UmbraSync.UI.Components;
 
 public class DrawUserPair : DrawPairBase
 {
-    private static Vector4 Violet => UiSharedService.ThemePresence;
-    protected readonly MareMediator _mediator;
     private readonly SelectGroupForPairUi _selectGroupForPairUi;
-    private readonly CharaDataManager _charaDataManager;
-    private readonly ServerConfigurationManager _serverConfigurationManager;
     private readonly UmbraConfigService _mareConfig;
 
     public DrawUserPair(string id, Pair entry, UidDisplayHandler displayHandler, ApiController apiController,
         MareMediator mareMediator, SelectGroupForPairUi selectGroupForPairUi,
         UiSharedService uiSharedService, CharaDataManager charaDataManager,
         ServerConfigurationManager serverConfigurationManager, UmbraConfigService mareConfig)
-        : base(id, entry, apiController, displayHandler, uiSharedService)
+        : base(id, entry, apiController, displayHandler, uiSharedService, mareMediator, charaDataManager, serverConfigurationManager)
     {
         _selectGroupForPairUi = selectGroupForPairUi;
-        _mediator = mareMediator;
-        _charaDataManager = charaDataManager;
-        _serverConfigurationManager = serverConfigurationManager;
         _mareConfig = mareConfig;
     }
 
-    public bool IsOnline => _pair.IsOnline;
-    public bool IsVisible => _pair.IsVisible;
-
-    protected override float GetRightSideExtraWidth()
+    protected override void AddBadges(List<RowBadge> badges)
     {
-        float width = 0f;
-        var spacingX = ImGui.GetStyle().ItemSpacing.X;
+        if (_pair.UserPair is not { } userPair) return;
 
-        var individualSoundsDisabled = (_pair.UserPair?.OwnPermissions.IsDisableSounds() ?? false) || (_pair.UserPair?.OtherPermissions.IsDisableSounds() ?? false);
-        var individualAnimDisabled = (_pair.UserPair?.OwnPermissions.IsDisableAnimations() ?? false) || (_pair.UserPair?.OtherPermissions.IsDisableAnimations() ?? false);
-        var individualVFXDisabled = (_pair.UserPair?.OwnPermissions.IsDisableVFX() ?? false) || (_pair.UserPair?.OtherPermissions.IsDisableVFX() ?? false);
+        var own = userPair.OwnPermissions;
+        var other = userPair.OtherPermissions;
+        var name = _pair.UserData.AliasOrUID;
 
-        if (individualSoundsDisabled || individualAnimDisabled || individualVFXDisabled)
+        if (!(own.IsPaired() && other.IsPaired()))
         {
-            width += _uiSharedService.GetIconButtonSize(FontAwesomeIcon.ExclamationTriangle).X + spacingX * 0.5f;
+            badges.Add(new RowBadge(FontAwesomeIcon.ArrowUp, UiSharedService.AccentColor,
+                () => string.Format(CultureInfo.CurrentCulture, Loc.Get("DrawUserPair.NotMutual"), name)));
+        }
+        else if (own.IsPaused() || other.IsPaused())
+        {
+            badges.Add(new RowBadge(FontAwesomeIcon.PauseCircle, ImGuiColors.DalamudYellow,
+                () => string.Format(CultureInfo.CurrentCulture, Loc.Get("DrawUserPair.Paused"), name)));
         }
 
-        if (_charaDataManager.SharedWithYouData.TryGetValue(_pair.UserData, out _))
+        if (own.IsDisableSounds() || other.IsDisableSounds() || own.IsDisableAnimations() || other.IsDisableAnimations()
+            || own.IsDisableVFX() || other.IsDisableVFX() || own.IsDisableHousing() || other.IsDisableHousing())
         {
-            width += _uiSharedService.GetIconButtonSize(FontAwesomeIcon.Running).X + spacingX * 0.5f;
-        }
-
-        width += spacingX * 1.2f;
-        return width;
-    }
-
-    protected override float GetLeftSideReservedWidth()
-    {
-        var style = ImGui.GetStyle();
-        float spacing = style.ItemSpacing.X;
-        float iconW = UiSharedService.GetIconSize(FontAwesomeIcon.Moon).X;
-
-        int icons = 1;
-        if (!(_pair.OwnPermissions.IsPaired() && _pair.OtherPermissions.IsPaired()))
-            icons++;
-        else if (_pair.OwnPermissions.IsPaused() || _pair.OtherPermissions.IsPaused())
-            icons++;
-        if (_pair.IsOnline && _pair.IsVisible)
-            icons++;
-
-        float iconsTotal = icons * iconW + Math.Max(0, icons - 1) * spacing;
-        if (_pair.IsOnline && _pair.IsVisible && _displayHandler.TryGetPresenceAvatar(_pair, out _))
-            iconsTotal += Math.Max(0f, UidDisplayHandler.AvatarSize - iconW);
-        float cushion = spacing * 0.6f;
-        return iconsTotal + cushion;
-    }
-
-    protected override void DrawLeftSide(float textPosY, float originalY)
-    {
-        var online = _pair.IsOnline;
-        var offlineGrey = ImGuiColors.DalamudGrey3;
-
-        ImGui.SetCursorPosY(textPosY);
-        ImGui.PushFont(UiBuilder.IconFont);
-        UiSharedService.ColorText(FontAwesomeIcon.Moon.ToIconString(), online ? Violet : offlineGrey);
-        ImGui.PopFont();
-        UiSharedService.AttachToolTip(online
-            ? Loc.Get("DrawUserPair.Online")
-            : Loc.Get("DrawUserPair.Offline"));
-        if (!(_pair.OwnPermissions.IsPaired() && _pair.OtherPermissions.IsPaired()))
-        {
-            ImGui.SameLine();
-            ImGui.SetCursorPosY(textPosY);
-            ImGui.PushFont(UiBuilder.IconFont);
-            UiSharedService.ColorText(FontAwesomeIcon.ArrowUp.ToIconString(), UiSharedService.AccentColor);
-            ImGui.PopFont();
-            UiSharedService.AttachToolTip(string.Format(CultureInfo.CurrentCulture, Loc.Get("DrawUserPair.NotMutual"), _pair.UserData.AliasOrUID));
-        }
-        else if (_pair.OwnPermissions.IsPaused() || _pair.OtherPermissions.IsPaused())
-        {
-            ImGui.SameLine();
-            ImGui.SetCursorPosY(textPosY);
-            ImGui.PushFont(UiBuilder.IconFont);
-            UiSharedService.ColorText(FontAwesomeIcon.PauseCircle.ToIconString(), ImGuiColors.DalamudYellow);
-            ImGui.PopFont();
-            UiSharedService.AttachToolTip(string.Format(CultureInfo.CurrentCulture, Loc.Get("DrawUserPair.Paused"), _pair.UserData.AliasOrUID));
-        }
-        if (_pair is { IsOnline: true, IsVisible: true })
-        {
-            ImGui.SameLine();
-            ImGui.SetCursorPosY(textPosY);
-            if (_displayHandler.TryGetPresenceAvatar(_pair, out var avatarProfile))
-            {
-                var avatarSize = UidDisplayHandler.AvatarSize;
-                var iconHeight = UiSharedService.GetIconSize(FontAwesomeIcon.Moon).Y;
-                var avatarPos = ImGui.GetCursorScreenPos();
-                avatarPos = new Vector2(avatarPos.X, avatarPos.Y + iconHeight / 2f - avatarSize / 2f);
-                ImGui.SetCursorScreenPos(avatarPos);
-                ImGui.InvisibleButton("##presenceAvatar", new Vector2(avatarSize));
-                bool avatarClicked = ImGui.IsItemClicked();
-                _displayHandler.DrawPresenceAvatar(_pair, avatarProfile, avatarPos, avatarSize);
-                if (avatarClicked)
-                {
-                    _mediator.Publish(new TargetPairMessage(_pair));
-                }
-            }
-            else
-            {
-                ImGui.PushFont(UiBuilder.IconFont);
-                UiSharedService.ColorText(FontAwesomeIcon.Eye.ToIconString(), Violet);
-                if (ImGui.IsItemClicked())
-                {
-                    _mediator.Publish(new TargetPairMessage(_pair));
-                }
-                ImGui.PopFont();
-            }
-            var visibleTooltip = string.Format(CultureInfo.CurrentCulture, Loc.Get("DrawUserPair.VisibleHeader"), _pair.UserData.AliasOrUID, _pair.PlayerName!)
-                + Environment.NewLine + Loc.Get("DrawUserPair.VisibleTarget");
-            if (_pair.LastAppliedDataBytes >= 0)
-            {
-                visibleTooltip += UiSharedService.TooltipSeparator;
-                visibleTooltip += ((!_pair.IsVisible) ? Loc.Get("DrawUserPair.VisibleLastPrefix") : string.Empty) + Loc.Get("DrawUserPair.VisibleMods") + Environment.NewLine;
-                visibleTooltip += string.Format(CultureInfo.CurrentCulture, Loc.Get("DrawUserPair.VisibleFiles"), UiSharedService.ByteToString(_pair.LastAppliedDataBytes, true));
-                if (_pair.LastAppliedApproximateVRAMBytes >= 0)
-                {
-                    visibleTooltip += Environment.NewLine + string.Format(CultureInfo.CurrentCulture, Loc.Get("DrawUserPair.VisibleVram"), UiSharedService.ByteToString(_pair.LastAppliedApproximateVRAMBytes, true));
-                }
-                if (_pair.LastAppliedDataTris >= 0)
-                {
-                    var tris = _pair.LastAppliedDataTris > 1000 ? (_pair.LastAppliedDataTris / 1000d).ToString("0.0'k'", CultureInfo.CurrentCulture) : _pair.LastAppliedDataTris.ToString(CultureInfo.CurrentCulture);
-                    visibleTooltip += Environment.NewLine + string.Format(CultureInfo.CurrentCulture, Loc.Get("DrawUserPair.VisibleTris"), tris);
-                }
-            }
-
-            UiSharedService.AttachToolTip(visibleTooltip);
+            badges.Add(new RowBadge(FontAwesomeIcon.ExclamationTriangle, ImGuiColors.DalamudYellow, () => LimitsTooltip(name,
+                ("DrawUserPair.Permissions.SoundDisabled", own.IsDisableSounds(), other.IsDisableSounds()),
+                ("DrawUserPair.Permissions.AnimDisabled", own.IsDisableAnimations(), other.IsDisableAnimations()),
+                ("DrawUserPair.Permissions.VfxDisabled", own.IsDisableVFX(), other.IsDisableVFX()),
+                ("DrawUserPair.Permissions.HousingDisabled", own.IsDisableHousing(), other.IsDisableHousing()))));
         }
     }
 
-    protected override float DrawRightSide(float textPosY, float originalY)
+    private static string LimitsTooltip(string name, params (string Key, bool Own, bool Other)[] limits)
     {
-        var pauseIcon = _pair.IsPaused ? FontAwesomeIcon.Play : FontAwesomeIcon.Pause;
-        var pauseIconSize = _uiSharedService.GetIconButtonSize(pauseIcon);
-        var barButtonSize = _uiSharedService.GetIconButtonSize(FontAwesomeIcon.EllipsisH);
-        var entryUID = _pair.UserData.AliasOrUID;
-        var spacingX = ImGui.GetStyle().ItemSpacing.X;
-        var edgePadding = UiSharedService.GetCardContentPaddingX() + 6f * ImGuiHelpers.GlobalScale;
-        var rightEdgeGap = spacingX * 2f + ImGui.GetStyle().FramePadding.X;
-        var windowEndX = ImGui.GetWindowContentRegionMin().X + UiSharedService.GetWindowContentRegionWidth() - edgePadding - rightEdgeGap;
-        var rightSidePos = windowEndX - barButtonSize.X;
-
-        // Flyout Menu
-        ImGui.SameLine(rightSidePos);
-        ImGui.SetCursorPosY(originalY);
-
-        // Use a unique popup ID per user to avoid rendering the same popup twice
-        // when multiple list items call BeginPopup with the same name in the same frame.
-        var popupId = $"User Flyout Menu##{_pair.UserData.UID}";
-
-        bool buttonClicked;
-        using (ImRaii.PushId($"info-{_pair.UserData.UID}"))
+        var lines = new List<string> { Loc.Get("DrawUserPair.Permissions.Header") };
+        foreach (var (key, own, other) in limits)
         {
-            buttonClicked = _uiSharedService.IconButton(FontAwesomeIcon.EllipsisH);
+            if (!own && !other) continue;
+            lines.Add("• " + string.Format(CultureInfo.CurrentCulture, Loc.Get(key), name));
+            lines.Add("   " + string.Format(CultureInfo.CurrentCulture, Loc.Get("DrawUserPair.Permissions.StatusLine"),
+                Loc.Get(own ? "Common.Disabled" : "Common.Enabled"), Loc.Get(other ? "Common.Disabled" : "Common.Enabled")));
         }
-        if (buttonClicked)
-        {
-            ImGui.OpenPopup(popupId);
-        }
-        using (PopupMenu.PushStyle(270f))
-        {
-            if (ImGui.BeginPopup(popupId))
-            {
-                using (ImRaii.PushId($"buttons-{_pair.UserData.UID}")) DrawPairedClientMenu(_pair);
-                ImGui.EndPopup();
-            }
-        }
-
-        rightSidePos -= pauseIconSize.X + spacingX;
-        ImGui.SameLine(rightSidePos);
-        ImGui.SetCursorPosY(originalY);
-        using (ImRaii.PushId($"pause-{_pair.UserData.UID}"))
-        {
-            if (pauseIcon == FontAwesomeIcon.Pause ? _uiSharedService.IconPauseButtonCentered() : _uiSharedService.IconButtonCentered(pauseIcon))
-            {
-                _mediator.Publish(new PauseMessage(_pair.UserData));
-            }
-            var pauseKey = !_pair.IsPaused ? "DrawUserPair.Pause" : "DrawUserPair.Resume";
-            UiSharedService.AttachToolTip(AppendSeenInfo(string.Format(CultureInfo.CurrentCulture, Loc.Get(pauseKey), entryUID)));
-        }
-
-
-        var individualSoundsDisabled = (_pair.UserPair?.OwnPermissions.IsDisableSounds() ?? false) || (_pair.UserPair?.OtherPermissions.IsDisableSounds() ?? false);
-        var individualAnimDisabled = (_pair.UserPair?.OwnPermissions.IsDisableAnimations() ?? false) || (_pair.UserPair?.OtherPermissions.IsDisableAnimations() ?? false);
-        var individualVFXDisabled = (_pair.UserPair?.OwnPermissions.IsDisableVFX() ?? false) || (_pair.UserPair?.OtherPermissions.IsDisableVFX() ?? false);
-        var individualHousingDisabled = (_pair.UserPair?.OwnPermissions.IsDisableHousing() ?? false) || (_pair.UserPair?.OtherPermissions.IsDisableHousing() ?? false);
-        if (individualSoundsDisabled || individualAnimDisabled || individualVFXDisabled || individualHousingDisabled)
-        {
-            var icon = FontAwesomeIcon.ExclamationTriangle;
-            var iconwidth = _uiSharedService.GetIconButtonSize(icon);
-
-            rightSidePos -= iconwidth.X + spacingX / 2f;
-            ImGui.SameLine(rightSidePos);
-
-            ImGui.PushStyleColor(ImGuiCol.Text, ImGuiColors.DalamudYellow);
-            _uiSharedService.IconText(icon);
-            ImGui.PopStyleColor();
-            if (ImGui.IsItemHovered())
-            {
-                ImGui.BeginTooltip();
-
-                ImGui.TextUnformatted(Loc.Get("DrawUserPair.Permissions.Header"));
-
-                if (individualSoundsDisabled)
-                {
-                    var userSoundsText = string.Format(CultureInfo.CurrentCulture, Loc.Get("DrawUserPair.Permissions.SoundDisabled"), _pair.UserData.AliasOrUID);
-                    _uiSharedService.IconText(FontAwesomeIcon.VolumeMute);
-                    ImGui.SameLine(40 * ImGuiHelpers.GlobalScale);
-                    ImGui.TextUnformatted(userSoundsText);
-                    ImGui.NewLine();
-                    ImGui.SameLine(40 * ImGuiHelpers.GlobalScale);
-                    ImGui.TextUnformatted(string.Format(
-                        CultureInfo.CurrentCulture,
-                        Loc.Get("DrawUserPair.Permissions.StatusLine"),
-                        _pair.OwnPermissions.IsDisableSounds() ? Loc.Get("Common.Disabled") : Loc.Get("Common.Enabled"),
-                        _pair.OtherPermissions.IsDisableSounds() ? Loc.Get("Common.Disabled") : Loc.Get("Common.Enabled")));
-                }
-
-                if (individualAnimDisabled)
-                {
-                    var userAnimText = string.Format(CultureInfo.CurrentCulture, Loc.Get("DrawUserPair.Permissions.AnimDisabled"), _pair.UserData.AliasOrUID);
-                    _uiSharedService.IconText(FontAwesomeIcon.WindowClose);
-                    ImGui.SameLine(40 * ImGuiHelpers.GlobalScale);
-                    ImGui.TextUnformatted(userAnimText);
-                    ImGui.NewLine();
-                    ImGui.SameLine(40 * ImGuiHelpers.GlobalScale);
-                    ImGui.TextUnformatted(string.Format(
-                        CultureInfo.CurrentCulture,
-                        Loc.Get("DrawUserPair.Permissions.StatusLine"),
-                        _pair.OwnPermissions.IsDisableAnimations() ? Loc.Get("Common.Disabled") : Loc.Get("Common.Enabled"),
-                        _pair.OtherPermissions.IsDisableAnimations() ? Loc.Get("Common.Disabled") : Loc.Get("Common.Enabled")));
-                }
-
-                if (individualVFXDisabled)
-                {
-                    var userVFXText = string.Format(CultureInfo.CurrentCulture, Loc.Get("DrawUserPair.Permissions.VfxDisabled"), _pair.UserData.AliasOrUID);
-                    _uiSharedService.IconText(FontAwesomeIcon.TimesCircle);
-                    ImGui.SameLine(40 * ImGuiHelpers.GlobalScale);
-                    ImGui.TextUnformatted(userVFXText);
-                    ImGui.NewLine();
-                    ImGui.SameLine(40 * ImGuiHelpers.GlobalScale);
-                    ImGui.TextUnformatted(string.Format(
-                        CultureInfo.CurrentCulture,
-                        Loc.Get("DrawUserPair.Permissions.StatusLine"),
-                        _pair.OwnPermissions.IsDisableVFX() ? Loc.Get("Common.Disabled") : Loc.Get("Common.Enabled"),
-                        _pair.OtherPermissions.IsDisableVFX() ? Loc.Get("Common.Disabled") : Loc.Get("Common.Enabled")));
-                }
-
-                if (individualHousingDisabled)
-                {
-                    var userHousingText = string.Format(CultureInfo.CurrentCulture, Loc.Get("DrawUserPair.Permissions.HousingDisabled"), _pair.UserData.AliasOrUID);
-                    _uiSharedService.IconText(FontAwesomeIcon.Home);
-                    ImGui.SameLine(40 * ImGuiHelpers.GlobalScale);
-                    ImGui.TextUnformatted(userHousingText);
-                    ImGui.NewLine();
-                    ImGui.SameLine(40 * ImGuiHelpers.GlobalScale);
-                    ImGui.TextUnformatted(string.Format(
-                        CultureInfo.CurrentCulture,
-                        Loc.Get("DrawUserPair.Permissions.StatusLine"),
-                        _pair.OwnPermissions.IsDisableHousing() ? Loc.Get("Common.Disabled") : Loc.Get("Common.Enabled"),
-                        _pair.OtherPermissions.IsDisableHousing() ? Loc.Get("Common.Disabled") : Loc.Get("Common.Enabled")));
-                }
-
-                ImGui.EndTooltip();
-            }
-        }
-
-        if (_charaDataManager.SharedWithYouData.TryGetValue(_pair.UserData, out var sharedData))
-        {
-            var icon = FontAwesomeIcon.Running;
-            var iconwidth = _uiSharedService.GetIconButtonSize(icon);
-            rightSidePos -= iconwidth.X + spacingX / 2f;
-            ImGui.SameLine(rightSidePos);
-            _uiSharedService.IconText(icon);
-
-            UiSharedService.AttachToolTip(
-                string.Format(CultureInfo.CurrentCulture, Loc.Get("DrawUserPair.SharedData"), sharedData.Count)
-                + UiSharedService.TooltipSeparator
-                + Loc.Get("DrawUserPair.SharedDataHint"));
-
-            if (ImGui.IsItemClicked(ImGuiMouseButton.Left))
-            {
-                _mediator.Publish(new OpenCharaDataHubWithFilterMessage(_pair.UserData));
-            }
-        }
-
-        return rightSidePos - spacingX;
+        return string.Join(Environment.NewLine, lines);
     }
+
+    protected override void DrawMenu() => DrawPairedClientMenu(_pair);
 
     private void DrawPairedClientMenu(Pair entry)
     {
@@ -361,6 +110,7 @@ public class DrawUserPair : DrawPairBase
             UiSharedService.AttachToolTip(Loc.Get("DrawUserPair.Menu.ReloadTooltip"));
         }
 
+        DrawPauseMenuRow();
         if (PopupMenu.Row(FontAwesomeIcon.PlayCircle, Loc.Get("DrawUserPair.Menu.CyclePause"), "cyclepause"))
         {
             _mediator.Publish(new CyclePauseMessage(entry.UserData));
@@ -446,15 +196,5 @@ public class DrawUserPair : DrawPairBase
             _ = _apiController.UserRemovePair(new(entry.UserData));
         }
         UiSharedService.AttachToolTip(AppendSeenInfo(string.Format(CultureInfo.CurrentCulture, Loc.Get("DrawUserPair.Menu.UnpairTooltip"), entryUID)));
-    }
-
-    private string AppendSeenInfo(string tooltip)
-    {
-        if (_pair.IsVisible) return tooltip;
-
-        var lastSeen = _serverConfigurationManager.GetNameForUid(_pair.UserData.UID);
-        if (string.IsNullOrWhiteSpace(lastSeen)) return tooltip;
-
-        return tooltip + " " + string.Format(CultureInfo.CurrentCulture, Loc.Get("DrawUserPair.SeenAs"), lastSeen);
     }
 }

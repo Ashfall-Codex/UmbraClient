@@ -31,8 +31,9 @@ public static class CapsuleButton
     public static float MeasureWidth(string label, FontAwesomeIcon? icon = null)
     {
         float scale = ImGuiHelpers.GlobalScale;
-        float content = ImGui.CalcTextSize(VisibleLabel(label)).X;
-        if (icon is { } symbol) content += IconSize(symbol).X + IconSpacing * scale;
+        string visibleLabel = VisibleLabel(label);
+        float content = ImGui.CalcTextSize(visibleLabel).X;
+        if (icon is { } symbol) content += IconSize(symbol).X + SpacingFor(visibleLabel);
         return MathF.Max(MinimumHitSize * scale, content + HorizontalPadding * scale * 2f);
     }
 
@@ -95,7 +96,7 @@ public static class CapsuleButton
 
         var textSize = ImGui.CalcTextSize(visibleLabel);
         float contentWidth = textSize.X;
-        if (icon is { } measured) contentWidth += IconSize(measured).X + IconSpacing * scale;
+        if (icon is { } measured) contentWidth += IconSize(measured).X + SpacingFor(visibleLabel);
         float x = MathF.Round(min.X + (width - contentWidth) / 2f);
         uint color = ImGui.GetColorU32(labelColor);
 
@@ -116,6 +117,8 @@ public static class CapsuleButton
         int suffix = label.IndexOf("##", StringComparison.Ordinal);
         return suffix < 0 ? label : label[..suffix];
     }
+
+    private static float SpacingFor(string visibleLabel) => visibleLabel.Length == 0 ? 0f : IconSpacing * ImGuiHelpers.GlobalScale;
 
     private static float CapsuleHeight()
         => MathF.Max(VisualHeight * ImGuiHelpers.GlobalScale, ImGui.GetTextLineHeight() + VerticalPadding * ImGuiHelpers.GlobalScale * 2f);

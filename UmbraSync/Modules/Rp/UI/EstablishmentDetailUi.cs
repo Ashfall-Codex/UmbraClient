@@ -35,6 +35,8 @@ internal partial class EstablishmentDetailUi : WindowMediatorSubscriberBase
     private Guid _currentId;
     private bool _isLoading;
     private bool _isEditing;
+    private int _activeTab;
+    private Vector4? _logoTint;
 
     // Edit fields
     private string _editName = string.Empty;
@@ -133,7 +135,7 @@ internal partial class EstablishmentDetailUi : WindowMediatorSubscriberBase
         UiSharedService uiSharedService, PairManager pairManager,
         FileDialogManager fileDialogManager, DalamudUtilService dalamudUtil, UmbraProfileManager umbraProfileManager,
         PerformanceCollectorService performanceCollectorService)
-        : base(logger, mediator, "D\u00e9tail \u00e9tablissement###EstablishmentDetail", performanceCollectorService)
+        : base(logger, mediator, Loc.Get("Establishment.Detail.Title") + "###EstablishmentDetail", performanceCollectorService)
     {
         _apiController = apiController;
         _configService = configService;
@@ -153,6 +155,7 @@ internal partial class EstablishmentDetailUi : WindowMediatorSubscriberBase
         {
             _currentId = msg.EstablishmentId;
             _isEditing = false;
+            _activeTab = 0;
             _eligibleGroupsLoaded = false;
             _eligibleGroups = [];
             _myAffiliations = [];
@@ -190,7 +193,7 @@ internal partial class EstablishmentDetailUi : WindowMediatorSubscriberBase
         DrawContent();
 
         var style = ImGui.GetStyle();
-        float needed = ImGui.GetCursorPosY() + ImGui.GetScrollY() - style.ItemSpacing.Y + style.WindowPadding.Y;
+        float needed = ImGui.GetCursorPosY() + style.WindowPadding.Y;
         float minHeight = 450f * ImGuiHelpers.GlobalScale;
         float maxHeight = MathF.Max(minHeight, ImGui.GetMainViewport().WorkSize.Y * 0.85f);
         _lastWindowSize = ImGui.GetWindowSize();
@@ -218,131 +221,134 @@ internal partial class EstablishmentDetailUi : WindowMediatorSubscriberBase
         var isOwner = string.Equals(_establishment.OwnerUID, _apiController.UID, StringComparison.Ordinal);
 
         DrawHeader(isOwner);
-        ImGui.Separator();
+        ImGuiHelpers.ScaledDummy(2f);
 
-        using var tabBar = ImRaii.TabBar("##detailTabs");
-        if (!tabBar) return;
-
-        using (var infoTab = ImRaii.TabItem(Loc.Get("Establishment.Detail.Tab.Info")))
+        var tabs = new List<(string Label, FontAwesomeIcon Icon, Action Draw)>(6)
         {
-            if (infoTab)
-            {
-                if (_isEditing && isOwner)
-                    DrawEditMode();
-                else
-                    DrawViewMode();
-            }
-        }
-
-        using (var eventsTab = ImRaii.TabItem($"{Loc.Get("Establishment.Detail.Tab.Events")} ({_establishment.Events.Count})"))
-        {
-            if (eventsTab)
-                DrawEventsTab(isOwner);
-        }
-
-        using (var affiliationTab = ImRaii.TabItem(Loc.Get("Establishment.Affiliation.Tab")))
-        {
-            if (affiliationTab)
-                DrawAffiliationTab(isOwner);
-        }
-
+            (Loc.Get("Establishment.Detail.Tab.Info"), FontAwesomeIcon.InfoCircle, _isEditing && isOwner ? DrawEditMode : DrawViewMode),
+            ($"{Loc.Get("Establishment.Detail.Tab.Events")} ({_establishment.Events.Count})", FontAwesomeIcon.CalendarAlt, () => DrawEventsTab(isOwner)),
+            (Loc.Get("Establishment.Affiliation.Tab"), FontAwesomeIcon.Handshake, () => DrawAffiliationTab(isOwner)),
+        };
         if (isOwner)
         {
-            using (var membersTab = ImRaii.TabItem(MembersTabLabel()))
-            {
-                if (membersTab)
-                    DrawMembersTab();
-            }
-
-            using (var imagesTab = ImRaii.TabItem(Loc.Get("Establishment.Detail.Tab.Images")))
-            {
-                if (imagesTab)
-                    DrawImagesTab(isOwner);
-            }
-
-            using (var syncTab = ImRaii.TabItem(Loc.Get("Establishment.Detail.Tab.Sync")))
-            {
-                if (syncTab)
-                    DrawSyncSlotTab();
-            }
+            tabs.Add((MembersTabLabel(), FontAwesomeIcon.Users, DrawMembersTab));
+            tabs.Add((Loc.Get("Establishment.Detail.Tab.Images"), FontAwesomeIcon.Image, DrawImagesTab));
+            tabs.Add((Loc.Get("Establishment.Detail.Tab.Sync"), FontAwesomeIcon.Link, DrawSyncSlotTab));
         }
+
+        _activeTab = Math.Clamp(_activeTab, 0, tabs.Count - 1);
+        UnderlineTabs.Draw("detailTabs", tabs.Select(tab => tab.Label).ToArray(), tabs.Select(tab => tab.Icon).ToArray(), ref _activeTab);
+        ImGuiHelpers.ScaledDummy(4f);
+        using var tabId = ImRaii.PushId(_activeTab);
+        tabs[_activeTab].Draw();
     }
 
     private void DrawHeader(bool isOwner)
     {
         var establishment = _establishment!;
-        var catIndex = establishment.Category;
-        var catIcon = catIndex >= 0 && catIndex < CategoryIcons.Length ? CategoryIcons[catIndex] : FontAwesomeIcon.QuestionCircle;
-        var catName = catIndex >= 0 && catIndex < CategoryNames.Length ? CategoryNames[catIndex] : "?";
+        int category = establishment.Category;
+        bool knownCategory = category >= 0 && category < CategoryIcons.Length;
+        var color = _logoTint ?? CompactUi.GetAnnuaireCategoryColor(category);
 
-        var scale = ImGuiHelpers.GlobalScale;
-        var style = ImGui.GetStyle();
-        float logoSize = 44f * scale;
-        float logoRounding = UiSharedService.RadiusCard * scale;
-        var origin = ImGui.GetCursorScreenPos();
-        var dl = ImGui.GetWindowDrawList();
+        float scale = ImGuiHelpers.GlobalScale;
+        float pad = 10f * scale;
+        float lineGap = 2f * scale;
+        float lineHeight = ImGui.GetTextLineHeight();
+        float buttonSize = 26f * scale;
+        float nameHeight;
+        using (_uiSharedService.UidFont.Push())
+            nameHeight = ImGui.GetTextLineHeight();
+        float textHeight = nameHeight + (lineHeight + lineGap) * 2f;
+        float logoSize = MathF.Max(56f * scale, textHeight);
+        var min = ImGui.GetCursorScreenPos();
+        var size = new Vector2(ImGui.GetContentRegionAvail().X, logoSize + pad * 2f);
+        var max = min + size;
+        float rounding = UiSharedService.RadiusCard * scale;
 
-        if (_logoTexture != null)
+        ImGui.Dummy(size);
+        ImGui.GetWindowDrawList().AddRectFilled(min, max, ImGui.GetColorU32(UiSharedService.ThemeListCard), rounding);
+        if (_uiSharedService.ConfigService.Current.TintCardsWithProfileColor)
+            UiSharedService.DrawCardTint(color, min, max, rounding, ImDrawFlags.RoundCornersAll, dimmed: false, hover: 0f);
+        _uiSharedService.DrawCardIcon(_logoTexture, color, min + new Vector2(pad), logoSize, knownCategory ? CategoryIcons[category] : FontAwesomeIcon.QuestionCircle);
+
+        int buttons = isOwner ? 3 : 1;
+        float buttonsX = max.X - pad - buttons * buttonSize - (buttons - 1) * 4f * scale;
+        var position = new Vector2(min.X + pad * 2f + logoSize, min.Y + (size.Y - textHeight) / 2f);
+        float nameWidth = MathF.Max(40f * scale, buttonsX - pad - position.X);
+        float textWidth = MathF.Max(40f * scale, max.X - pad - position.X);
+        var name = UiSharedService.SanitizeOneLine(establishment.Name);
+        string shownName;
+        using (_uiSharedService.UidFont.Push())
         {
-            dl.AddImageRounded(_logoTexture.Handle, origin, origin + new Vector2(logoSize),
-                Vector2.Zero, Vector2.One, ImGui.GetColorU32(Vector4.One), logoRounding);
-            dl.AddRect(origin, origin + new Vector2(logoSize),
-                ImGui.GetColorU32(UiSharedService.ThemeCardBorder), logoRounding, ImDrawFlags.None, scale);
+            shownName = UiSharedService.TruncateToWidth(name, nameWidth);
+            ImGui.GetWindowDrawList().AddText(position, ImGui.GetColorU32(UiSharedService.ThemeNavTextActive), shownName);
         }
-        else
-        {
-            UiSharedService.DrawLogoPlaceholder(origin, logoSize, logoRounding, catIcon);
-        }
+        if (!string.Equals(shownName, name, StringComparison.Ordinal) && ImGui.IsMouseHoveringRect(position, position + new Vector2(nameWidth, nameHeight)))
+            UiSharedService.AttachToolTip(name);
 
-        var buttonsWidth = _uiSharedService.GetIconButtonSize(FontAwesomeIcon.Star).X;
-        if (isOwner)
-        {
-            buttonsWidth += _uiSharedService.GetIconButtonSize(FontAwesomeIcon.Edit).X + style.ItemSpacing.X;
-            buttonsWidth += _uiSharedService.GetIconButtonSize(FontAwesomeIcon.Trash).X + style.ItemSpacing.X;
-        }
-        var buttonsX = ImGui.GetWindowPos().X + ImGui.GetWindowContentRegionMax().X - buttonsWidth;
+        position.Y += nameHeight + lineGap;
+        UiSharedService.DrawCardText(position, nameWidth, knownCategory ? CategoryNames[category] : "?", color);
+        position.Y += lineHeight + lineGap;
+        UiSharedService.DrawCardText(position, textWidth, Loc.Get("Establishment.Detail.Owner", establishment.OwnerAlias ?? establishment.OwnerUID,
+            establishment.UpdatedUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm", Loc.CurrentCulture)), ImGuiColors.DalamudGrey);
 
-        ImGui.SetCursorScreenPos(new Vector2(origin.X + logoSize + 10f * scale, origin.Y));
-        ImGui.BeginGroup();
-        _uiSharedService.BigText(UiSharedService.SanitizeOneLine(establishment.Name));
-        UiSharedService.DrawCategoryPill(catName);
-        var owner = establishment.OwnerAlias ?? establishment.OwnerUID;
-        ImGui.TextDisabled(string.Format(Loc.CurrentCulture, Loc.Get("Establishment.Detail.Owner"), owner,
-            establishment.UpdatedUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm", Loc.CurrentCulture)));
-        ImGui.EndGroup();
-        var infoBottom = ImGui.GetItemRectMax().Y;
-
-        ImGui.SetCursorScreenPos(new Vector2(buttonsX, origin.Y));
-        var isBookmarked = _configService.Current.BookmarkedEstablishments.Contains(establishment.Id);
-        if (_uiSharedService.IconButton(isBookmarked ? FontAwesomeIcon.Star : FontAwesomeIcon.StarHalfAlt))
+        var bookmarks = _configService.Current.BookmarkedEstablishments;
+        bool isBookmarked = bookmarks.Contains(establishment.Id);
+        var buttonPosition = new Vector2(buttonsX, min.Y + pad);
+        if (DrawFlatButton(FontAwesomeIcon.Star, buttonPosition, buttonSize,
+                isBookmarked ? ImGuiColors.DalamudYellow : UiSharedService.ThemeNavText with { W = 0.35f },
+                Loc.Get(isBookmarked ? "Establishment.Directory.RemoveFavorite" : "Establishment.Directory.AddFavorite")))
         {
-            if (isBookmarked)
-                _configService.Current.BookmarkedEstablishments.Remove(establishment.Id);
-            else
-                _configService.Current.BookmarkedEstablishments.Add(establishment.Id);
+            if (!bookmarks.Remove(establishment.Id)) bookmarks.Add(establishment.Id);
             _configService.Save();
         }
-        UiSharedService.AttachToolTip(isBookmarked ? Loc.Get("Establishment.Directory.RemoveFavorite") : Loc.Get("Establishment.Directory.AddFavorite"));
 
         if (isOwner)
         {
-            ImGui.SameLine();
-            if (_uiSharedService.IconButton(_isEditing ? FontAwesomeIcon.Times : FontAwesomeIcon.Edit))
+            buttonPosition.X += buttonSize + 4f * scale;
+            if (DrawFlatButton(_isEditing ? FontAwesomeIcon.Times : FontAwesomeIcon.Pen, buttonPosition, buttonSize, UiSharedService.ThemeNavText,
+                    Loc.Get(_isEditing ? "Establishment.Detail.CancelEdit" : "Establishment.Detail.Edit")))
             {
                 if (!_isEditing) PopulateEditFields();
                 _isEditing = !_isEditing;
+                _activeTab = 0;
             }
-            UiSharedService.AttachToolTip(_isEditing ? Loc.Get("Establishment.Detail.CancelEdit") : Loc.Get("Establishment.Detail.Edit"));
 
-            ImGui.SameLine();
-            using var red = ImRaii.PushColor(ImGuiCol.Button, new Vector4(0.6f, 0.1f, 0.1f, 1f));
-            if (_uiSharedService.IconButton(FontAwesomeIcon.Trash))
-                _ = DeleteEstablishment();
-            UiSharedService.AttachToolTip(Loc.Get("Establishment.Detail.Delete"));
+            buttonPosition.X += buttonSize + 4f * scale;
+            if (DrawFlatButton(FontAwesomeIcon.Trash, buttonPosition, buttonSize, UiSharedService.ThemeDestructive, Loc.Get("Establishment.Detail.Delete")))
+                ImGui.OpenPopup("##confirmDeleteEstablishment");
+            DrawDeleteConfirmation("##confirmDeleteEstablishment", name, () => _ = DeleteEstablishment());
         }
 
-        ImGui.SetCursorScreenPos(new Vector2(origin.X, MathF.Max(origin.Y + logoSize, infoBottom) + style.ItemSpacing.Y));
+        ImGui.SetCursorScreenPos(new Vector2(min.X, max.Y + ImGui.GetStyle().ItemSpacing.Y));
         ImGui.Dummy(Vector2.Zero);
+    }
+
+    private bool DrawFlatButton(FontAwesomeIcon icon, Vector2 position, float size, Vector4 color, string tooltip)
+    {
+        bool clicked;
+        ImGui.SetCursorScreenPos(position);
+        using (ImRaii.PushColor(ImGuiCol.Button, UiSharedService.ThemeChildBg))
+        using (ImRaii.PushColor(ImGuiCol.Text, color))
+        using (ImRaii.PushStyle(ImGuiStyleVar.FrameRounding, UiSharedService.RadiusCard * ImGuiHelpers.GlobalScale))
+            clicked = _uiSharedService.IconButtonCentered(icon, size, square: true, hoverFill: UiSharedService.ThemeListButtonHovered);
+        UiSharedService.AttachToolTip(tooltip);
+        return clicked;
+    }
+
+    private static void DrawDeleteConfirmation(string popupId, string name, Action delete)
+    {
+        using var popup = ImRaii.Popup(popupId);
+        if (!popup) return;
+
+        using (ImRaii.TextWrapPos(300f * ImGuiHelpers.GlobalScale))
+            ImGui.TextUnformatted(Loc.Get("Establishment.Detail.DeleteConfirm", name));
+        ImGuiHelpers.ScaledDummy(4f);
+        if (CapsuleButton.DrawInline(Loc.Get("Common.Cancel"))) ImGui.CloseCurrentPopup();
+        ImGui.SameLine();
+        if (!CapsuleButton.DrawInline(Loc.Get("Establishment.Detail.DeleteConfirm.Yes"), FontAwesomeIcon.Trash, CapsuleButtonRole.Destructive)) return;
+        delete();
+        ImGui.CloseCurrentPopup();
     }
 
     private void DrawViewMode()
@@ -383,13 +389,12 @@ internal partial class EstablishmentDetailUi : WindowMediatorSubscriberBase
         if (!string.IsNullOrWhiteSpace(establishment.Description))
         {
             DrawSectionTitle(FontAwesomeIcon.BookOpen, Loc.Get("Establishment.Detail.Section.About"));
-            var padding = new Vector2(12f, 10f) * scale;
-            float wrapX = ImGui.GetWindowContentRegionMax().X - padding.X;
-            UiSharedService.DrawCard("##description", () =>
+            float wrapX = ImGui.GetWindowContentRegionMax().X - UiSharedService.PlainCardPadding.X;
+            UiSharedService.DrawPlainCard("##description", () =>
             {
                 using (ImRaii.TextWrapPos(wrapX))
-                    ImGui.TextWrapped(establishment.Description);
-            }, padding: padding, stretchWidth: true);
+                    ImGui.TextUnformatted(establishment.Description);
+            });
         }
     }
 
@@ -402,7 +407,7 @@ internal partial class EstablishmentDetailUi : WindowMediatorSubscriberBase
         {
             var address = (EstablishmentLocationType)loc.LocationType == EstablishmentLocationType.Housing
                 ? EstablishmentLocationText.FormatHousing(loc, _uiSharedService.WorldData)
-                : $"Zone — Position ({loc.X:F0}, {loc.Y:F0}, {loc.Z:F0}), Rayon {loc.Radius:F0}";
+                : Loc.Get("Establishment.Detail.Fact.Zone", loc.X, loc.Y, loc.Z, loc.Radius);
             if (!string.IsNullOrEmpty(address))
                 facts.Add((FontAwesomeIcon.MapMarkerAlt, Loc.Get("Establishment.Detail.Fact.Address"), address, true));
         }
@@ -423,15 +428,14 @@ internal partial class EstablishmentDetailUi : WindowMediatorSubscriberBase
         if (facts.Count == 0) return;
 
         var scale = ImGuiHelpers.GlobalScale;
-        var padding = new Vector2(10f, 8f) * scale;
         float iconColumn = 22f * scale;
         float labelWidth = 0f;
         foreach (var fact in facts)
             labelWidth = MathF.Max(labelWidth, ImGui.CalcTextSize(fact.Label).X);
         float valueX = iconColumn + labelWidth + 14f * scale;
-        float wrapX = ImGui.GetWindowContentRegionMax().X - padding.X;
+        float wrapX = ImGui.GetWindowContentRegionMax().X - UiSharedService.PlainCardPadding.X;
 
-        UiSharedService.DrawCard("##practicalInfo", () =>
+        UiSharedService.DrawPlainCard("##practicalInfo", () =>
         {
             foreach (var fact in facts)
             {
@@ -441,7 +445,7 @@ internal partial class EstablishmentDetailUi : WindowMediatorSubscriberBase
                 ImGui.TextColored(ImGuiColors.DalamudGrey, fact.Label);
                 ImGui.SameLine(valueX);
                 using (ImRaii.TextWrapPos(wrapX))
-                    ImGui.TextWrapped(fact.Value);
+                    ImGui.TextUnformatted(fact.Value);
 
                 if (fact.CopyOnClick && ImGui.IsItemHovered())
                 {
@@ -455,7 +459,7 @@ internal partial class EstablishmentDetailUi : WindowMediatorSubscriberBase
                     }
                 }
             }
-        }, padding: padding, stretchWidth: true);
+        });
     }
 
     private static string? FormatNextEvent(EstablishmentDto establishment)
@@ -488,14 +492,7 @@ internal partial class EstablishmentDetailUi : WindowMediatorSubscriberBase
     private static void DrawSectionTitle(FontAwesomeIcon icon, string title)
     {
         ImGuiHelpers.ScaledDummy(6f);
-        using (ImRaii.PushFont(UiBuilder.IconFont))
-            ImGui.TextColored(UiSharedService.AccentColor, icon.ToIconString());
-        ImGui.SameLine();
-        UiSharedService.ColorText(title.ToUpper(Loc.CurrentCulture), UiSharedService.ThemeTextAccent);
-        var lineStart = ImGui.GetCursorScreenPos();
-        ImGui.GetWindowDrawList().AddLine(lineStart, lineStart + new Vector2(ImGui.GetContentRegionAvail().X, 0),
-            ImGui.GetColorU32(UiSharedService.ThemeSeparator), ImGuiHelpers.GlobalScale);
-        ImGuiHelpers.ScaledDummy(4f);
+        UiSharedService.DrawSectionHeading(icon, title);
     }
 
     private static void DrawTagChips(IEnumerable<string> tags)
@@ -554,54 +551,37 @@ internal partial class EstablishmentDetailUi : WindowMediatorSubscriberBase
 
         // Le profil RP du gérant appartient au propriétaire : la fiche n'est consultable que s'il est en paire.
         var ownerPair = _pairManager.GetPairByUID(establishment.OwnerUID);
-        var scale = ImGuiHelpers.GlobalScale;
-        var padding = new Vector2(10f, 8f) * scale;
-        UiSharedService.DrawCard("##manager", () =>
+        UiSharedService.DrawPlainCard("##manager", () =>
         {
-            float picSize = 40f * scale;
-            float rowTop = ImGui.GetCursorPosY();
-            var picMin = ImGui.GetCursorScreenPos();
-            var dl = ImGui.GetWindowDrawList();
-            if (_managerProfileTexture != null)
-            {
-                dl.AddImageRounded(_managerProfileTexture.Handle, picMin, picMin + new Vector2(picSize),
-                    Vector2.Zero, Vector2.One, ImGui.GetColorU32(Vector4.One), picSize / 2f);
-                dl.AddCircle(picMin + new Vector2(picSize / 2f), picSize / 2f,
-                    ImGui.GetColorU32(UiSharedService.ThemeCardBorder), 0, 1.5f * scale);
-            }
-            else
-            {
-                UiSharedService.DrawLogoPlaceholder(picMin, picSize, picSize / 2f, FontAwesomeIcon.User);
-            }
-            ImGui.Dummy(new Vector2(picSize));
+            float scale = ImGuiHelpers.GlobalScale;
+            float pictureSize = 44f * scale;
+            float rowWidth = UiSharedService.PlainCardRowWidth();
+            var origin = ImGui.GetCursorScreenPos();
+            ImGui.Dummy(new Vector2(rowWidth, pictureSize));
+            _uiSharedService.DrawCardIcon(_managerProfileTexture, UiSharedService.AccentColor, origin, pictureSize, initials: UiSharedService.GetInitials(rpName));
 
-            ImGui.SameLine(0, 10f * scale);
-            ImGui.BeginGroup();
-            float lineH = ImGui.GetTextLineHeight();
-            float textH = showCharacterName ? lineH * 2 + ImGui.GetStyle().ItemSpacing.Y : lineH;
-            ImGui.SetCursorPosY(ImGui.GetCursorPosY() + MathF.Max(0f, (picSize - textH) / 2f));
-            UiSharedService.ColorText(rpName, UiSharedService.ThemeNavTextActive);
+            var label = Loc.Get("Establishment.Detail.ViewRpProfile");
+            float buttonWidth = ownerPair == null ? 0f : CapsuleButton.MeasureWidth(label, FontAwesomeIcon.IdCard);
+            float lineHeight = ImGui.GetTextLineHeight();
+            float lineGap = 2f * scale;
+            float textX = origin.X + pictureSize + 10f * scale;
+            float textWidth = MathF.Max(40f * scale, origin.X + rowWidth - buttonWidth - 10f * scale - textX);
+            float textHeight = showCharacterName ? lineHeight * 2f + lineGap : lineHeight;
+            var position = new Vector2(textX, origin.Y + (pictureSize - textHeight) / 2f);
+            UiSharedService.DrawCardText(position, textWidth, rpName, UiSharedService.ThemeNavTextActive);
             if (showCharacterName)
-                ImGui.TextDisabled(characterName);
-            ImGui.EndGroup();
+                UiSharedService.DrawCardText(position + new Vector2(0f, lineHeight + lineGap), textWidth, characterName!, ImGuiColors.DalamudGrey);
 
-            if (ownerPair != null)
+            if (ownerPair == null) return;
+            ImGui.SetCursorScreenPos(new Vector2(origin.X + rowWidth - buttonWidth, origin.Y + (pictureSize - ImGui.GetFrameHeight()) / 2f));
+            if (CapsuleButton.DrawInline(label, FontAwesomeIcon.IdCard))
             {
-                var label = Loc.Get("Establishment.Detail.ViewRpProfile");
-                float buttonWidth = _uiSharedService.GetIconTextButtonSize(FontAwesomeIcon.IdCard, label);
-                float rightEdge = ImGui.GetWindowContentRegionMax().X - padding.X;
-                ImGui.SameLine();
-                ImGui.SetCursorPosX(MathF.Max(ImGui.GetCursorPosX(), rightEdge - buttonWidth));
-                ImGui.SetCursorPosY(rowTop + MathF.Max(0f, (picSize - ImGui.GetFrameHeight()) / 2f));
-                if (_uiSharedService.IconTextButton(FontAwesomeIcon.IdCard, label))
-                {
-                    // Le monde n'est connu que si le gérant est le personnage actuellement joué par la paire.
-                    uint? worldId = string.Equals(ownerPair.PlayerName, characterName, StringComparison.Ordinal) && ownerPair.WorldId != 0
-                        ? ownerPair.WorldId : null;
-                    Mediator.Publish(new ProfileOpenStandaloneMessage(ownerPair, characterName, worldId));
-                }
+                // Le monde n'est connu que si le gérant est le personnage actuellement joué par la paire.
+                uint? worldId = string.Equals(ownerPair.PlayerName, characterName, StringComparison.Ordinal) && ownerPair.WorldId != 0
+                    ? ownerPair.WorldId : null;
+                Mediator.Publish(new ProfileOpenStandaloneMessage(ownerPair, characterName, worldId));
             }
-        }, padding: padding, stretchWidth: true);
+        });
     }
 
     private async Task LoadOwnRpProfiles()
@@ -624,78 +604,112 @@ internal partial class EstablishmentDetailUi : WindowMediatorSubscriberBase
         }
     }
 
+    private static void DrawFieldLabel(string key) => ImGui.TextColored(ImGuiColors.DalamudGrey, Loc.Get(key));
+
     private void DrawEditMode()
     {
-        ImGui.Spacing();
+        UiSharedService.DrawPlainCard("edit-general", () =>
+        {
+            float rowWidth = UiSharedService.PlainCardRowWidth();
+            float halfWidth = (rowWidth - ImGui.GetStyle().ItemSpacing.X) / 2f;
+            UiSharedService.DrawSectionHeading(FontAwesomeIcon.InfoCircle, Loc.Get("Establishment.Section.GeneralInfo"));
 
-        ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X);
-        ImGui.InputText("##editName", ref _editName, 100);
-        UiSharedService.AttachToolTip(Loc.Get("Establishment.Detail.NameTooltip"));
+            DrawFieldLabel("Establishment.Field.Name");
+            ImGui.SetNextItemWidth(rowWidth);
+            ImGui.InputText("##editName", ref _editName, 100);
 
-        ResizableTextArea.Draw("##editDesc", ref _editDescription, 2000, defaultHeight: 180f);
+            DrawFieldLabel("Establishment.Field.Description");
+            ResizableTextArea.Draw("##editDesc", ref _editDescription, 2000, defaultHeight: 180f, rightInset: UiSharedService.PlainCardPadding.X);
 
-        ImGui.SetNextItemWidth(200 * ImGuiHelpers.GlobalScale);
-        UiSharedService.Combo($"{Loc.Get("Establishment.Field.Category")}##edit", ref _editCategory, CategoryNames, CategoryNames.Length);
+            using (ImRaii.Group())
+            {
+                DrawFieldLabel("Establishment.Field.Category");
+                ImGui.SetNextItemWidth(halfWidth);
+                UiSharedService.Combo("##editCategory", ref _editCategory, CategoryNames, CategoryNames.Length);
+            }
+            ImGui.SameLine();
+            using (ImRaii.Group())
+            {
+                DrawFieldLabel("Establishment.Field.Schedule");
+                ImGui.SetNextItemWidth(halfWidth);
+                ImGui.InputTextWithHint("##editSchedule", Loc.Get("Establishment.Field.ScheduleHint"), ref _editSchedule, 200);
+            }
 
-        ImGui.SetNextItemWidth(200 * ImGuiHelpers.GlobalScale);
-        ImGui.InputTextWithHint($"{Loc.Get("Establishment.Field.Schedule")}##edit", Loc.Get("Establishment.Field.ScheduleHint"), ref _editSchedule, 200);
+            DrawFieldLabel("Establishment.Field.Faction");
+            ImGui.SetNextItemWidth(halfWidth);
+            ImGui.InputTextWithHint("##editFaction", Loc.Get("Establishment.Field.Optional"), ref _editFactionTag, 50);
+            ImGuiHelpers.ScaledDummy(2f);
+            ToggleSwitch.Draw($"{Loc.Get("Establishment.Field.PublicDirectory")}##edit", ref _editIsPublic);
+        });
+        ImGuiHelpers.ScaledDummy(4f);
 
-        ImGui.SetNextItemWidth(200 * ImGuiHelpers.GlobalScale);
-        ImGui.InputTextWithHint($"{Loc.Get("Establishment.Field.Faction")}##edit", Loc.Get("Establishment.Field.Optional"), ref _editFactionTag, 50);
+        UiSharedService.DrawPlainCard("edit-location", DrawEditLocation);
+        ImGuiHelpers.ScaledDummy(4f);
 
-        ToggleSwitch.Draw($"{Loc.Get("Establishment.Field.PublicDirectory")}##edit", ref _editIsPublic);
+        UiSharedService.DrawPlainCard("edit-manager", DrawEditManager);
+        ImGuiHelpers.ScaledDummy(6f);
 
-        ImGui.Spacing();
-        ImGui.Separator();
-        ImGui.Spacing();
-        
-        ImGui.TextColored(UiSharedService.AccentColor, Loc.Get("Establishment.Section.Location"));
-        ImGui.Spacing();
+        if (DrawTrailingButton(FontAwesomeIcon.Check, Loc.Get("Establishment.Detail.Save"), CapsuleButtonRole.Confirm))
+            _ = SaveChanges();
+    }
 
-        ImGui.TextColored(ImGuiColors.DalamudGrey, Loc.Get("Establishment.Location.District"));
-        ImGui.SetNextItemWidth(220);
-        if (UiSharedService.Combo("##editDistrict", ref _editDistrictIndex, DistrictNames, DistrictNames.Length))
+    private void DrawEditLocation()
+    {
+        float halfWidth = (UiSharedService.PlainCardRowWidth() - ImGui.GetStyle().ItemSpacing.X) / 2f;
+        UiSharedService.DrawSectionHeading(FontAwesomeIcon.MapMarkerAlt, Loc.Get("Establishment.Section.Location"));
+        if (GroupPanel.DrawSegmented("editHousingType", HousingTypeNames, ref _editHousingType))
             _editLocationDirty = true;
 
-        ImGui.SetNextItemWidth(220);
-        if (UiSharedService.Combo("##editHousingType", ref _editHousingType, HousingTypeNames, HousingTypeNames.Length))
-            _editLocationDirty = true;
-
-        ImGui.TextColored(ImGuiColors.DalamudGrey, Loc.Get("Establishment.Location.Ward"));
-        ImGui.SetNextItemWidth(220);
-        if (ImGui.InputInt("##editWard", ref _editWard, 1, 1))
-            _editLocationDirty = true;
-        _editWard = Math.Clamp(_editWard, 1, 30);
+        using (ImRaii.Group())
+        {
+            DrawFieldLabel("Establishment.Location.District");
+            ImGui.SetNextItemWidth(halfWidth);
+            if (UiSharedService.Combo("##editDistrict", ref _editDistrictIndex, DistrictNames, DistrictNames.Length))
+                _editLocationDirty = true;
+        }
+        ImGui.SameLine();
+        using (ImRaii.Group())
+        {
+            DrawFieldLabel("Establishment.Location.Ward");
+            ImGui.SetNextItemWidth(halfWidth);
+            if (ImGui.InputInt("##editWard", ref _editWard, 1, 1))
+                _editLocationDirty = true;
+            _editWard = Math.Clamp(_editWard, 1, 30);
+        }
 
         if (_editHousingType == 0)
         {
-            ImGui.TextColored(ImGuiColors.DalamudGrey, Loc.Get("Establishment.Location.Plot"));
-            ImGui.SetNextItemWidth(220);
-            if (ImGui.InputInt("##editPlot", ref _editPlot, 1, 1))
-                _editLocationDirty = true;
-            _editPlot = Math.Clamp(_editPlot, 1, 60);
-            if (_editPlot > 30) _editIsSubdivision = true;
-
-            ImGui.TextColored(ImGuiColors.DalamudGrey, Loc.Get("Establishment.Location.Annex"));
-            if (ToggleSwitch.Draw("##editAnnexe", ref _editIsSubdivision))
-                _editLocationDirty = true;
-            UiSharedService.AttachToolTip(Loc.Get("Establishment.Location.AnnexTooltip"));
+            using (ImRaii.Group())
+            {
+                DrawFieldLabel("Establishment.Location.Plot");
+                ImGui.SetNextItemWidth(halfWidth);
+                if (ImGui.InputInt("##editPlot", ref _editPlot, 1, 1))
+                    _editLocationDirty = true;
+                _editPlot = Math.Clamp(_editPlot, 1, 60);
+                if (_editPlot > 30) _editIsSubdivision = true;
+            }
+            ImGui.SameLine();
+            using (ImRaii.Group())
+            {
+                DrawFieldLabel("Establishment.Location.Annex");
+                if (ToggleSwitch.Draw("##editAnnexe", ref _editIsSubdivision))
+                    _editLocationDirty = true;
+                UiSharedService.AttachToolTip(Loc.Get("Establishment.Location.AnnexTooltip"));
+            }
         }
         else
         {
-            ImGui.TextColored(ImGuiColors.DalamudGrey, Loc.Get("Establishment.Location.RoomNumber"));
-            ImGui.SetNextItemWidth(220);
+            DrawFieldLabel("Establishment.Location.RoomNumber");
+            ImGui.SetNextItemWidth(halfWidth);
             if (ImGui.InputInt("##editRoom", ref _editRoomNumber, 1, 1))
                 _editLocationDirty = true;
             _editRoomNumber = Math.Max(_editRoomNumber, 1);
         }
+    }
 
-        ImGui.Spacing();
-        ImGui.Separator();
-        ImGui.Spacing();
-
-        // Manager RP profile selection
-        ImGui.TextColored(ImGuiColors.DalamudGrey, Loc.Get("Establishment.Detail.Manager.Choose"));
+    private void DrawEditManager()
+    {
+        UiSharedService.DrawSectionHeading(FontAwesomeIcon.UserTie, Loc.Get("Establishment.Detail.Manager.Choose"));
 
         if (_ownRpProfiles == null && !_ownRpProfilesLoading)
             _ = LoadOwnRpProfiles();
@@ -713,36 +727,28 @@ internal partial class EstablishmentDetailUi : WindowMediatorSubscriberBase
             if (string.IsNullOrEmpty(managerPreview))
                 managerPreview = currentProfile?.CharacterName ?? Loc.Get("Establishment.Syncshell.None");
 
-            ImGui.SetNextItemWidth(250);
-            using (var combo = UiSharedService.Combo("##editManager", managerPreview))
+            ImGui.SetNextItemWidth(UiSharedService.PlainCardRowWidth());
+            using var combo = UiSharedService.Combo("##editManager", managerPreview);
+            if (combo)
             {
-                if (combo)
-                {
-                    if (ImGui.Selectable(Loc.Get("Establishment.Syncshell.None"), _editManagerRpProfileId == null))
-                        _editManagerRpProfileId = null;
+                if (ImGui.Selectable(Loc.Get("Establishment.Syncshell.None"), _editManagerRpProfileId == null))
+                    _editManagerRpProfileId = null;
 
-                    foreach (var profile in _ownRpProfiles)
-                    {
-                        var rpName = $"{profile.RpFirstName} {profile.RpLastName}".Trim();
-                        var display = string.IsNullOrEmpty(rpName)
-                            ? profile.CharacterName
-                            : $"{rpName} ({profile.CharacterName})";
-                        if (ImGui.Selectable(display, _editManagerRpProfileId == profile.Id))
-                            _editManagerRpProfileId = profile.Id;
-                    }
+                foreach (var profile in _ownRpProfiles)
+                {
+                    var rpName = $"{profile.RpFirstName} {profile.RpLastName}".Trim();
+                    var display = string.IsNullOrEmpty(rpName)
+                        ? profile.CharacterName
+                        : $"{rpName} ({profile.CharacterName})";
+                    if (ImGui.Selectable($"{display}##{profile.Id}", _editManagerRpProfileId == profile.Id))
+                        _editManagerRpProfileId = profile.Id;
                 }
             }
         }
 
+        ImGuiHelpers.ScaledDummy(2f);
         ToggleSwitch.Draw(Loc.Get("Establishment.Detail.ShowOnProfile"), ref _editShowManagerOnProfile);
-
-        ImGui.Spacing();
-        using var accent = ImRaii.PushColor(ImGuiCol.Button, UiSharedService.AccentColor);
-        if (ImGui.Button(Loc.Get("Establishment.Detail.Save"), new Vector2(120, 0)))
-            _ = SaveChanges();
     }
-
-    private static readonly string[] DayNamesShort = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
 
     private static string FormatEventTime(EstablishmentEventDto evt)
     {
@@ -755,12 +761,11 @@ internal partial class EstablishmentDetailUi : WindowMediatorSubscriberBase
         }
 
         var local = startUtc.ToLocalTime();
-        var dayName = DayNamesShort[(int)local.DayOfWeek == 0 ? 6 : (int)local.DayOfWeek - 1];
-        var date = $"{dayName} {local:dd/MM} - {local:HH}h{local:mm}";
+        var date = $"{local.ToString("ddd d MMM", Loc.CurrentCulture)} · {local:HH}h{local:mm}";
         if (endUtc.HasValue)
         {
             var endLocal = endUtc.Value.ToLocalTime();
-            date += $" > {endLocal:HH}h{endLocal:mm}";
+            date += $" – {endLocal:HH}h{endLocal:mm}";
         }
         return date;
     }
@@ -791,11 +796,9 @@ internal partial class EstablishmentDetailUi : WindowMediatorSubscriberBase
 
     private void DrawEventsTab(bool isOwner)
     {
-        ImGui.Spacing();
-
         if (_establishment!.Events.Count == 0)
         {
-            ImGui.TextDisabled(Loc.Get("Establishment.Event.NoEvents"));
+            UiSharedService.DrawPlainCard("no-events", () => UiSharedService.ColorText(Loc.Get("Establishment.Event.NoEvents"), ImGuiColors.DalamudGrey));
         }
         else
         {
@@ -816,9 +819,7 @@ internal partial class EstablishmentDetailUi : WindowMediatorSubscriberBase
 
             if (pastEvents.Count > 0)
             {
-                ImGuiHelpers.ScaledDummy(4f);
-                ImGui.TextDisabled($"--- {Loc.Get("Establishment.Event.Past")} ({pastEvents.Count}) ---");
-                ImGuiHelpers.ScaledDummy(2f);
+                DrawSectionTitle(FontAwesomeIcon.History, $"{Loc.Get("Establishment.Event.Past")} ({pastEvents.Count})");
                 foreach (var evt in pastEvents)
                     DrawEventCard(evt, isOwner, true);
             }
@@ -826,87 +827,69 @@ internal partial class EstablishmentDetailUi : WindowMediatorSubscriberBase
 
         if (isOwner)
         {
-            ImGui.Separator();
-            ImGui.Spacing();
-            DrawEventCreationForm();
+            ImGuiHelpers.ScaledDummy(6f);
+            UiSharedService.DrawPlainCard("event-form", DrawEventCreationForm);
         }
     }
 
     private void DrawEventCard(EstablishmentEventDto evt, bool isOwner, bool isPast)
     {
-        ImGui.PushID(evt.Id.ToString());
+        using var id = ImRaii.PushId(evt.Id.ToString());
+        float contentRight = ImGui.GetWindowContentRegionMax().X - UiSharedService.PlainCardPadding.X;
 
-        var scale = ImGuiHelpers.GlobalScale;
-        var padding = new Vector2(10f, 7f) * scale;
-        // Bord droit du contenu de la carte, en coordonnées locales : rien ne doit le dépasser.
-        float contentRight = ImGui.GetWindowContentRegionMax().X - padding.X;
-
-        UiSharedService.DrawCard($"evt_{evt.Id}", () =>
+        UiSharedService.DrawPlainCard("event", () =>
         {
-            var style = ImGui.GetStyle();
-            var trashSize = _uiSharedService.GetIconButtonSize(FontAwesomeIcon.Trash);
+            float scale = ImGuiHelpers.GlobalScale;
+            float rowWidth = UiSharedService.PlainCardRowWidth();
+            float iconSize = 36f * scale;
+            float buttonSize = 26f * scale;
+            float lineHeight = ImGui.GetTextLineHeight();
+            float lineGap = 2f * scale;
+            float rowHeight = MathF.Max(iconSize, lineHeight * 2f + lineGap);
+            var origin = ImGui.GetCursorScreenPos();
+            ImGui.Dummy(new Vector2(rowWidth, rowHeight));
+            var color = isPast ? ImGuiColors.DalamudGrey : UiSharedService.AccentColor;
+            _uiSharedService.DrawCardIcon(null, color, origin + new Vector2(0f, (rowHeight - iconSize) / 2f), iconSize, GetRecurrenceIcon(evt.Recurrence));
 
-            // Row 1: Icon + Title + Delete button
-            var recIcon = GetRecurrenceIcon(evt.Recurrence);
-            using (ImRaii.PushFont(UiBuilder.IconFont))
-                ImGui.TextColored(isPast ? ImGuiColors.DalamudGrey : UiSharedService.AccentColor, recIcon.ToIconString());
-            ImGui.SameLine();
-            var titleColor = isPast ? ImGuiColors.DalamudGrey : new Vector4(1f, 0.9f, 0.6f, 1f);
             var title = UiSharedService.SanitizeOneLine(evt.Title);
-            float titleMax = contentRight - ImGui.GetCursorPosX() - (isOwner ? trashSize.X + style.ItemSpacing.X : 0f);
-            var shownTitle = UiSharedService.TruncateToWidth(title, MathF.Max(40f * scale, titleMax));
-            UiSharedService.ColorText(shownTitle, titleColor);
-            if (!string.Equals(shownTitle, title, StringComparison.Ordinal))
-                UiSharedService.AttachToolTip(title);
+            var position = new Vector2(origin.X + iconSize + 10f * scale, origin.Y + (rowHeight - lineHeight * 2f - lineGap) / 2f);
+            float textWidth = MathF.Max(40f * scale, origin.X + rowWidth - (isOwner ? buttonSize + 6f * scale : 0f) - position.X);
+            UiSharedService.DrawCardText(position, textWidth, title, isPast ? ImGuiColors.DalamudGrey : UiSharedService.ThemeNavTextActive);
+            UiSharedService.DrawCardTextRuns(position + new Vector2(0f, lineHeight + lineGap), textWidth,
+            [
+                (FormatEventTime(evt), ImGuiColors.DalamudGrey),
+                (evt.Recurrence > 0 ? $" · {GetRecurrenceLabel(evt.Recurrence)}" : string.Empty, UiSharedService.ThemeTextAccent),
+            ], tooltipWhenCut: true);
 
             if (isOwner)
             {
-                ImGui.SameLine();
-                ImGui.SetCursorPosX(contentRight - trashSize.X);
-                using var red = ImRaii.PushColor(ImGuiCol.Button, new Vector4(0.5f, 0.1f, 0.1f, 1f));
-                if (_uiSharedService.IconButton(FontAwesomeIcon.Trash))
-                    _ = DeleteEvent(evt.Id);
-                UiSharedService.AttachToolTip(Loc.Get("Establishment.Event.Delete"));
+                if (DrawFlatButton(FontAwesomeIcon.Trash, new Vector2(origin.X + rowWidth - buttonSize, origin.Y + (rowHeight - buttonSize) / 2f), buttonSize,
+                        UiSharedService.ThemeDestructive, Loc.Get("Establishment.Event.Delete")))
+                    ImGui.OpenPopup("##confirmDeleteEvent");
+                DrawDeleteConfirmation("##confirmDeleteEvent", title, () => _ = DeleteEvent(evt.Id));
+                ImGui.SetCursorScreenPos(new Vector2(origin.X, origin.Y + rowHeight + ImGui.GetStyle().ItemSpacing.Y));
+                ImGui.Dummy(Vector2.Zero);
             }
 
-            // Row 2: Date/time + recurrence badge
-            using (ImRaii.PushFont(UiBuilder.IconFont))
-                ImGui.TextColored(ImGuiColors.DalamudGrey, FontAwesomeIcon.Clock.ToIconString());
-            ImGui.SameLine();
-            ImGui.TextColored(ImGuiColors.DalamudGrey, FormatEventTime(evt));
-
-            if (evt.Recurrence > 0)
-            {
-                ImGui.SameLine();
-                ImGui.TextColored(UiSharedService.AccentColor, $"[{GetRecurrenceLabel(evt.Recurrence)}]");
-            }
-
-            // Row 3: Description
-            if (!string.IsNullOrEmpty(evt.Description))
-            {
-                ImGuiHelpers.ScaledDummy(1f);
-                using (ImRaii.PushColor(ImGuiCol.Text, ImGuiColors.DalamudGrey))
-                using (ImRaii.TextWrapPos(contentRight))
-                    ImGui.TextWrapped(evt.Description);
-            }
-        }, padding: padding, stretchWidth: true);
-
-        ImGui.PopID();
+            if (string.IsNullOrWhiteSpace(evt.Description)) return;
+            using (ImRaii.PushColor(ImGuiCol.Text, ImGuiColors.DalamudGrey))
+            using (ImRaii.TextWrapPos(contentRight))
+                ImGui.TextUnformatted(evt.Description);
+        });
+        ImGuiHelpers.ScaledDummy(2f);
     }
 
     private void DrawEventCreationForm()
     {
-        using (ImRaii.PushFont(UiBuilder.IconFont))
-            ImGui.TextColored(UiSharedService.AccentColor, FontAwesomeIcon.PlusCircle.ToIconString());
-        ImGui.SameLine();
-        ImGui.Text(Loc.Get("Establishment.Event.New"));
-        ImGui.Spacing();
+        float scale = ImGuiHelpers.GlobalScale;
+        float rowWidth = UiSharedService.PlainCardRowWidth();
+        UiSharedService.DrawSectionHeading(FontAwesomeIcon.CalendarPlus, Loc.Get("Establishment.Event.New"));
 
         // Title + Description
-        ImGui.SetNextItemWidth(-1);
+        ImGui.SetNextItemWidth(rowWidth);
         ImGui.InputTextWithHint("##evtTitle", Loc.Get("Establishment.Event.TitleHint"), ref _newEventTitle, 100);
 
-        ImGui.SetNextItemWidth(-1);
+        ImGui.SetNextItemWidth(rowWidth);
         ImGui.InputTextWithHint("##evtDesc", Loc.Get("Establishment.Event.DescriptionHint"), ref _newEventDescription, 500);
 
         ImGui.Spacing();
@@ -914,33 +897,32 @@ internal partial class EstablishmentDetailUi : WindowMediatorSubscriberBase
         // Date row
         ImGui.TextColored(ImGuiColors.DalamudGrey, Loc.Get("Establishment.Event.DateTimeLabel"));
 
-        ImGui.SetNextItemWidth(60);
+        ImGui.SetNextItemWidth(60f * scale);
         ImGui.InputInt("##evtDay", ref _newEventDay, 0, 0);
         var maxDay = DateTime.DaysInMonth(Math.Max(_newEventYear, 1), Math.Clamp(_newEventMonth, 1, 12));
         _newEventDay = Math.Clamp(_newEventDay, 1, maxDay);
 
         ImGui.SameLine();
-        ImGui.SetNextItemWidth(100);
-        var monthNames = new[] { "Janvier", "Fevrier", "Mars", "Avril", "Mai", "Juin",
-            "Juillet", "Aout", "Septembre", "Octobre", "Novembre", "Decembre" };
+        ImGui.SetNextItemWidth(120f * scale);
+        var monthNames = Loc.CurrentCulture.DateTimeFormat.MonthNames.Take(12).Select(Loc.CurrentCulture.TextInfo.ToTitleCase).ToArray();
         var monthIdx = _newEventMonth - 1;
         if (UiSharedService.Combo("##evtMonth", ref monthIdx, monthNames, monthNames.Length))
             _newEventMonth = monthIdx + 1;
         _newEventMonth = Math.Clamp(_newEventMonth, 1, 12);
 
         ImGui.SameLine();
-        ImGui.SetNextItemWidth(70);
+        ImGui.SetNextItemWidth(70f * scale);
         ImGui.InputInt("##evtYear", ref _newEventYear, 0, 0);
         _newEventYear = Math.Clamp(_newEventYear, DateTime.Now.Year, DateTime.Now.Year + 2);
 
         // Time row
-        ImGui.SetNextItemWidth(50);
+        ImGui.SetNextItemWidth(50f * scale);
         ImGui.InputInt("##evtHour", ref _newEventHour, 0, 0);
         _newEventHour = Math.Clamp(_newEventHour, 0, 23);
         ImGui.SameLine();
         ImGui.Text(":");
         ImGui.SameLine();
-        ImGui.SetNextItemWidth(50);
+        ImGui.SetNextItemWidth(50f * scale);
         ImGui.InputInt("##evtMin", ref _newEventMinute, 0, 0);
         _newEventMinute = Math.Clamp(_newEventMinute, 0, 59);
 
@@ -952,13 +934,13 @@ internal partial class EstablishmentDetailUi : WindowMediatorSubscriberBase
         if (_newEventHasEndTime)
         {
             ImGui.SameLine();
-            ImGui.SetNextItemWidth(50);
+            ImGui.SetNextItemWidth(50f * scale);
             ImGui.InputInt("##evtEndHour", ref _newEventEndHour, 0, 0);
             _newEventEndHour = Math.Clamp(_newEventEndHour, 0, 23);
             ImGui.SameLine();
             ImGui.Text(":");
             ImGui.SameLine();
-            ImGui.SetNextItemWidth(50);
+            ImGui.SetNextItemWidth(50f * scale);
             ImGui.InputInt("##evtEndMin", ref _newEventEndMinute, 0, 0);
             _newEventEndMinute = Math.Clamp(_newEventEndMinute, 0, 59);
         }
@@ -976,7 +958,7 @@ internal partial class EstablishmentDetailUi : WindowMediatorSubscriberBase
             Loc.Get("Establishment.Event.Recurrence.Quarterly"),
             Loc.Get("Establishment.Event.Recurrence.Yearly")
         };
-        ImGui.SetNextItemWidth(200 * ImGuiHelpers.GlobalScale);
+        ImGui.SetNextItemWidth(200f * scale);
         UiSharedService.Combo("##evtRecurrence", ref _newEventRecurrence, recLabels, recLabels.Length);
 
         // Validation
@@ -997,34 +979,32 @@ internal partial class EstablishmentDetailUi : WindowMediatorSubscriberBase
             ImGui.TextColored(ImGuiColors.DalamudOrange, Loc.Get("Establishment.Event.InvalidDate"));
         }
 
-        ImGui.Spacing();
+        ImGuiHelpers.ScaledDummy(2f);
         using (ImRaii.Disabled(!canCreate))
         {
-            using var accent = ImRaii.PushColor(ImGuiCol.Button, UiSharedService.AccentColor);
-            if (ImGui.Button(Loc.Get("Establishment.Event.Add"), new Vector2(ImGui.GetContentRegionAvail().X, 0)))
+            if (CapsuleButton.DrawInline(Loc.Get("Establishment.Event.Add"), FontAwesomeIcon.Plus))
                 _ = CreateEvent();
         }
     }
 
-    private void DrawSyncSlotTab()
-    {
-        ImGui.Spacing();
-        using (ImRaii.PushFont(UiBuilder.IconFont))
-            ImGui.TextColored(UiSharedService.AccentColor, FontAwesomeIcon.Link.ToIconString());
-        ImGui.SameLine();
-        ImGui.Text("Liaison avec une Syncshell");
-        ImGui.Spacing();
+    private void DrawSyncSlotTab() => UiSharedService.DrawPlainCard("syncslot", DrawSyncSlotBinding);
 
-        ImGui.TextWrapped("Quand vous entrez dans cet etablissement, vous rejoindrez automatiquement la syncshell liee.");
-        ImGui.TextDisabled("Seules les syncshells dont vous etes proprietaire et qui possedent un SyncSlot sont disponibles.");
-        ImGui.Spacing();
+    private void DrawSyncSlotBinding()
+    {
+        UiSharedService.DrawSectionHeading(FontAwesomeIcon.Link, Loc.Get("Establishment.Section.SyncshellLink"));
+        using (ImRaii.TextWrapPos(ImGui.GetWindowContentRegionMax().X - UiSharedService.PlainCardPadding.X))
+        {
+            ImGui.TextUnformatted(Loc.Get("Establishment.Syncshell.AutoJoin"));
+            UiSharedService.ColorText(Loc.Get("Establishment.Syncshell.Description"), ImGuiColors.DalamudGrey);
+        }
+        ImGuiHelpers.ScaledDummy(2f);
 
         if (!_eligibleGroupsLoaded && !_eligibleGroupsLoading)
             _ = LoadEligibleGroups();
 
         if (_eligibleGroupsLoading)
         {
-            ImGui.TextDisabled("Chargement des syncshells eligibles...");
+            ImGui.TextDisabled(Loc.Get("Establishment.Syncshell.Loading"));
             return;
         }
 
@@ -1033,19 +1013,19 @@ internal partial class EstablishmentDetailUi : WindowMediatorSubscriberBase
         _syncSlotGid = currentGid ?? string.Empty;
 
         // Resolve display name for current binding
-        var currentDisplay = "Aucune";
+        var currentDisplay = Loc.Get("Establishment.Syncshell.None");
         if (!string.IsNullOrEmpty(_syncSlotGid))
         {
             var match = _eligibleGroups.FirstOrDefault(g => string.Equals(g.Gid, _syncSlotGid, StringComparison.Ordinal));
             currentDisplay = match.Display ?? _syncSlotGid;
         }
 
-        ImGui.SetNextItemWidth(280);
+        ImGui.SetNextItemWidth(280f * ImGuiHelpers.GlobalScale);
         using (var combo = UiSharedService.Combo("##syncslotBinding", currentDisplay))
         {
             if (combo)
             {
-                if (ImGui.Selectable("Aucune", string.IsNullOrEmpty(_syncSlotGid)))
+                if (ImGui.Selectable(Loc.Get("Establishment.Syncshell.None"), string.IsNullOrEmpty(_syncSlotGid)))
                 {
                     bindings.Remove(_establishment.Id);
                     _syncSlotGid = string.Empty;
@@ -1072,19 +1052,17 @@ internal partial class EstablishmentDetailUi : WindowMediatorSubscriberBase
                 _syncSlotGid = string.Empty;
                 _configService.Save();
             }
-            UiSharedService.AttachToolTip("Supprimer la liaison");
-        }
-
-        if (_eligibleGroups.Count == 0)
-        {
-            ImGui.Spacing();
-            ImGui.TextDisabled("Aucune syncshell eligible (vous devez etre proprietaire d'une syncshell avec un SyncSlot).");
+            UiSharedService.AttachToolTip(Loc.Get("Establishment.Syncshell.Unlink"));
         }
 
         ImGui.SameLine();
         if (_uiSharedService.IconButton(FontAwesomeIcon.Sync))
             _ = LoadEligibleGroups();
-        UiSharedService.AttachToolTip("Rafraichir la liste");
+        UiSharedService.AttachToolTip(Loc.Get("Establishment.Syncshell.Refresh"));
+
+        if (_eligibleGroups.Count > 0) return;
+        ImGui.TextDisabled(Loc.Get("Establishment.Syncshell.NoEligible"));
+        UiSharedService.AttachToolTip(Loc.Get("Establishment.Syncshell.NoEligibleTooltip"));
     }
 
     private async Task LoadEligibleGroups()
@@ -1118,21 +1096,22 @@ internal partial class EstablishmentDetailUi : WindowMediatorSubscriberBase
         }
     }
 
-    private void DrawImagesTab(bool isOwner)
+    private void DrawImagesTab()
     {
-        ImGui.Spacing();
-
         if (!string.IsNullOrEmpty(_imageMessage))
         {
             ImGui.TextColored(ImGuiColors.DalamudOrange, _imageMessage);
             ImGui.Spacing();
         }
 
-        // Banner display
-        using (ImRaii.PushFont(UiBuilder.IconFont))
-            ImGui.TextColored(UiSharedService.AccentColor, FontAwesomeIcon.Image.ToIconString());
-        ImGui.SameLine();
-        ImGui.Text(Loc.Get("Establishment.Image.Banner"));
+        UiSharedService.DrawPlainCard("banner", DrawBannerEditor);
+        ImGuiHelpers.ScaledDummy(4f);
+        UiSharedService.DrawPlainCard("logo", DrawLogoEditor);
+    }
+
+    private void DrawBannerEditor()
+    {
+        UiSharedService.DrawSectionHeading(FontAwesomeIcon.Image, Loc.Get("Establishment.Image.Banner"));
         ImGui.TextDisabled(Loc.Get("Establishment.Image.BannerHint"));
 
         var bannerTex = _editBannerTexture ?? _bannerTexture;
@@ -1147,9 +1126,9 @@ internal partial class EstablishmentDetailUi : WindowMediatorSubscriberBase
 
         if (hasBanner && bannerTex != null)
         {
-            float availWidth = ImGui.GetContentRegionAvail().X;
+            float availWidth = UiSharedService.PlainCardRowWidth();
             float bannerHeight = availWidth * (260f / 840f);
-            float bannerRounding = 8f * ImGuiHelpers.GlobalScale;
+            float bannerRounding = UiSharedService.RadiusCard * ImGuiHelpers.GlobalScale;
             var bannerDrawList = ImGui.GetWindowDrawList();
             var bannerMin = ImGui.GetCursorScreenPos();
             var bannerMax = new Vector2(bannerMin.X + availWidth, bannerMin.Y + bannerHeight);
@@ -1164,80 +1143,72 @@ internal partial class EstablishmentDetailUi : WindowMediatorSubscriberBase
             ImGui.TextDisabled(Loc.Get("Establishment.Image.NoBanner"));
         }
 
-        if (isOwner)
+        using var _bannerUploadId = ImRaii.PushId("uploadBanner");
+        if (CapsuleButton.DrawInline(Loc.Get("Establishment.Image.Upload"), FontAwesomeIcon.Upload))
         {
-            using var _bannerUploadId = ImRaii.PushId("uploadBanner");
-            if (_uiSharedService.IconTextButton(FontAwesomeIcon.Upload, Loc.Get("Establishment.Image.Upload")))
-            {
-                _logger.LogInformation("Opening file dialog for banner upload");
-                _fileDialogManager.OpenFileDialog(
-                    Loc.Get("Establishment.Image.ChooseBanner"),
-                    "Image files{.png,.jpg,.jpeg}",
-                    (success, name) =>
+            _logger.LogInformation("Opening file dialog for banner upload");
+            _fileDialogManager.OpenFileDialog(
+                Loc.Get("Establishment.Image.ChooseBanner"),
+                "Image files{.png,.jpg,.jpeg}",
+                (success, name) =>
+                {
+                    _logger.LogInformation("Banner file dialog callback: success={success}, path={path}", success, name);
+                    if (!success) return;
+                    _ = Task.Run(async () =>
                     {
-                        _logger.LogInformation("Banner file dialog callback: success={success}, path={path}", success, name);
-                        if (!success) return;
-                        _ = Task.Run(async () =>
+                        try
                         {
-                            try
+                            var bytes = await File.ReadAllBytesAsync(name).ConfigureAwait(false);
+                            _logger.LogInformation("Banner file read: {size} bytes", bytes.Length);
+                            if (bytes.Length > 2 * 1024 * 1024)
                             {
-                                var bytes = await File.ReadAllBytesAsync(name).ConfigureAwait(false);
-                                _logger.LogInformation("Banner file read: {size} bytes", bytes.Length);
-                                if (bytes.Length > 2 * 1024 * 1024)
-                                {
-                                    _imageMessage = Loc.Get("Establishment.Image.TooLarge");
-                                    return;
-                                }
-                                _imageMessage = null;
-                                _editBannerBytes = bytes;
-                                _editBannerTexture?.Dispose();
-                                _editBannerTexture = _uiSharedService.LoadImage(bytes);
-                                _logger.LogInformation("Banner texture loaded: {ok}, bytes={len}", _editBannerTexture != null, bytes.Length);
+                                _imageMessage = Loc.Get("Establishment.Image.TooLarge");
+                                return;
                             }
-                            catch (Exception ex)
-                            {
-                                _logger.LogWarning(ex, "Error loading banner image");
-                                _imageMessage = Loc.Get("Establishment.Image.LoadError");
-                            }
-                        });
+                            _imageMessage = null;
+                            _editBannerBytes = bytes;
+                            _editBannerTexture?.Dispose();
+                            _editBannerTexture = _uiSharedService.LoadImage(bytes);
+                            _logger.LogInformation("Banner texture loaded: {ok}, bytes={len}", _editBannerTexture != null, bytes.Length);
+                        }
+                        catch (Exception ex)
+                        {
+                            _logger.LogWarning(ex, "Error loading banner image");
+                            _imageMessage = Loc.Get("Establishment.Image.LoadError");
+                        }
                     });
-            }
-            ImGui.SameLine();
-            using (ImRaii.Disabled(_editBannerBytes.Length == 0 && _establishment!.BannerImageBase64 is not { Length: > 0 }))
+                });
+        }
+        ImGui.SameLine();
+        using (ImRaii.Disabled(_editBannerBytes.Length == 0 && _establishment!.BannerImageBase64 is not { Length: > 0 }))
+        {
+            using (ImRaii.PushId("clearBanner"))
             {
-                using (ImRaii.PushId("clearBanner"))
+                if (CapsuleButton.DrawInline(Loc.Get("Establishment.Image.Remove"), FontAwesomeIcon.Trash, CapsuleButtonRole.Destructive))
                 {
-                    if (_uiSharedService.IconTextButton(FontAwesomeIcon.Trash, Loc.Get("Establishment.Image.Remove")))
-                    {
-                        _editBannerBytes = [];
-                        _editBannerTexture?.Dispose();
-                        _editBannerTexture = null;
-                        _bannerTexture?.Dispose();
-                        _bannerTexture = null;
-                        _ = SaveImages(clearBanner: true);
-                    }
-                }
-            }
-            ImGui.SameLine();
-            using (ImRaii.Disabled(_editBannerBytes.Length == 0))
-            {
-                using (ImRaii.PushId("saveBanner"))
-                {
-                    if (_uiSharedService.IconTextButton(FontAwesomeIcon.Save, Loc.Get("Establishment.Detail.Save")))
-                        _ = SaveImages();
+                    _editBannerBytes = [];
+                    _editBannerTexture?.Dispose();
+                    _editBannerTexture = null;
+                    _bannerTexture?.Dispose();
+                    _bannerTexture = null;
+                    _ = SaveImages(clearBanner: true);
                 }
             }
         }
-
-        ImGui.Spacing();
-        ImGui.Separator();
-        ImGui.Spacing();
-
-        // Logo display
-        using (ImRaii.PushFont(UiBuilder.IconFont))
-            ImGui.TextColored(UiSharedService.AccentColor, FontAwesomeIcon.Portrait.ToIconString());
         ImGui.SameLine();
-        ImGui.Text(Loc.Get("Establishment.Image.Logo"));
+        using (ImRaii.Disabled(_editBannerBytes.Length == 0))
+        {
+            using (ImRaii.PushId("saveBanner"))
+            {
+                if (CapsuleButton.DrawInline(Loc.Get("Establishment.Detail.Save"), FontAwesomeIcon.Check, CapsuleButtonRole.Confirm))
+                    _ = SaveImages();
+            }
+        }
+    }
+
+    private void DrawLogoEditor()
+    {
+        UiSharedService.DrawSectionHeading(FontAwesomeIcon.Portrait, Loc.Get("Establishment.Image.Logo"));
         ImGui.TextDisabled(Loc.Get("Establishment.Image.LogoHint"));
 
         // Use edit texture if available, otherwise server texture
@@ -1255,7 +1226,7 @@ internal partial class EstablishmentDetailUi : WindowMediatorSubscriberBase
         if (hasLogo && logoTex != null)
         {
             float imgSize = 120f * ImGuiHelpers.GlobalScale;
-            float imgRounding = 8f * ImGuiHelpers.GlobalScale;
+            float imgRounding = UiSharedService.RadiusCard * ImGuiHelpers.GlobalScale;
             var drawList = ImGui.GetWindowDrawList();
             var imgMin = ImGui.GetCursorScreenPos();
             var imgMax = new Vector2(imgMin.X + imgSize, imgMin.Y + imgSize);
@@ -1270,68 +1241,65 @@ internal partial class EstablishmentDetailUi : WindowMediatorSubscriberBase
             ImGui.TextDisabled(Loc.Get("Establishment.Image.NoLogo"));
         }
 
-        if (isOwner)
+        using var _logoUploadId = ImRaii.PushId("uploadLogo");
+        if (CapsuleButton.DrawInline(Loc.Get("Establishment.Image.Upload"), FontAwesomeIcon.Upload))
         {
-            using var _logoUploadId = ImRaii.PushId("uploadLogo");
-            if (_uiSharedService.IconTextButton(FontAwesomeIcon.Upload, Loc.Get("Establishment.Image.Upload")))
-            {
-                _logger.LogInformation("Opening file dialog for logo upload");
-                _fileDialogManager.OpenFileDialog(
-                    Loc.Get("Establishment.Image.ChooseLogo"),
-                    "Image files{.png,.jpg,.jpeg}",
-                    (success, name) =>
+            _logger.LogInformation("Opening file dialog for logo upload");
+            _fileDialogManager.OpenFileDialog(
+                Loc.Get("Establishment.Image.ChooseLogo"),
+                "Image files{.png,.jpg,.jpeg}",
+                (success, name) =>
+                {
+                    _logger.LogInformation("Logo file dialog callback: success={success}, path={path}", success, name);
+                    if (!success) return;
+                    _ = Task.Run(async () =>
                     {
-                        _logger.LogInformation("Logo file dialog callback: success={success}, path={path}", success, name);
-                        if (!success) return;
-                        _ = Task.Run(async () =>
+                        try
                         {
-                            try
+                            var bytes = await File.ReadAllBytesAsync(name).ConfigureAwait(false);
+                            _logger.LogInformation("Logo file read: {size} bytes", bytes.Length);
+                            if (bytes.Length > 2 * 1024 * 1024)
                             {
-                                var bytes = await File.ReadAllBytesAsync(name).ConfigureAwait(false);
-                                _logger.LogInformation("Logo file read: {size} bytes", bytes.Length);
-                                if (bytes.Length > 2 * 1024 * 1024)
-                                {
-                                    _imageMessage = Loc.Get("Establishment.Image.TooLarge");
-                                    return;
-                                }
-                                _imageMessage = null;
-                                _editLogoBytes = bytes;
-                                _editLogoTexture?.Dispose();
-                                _editLogoTexture = _uiSharedService.LoadImage(bytes);
-                                _logger.LogInformation("Logo texture loaded: {ok}, bytes={len}", _editLogoTexture != null, bytes.Length);
+                                _imageMessage = Loc.Get("Establishment.Image.TooLarge");
+                                return;
                             }
-                            catch (Exception ex)
-                            {
-                                _logger.LogWarning(ex, "Error loading logo image");
-                                _imageMessage = Loc.Get("Establishment.Image.LoadError");
-                            }
-                        });
+                            _imageMessage = null;
+                            _editLogoBytes = bytes;
+                            _editLogoTexture?.Dispose();
+                            _editLogoTexture = _uiSharedService.LoadImage(bytes);
+                            _logger.LogInformation("Logo texture loaded: {ok}, bytes={len}", _editLogoTexture != null, bytes.Length);
+                        }
+                        catch (Exception ex)
+                        {
+                            _logger.LogWarning(ex, "Error loading logo image");
+                            _imageMessage = Loc.Get("Establishment.Image.LoadError");
+                        }
                     });
-            }
-            ImGui.SameLine();
-            using (ImRaii.Disabled(_editLogoBytes.Length == 0 && _establishment!.LogoImageBase64 is not { Length: > 0 }))
+                });
+        }
+        ImGui.SameLine();
+        using (ImRaii.Disabled(_editLogoBytes.Length == 0 && _establishment!.LogoImageBase64 is not { Length: > 0 }))
+        {
+            using (ImRaii.PushId("clearLogo"))
             {
-                using (ImRaii.PushId("clearLogo"))
+                if (CapsuleButton.DrawInline(Loc.Get("Establishment.Image.Remove"), FontAwesomeIcon.Trash, CapsuleButtonRole.Destructive))
                 {
-                    if (_uiSharedService.IconTextButton(FontAwesomeIcon.Trash, Loc.Get("Establishment.Image.Remove")))
-                    {
-                        _editLogoBytes = [];
-                        _editLogoTexture?.Dispose();
-                        _editLogoTexture = null;
-                        _logoTexture?.Dispose();
-                        _logoTexture = null;
-                        _ = SaveImages(clearLogo: true);
-                    }
+                    _editLogoBytes = [];
+                    _editLogoTexture?.Dispose();
+                    _editLogoTexture = null;
+                    _logoTexture?.Dispose();
+                    _logoTexture = null;
+                    _ = SaveImages(clearLogo: true);
                 }
             }
-            ImGui.SameLine();
-            using (ImRaii.Disabled(_editLogoBytes.Length == 0))
+        }
+        ImGui.SameLine();
+        using (ImRaii.Disabled(_editLogoBytes.Length == 0))
+        {
+            using (ImRaii.PushId("saveLogo"))
             {
-                using (ImRaii.PushId("saveLogo"))
-                {
-                    if (_uiSharedService.IconTextButton(FontAwesomeIcon.Save, Loc.Get("Establishment.Detail.Save")))
-                        _ = SaveImages();
-                }
+                if (CapsuleButton.DrawInline(Loc.Get("Establishment.Detail.Save"), FontAwesomeIcon.Check, CapsuleButtonRole.Confirm))
+                    _ = SaveImages();
             }
         }
     }
@@ -1570,6 +1538,7 @@ internal partial class EstablishmentDetailUi : WindowMediatorSubscriberBase
             // Load textures from DTO
             _logoTexture?.Dispose();
             _logoTexture = null;
+            _logoTint = null;
             _bannerTexture?.Dispose();
             _bannerTexture = null;
             _editLogoTexture?.Dispose();
@@ -1589,6 +1558,7 @@ internal partial class EstablishmentDetailUi : WindowMediatorSubscriberBase
                 try
                 {
                     var logoBytes = Convert.FromBase64String(logoB64);
+                    _logoTint = ProfileImage.FindMainColor(logoBytes);
                     _logoTexture = await _uiSharedService.LoadImageOrEmptyAsync(logoBytes).ConfigureAwait(false);
                     _logger.LogInformation("Server logo texture: {ok}, b64Len={len}", _logoTexture != null, logoB64.Length);
                 }

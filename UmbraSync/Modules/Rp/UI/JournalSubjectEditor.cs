@@ -259,7 +259,7 @@ public sealed class JournalSubjectEditor
                 ImGui.Separator();
                 ImGuiHelpers.ScaledDummy(2f);
 
-                var meta = entry.CreatedUtc.ToLocalTime().ToString("g", CultureInfo.CurrentCulture);
+                var meta = entry.CreatedUtc.ToLocalTime().ToString("g", Loc.CurrentCulture);
                 if (!string.IsNullOrEmpty(entry.Place)) meta += " · " + entry.Place;
                 UiSharedService.ColorText(meta, ImGuiColors.DalamudGrey);
 

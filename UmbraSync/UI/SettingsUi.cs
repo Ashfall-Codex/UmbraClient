@@ -2592,6 +2592,13 @@ public class SettingsUi : WindowMediatorSubscriberBase
             _configService.Save();
         }
         _uiShared.DrawHelpText(Loc.Get("Settings.RpIdentityInPairList.Help"));
+        var tintCards = _configService.Current.TintCardsWithProfileColor;
+        if (ToggleSwitch.Draw(Loc.Get("Settings.CardTint"), ref tintCards))
+        {
+            _configService.Current.TintCardsWithProfileColor = tintCards;
+            _configService.Save();
+        }
+        _uiShared.DrawHelpText(Loc.Get("Settings.CardTint.Help"));
 
         var showTargetTooltip = _configService.Current.ShowTargetProfileTooltip;
         if (ToggleSwitch.Draw(Loc.Get("Settings.TargetTooltip.Enable"), ref showTargetTooltip))

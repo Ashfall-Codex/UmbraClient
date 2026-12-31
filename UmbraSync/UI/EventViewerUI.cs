@@ -185,7 +185,7 @@ internal class EventViewerUI : WindowMediatorSubscriberBase
                 UiSharedService.AttachToolTip(ev.EventSeverity.ToString());
                 ImGui.TableNextColumn();
                 ImGui.AlignTextToFramePadding();
-                ImGui.TextUnformatted(ev.EventTime.ToString("T", CultureInfo.CurrentCulture));
+                ImGui.TextUnformatted(ev.EventTime.ToString("T", Loc.CurrentCulture));
                 ImGui.TableNextColumn();
                 ImGui.AlignTextToFramePadding();
                 ImGui.TextUnformatted(ev.EventSource);

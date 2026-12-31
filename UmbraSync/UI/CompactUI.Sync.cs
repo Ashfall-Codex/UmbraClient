@@ -270,7 +270,7 @@ public partial class CompactUi
                 else if (_characterAnalyzer.LastCompletedAnalysis.HasValue)
                 {
                     var localTime = _characterAnalyzer.LastCompletedAnalysis.Value.ToLocalTime();
-                    lastAnalysisText = string.Format(CultureInfo.CurrentCulture, Loc.Get("CompactUi.SelfAnalysis.LastAnalysis.At"), localTime.ToString("g", CultureInfo.CurrentCulture));
+                    lastAnalysisText = string.Format(CultureInfo.CurrentCulture, Loc.Get("CompactUi.SelfAnalysis.LastAnalysis.At"), localTime.ToString("g", Loc.CurrentCulture));
                 }
                 else
                 {

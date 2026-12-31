@@ -251,8 +251,8 @@ public sealed partial class CharaDataHubUi
     private void DrawEditCharaDataGeneral(CharaDataFullExtendedDto dataDto, CharaDataExtendedUpdateDto updateDto)
     {
         UiSharedService.BeginSectionCard(Loc.Get("CharaDataHub.Mcd.Appearance.Title"), FontAwesomeIcon.InfoCircle);
-        string creationTime = dataDto.CreatedDate.ToLocalTime().ToString("g", CultureInfo.CurrentCulture);
-        string updateTime = dataDto.UpdatedDate.ToLocalTime().ToString("g", CultureInfo.CurrentCulture);
+        string creationTime = dataDto.CreatedDate.ToLocalTime().ToString("g", Loc.CurrentCulture);
+        string updateTime = dataDto.UpdatedDate.ToLocalTime().ToString("g", Loc.CurrentCulture);
         string downloadCount = dataDto.DownloadCount.ToString(CultureInfo.CurrentCulture);
         using (ImRaii.Disabled())
         {

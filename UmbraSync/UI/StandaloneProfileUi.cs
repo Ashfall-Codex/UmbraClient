@@ -470,7 +470,7 @@ public class StandaloneProfileUi : WindowMediatorSubscriberBase
                 {
                     var entry = subject.Entries[i];
                     if (i < subject.Entries.Count - 1) ImGuiHelpers.ScaledDummy(6f);
-                    var meta = entry.CreatedUtc.ToLocalTime().ToString("g", System.Globalization.CultureInfo.CurrentCulture);
+                    var meta = entry.CreatedUtc.ToLocalTime().ToString("g", Loc.CurrentCulture);
                     if (!string.IsNullOrEmpty(entry.Place)) meta = string.Concat(meta, " · ", entry.Place);
                     DrawCenteredLine(meta, FieldLabelColor, startX, wrapWidth);
                     using var _ = _uiSharedService.GameFont.Push();
@@ -529,7 +529,7 @@ public class StandaloneProfileUi : WindowMediatorSubscriberBase
                 columns.Add((Loc.Get("Journal.Profile.Relation"), subject.Relation));
             if (subject.LastSeenUtc is { } seen)
             {
-                var seenText = seen.ToLocalTime().ToString("d", System.Globalization.CultureInfo.CurrentCulture);
+                var seenText = seen.ToLocalTime().ToString("d", Loc.CurrentCulture);
                 if (!string.IsNullOrEmpty(subject.LastSeenPlace)) seenText = string.Concat(seenText, " · ", subject.LastSeenPlace);
                 columns.Add((Loc.Get("Journal.Profile.LastSeen"), seenText));
             }
@@ -1335,7 +1335,7 @@ public class StandaloneProfileUi : WindowMediatorSubscriberBase
         ImGui.PopTextWrapPos();
     }
 
-    private static (string Label, Vector4 Color, FontAwesomeIcon Icon, string Tooltip)? GetRpLevelStyle(byte level) => level switch
+    internal static (string Label, Vector4 Color, FontAwesomeIcon Icon, string Tooltip)? GetRpLevelStyle(byte level) => level switch
     {
         1 => (Loc.Get("UserProfile.RpLevel.Beginner"), new Vector4(0.55f, 0.85f, 0.55f, 1f), FontAwesomeIcon.Seedling, Loc.Get("UserProfile.RpLevel.Beginner.Tooltip")),
         2 => (Loc.Get("UserProfile.RpLevel.Regular"), new Vector4(0.55f, 0.75f, 1f, 1f), FontAwesomeIcon.Tree, Loc.Get("UserProfile.RpLevel.Regular.Tooltip")),

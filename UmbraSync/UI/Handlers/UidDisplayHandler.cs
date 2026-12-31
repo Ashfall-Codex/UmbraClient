@@ -27,7 +27,7 @@ public class UidDisplayHandler
     private readonly Dictionary<string, bool> _showUidForEntry = new(StringComparer.Ordinal);
     private string _editNickEntry = string.Empty;
     private string _editUserComment = string.Empty;
-    private string _lastMouseOverUid = string.Empty;
+    private uint? _hoveredRow;
     private bool _popupShown = false;
     private DateTime? _popupTime;
     private readonly UmbraProfileManager _profileManager;
@@ -46,61 +46,88 @@ public class UidDisplayHandler
         _mareConfigService = mareConfigService;
     }
 
-    public static void RenderPairList(IEnumerable<DrawPairBase> pairs)
+    public (string Name, bool IsRawUid, UmbraProfileData? Profile) GetRowIdentity(Pair pair)
     {
-        var startY = ImGui.GetCursorStartPos().Y;
-        var cursorY = ImGui.GetCursorPosY();
-        var contentHeight = UiSharedService.GetWindowContentRegionHeight();
-
-        foreach (var entry in pairs)
-        {
-            var rowHeight = entry.GetRowTotalHeight();
-            if ((startY + cursorY) < -rowHeight || (startY + cursorY) > contentHeight)
-            {
-                cursorY += rowHeight;
-                ImGui.SetCursorPosY(cursorY);
-                continue;
-            }
-
-            using (ImRaii.PushId(entry.ImGuiID)) entry.DrawPairedClient();
-            cursorY += rowHeight;
-        }
+        var profile = _mareConfigService.Current.ShowRpIdentityInPairList && _uiSharedService.Modules.IsEnabled(ModuleId.Rp)
+            ? GetRpIdentity(pair)
+            : null;
+        var name = ResolveRowName(pair, profile);
+        return (name, string.Equals(name, pair.UserData.UID, StringComparison.Ordinal), profile);
     }
 
-    public void DrawPairText(string id, Pair pair, float textPosX, float originalY, Func<float> editBoxWidth)
+    public System.Numerics.Vector4? GetRowTint(UmbraProfileData? profile)
     {
-        ImGui.SetCursorPosX(textPosX);
-        (bool textIsUid, string playerText) = GetPlayerText(pair);
-        UmbraProfileData? rpIdentity = null;
+        var config = _mareConfigService.Current;
+        if (profile == null || !config.TintCardsWithProfileColor) return null;
+        if (UiSharedService.TryHexToVector4(profile.CardStyle.Value.AccentColor, out var accent)) return accent;
+        return config.UseRpNameColors && UiSharedService.TryHexToVector4(profile.RpNameColor, out var nameColor) ? nameColor : null;
+    }
+
+    public bool MatchesFilter(Pair pair, string filter)
+        => pair.UserData.AliasOrUID.Contains(filter, StringComparison.OrdinalIgnoreCase)
+            || pair.UserData.UID.Contains(filter, StringComparison.OrdinalIgnoreCase)
+            || (pair.GetNote()?.Contains(filter, StringComparison.OrdinalIgnoreCase) ?? false)
+            || (pair.PlayerName?.Contains(filter, StringComparison.OrdinalIgnoreCase) ?? false)
+            || (_mareConfigService.Current.ShowRpIdentityInPairList && _uiSharedService.Modules.IsEnabled(ModuleId.Rp)
+                && _profileManager.TryGetKnownProfile(pair.UserData, out var profile)
+                && $"{profile.RpFirstName} {profile.RpLastName}".Contains(filter, StringComparison.OrdinalIgnoreCase));
+
+    private string ResolveRowName(Pair pair, UmbraProfileData? rpIdentity)
+    {
+        var name = rpIdentity == null ? null : $"{rpIdentity.RpFirstName} {rpIdentity.RpLastName}".Trim();
+        // Un surnom choisi par l'utilisateur reste prioritaire.
+        if (string.IsNullOrEmpty(name) || !string.IsNullOrEmpty(_serverManager.GetNoteForUid(pair.UserData.UID)))
+            name = GetDisplayName(pair).text;
+        return ShowUidInsteadOfName(pair) ? GetIdentifier(pair, name) : name;
+    }
+
+    private static string GetIdentifier(Pair pair, string shownName)
+    {
+        var alias = pair.UserData.AliasOrUID;
+        return string.Equals(alias, shownName, StringComparison.Ordinal) ? pair.UserData.UID : alias;
+    }
+
+    public void DrawRowPortrait(Pair pair, UmbraProfileData? profile, string name, System.Numerics.Vector2 pos, float size)
+    {
+        if (profile is { RpImageData.HasImage: true } && (pair.IsVisible || !profile.IsRpNSFW || _mareConfigService.Current.ProfilesAllowRpNsfw))
+        {
+            DrawMiniAvatar(profile, name, pos, size);
+            return;
+        }
+
+        var dl = ImGui.GetWindowDrawList();
+        dl.AddRectFilled(pos, pos + new System.Numerics.Vector2(size), ImGui.GetColorU32(UiSharedService.ThemeFrameBg), size * 0.3f);
+        var initials = UiSharedService.GetInitials(name);
+        bool hasInitials = initials.Length > 0;
+        using var font = ImRaii.PushFont(UiBuilder.IconFont, !hasInitials);
+        var glyph = hasInitials ? initials : FontAwesomeIcon.User.ToIconString();
+        var color = pair.IsOnline ? UiSharedService.ThemeNavText : ImGuiColors.DalamudGrey3;
+        float fontSize = size * 0.42f;
+        var glyphSize = ImGui.CalcTextSize(glyph) * (fontSize / ImGui.GetFontSize());
+        dl.AddText(ImGui.GetFont(), fontSize, pos + (new System.Numerics.Vector2(size) - glyphSize) / 2f, ImGui.GetColorU32(color), glyph);
+    }
+
+    public float DrawPairText(string id, Pair pair, string name, float maxWidth, System.Numerics.Vector4 color)
+    {
+        var start = ImGui.GetCursorScreenPos();
         if (!string.Equals(_editNickEntry, pair.UserData.UID, StringComparison.Ordinal))
         {
-            ImGui.SetCursorPosY(originalY);
-
-            if ((_mareConfigService.Current.ShowRpIdentityInPairList && _uiSharedService.Modules.IsEnabled(ModuleId.Rp)))
-            {
-                rpIdentity = GetRpIdentity(pair);
-                var rpName = rpIdentity == null ? null : $"{rpIdentity.RpFirstName} {rpIdentity.RpLastName}".Trim();
-                // Un surnom choisi par l'utilisateur, ou l'affichage de l'UID demandé d'un clic, restent prioritaires.
-                bool userChoseName = !string.IsNullOrEmpty(_serverManager.GetNoteForUid(pair.UserData.UID))
-                                     || _showUidForEntry.TryGetValue(pair.UserData.UID, out var forcedUid) && forcedUid;
-                if (!string.IsNullOrEmpty(rpName) && !userChoseName)
-                {
-                    playerText = rpName;
-                    textIsUid = false;
-                }
-            }
-
-            using (ImRaii.PushFont(UiBuilder.MonoFont, textIsUid)) ImGui.TextUnformatted(playerText);
+            var shownText = UiSharedService.TruncateToWidth(name, maxWidth);
+            bool truncated = !string.Equals(shownText, name, StringComparison.Ordinal);
+            using (ImRaii.PushColor(ImGuiCol.Text, color))
+                ImGui.TextUnformatted(shownText);
             float nameWidth = ImGui.GetItemRectSize().X;
+            uint row = ImGui.GetID(id);
 
+            UiSharedService.ShowHandOnHover();
             if (ImGui.IsItemHovered())
             {
-                if (!string.Equals(_lastMouseOverUid, id))
+                if (_hoveredRow != row)
                 {
                     _popupTime = DateTime.UtcNow.AddSeconds(_mareConfigService.Current.ProfileDelay);
                 }
 
-                _lastMouseOverUid = id;
+                _hoveredRow = row;
 
                 if (_popupTime > DateTime.UtcNow || !_mareConfigService.Current.ProfilesShow)
                 {
@@ -116,7 +143,8 @@ public class UidDisplayHandler
                         }
                     }
 
-                    ImGui.SetTooltip(tooltip);
+                    if (truncated) tooltip = name + Environment.NewLine + tooltip;
+                    UiSharedService.AttachToolTip(tooltip);
                 }
                 else if (_popupTime < DateTime.UtcNow && !_popupShown)
                 {
@@ -126,17 +154,17 @@ public class UidDisplayHandler
             }
             else
             {
-                if (string.Equals(_lastMouseOverUid, id))
+                if (_hoveredRow == row)
                 {
                     _mediator.Publish(new ProfilePopoutToggle(null));
-                    _lastMouseOverUid = string.Empty;
+                    _hoveredRow = null;
                     _popupShown = false;
                 }
             }
 
             if (ImGui.IsItemClicked(ImGuiMouseButton.Left))
             {
-                var prevState = textIsUid;
+                var prevState = string.Equals(name, pair.UserData.UID, StringComparison.Ordinal);
                 if (_showUidForEntry.ContainsKey(pair.UserData.UID))
                 {
                     prevState = _showUidForEntry[pair.UserData.UID];
@@ -161,20 +189,22 @@ public class UidDisplayHandler
             {
                 var suffix = Loc.Get("UidDisplay.PausedByOther");
                 var spacing = ImGui.GetStyle().ItemSpacing.X;
-                if (nameWidth + spacing + ImGui.CalcTextSize(suffix).X <= editBoxWidth.Invoke())
+                if (nameWidth + spacing + ImGui.CalcTextSize(suffix).X <= maxWidth)
                 {
-                    ImGui.SameLine(0f, spacing);
-                    ImGui.SetCursorPosY(originalY);
+                    ImGui.SetCursorScreenPos(new System.Numerics.Vector2(start.X + nameWidth + spacing, start.Y));
                     UiSharedService.ColorText(suffix, ImGuiColors.DalamudGrey);
+                    nameWidth += spacing + ImGui.CalcTextSize(suffix).X;
                 }
             }
+
+            return nameWidth;
         }
         else
         {
             // Keep edit box aligned with the row's text line.
-            ImGui.SetCursorPosY(originalY);
+            ImGui.SetCursorScreenPos(start with { Y = start.Y - ImGui.GetStyle().FramePadding.Y });
 
-            ImGui.SetNextItemWidth(editBoxWidth.Invoke());
+            ImGui.SetNextItemWidth(maxWidth);
             if (ImGui.InputTextWithHint("##" + pair.UserData.UID, Loc.Get("UidDisplay.EditPlaceholder"), ref _editUserComment, MaxNoteLength, ImGuiInputTextFlags.EnterReturnsTrue))
             {
                 _serverManager.SetNoteForUid(pair.UserData.UID, _editUserComment);
@@ -187,6 +217,7 @@ public class UidDisplayHandler
                 _editNickEntry = string.Empty;
             }
             UiSharedService.AttachToolTip(Loc.Get("UidDisplay.EditTooltip"));
+            return maxWidth;
         }
     }
 
@@ -204,27 +235,6 @@ public class UidDisplayHandler
         }
 
         return null;
-    }
-
-    public static float AvatarSize => ImGui.GetFrameHeight() * 1.3f;
-    
-    public bool TryGetPresenceAvatar(Pair pair, out UmbraProfileData profile)
-    {
-        profile = null!;
-        if (!(_mareConfigService.Current.ShowRpIdentityInPairList && _uiSharedService.Modules.IsEnabled(ModuleId.Rp)) || !pair.IsVisible) return false;
-        var known = GetRpIdentity(pair);
-        if (known == null || !known.RpImageData.HasImage) return false;
-        profile = known;
-        return true;
-    }
-
-    public bool WantsTallRow(Pair pair)
-        => (_mareConfigService.Current.ShowRpIdentityInPairList && _uiSharedService.Modules.IsEnabled(ModuleId.Rp)) && pair.IsVisible;
-
-    public void DrawPresenceAvatar(Pair pair, UmbraProfileData profile, System.Numerics.Vector2 pos, float size)
-    {
-        var rpName = $"{profile.RpFirstName} {profile.RpLastName}".Trim();
-        DrawMiniAvatar(profile, rpName, pos, size);
     }
 
     private void DrawMiniAvatar(UmbraProfileData profile, string rpName, System.Numerics.Vector2 pos, float size)
@@ -260,17 +270,6 @@ public class UidDisplayHandler
     // Tri des listes : linguistique, insensible à la casse et aux accents (« Abéhys » avec les A).
     public static StringComparer NameComparer { get; } =
         StringComparer.Create(CultureInfo.InvariantCulture, CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace);
-
-    public (bool isUid, string text) GetPlayerText(Pair pair)
-    {
-        bool showUidInsteadOfName = ShowUidInsteadOfName(pair);
-        if (showUidInsteadOfName)
-        {
-            return (true, pair.UserData.UID);
-        }
-
-        return GetDisplayName(pair);
-    }
 
     // Nom tel qu'affiché dans les listes, sans la bascule temporaire vers l'UID : une ligne
     // ne doit pas changer de place quand on clique dessus pour voir l'UID.

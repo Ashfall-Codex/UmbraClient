@@ -40,6 +40,7 @@ public partial class UiSharedService : DisposableMediatorSubscriberBase
                                            ImGuiWindowFlags.NoScrollWithMouse;
 
     public const float ContentFontScale = 0.92f;
+    public const float ListCardHeight = 76f;
 
     public static readonly Vector4 DefaultAccentColor = new(0x96 / 255f, 0x45 / 255f, 0xE6 / 255f, 1f);
     public static Vector4 AccentColor => ProfileAccent is { } accent ? accent.Rgb : WarningTint(DefaultAccentColor);
@@ -94,6 +95,10 @@ public partial class UiSharedService : DisposableMediatorSubscriberBase
     public static readonly Vector4 ThemeBlocking = new(0.78f, 0.16f, 0.16f, 1f);
     public static Vector4 ThemeCardBorder => WithAlpha(AccentColor, 0.45f);
     public static Vector4 ThemeCardBg => WithAlpha(ThemeButtonBg, CardAlpha());
+    public static readonly Vector4 ThemeVisible = new(0.4f, 0.75f, 1f, 1f);
+    public static readonly Vector4 ThemeOnline = new(0.4f, 0.9f, 0.4f, 1f);
+    public static readonly Vector4 ThemeListCard = new(1f, 1f, 1f, 0.045f);
+    public static readonly Vector4 ThemeListButtonHovered = new(1f, 1f, 1f, 0.18f);
     public const int ThemeColorCount = 27;
     public const int ThemeStyleVarCount = 5;
 
@@ -362,6 +367,11 @@ public partial class UiSharedService : DisposableMediatorSubscriberBase
     private readonly ServerConfigurationManager _serverConfigurationManager;
     private static readonly Stack<float> _fontScaleStack = new();
     private static float _currentWindowFontScale = 1f;
+    private const float ListZoomCompact = 0.88f;
+    private const float ListZoomLarge = 1.18f;
+    private static IFontHandle? _listFontCompact;
+    private static IFontHandle? _listFontLarge;
+    private static int _listZoomDepth;
 
     private StorageFolderIssue _cacheDirectoryIssue = StorageFolderIssue.None;
 
@@ -444,6 +454,11 @@ public partial class UiSharedService : DisposableMediatorSubscriberBase
         // Icône construite directement à grande taille : agrandir la petite par échelle de police la rend pixelisée.
         LargeIconFont = pluginInterface.UiBuilder.FontAtlas.NewDelegateFontHandle(e =>
             e.OnPreBuild(tk => tk.AddFontAwesomeIconFont(new SafeFontConfig { SizePx = 44f })));
+        // Taille négative : multiple de la police par défaut choisie dans Dalamud.
+        _listFontCompact = pluginInterface.UiBuilder.FontAtlas.NewDelegateFontHandle(e =>
+            e.OnPreBuild(tk => tk.AddDalamudDefaultFont(-ListZoomCompact)));
+        _listFontLarge = pluginInterface.UiBuilder.FontAtlas.NewDelegateFontHandle(e =>
+            e.OnPreBuild(tk => tk.AddDalamudDefaultFont(-ListZoomLarge)));
     }
 
     public ApiController ApiController => _apiController;
@@ -532,6 +547,7 @@ public partial class UiSharedService : DisposableMediatorSubscriberBase
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
         {
             using var tooltipStyle = PushTooltipStyle();
+            using var tooltipFont = PushPopupFont();
             ImGui.BeginTooltip();
             ImGui.PushTextWrapPos(ImGui.GetFontSize() * 35f);
             if (text.Contains(TooltipSeparator, StringComparison.Ordinal))
@@ -922,6 +938,223 @@ public partial class UiSharedService : DisposableMediatorSubscriberBase
         }
     }
 
+    // Taille des listes selon la fenêtre. Largeur totale, barre de défilement comprise : sinon son
+    // apparition changerait la taille des lignes, donc la hauteur, et la liste oscillerait.
+    public static float GetListZoom()
+    {
+        float width = ImGui.GetWindowSize().X / ImGuiHelpers.GlobalScale;
+        return width switch
+        {
+            < 340f => ListZoomCompact,
+            < 720f => 1f,
+            _ => ListZoomLarge,
+        };
+    }
+
+    public static int GetListColumns(float width, float gap, float zoom, float minCardWidth = 270f)
+        => Math.Clamp((int)((width + gap) / (minCardWidth * zoom * ImGuiHelpers.GlobalScale + gap)), 1, 4);
+
+    public static void DrawCardGrid<T>(IReadOnlyCollection<T> items, Action<T, Vector2, Vector2, float> drawCard,
+        float minCardWidth = 270f, Func<T, float, float>? extraHeight = null)
+    {
+        if (items.Count == 0) return;
+        float scale = ImGuiHelpers.GlobalScale;
+        float gap = 8f * scale;
+        float zoom = GetListZoom();
+        float width = ImGui.GetContentRegionAvail().X;
+        // La place de la barre de défilement est toujours réservée : sinon son apparition changerait le nombre de colonnes, en boucle.
+        float stableWidth = ImGui.GetScrollMaxY() > 0f ? width : width - ImGui.GetStyle().ScrollbarSize;
+        int columns = Math.Min(GetListColumns(stableWidth, gap, zoom, minCardWidth), items.Count);
+        float cardWidth = (width - gap * (columns - 1)) / columns;
+        float baseHeight = ListCardHeight * zoom * scale;
+        var origin = ImGui.GetCursorScreenPos();
+        float y = 0f;
+        float rowHeight = baseHeight;
+        int column = 0;
+        foreach (var item in items)
+        {
+            if (column == columns)
+            {
+                y += rowHeight + gap;
+                rowHeight = baseHeight;
+                column = 0;
+            }
+
+            float height = baseHeight + (extraHeight?.Invoke(item, cardWidth) ?? 0f);
+            rowHeight = MathF.Max(rowHeight, height);
+            drawCard(item, origin + new Vector2(column * (cardWidth + gap), y), new Vector2(cardWidth, height), zoom);
+            column++;
+        }
+
+        ImGui.SetCursorScreenPos(origin);
+        ImGui.Dummy(new Vector2(width, y + rowHeight));
+    }
+
+    public static void DrawListCardBackground(string id, Vector2 min, Vector2 max, Vector4? tint, bool dimmed = false)
+    {
+        float rounding = RadiusCard * ImGuiHelpers.GlobalScale;
+        bool pointed = ImGui.IsWindowHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem) && ImGui.IsMouseHoveringRect(min, max);
+        ImGui.GetWindowDrawList().AddRectFilled(min, max, ImGui.GetColorU32(ThemeListCard), rounding);
+        DrawCardTint(tint, min, max, rounding, ImDrawFlags.RoundCornersAll, dimmed, AnimateHover(id, pointed));
+    }
+
+    // Le texte entier s'affiche en infobulle s'il est coupé. La carte doit être le dernier élément ImGui posé.
+    public static void DrawCardText(Vector2 position, float maxWidth, string text, Vector4 color)
+    {
+        var shown = TruncateToWidth(text, maxWidth);
+        ImGui.GetWindowDrawList().AddText(position, ImGui.GetColorU32(color), shown);
+        if (!string.Equals(shown, text, StringComparison.Ordinal)
+            && ImGui.IsMouseHoveringRect(position, position + new Vector2(maxWidth, ImGui.GetTextLineHeight())))
+            AttachToolTip(text);
+    }
+
+    public static float DrawCardTextRuns(Vector2 position, float maxWidth, IReadOnlyCollection<(string Text, Vector4 Color)> runs, bool tooltipWhenCut = false)
+    {
+        var drawList = ImGui.GetWindowDrawList();
+        float x = 0f;
+        foreach (var (text, color) in runs)
+        {
+            var shown = TruncateToWidth(text, maxWidth - x);
+            drawList.AddText(position + new Vector2(x, 0f), ImGui.GetColorU32(color), shown);
+            x += ImGui.CalcTextSize(shown).X;
+            if (string.Equals(shown, text, StringComparison.Ordinal)) continue;
+            if (tooltipWhenCut && ImGui.IsMouseHoveringRect(position, position + new Vector2(maxWidth, ImGui.GetTextLineHeight())))
+                AttachToolTip(string.Concat(runs.Select(run => run.Text)));
+            break;
+        }
+        return x;
+    }
+
+    public void DrawCardIcon(IDalamudTextureWrap? texture, Vector4 color, Vector2 min, float size, FontAwesomeIcon? glyph = null, string? initials = null)
+    {
+        var drawList = ImGui.GetWindowDrawList();
+        var max = min + new Vector2(size);
+        float rounding = size * 0.22f;
+        drawList.AddRectFilled(min, max, ImGui.GetColorU32(color with { W = 0.22f }), rounding);
+        if (texture != null && texture.Handle != IntPtr.Zero)
+        {
+            drawList.AddImageRounded(texture.Handle, min, max, Vector2.Zero, Vector2.One, ImGui.GetColorU32(Vector4.One), rounding);
+        }
+        else
+        {
+            using var font = glyph != null ? ImRaii.PushFont(UiBuilder.IconFont) : UidFont.Push();
+            var text = glyph?.ToIconString() ?? initials ?? string.Empty;
+            float fontSize = size * 0.42f;
+            var textSize = ImGui.CalcTextSize(text) * (fontSize / ImGui.GetFontSize());
+            drawList.AddText(ImGui.GetFont(), fontSize, min + (new Vector2(size) - textSize) / 2f, ImGui.GetColorU32(color with { W = 1f }), text);
+        }
+        drawList.AddRect(min, max, ImGui.GetColorU32(color with { W = 0.65f }), rounding, ImDrawFlags.None, ImGuiHelpers.GlobalScale);
+    }
+
+    public static Vector2 PlainCardPadding => new Vector2(12f, 10f) * ImGuiHelpers.GlobalScale;
+
+    public static float PlainCardRowWidth() => MathF.Max(1f, ImGui.GetContentRegionAvail().X - PlainCardPadding.X);
+
+    public static void DrawPlainCard(string id, Action draw)
+        => DrawCard(id, draw, PlainCardPadding, ThemeListCard, ThemeChildBg, stretchWidth: true);
+
+    public static void DrawSectionHeading(FontAwesomeIcon icon, string title)
+    {
+        // Le dessin des icônes larges déborde de leur case : une marge évite qu'il soit coupé au bord de la liste.
+        float iconBox = ImGui.GetFontSize() * 1.7f;
+        var origin = ImGui.GetCursorScreenPos();
+        using (ImRaii.PushFont(UiBuilder.IconFont))
+        {
+            var glyph = icon.ToIconString();
+            ImGui.GetWindowDrawList().AddText(origin + new Vector2((iconBox - ImGui.CalcTextSize(glyph).X) / 2f, 0f),
+                ImGui.GetColorU32(AccentColor), glyph);
+        }
+        ImGui.SetCursorScreenPos(origin + new Vector2(iconBox + 6f * ImGuiHelpers.GlobalScale, 0f));
+        ColorText(title.ToUpper(Loc.CurrentCulture), ThemeTextAccent);
+        ImGuiHelpers.ScaledDummy(2f);
+    }
+
+    // Étirer la police par échelle de fenêtre la rend floue : chaque taille a sa propre police, dessinée
+    // à l'échelle 1. L'échelle du parent, dont hérite une fenêtre enfant, est annulée au passage.
+    public static IDisposable PushListZoom(float zoom)
+    {
+        IFontHandle? handle = null;
+        if (zoom < 1f) handle = _listFontCompact;
+        else if (zoom > 1f) handle = _listFontLarge;
+        bool sharp = handle is { Available: true };
+
+        float current = ImGui.GetFontSize();
+        ImGui.SetWindowFontScale(1f);
+        float own = current / ImGui.GetFontSize();
+        var font = sharp ? handle!.Push() : null;
+        var imFont = ImGui.GetFont();
+        float inherited = ImGui.GetFontSize() / (imFont.FontSize * imFont.Scale * ImGui.GetIO().FontGlobalScale);
+        ImGui.SetWindowFontScale((sharp ? 1f : zoom) / inherited);
+        _listZoomDepth++;
+        return new ListZoomScope(font, own);
+    }
+
+    // Les menus et les infobulles ouverts depuis une liste gardent la taille normale.
+    public static IDisposable PushPopupFont()
+        => ImRaii.PushFont(UiBuilder.DefaultFont, _listZoomDepth > 0);
+
+    private sealed class ListZoomScope(IDisposable? font, float previousScale) : IDisposable
+    {
+        public void Dispose()
+        {
+            _listZoomDepth--;
+            font?.Dispose();
+            ImGui.SetWindowFontScale(previousScale);
+        }
+    }
+
+    // Avancement du survol, de 0 à 1 : apparition en 120 ms, disparition en 200 ms, interruptible à tout moment.
+    public static float AnimateHover(string id, bool hovered)
+    {
+        const float fadeInSeconds = 0.12f;
+        const float fadeOutSeconds = 0.2f;
+        uint key = ImGui.GetID(id);
+        var storage = ImGui.GetStateStorage();
+        float progress = storage.GetFloat(key, 0f);
+        float delta = ImGui.GetIO().DeltaTime;
+        float next = Math.Clamp(progress + (hovered ? delta / fadeInSeconds : -delta / fadeOutSeconds), 0f, 1f);
+        if (MathF.Abs(next - progress) > float.Epsilon) storage.SetFloat(key, next);
+        return next * next * (3f - 2f * next);
+    }
+
+    public static void DrawCardTint(Vector4? tint, Vector2 min, Vector2 max, float rounding, ImDrawFlags corners, bool dimmed, float hover)
+    {
+        const float minBrightness = 0.55f;
+        var drawList = ImGui.GetWindowDrawList();
+        var color = tint ?? Vector4.Zero;
+        float brightness = MathF.Max(color.X, MathF.Max(color.Y, color.Z));
+        if (brightness <= 0.01f)
+        {
+            if (hover > 0f) drawList.AddRectFilled(min, max, ImGui.GetColorU32(ThemeFrameBgHovered with { W = 0.45f * hover }), rounding, corners);
+            return;
+        }
+        if (brightness < minBrightness) color *= minBrightness / brightness;
+
+        float hoverOpacity = dimmed ? 0.16f : 0.3f;
+        if (hover >= 1f)
+        {
+            drawList.AddRectFilled(min, max, ImGui.GetColorU32(color with { W = hoverOpacity }), rounding, corners);
+            return;
+        }
+
+        uint left = ImGui.GetColorU32(color with { W = float.Lerp(dimmed ? 0.08f : 0.22f, hoverOpacity, hover) });
+        uint right = ImGui.GetColorU32(color with { W = hoverOpacity * hover });
+        var (leftCorners, rightCorners) = corners switch
+        {
+            ImDrawFlags.RoundCornersAll => (ImDrawFlags.RoundCornersLeft, ImDrawFlags.RoundCornersRight),
+            ImDrawFlags.RoundCornersTop => (ImDrawFlags.RoundCornersTopLeft, ImDrawFlags.RoundCornersTopRight),
+            ImDrawFlags.RoundCornersBottom => (ImDrawFlags.RoundCornersBottomLeft, ImDrawFlags.RoundCornersBottomRight),
+            _ => (ImDrawFlags.RoundCornersNone, ImDrawFlags.RoundCornersNone),
+        };
+
+        // Un dégradé ne sait pas arrondir ses coins : des bandes unies arrondies l'encadrent.
+        float leftEnd = MathF.Round(min.X + rounding + 2f * ImGuiHelpers.GlobalScale);
+        float rightStart = MathF.Round(min.X + (max.X - min.X) * 0.6f);
+        drawList.AddRectFilled(min, max with { X = leftEnd }, left, rounding, leftCorners);
+        drawList.AddRectFilledMultiColor(min with { X = leftEnd }, max with { X = rightStart }, left, right, right, left);
+        if (hover > 0f) drawList.AddRectFilled(min with { X = rightStart }, max, right, rounding, rightCorners);
+    }
+
     public static void SetFontScale(float scale)
     {
         ImGui.SetWindowFontScale(scale);
@@ -1181,7 +1414,7 @@ public partial class UiSharedService : DisposableMediatorSubscriberBase
         return lines;
     }
 
-    public static void DrawNotice(string text, Vector4 color, FontAwesomeIcon icon = FontAwesomeIcon.ExclamationTriangle)
+    public static void DrawNotice(string text, Vector4 color, FontAwesomeIcon icon = FontAwesomeIcon.ExclamationTriangle, Action? drawActions = null)
     {
         float scale = ImGuiHelpers.GlobalScale;
         float availWidth = ImGui.GetContentRegionAvail().X;
@@ -1205,6 +1438,11 @@ public partial class UiSharedService : DisposableMediatorSubscriberBase
         ImGui.PushTextWrapPos(startX + availWidth - padding);
         ImGui.TextUnformatted(text);
         ImGui.PopTextWrapPos();
+        if (drawActions != null)
+        {
+            ImGuiHelpers.ScaledDummy(2f);
+            drawActions();
+        }
         ImGui.Unindent(padding);
         ImGuiHelpers.ScaledDummy(4f);
 
@@ -1517,6 +1755,11 @@ public partial class UiSharedService : DisposableMediatorSubscriberBase
         return ImGui.GetWindowContentRegionMax().Y - ImGui.GetWindowContentRegionMin().Y;
     }
 
+    public static void ShowHandOnHover()
+    {
+        if (ImGui.IsItemHovered()) ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
+    }
+
     public bool IconButton(FontAwesomeIcon icon, float? height = null)
     {
         string text = icon.ToIconString();
@@ -1532,6 +1775,7 @@ public partial class UiSharedService : DisposableMediatorSubscriberBase
         using var hoverColor = ImRaii.PushColor(ImGuiCol.ButtonHovered, AccentHoverColor);
         using var activeColor = ImRaii.PushColor(ImGuiCol.ButtonActive, AccentActiveColor);
         bool result = ImGui.Button(string.Empty, new Vector2(x, frameHeight));
+        ShowHandOnHover();
         Vector2 pos = new Vector2(cursorScreenPos.X + ImGui.GetStyle().FramePadding.X,
             cursorScreenPos.Y + (height ?? ImGui.GetFrameHeight()) / 2f - (vector.Y / 2f));
         using (IconFont.Push())
@@ -1541,7 +1785,7 @@ public partial class UiSharedService : DisposableMediatorSubscriberBase
         return result;
     }
 
-    public bool IconButtonCentered(FontAwesomeIcon icon, float? height = null, float xOffset = 0f, float yOffset = 0f, bool square = false)
+    public bool IconButtonCentered(FontAwesomeIcon icon, float? height = null, float xOffset = 0f, float yOffset = 0f, bool square = false, Vector4? hoverFill = null)
     {
         string text = icon.ToIconString();
 
@@ -1551,9 +1795,10 @@ public partial class UiSharedService : DisposableMediatorSubscriberBase
             glyphSize = ImGui.CalcTextSize(text);
         float frameHeight = height ?? ImGui.GetFrameHeight();
         float buttonWidth = square ? frameHeight : glyphSize.X + ImGui.GetStyle().FramePadding.X * 2f;
-        using var hoverColor = ImRaii.PushColor(ImGuiCol.ButtonHovered, AccentHoverColor);
-        using var activeColor = ImRaii.PushColor(ImGuiCol.ButtonActive, AccentActiveColor);
+        using var hoverColor = ImRaii.PushColor(ImGuiCol.ButtonHovered, hoverFill ?? AccentHoverColor);
+        using var activeColor = ImRaii.PushColor(ImGuiCol.ButtonActive, hoverFill ?? AccentActiveColor);
         bool clicked = ImGui.Button(string.Empty, new Vector2(buttonWidth, frameHeight));
+        ShowHandOnHover();
         var min = ImGui.GetItemRectMin();
         var max = ImGui.GetItemRectMax();
         var center = (min + max) / 2f;
@@ -1567,7 +1812,7 @@ public partial class UiSharedService : DisposableMediatorSubscriberBase
 
         return clicked;
     }
-    public bool IconPauseButtonCentered(float? height = null)
+    public bool IconPauseButtonCentered(float? height = null, Vector4? hoverFill = null)
     {
         ImGui.PushID("centered-pause-custom");
         Vector2 glyphSize;
@@ -1576,12 +1821,13 @@ public partial class UiSharedService : DisposableMediatorSubscriberBase
         float frameHeight = height ?? ImGui.GetFrameHeight();
         float buttonWidth = glyphSize.X + ImGui.GetStyle().FramePadding.X * 2f;
 
-        using var hoverColor = ImRaii.PushColor(ImGuiCol.ButtonHovered, AccentHoverColor);
-        using var activeColor = ImRaii.PushColor(ImGuiCol.ButtonActive, AccentActiveColor);
+        using var hoverColor = ImRaii.PushColor(ImGuiCol.ButtonHovered, hoverFill ?? AccentHoverColor);
+        using var activeColor = ImRaii.PushColor(ImGuiCol.ButtonActive, hoverFill ?? AccentActiveColor);
 
         var drawList = ImGui.GetWindowDrawList();
         var buttonTopLeft = ImGui.GetCursorScreenPos();
         bool clicked = ImGui.Button(string.Empty, new Vector2(buttonWidth, frameHeight));
+        ShowHandOnHover();
 
         var textColor = ImGui.GetColorU32(ImGuiCol.Text);
 
@@ -1617,6 +1863,7 @@ public partial class UiSharedService : DisposableMediatorSubscriberBase
         var drawList = ImGui.GetWindowDrawList();
         var buttonTopLeft = ImGui.GetCursorScreenPos();
         bool clicked = ImGui.Button(string.Empty, new Vector2(buttonWidth, frameHeight));
+        ShowHandOnHover();
 
         var color = ImGui.GetColorU32(ImGuiCol.Text);
 
@@ -1665,6 +1912,7 @@ public partial class UiSharedService : DisposableMediatorSubscriberBase
         float h = height ?? ImGui.GetFrameHeight();
 
         bool result = ImGui.Button(string.Empty, new Vector2(x, h));
+        ShowHandOnHover();
 
         float offsetX = (x - totalContentWidth) / 2f;
         float offsetY = (h - MathF.Max(iconSize.Y, textSize.Y)) / 2f;
@@ -2400,5 +2648,9 @@ public partial class UiSharedService : DisposableMediatorSubscriberBase
         UidFont.Dispose();
         GameFont.Dispose();
         LargeIconFont.Dispose();
+        _listFontCompact?.Dispose();
+        _listFontCompact = null;
+        _listFontLarge?.Dispose();
+        _listFontLarge = null;
     }
 }

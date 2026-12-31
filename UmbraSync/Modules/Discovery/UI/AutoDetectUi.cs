@@ -285,8 +285,6 @@ public class AutoDetectUi : WindowMediatorSubscriberBase
             return;
         }
 
-        int maxDist = UmbraConfig.AutoDetectFixedMaxDistanceMeters;
-
         var sourceEntries = _entries.Count > 0 ? _entries : _discoveryService.SnapshotEntries();
         // Build snapshot of pending invites to gray-out buttons
         var pendingInvites = _requestService.GetPendingRequestsSnapshot();
@@ -307,167 +305,116 @@ public class AutoDetectUi : WindowMediatorSubscriberBase
 
         ImGuiHelpers.ScaledDummy(4);
 
-        float scale = ImGuiHelpers.GlobalScale;
-
-        for (int i = 0; i < orderedEntries.Count; i++)
+        var cards = orderedEntries.Select((entry, index) => (Entry: entry, Index: index)).ToList();
+        UiSharedService.DrawCardGrid(cards, (card, min, size, zoom) =>
         {
-            var entry = orderedEntries[i];
-            bool alreadyPaired = IsAlreadyPairedByUidOrAlias(entry);
-            bool overDistance = !float.IsNaN(entry.Distance) && entry.Distance > maxDist;
-            bool alreadyInvited = (!string.IsNullOrEmpty(entry.Uid) && pendingUids.Contains(entry.Uid))
-                                  || (!string.IsNullOrEmpty(entry.Token) && pendingTokens.Contains(entry.Token));
-            bool canRequest = entry.AcceptPairRequests && !string.IsNullOrEmpty(entry.Token) && !alreadyPaired && !alreadyInvited;
+            bool alreadyInvited = (!string.IsNullOrEmpty(card.Entry.Uid) && pendingUids.Contains(card.Entry.Uid))
+                                  || (!string.IsNullOrEmpty(card.Entry.Token) && pendingTokens.Contains(card.Entry.Token));
+            DrawNearbyCard(card.Entry, card.Index, alreadyInvited, min, size, zoom);
+        }, minCardWidth: 320f);
+    }
 
-            string displayName = entry.DisplayName ?? entry.Name;
+    private static (string Text, string Reason, Vector4 Color)? GetNearbyStatus(NearbyEntry entry, bool alreadyPaired, bool alreadyInvited)
+    {
+        int maxDist = UmbraConfig.AutoDetectFixedMaxDistanceMeters;
+        if (alreadyPaired)
+            return (Loc.Get("AutoDetectUi.Nearby.Status.Paired"), Loc.Get("AutoDetectUi.Nearby.Reason.Paired"), UiSharedService.ThemeOnline);
+        if (alreadyInvited)
+            return (Loc.Get("AutoDetectUi.Nearby.Status.Invited"), Loc.Get("AutoDetectUi.Nearby.Reason.AlreadyInvited"), UiSharedService.ThemeTextAccent);
+        if (!float.IsNaN(entry.Distance) && entry.Distance > maxDist)
+            return (string.Format(CultureInfo.CurrentCulture, Loc.Get("AutoDetectUi.Nearby.Status.OutOfRange"), maxDist),
+                string.Format(CultureInfo.CurrentCulture, Loc.Get("AutoDetectUi.Nearby.Reason.OutOfRange"), maxDist), ImGuiColors.DalamudGrey);
+        if (!entry.AcceptPairRequests)
+            return (Loc.Get("AutoDetectUi.Nearby.Status.InvitesDisabled"), Loc.Get("AutoDetectUi.Nearby.Reason.InvitesDisabled"), ImGuiColors.DalamudGrey);
+        if (string.IsNullOrEmpty(entry.Token))
+            return (Loc.Get("AutoDetectUi.Nearby.Status.Unavailable"), Loc.Get("AutoDetectUi.Nearby.Reason.Unavailable"), ImGuiColors.DalamudGrey);
+        return null;
+    }
 
-            string status;
-            string reason;
-            if (alreadyPaired)
+    private void DrawNearbyCard(NearbyEntry entry, int index, bool alreadyInvited, Vector2 min, Vector2 size, float zoom)
+    {
+        // Plafond de requêtes de fiches : en zone dense, ne pas déclencher des dizaines de requêtes d'un coup.
+        var profile = index < MaxNearbyProfileCards ? GetNearbyProfile(entry) : null;
+        var max = min + size;
+        if (!ImGui.IsRectVisible(min, max)) return;
+
+        using var id = ImRaii.PushId($"nearby-{index}");
+        using var fontZoom = UiSharedService.PushListZoom(zoom);
+        float scale = ImGuiHelpers.GlobalScale;
+        float pad = 8f * zoom * scale;
+        var status = GetNearbyStatus(entry, IsAlreadyPairedByUidOrAlias(entry), alreadyInvited);
+
+        string displayName = entry.DisplayName ?? entry.Name;
+        var rpName = profile == null ? string.Empty : $"{profile.RpFirstName} {profile.RpLastName}".Trim();
+        bool hasRp = rpName.Length > 0;
+        string name = UiSharedService.SanitizeOneLine(hasRp ? rpName : displayName);
+        Vector4? nameColor = hasRp && _configService.Current.UseRpNameColors && UiSharedService.TryHexToVector4(profile!.RpNameColor, out var chosen) ? chosen : null;
+
+        Vector4? tint = null;
+        if (profile != null && UiSharedService.TryHexToVector4(profile.CardStyle.Value.AccentColor, out var accent)) tint = accent;
+        tint ??= nameColor;
+
+        ImGui.SetCursorScreenPos(min);
+        ImGui.Dummy(size);
+        UiSharedService.DrawListCardBackground("hover", min, max, _configService.Current.TintCardsWithProfileColor ? tint : null);
+
+        float portraitSize = size.Y - pad * 2f;
+        var portrait = profile == null ? null : _uiSharedService.ProfileTextures.GetTexture(profile.RpImageData);
+        _uiSharedService.DrawCardIcon(portrait, tint ?? UiSharedService.AccentColor, min + new Vector2(pad), portraitSize, initials: UiSharedService.GetInitials(name));
+
+        // Sous le nom RP : le titre, ou à défaut le pseudo, pour toujours savoir qui est la personne.
+        string subtitle = string.Empty;
+        string details = string.Empty;
+        if (hasRp)
+        {
+            subtitle = UiSharedService.SanitizeOneLine(string.IsNullOrWhiteSpace(profile!.RpTitle) ? displayName : profile.RpTitle);
+            var pronouns = profile.RpCustomFields?.FirstOrDefault(f =>
+                f.Name.Contains("pronom", StringComparison.OrdinalIgnoreCase)
+                || f.Name.Contains("pronoun", StringComparison.OrdinalIgnoreCase))?.Value;
+            details = UiSharedService.SanitizeOneLine(string.Join(" · ", new[]
             {
-                status = Loc.Get("AutoDetectUi.Nearby.Status.Paired");
-                reason = Loc.Get("AutoDetectUi.Nearby.Reason.Paired");
-            }
-            else if (alreadyInvited)
-            {
-                status = Loc.Get("AutoDetectUi.Nearby.Status.Invited");
-                reason = Loc.Get("AutoDetectUi.Nearby.Reason.AlreadyInvited");
-            }
-            else if (overDistance)
-            {
-                status = string.Format(CultureInfo.CurrentCulture, Loc.Get("AutoDetectUi.Nearby.Status.OutOfRange"), maxDist);
-                reason = string.Format(CultureInfo.CurrentCulture, Loc.Get("AutoDetectUi.Nearby.Reason.OutOfRange"), maxDist);
-            }
-            else if (!entry.AcceptPairRequests)
-            {
-                status = Loc.Get("AutoDetectUi.Nearby.Status.InvitesDisabled");
-                reason = Loc.Get("AutoDetectUi.Nearby.Reason.InvitesDisabled");
-            }
-            else if (string.IsNullOrEmpty(entry.Token))
-            {
-                status = Loc.Get("AutoDetectUi.Nearby.Status.Unavailable");
-                reason = Loc.Get("AutoDetectUi.Nearby.Reason.Unavailable");
-            }
-            else
-            {
-                status = Loc.Get("AutoDetectUi.Nearby.Status.Available");
-                reason = string.Empty;
-            }
-
-            bool canInvite = canRequest && !overDistance;
-            float rightEdge = ImGui.GetWindowContentRegionMax().X - UiSharedService.GetCardContentPaddingX();
-
-            // Plafond de requêtes de fiches : en zone dense, ne pas déclencher des dizaines de requêtes d'un coup.
-            var rpProfile = i < MaxNearbyProfileCards ? GetNearbyProfile(entry) : null;
-            var rpName = rpProfile == null ? string.Empty : $"{rpProfile.RpFirstName} {rpProfile.RpLastName}".Trim();
-            bool hasRp = !string.IsNullOrEmpty(rpName);
-            var nameColor = hasRp && _configService.Current.UseRpNameColors && !string.IsNullOrEmpty(rpProfile!.RpNameColor)
-                ? UiSharedService.HexToVector4(rpProfile.RpNameColor)
-                : UiSharedService.ThemeNavTextActive;
-
-            UiSharedService.DrawCard("nearby-" + i, () =>
-            {
-                float rowTop = ImGui.GetCursorPosY();
-                DrawNearbyPortrait(rpProfile, hasRp ? rpName : displayName, nameColor);
-                ImGui.SameLine();
-                ImGui.BeginGroup();
-
-                ImGui.AlignTextToFramePadding();
-                UiSharedService.ColorText(hasRp ? rpName : displayName, nameColor);
-
-                // Sous le nom RP : le titre, ou à défaut le pseudo, pour toujours savoir qui est la personne.
-                if (hasRp)
-                {
-                    var subtitle = !string.IsNullOrWhiteSpace(rpProfile!.RpTitle) ? rpProfile.RpTitle : displayName;
-                    ImGui.TextColored(ImGuiColors.DalamudGrey, subtitle);
-                }
-
-                if (hasRp)
-                {
-                    var pronouns = rpProfile!.RpCustomFields?.FirstOrDefault(f =>
-                        f.Name.Contains("pronom", StringComparison.OrdinalIgnoreCase)
-                        || f.Name.Contains("pronoun", StringComparison.OrdinalIgnoreCase))?.Value;
-                    var identity = string.Join(" · ", new[] { rpProfile.RpRace, rpProfile.RpEthnicity, rpProfile.RpAge, pronouns }
-                        .Where(v => !string.IsNullOrWhiteSpace(v)));
-                    if (!string.IsNullOrEmpty(identity))
-                        ImGui.TextColored(ImGuiColors.DalamudGrey, identity);
-
-                    var role = string.Join(" · ", new[] { rpProfile.RpOccupation, string.IsNullOrWhiteSpace(rpProfile.RpAffiliation) ? null : $"<{rpProfile.RpAffiliation}>" }
-                        .Where(v => !string.IsNullOrWhiteSpace(v)));
-                    if (!string.IsNullOrEmpty(role))
-                        ImGui.TextColored(ImGuiColors.DalamudGrey3, role);
-                }
-                ImGui.EndGroup();
-
-                float textRight = ImGui.GetItemRectMax().X - ImGui.GetWindowPos().X + ImGui.GetScrollX();
-                float rowHeight = ImGui.GetCursorPosY() - ImGui.GetStyle().ItemSpacing.Y - rowTop;
-
-                string actionLabel = canInvite ? Loc.Get("AutoDetectUi.Nearby.InviteButton") : status;
-                float buttonWidth = ImGui.CalcTextSize(actionLabel).X + ImGui.GetStyle().FramePadding.X * 2f + 12f * scale;
-                float actionWidth = canInvite ? buttonWidth : ImGui.CalcTextSize(actionLabel).X;
-
-                ImGui.SetCursorPos(new Vector2(
-                    MathF.Max(textRight + ImGui.GetStyle().ItemSpacing.X, rightEdge - actionWidth),
-                    rowTop + MathF.Max(0f, (rowHeight - ImGui.GetFrameHeight()) / 2f)));
-                if (canInvite)
-                {
-                    using (ImRaii.PushColor(ImGuiCol.Button, UiSharedService.AccentColor))
-                    using (ImRaii.PushColor(ImGuiCol.ButtonHovered, UiSharedService.ThemeSliderGrabActive))
-                    {
-                        if (ImGui.Button(actionLabel, new Vector2(buttonWidth, 0)))
-                        {
-                            _ = _requestService.SendRequestAsync(entry.Token!, entry.Uid, entry.DisplayName);
-                        }
-                    }
-                    UiSharedService.AttachToolTip(Loc.Get("AutoDetectUi.Nearby.InviteTooltip"));
-                }
-                else
-                {
-                    ImGui.AlignTextToFramePadding();
-                    UiSharedService.ColorText(actionLabel, alreadyPaired ? ImGuiColors.HealerGreen : ImGuiColors.DalamudGrey);
-                    if (!string.IsNullOrEmpty(reason))
-                    {
-                        UiSharedService.AttachToolTip(reason);
-                    }
-                }
-            }, stretchWidth: true);
-            ImGuiHelpers.ScaledDummy(4);
+                profile.RpRace, profile.RpEthnicity, profile.RpAge, pronouns, profile.RpOccupation,
+                string.IsNullOrWhiteSpace(profile.RpAffiliation) ? null : $"<{profile.RpAffiliation}>",
+            }.Where(v => !string.IsNullOrWhiteSpace(v))));
         }
+
+        var inviteLabel = Loc.Get("AutoDetectUi.Nearby.InviteButton");
+        float actionWidth = status == null ? CapsuleButton.MeasureWidth(inviteLabel) + pad : 0f;
+        float textX = min.X + pad * 2f + portraitSize;
+        float textWidth = MathF.Max(40f * scale, max.X - pad - actionWidth - textX);
+        float lineHeight = ImGui.GetTextLineHeight();
+        float lineGap = 2f * zoom * scale;
+        int lines = 1 + (subtitle.Length > 0 || status != null ? 1 : 0) + (details.Length > 0 ? 1 : 0);
+        var position = new Vector2(textX, min.Y + (size.Y - lineHeight * lines - lineGap * (lines - 1)) / 2f);
+
+        UiSharedService.DrawCardText(position, textWidth, name, nameColor ?? UiSharedService.ThemeNavTextActive);
+        position.Y += lineHeight + lineGap;
+        if (status is { } state)
+        {
+            UiSharedService.DrawCardTextRuns(position, textWidth,
+                [(state.Text, state.Color), (subtitle.Length > 0 ? $" · {subtitle}" : string.Empty, ImGuiColors.DalamudGrey)]);
+            if (ImGui.IsMouseHoveringRect(position, position + new Vector2(textWidth, lineHeight)))
+                UiSharedService.AttachToolTip(subtitle.Length > 0 ? $"{state.Reason}\n{subtitle}" : state.Reason);
+        }
+        else if (subtitle.Length > 0)
+        {
+            UiSharedService.DrawCardText(position, textWidth, subtitle, ImGuiColors.DalamudGrey);
+        }
+
+        if (details.Length > 0)
+            UiSharedService.DrawCardText(position + new Vector2(0f, lineHeight + lineGap), textWidth, details, ImGuiColors.DalamudGrey3);
+
+        if (status != null) return;
+        ImGui.SetCursorScreenPos(new Vector2(max.X - actionWidth, min.Y + (size.Y - ImGui.GetFrameHeight()) / 2f));
+        if (CapsuleButton.DrawInline(inviteLabel))
+            _ = _requestService.SendRequestAsync(entry.Token!, entry.Uid, entry.DisplayName);
+        UiSharedService.AttachToolTip(Loc.Get("AutoDetectUi.Nearby.InviteTooltip"));
     }
 
     private UmbraProfileData? GetNearbyProfile(UmbraSync.Services.Mediator.NearbyEntry entry)
     {
         if (string.IsNullOrEmpty(entry.Uid) || string.IsNullOrEmpty(entry.Name)) return null;
         return _profileManager.GetUmbraProfile(new API.Data.UserData(entry.Uid), entry.Name, entry.WorldId);
-    }
-
-    private void DrawNearbyPortrait(UmbraProfileData? profile, string initialsSource, Vector4 color)
-    {
-        var size = new Vector2(56f * ImGuiHelpers.GlobalScale);
-        var rounding = 10f * ImGuiHelpers.GlobalScale;
-        var start = ImGui.GetCursorScreenPos();
-        var dl = ImGui.GetWindowDrawList();
-
-        var texture = profile == null ? null : _uiSharedService.ProfileTextures.GetTexture(profile.RpImageData);
-
-        if (texture != null && texture.Handle != IntPtr.Zero)
-        {
-            dl.AddImageRounded(texture.Handle, start, start + size, Vector2.Zero, Vector2.One,
-                ImGui.GetColorU32(Vector4.One), rounding);
-        }
-        else
-        {
-            dl.AddRectFilled(start, start + size, ImGui.GetColorU32(color with { W = 0.16f }), rounding);
-            var initials = UiSharedService.GetInitials(initialsSource);
-            if (initials.Length > 0)
-            {
-                using var font = _uiSharedService.UidFont.Push();
-                var textSize = ImGui.CalcTextSize(initials);
-                dl.AddText(start + (size - textSize) / 2f, ImGui.GetColorU32(color with { W = 0.85f }), initials);
-            }
-        }
-
-        dl.AddRect(start, start + size, ImGui.GetColorU32(color with { W = 0.45f }), rounding, ImDrawFlags.None, ImGuiHelpers.GlobalScale);
-        ImGui.Dummy(size);
     }
 
     protected override void Dispose(bool disposing)
@@ -578,30 +525,11 @@ public class AutoDetectUi : WindowMediatorSubscriberBase
             return;
         }
 
-        // Colonnes communes à toutes les cartes : sans elles, compteur et jauge se décalent
-        // d'une carte à l'autre selon la longueur du nom du propriétaire.
-        float ownerWidth = 0f;
-        float membersWidth = 0f;
-        foreach (var entry in filteredEntries)
-        {
-            ownerWidth = MathF.Max(ownerWidth, ImGui.CalcTextSize(SyncshellOwner(entry)).X);
-            membersWidth = MathF.Max(membersWidth, ImGui.CalcTextSize(SyncshellMembers(entry)).X);
-        }
-
-        foreach (var entry in filteredEntries)
-        {
-            DrawSyncshellCard(entry, ownerWidth, membersWidth);
-            ImGuiHelpers.ScaledDummy(4);
-        }
+        UiSharedService.DrawCardGrid(filteredEntries, DrawSyncshellCard, minCardWidth: 340f, SyncshellCardExtraHeight);
     }
 
     private static string SyncshellOwner(SyncshellDiscoveryEntryDto entry)
         => string.IsNullOrEmpty(entry.OwnerAlias) ? entry.OwnerUID : entry.OwnerAlias;
-
-    private static string SyncshellMembers(SyncshellDiscoveryEntryDto entry)
-        => entry.MaxUserCount > 0
-            ? string.Create(CultureInfo.CurrentCulture, $"{entry.MemberCount} / {entry.MaxUserCount}")
-            : entry.MemberCount.ToString(CultureInfo.CurrentCulture);
 
     private static bool MatchesSyncshellSearch(SyncshellDiscoveryEntryDto entry, string search)
     {
@@ -614,185 +542,125 @@ public class AutoDetectUi : WindowMediatorSubscriberBase
             || (entry.Tags?.Any(t => t.Contains(search, StringComparison.OrdinalIgnoreCase)) ?? false);
     }
 
-    private void DrawSyncshellCard(SyncshellDiscoveryEntryDto entry, float ownerWidth, float membersWidth)
+    private float SyncshellCardExtraHeight(SyncshellDiscoveryEntryDto entry, float cardWidth)
+    {
+        if (string.IsNullOrWhiteSpace(entry.Description) || !_expandedSyncshellDescriptions.Contains(entry.GID)) return 0f;
+        using var fontZoom = UiSharedService.PushListZoom(UiSharedService.GetListZoom());
+        float pad = 8f * UiSharedService.GetListZoom() * ImGuiHelpers.GlobalScale;
+        return ImGui.CalcTextSize(entry.Description.Trim(), hideTextAfterDoubleHash: false, cardWidth - pad * 2f).Y + pad;
+    }
+
+    private void DrawSyncshellCard(SyncshellDiscoveryEntryDto entry, Vector2 min, Vector2 size, float zoom)
     {
         bool alreadyMember = _pairManager.Groups.Keys.Any(g => string.Equals(g.GID, entry.GID, StringComparison.OrdinalIgnoreCase));
-        bool joining = _syncshellJoinInFlight.Contains(entry.GID);
-        float scale = ImGuiHelpers.GlobalScale;
-        float rightEdge = ImGui.GetWindowContentRegionMax().X - UiSharedService.GetCardContentPaddingX();
-        string name = string.IsNullOrEmpty(entry.Alias) ? entry.GID : entry.Alias;
         var profile = GetDiscoveryProfile(entry.GID, alreadyMember);
-        // Même couleur que la carte de l'onglet Syncshells : celle du profil, sinon dérivée du GID.
-        var tint = GroupPanel.GetSyncshellColor(entry.GID, profile);
-        var icon = GetSyncshellIcon(entry.GID, profile, entry.IsNsfw);
+        var max = min + size;
+        if (!ImGui.IsRectVisible(min, max)) return;
 
-        UiSharedService.DrawCard("syncshell-" + entry.GID, () =>
+        using var id = ImRaii.PushId($"syncshell-{entry.GID}");
+        using var fontZoom = UiSharedService.PushListZoom(zoom);
+        float scale = ImGuiHelpers.GlobalScale;
+        float pad = 8f * zoom * scale;
+        float headerHeight = UiSharedService.ListCardHeight * zoom * scale;
+        bool joining = _syncshellJoinInFlight.Contains(entry.GID);
+        string name = UiSharedService.SanitizeOneLine(string.IsNullOrEmpty(entry.Alias) ? entry.GID : entry.Alias);
+        string description = entry.Description?.Trim() ?? string.Empty;
+        bool expanded = description.Length > 0 && _expandedSyncshellDescriptions.Contains(entry.GID);
+
+        ImGui.SetCursorScreenPos(min);
+        if (description.Length > 0)
         {
-            // Même anatomie que les cartes de l'onglet Syncshells : pastille d'initiales, nom, détails et jauge,
-            // action à droite centrée sur la pastille. Tags et description dessous, en pleine largeur.
-            var style = ImGui.GetStyle();
-            float rowTop = ImGui.GetCursorPosY();
-            float rowStartX = ImGui.GetCursorPosX();
-            float tileSize = 48f * scale;
-            DrawSyncshellTile(name, tint, icon, tileSize);
-
-            string actionLabel;
-            if (alreadyMember) actionLabel = Loc.Get("AutoDetectUi.Syncshell.Status.Member");
-            else if (joining) actionLabel = Loc.Get("AutoDetectUi.Syncshell.Status.Joining");
-            else actionLabel = Loc.Get("AutoDetectUi.Syncshell.JoinButton");
-            var statusIcon = alreadyMember ? FontAwesomeIcon.Check : FontAwesomeIcon.Spinner;
-            float buttonWidth = ImGui.CalcTextSize(actionLabel).X + style.FramePadding.X * 2f + 12f * scale;
-            float actionWidth = alreadyMember || joining ? PillWidth(actionLabel, statusIcon) : buttonWidth;
-
-            float lineHeight = ImGui.GetTextLineHeight();
-            float barHeight = 5f * scale;
-            bool hasBar = entry.MaxUserCount > 0;
-            float blockHeight = lineHeight * 2f + style.ItemSpacing.Y + (hasBar ? style.ItemSpacing.Y + barHeight : 0f);
-            float textX = rowStartX + tileSize + 10f * scale;
-            float textWidth = MathF.Max(40f * scale, rightEdge - actionWidth - 10f * scale - textX);
-
-            ImGui.SetCursorPos(new Vector2(textX, rowTop + MathF.Max(0f, (tileSize - blockHeight) / 2f)));
-            ImGui.BeginGroup();
-
-            float nameWidth = textWidth;
-            if (entry.IsNsfw)
-            {
-                DrawPill("NSFW", ImGuiColors.DalamudRed, lineHeight);
-                nameWidth -= ImGui.GetItemRectSize().X + 6f * scale;
-                ImGui.SameLine(0, 6f * scale);
-            }
-            var shownName = UiSharedService.TruncateToWidth(name, nameWidth);
-            UiSharedService.ColorText(shownName, UiSharedService.ThemeTextAccent);
-            if (!string.Equals(shownName, name, StringComparison.Ordinal))
-                UiSharedService.AttachToolTip(name);
-
-            // Colonnes communes à toutes les cartes (largeurs calculées sur la liste filtrée).
-            float iconColumn = 22f * scale;
-            float membersStart = iconColumn + ownerWidth + 16f * scale;
-            DrawSyncshellIcon(FontAwesomeIcon.Crown);
-            ImGui.SameLine(iconColumn);
-            UiSharedService.ColorText(SyncshellOwner(entry), ImGuiColors.DalamudGrey);
-            UiSharedService.AttachToolTip(Loc.Get("AutoDetectUi.Syncshell.Table.Owner"));
-
-            ImGui.SameLine(membersStart);
-            DrawSyncshellIcon(FontAwesomeIcon.Users);
-            ImGui.SameLine(membersStart + iconColumn);
-            UiSharedService.ColorText(SyncshellMembers(entry), ImGuiColors.DalamudGrey);
-            UiSharedService.AttachToolTip(Loc.Get("AutoDetectUi.Syncshell.Table.Members"));
-
-            if (hasBar)
-            {
-                float barWidth = MathF.Min(textWidth, MathF.Max(170f * scale, membersStart + iconColumn + membersWidth));
-                DrawSyncshellFillBar(entry.MemberCount / (float)entry.MaxUserCount, tint, new Vector2(barWidth, barHeight));
-            }
-            ImGui.EndGroup();
-
-            float headerBottom = MathF.Max(rowTop + tileSize, ImGui.GetCursorPosY() - style.ItemSpacing.Y);
-            ImGui.SetCursorPos(new Vector2(
-                MathF.Max(textX, rightEdge - actionWidth),
-                rowTop + MathF.Max(0f, (headerBottom - rowTop - ImGui.GetFrameHeight()) / 2f)));
-            if (alreadyMember)
-            {
-                DrawPill(actionLabel, ImGuiColors.HealerGreen, ImGui.GetFrameHeight(), statusIcon);
-            }
-            else if (joining)
-            {
-                DrawPill(actionLabel, ImGuiColors.DalamudGrey, ImGui.GetFrameHeight(), statusIcon);
-            }
-            else
-            {
-                using (ImRaii.PushColor(ImGuiCol.Button, UiSharedService.AccentColor))
-                using (ImRaii.PushColor(ImGuiCol.ButtonHovered, UiSharedService.ThemeSliderGrabActive))
-                {
-                    if (ImGui.Button(actionLabel, new Vector2(buttonWidth, 0)))
-                    {
-                        _syncshellLastError = null;
-                        _ = JoinSyncshellAsync(entry);
-                    }
-                }
-            }
-
-            bool hasTags = entry.Tags is { Length: > 0 };
-            // Retour sous l'en-tête uniquement s'il reste du contenu : un SetCursorPos sans item derrière
-            // étendrait la carte et déclencherait l'assertion d'ImGui.
-            if (hasTags || !string.IsNullOrEmpty(entry.Description))
-                ImGui.SetCursorPos(new Vector2(rowStartX, headerBottom + 8f * scale));
-
-            if (hasTags)
-            {
-                float gap = 4f * scale;
-                float lineX = rowStartX;
-                for (int i = 0; i < entry.Tags!.Length; i++)
-                {
-                    float width = PillWidth(entry.Tags[i]);
-                    if (i > 0 && lineX + gap + width <= rightEdge)
-                    {
-                        ImGui.SameLine(0, gap);
-                        lineX += gap + width;
-                    }
-                    else
-                    {
-                        lineX = rowStartX + width;
-                    }
-                    DrawPill(entry.Tags[i], UiSharedService.ThemeTextAccent, lineHeight + 2f * scale);
-                }
-            }
-
-            if (!string.IsNullOrEmpty(entry.Description))
-            {
-                if (hasTags) ImGuiHelpers.ScaledDummy(1f);
-                bool expanded = _expandedSyncshellDescriptions.Contains(entry.GID);
-                if (DrawDescriptionToggle(expanded))
-                {
-                    if (expanded) _expandedSyncshellDescriptions.Remove(entry.GID);
-                    else _expandedSyncshellDescriptions.Add(entry.GID);
-                }
-
-                if (expanded)
-                    UiSharedService.ColorTextWrapped(entry.Description, ImGuiColors.DalamudGrey, rightEdge);
-            }
-        }, stretchWidth: true);
-    }
-
-    private static bool DrawDescriptionToggle(bool expanded)
-    {
-        var label = Loc.Get(expanded ? "AutoDetectUi.Syncshell.HideDescription" : "AutoDetectUi.Syncshell.ShowDescription");
-        var icon = expanded ? FontAwesomeIcon.ChevronUp : FontAwesomeIcon.ChevronDown;
-
-        ImGui.BeginGroup();
-        using (ImRaii.PushFont(UiBuilder.IconFont))
-            UiSharedService.ColorText(icon.ToIconString(), UiSharedService.ThemeTextAccent);
-        ImGui.SameLine(0, 4f * ImGuiHelpers.GlobalScale);
-        UiSharedService.ColorText(label, UiSharedService.ThemeTextAccent);
-        ImGui.EndGroup();
-
-        if (!ImGui.IsItemHovered()) return false;
-
-        ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
-        return ImGui.IsMouseClicked(ImGuiMouseButton.Left);
-    }
-
-    private void DrawSyncshellTile(string name, Vector4 tint, IDalamudTextureWrap? icon, float size)
-    {
-        var min = ImGui.GetCursorScreenPos();
-        var max = min + new Vector2(size);
-        float rounding = 10f * ImGuiHelpers.GlobalScale;
-        var drawList = ImGui.GetWindowDrawList();
-        drawList.AddRectFilled(min, max, ImGui.GetColorU32(tint with { W = 0.22f }), rounding);
-        if (icon != null && icon.Handle != IntPtr.Zero)
-        {
-            drawList.AddImageRounded(icon.Handle, min, max, Vector2.Zero, Vector2.One, ImGui.GetColorU32(Vector4.One), rounding);
+            if (ImGui.InvisibleButton("##toggleDescription", size) && !_expandedSyncshellDescriptions.Remove(entry.GID))
+                _expandedSyncshellDescriptions.Add(entry.GID);
+            ImGui.SetItemAllowOverlap();
+            UiSharedService.ShowHandOnHover();
         }
         else
         {
-            using (_uiSharedService.UidFont.Push())
+            ImGui.Dummy(size);
+        }
+
+        // Même couleur que la carte de l'onglet Syncshells : celle du profil, sinon dérivée du GID.
+        var tint = GroupPanel.GetSyncshellColor(entry.GID, profile);
+        UiSharedService.DrawListCardBackground("hover", min, max, _configService.Current.TintCardsWithProfileColor ? tint : null);
+        float iconSize = headerHeight - pad * 2f;
+        _uiSharedService.DrawCardIcon(GetSyncshellIcon(entry.GID, profile, entry.IsNsfw), tint, min + new Vector2(pad), iconSize,
+            initials: GroupPanel.GetSyncshellInitials(name));
+
+        var joinLabel = Loc.Get("AutoDetectUi.Syncshell.JoinButton");
+        bool canJoin = !alreadyMember && !joining;
+        float actionWidth = canJoin ? CapsuleButton.MeasureWidth(joinLabel) + pad : 0f;
+        float textX = min.X + pad * 2f + iconSize;
+        float textWidth = MathF.Max(40f * scale, max.X - pad - actionWidth - textX);
+        float lineHeight = ImGui.GetTextLineHeight();
+        float lineGap = 2f * zoom * scale;
+        var tags = entry.Tags is { Length: > 0 } ? UiSharedService.SanitizeOneLine(string.Join(", ", entry.Tags)) : string.Empty;
+        int lines = tags.Length > 0 || description.Length > 0 ? 3 : 2;
+        var position = new Vector2(textX, min.Y + (headerHeight - lineHeight * lines - lineGap * (lines - 1)) / 2f);
+
+        float nsfwWidth = 0f;
+        if (entry.IsNsfw)
+        {
+            const string nsfwLabel = "NSFW";
+            nsfwWidth = ImGui.CalcTextSize(nsfwLabel).X + 6f * scale;
+            ImGui.GetWindowDrawList().AddText(position, ImGui.GetColorU32(ImGuiColors.DalamudRed), nsfwLabel);
+        }
+        UiSharedService.DrawCardText(position + new Vector2(nsfwWidth, 0f), textWidth - nsfwWidth, name, UiSharedService.ThemeNavTextActive);
+
+        position.Y += lineHeight + lineGap;
+        DrawSyncshellCardDetails(entry, position, textWidth, alreadyMember, joining);
+
+        if (lines == 3)
+        {
+            position.Y += lineHeight + lineGap;
+            float chevronWidth = description.Length > 0 ? lineHeight : 0f;
+            var preview = expanded ? string.Empty : UiSharedService.SanitizeOneLine(description);
+            float x = UiSharedService.DrawCardTextRuns(position, textWidth - chevronWidth,
+            [
+                (tags, UiSharedService.ThemeTextAccent),
+                (tags.Length > 0 && preview.Length > 0 ? $" · {preview}" : preview, ImGuiColors.DalamudGrey3),
+            ]);
+            if (tags.Length > 0 && ImGui.IsMouseHoveringRect(position, position + new Vector2(textWidth - chevronWidth, lineHeight)))
+                UiSharedService.AttachToolTip(tags);
+            if (chevronWidth > 0f)
             {
-                var initials = GroupPanel.GetSyncshellInitials(name);
-                drawList.AddText(min + (new Vector2(size) - ImGui.CalcTextSize(initials)) / 2f, ImGui.GetColorU32(tint), initials);
+                using var iconFont = ImRaii.PushFont(UiBuilder.IconFont);
+                var chevron = (expanded ? FontAwesomeIcon.ChevronUp : FontAwesomeIcon.ChevronDown).ToIconString();
+                float fontSize = ImGui.GetFontSize() * 0.7f;
+                ImGui.GetWindowDrawList().AddText(ImGui.GetFont(), fontSize,
+                    position + new Vector2(x + (x > 0f ? 6f * scale : 0f), (lineHeight - fontSize) / 2f), ImGui.GetColorU32(UiSharedService.ThemeNavText), chevron);
             }
         }
-        drawList.AddRect(min, max, ImGui.GetColorU32(tint with { W = 0.65f }), rounding, ImDrawFlags.None, ImGuiHelpers.GlobalScale);
-        ImGui.Dummy(new Vector2(size));
+
+        if (expanded)
+            ImGui.GetWindowDrawList().AddText(ImGui.GetFont(), ImGui.GetFontSize(), min + new Vector2(pad, headerHeight),
+                ImGui.GetColorU32(ImGuiColors.DalamudGrey), description, size.X - pad * 2f);
+
+        if (!canJoin) return;
+        ImGui.SetCursorScreenPos(new Vector2(max.X - actionWidth, min.Y + (headerHeight - ImGui.GetFrameHeight()) / 2f));
+        if (CapsuleButton.DrawInline(joinLabel))
+        {
+            _syncshellLastError = null;
+            _ = JoinSyncshellAsync(entry);
+        }
+    }
+
+    private static void DrawSyncshellCardDetails(SyncshellDiscoveryEntryDto entry, Vector2 position, float maxWidth, bool alreadyMember, bool joining)
+    {
+        var grey = ImGuiColors.DalamudGrey;
+        var parts = new List<(string Text, Vector4 Color)>(4);
+        if (alreadyMember) parts.Add((Loc.Get("AutoDetectUi.Syncshell.Status.Member"), UiSharedService.ThemeOnline));
+        else if (joining) parts.Add((Loc.Get("AutoDetectUi.Syncshell.Status.Joining"), UiSharedService.ThemeTextAccent));
+        if (parts.Count > 0) parts.Add((" · ", grey));
+
+        var members = entry.MaxUserCount > 0
+            ? string.Format(CultureInfo.CurrentCulture, Loc.Get("Syncshell.Cards.DetailsMembers"), entry.MemberCount, entry.MaxUserCount)
+            : entry.MemberCount.ToString(CultureInfo.CurrentCulture);
+        parts.Add((members, entry.MaxUserCount > 0 && entry.MemberCount >= entry.MaxUserCount * 0.9f ? ImGuiColors.DalamudOrange : grey));
+        parts.Add(($" · {string.Format(CultureInfo.CurrentCulture, Loc.Get("Establishment.Directory.ByOwner"), SyncshellOwner(entry))}", grey));
+        UiSharedService.DrawCardTextRuns(position, maxWidth, parts);
+        if (ImGui.IsMouseHoveringRect(position, position + new Vector2(maxWidth, ImGui.GetTextLineHeight())))
+            UiSharedService.AttachToolTip($"{Loc.Get("AutoDetectUi.Syncshell.Table.Members")} : {members}\n{Loc.Get("AutoDetectUi.Syncshell.Table.Owner")} : {SyncshellOwner(entry)}");
     }
 
     private GroupProfileDto? GetDiscoveryProfile(string gid, bool alreadyMember)
@@ -861,62 +729,6 @@ public class AutoDetectUi : WindowMediatorSubscriberBase
             _logger.LogDebug(ex, "Image de syncshell illisible");
             return null;
         }
-    }
-
-    private static float PillWidth(string text, FontAwesomeIcon? icon = null)
-    {
-        float scale = ImGuiHelpers.GlobalScale;
-        float width = ImGui.CalcTextSize(text).X + 16f * scale;
-        if (icon != null)
-        {
-            using (ImRaii.PushFont(UiBuilder.IconFont))
-                width += ImGui.CalcTextSize(icon.Value.ToIconString()).X + 5f * scale;
-        }
-        return width;
-    }
-
-    private static void DrawPill(string text, Vector4 color, float height, FontAwesomeIcon? icon = null)
-    {
-        float scale = ImGuiHelpers.GlobalScale;
-        var size = new Vector2(PillWidth(text, icon), height);
-        var min = ImGui.GetCursorScreenPos();
-        var drawList = ImGui.GetWindowDrawList();
-        drawList.AddRectFilled(min, min + size, ImGui.GetColorU32(color with { W = 0.14f }), height / 2f);
-        drawList.AddRect(min, min + size, ImGui.GetColorU32(color with { W = 0.40f }), height / 2f, ImDrawFlags.None, scale);
-
-        float x = min.X + 8f * scale;
-        float textY = min.Y + (height - ImGui.GetTextLineHeight()) / 2f;
-        if (icon != null)
-        {
-            using (ImRaii.PushFont(UiBuilder.IconFont))
-            {
-                var glyph = icon.Value.ToIconString();
-                var glyphSize = ImGui.CalcTextSize(glyph);
-                drawList.AddText(new Vector2(x, min.Y + (height - glyphSize.Y) / 2f), ImGui.GetColorU32(color), glyph);
-                x += glyphSize.X + 5f * scale;
-            }
-        }
-        drawList.AddText(new Vector2(x, textY), ImGui.GetColorU32(color), text);
-        ImGui.Dummy(size);
-    }
-
-    private static void DrawSyncshellIcon(FontAwesomeIcon icon)
-    {
-        using (ImRaii.PushFont(UiBuilder.IconFont))
-            ImGui.TextColored(ImGuiColors.DalamudGrey3, icon.ToIconString());
-    }
-
-    private static void DrawSyncshellFillBar(float ratio, Vector4 tint, Vector2 size)
-    {
-        var pos = ImGui.GetCursorScreenPos();
-        ratio = Math.Clamp(ratio, 0f, 1f);
-        var fill = ratio >= 0.9f ? ImGuiColors.DalamudOrange : tint with { W = 0.9f };
-        var drawList = ImGui.GetWindowDrawList();
-        drawList.AddRectFilled(pos, pos + size, ImGui.GetColorU32(UiSharedService.ThemeFrameBgActive), size.Y / 2f);
-        if (ratio > 0f)
-            drawList.AddRectFilled(pos, pos + new Vector2(MathF.Max(size.Y, size.X * ratio), size.Y), ImGui.GetColorU32(fill), size.Y / 2f);
-
-        ImGui.Dummy(size);
     }
 
     private void OnDiscoveryUpdated(UmbraSync.Services.Mediator.DiscoveryListUpdated msg)

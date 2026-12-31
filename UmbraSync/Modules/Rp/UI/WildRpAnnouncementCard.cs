@@ -14,108 +14,77 @@ namespace UmbraSync.Modules.Rp.UI;
 
 internal static class WildRpAnnouncementCard
 {
-    public static void Draw(WildRpAnnouncementDto announcement, UiSharedService uiShared, DalamudUtilService dalamudUtil)
+    public static void Draw(WildRpAnnouncementDto announcement, UiSharedService uiShared, DalamudUtilService dalamudUtil,
+        Vector2 min, Vector2 size, float zoom, bool tinted, bool isOwn)
     {
-        ImGui.PushID(announcement.Id.ToString());
+        var max = min + size;
+        if (!ImGui.IsRectVisible(min, max)) return;
 
-        var worldName = dalamudUtil.WorldData.Value.TryGetValue((ushort)announcement.WorldId, out string? wn) ? wn : announcement.WorldId.ToString(CultureInfo.InvariantCulture);
-        var territoryName = dalamudUtil.TerritoryData.Value.TryGetValue(announcement.TerritoryId, out string? tn) ? tn : announcement.TerritoryId.ToString(CultureInfo.InvariantCulture);
-        var wardSuffix = announcement.WardId is > 0 ? $" - {string.Format(CultureInfo.CurrentCulture, Loc.Get("WildRp.Ward"), announcement.WardId)}" : string.Empty;
+        using var id = ImRaii.PushId($"{announcement.Id}-{isOwn}");
+        using var fontZoom = UiSharedService.PushListZoom(zoom);
+        float scale = ImGuiHelpers.GlobalScale;
+        float pad = 8f * zoom * scale;
+        var level = StandaloneProfileUi.GetRpLevelStyle(announcement.RpLevel);
+        var color = level?.Color ?? UiSharedService.AccentColor;
 
-        var hasRpProfile = !string.IsNullOrWhiteSpace(announcement.RpFirstName);
-        string displayName;
-        if (hasRpProfile)
-        {
-            var parts = new[] { announcement.RpTitle, announcement.RpFirstName, announcement.RpLastName };
-            displayName = string.Join(" ", parts.Where(p => !string.IsNullOrWhiteSpace(p)));
-        }
+        ImGui.SetCursorScreenPos(min);
+        ImGui.Dummy(size);
+        UiSharedService.DrawListCardBackground("hover", min, max, tinted ? color : null);
+
+        float iconSize = size.Y - pad * 2f;
+        uiShared.DrawCardIcon(null, color, min + new Vector2(pad), iconSize, level?.Icon ?? FontAwesomeIcon.Compass);
+
+        var time = isOwn ? FormatDuration(announcement.ExpiresAtUtc - DateTime.UtcNow) : FormatDuration(DateTime.UtcNow - announcement.CreatedAtUtc);
+        float timeWidth = ImGui.CalcTextSize(time).X;
+        float lineHeight = ImGui.GetTextLineHeight();
+        float lineGap = 2f * zoom * scale;
+        var message = UiSharedService.SanitizeOneLine(announcement.Message);
+        int lines = message.Length > 0 ? 3 : 2;
+        float textX = min.X + pad * 2f + iconSize;
+        float textY = min.Y + (size.Y - lineHeight * lines - lineGap * (lines - 1)) / 2f;
+        float textWidth = MathF.Max(40f * scale, max.X - pad - textX);
+
+        var timePosition = new Vector2(max.X - pad - timeWidth, textY);
+        ImGui.GetWindowDrawList().AddText(timePosition, ImGui.GetColorU32(ImGuiColors.DalamudGrey), time);
+        if (ImGui.IsMouseHoveringRect(timePosition, timePosition + new Vector2(timeWidth, lineHeight)))
+            UiSharedService.AttachToolTip(string.Format(CultureInfo.CurrentCulture, Loc.Get(isOwn ? "WildRp.ExpiresIn" : "WildRp.ActiveSince"), time));
+
+        UiSharedService.DrawCardText(new Vector2(textX, textY), MathF.Max(40f * scale, textWidth - timeWidth - 8f * scale),
+            DisplayName(announcement), UiSharedService.ThemeNavTextActive);
+
+        textY += lineHeight + lineGap;
+        var place = Place(announcement, dalamudUtil);
+        if (level is { } rpLevel)
+            UiSharedService.DrawCardTextRuns(new Vector2(textX, textY), textWidth, [(rpLevel.Label, color), ($" · {place}", ImGuiColors.DalamudGrey)], tooltipWhenCut: true);
         else
-        {
-            displayName = announcement.CharacterName ?? announcement.UserAlias ?? announcement.UserUID;
-        }
+            UiSharedService.DrawCardText(new Vector2(textX, textY), textWidth, place, ImGuiColors.DalamudGrey);
 
-        var elapsed = DateTime.UtcNow - announcement.CreatedAtUtc;
-        string elapsedStr;
-        if (elapsed.TotalMinutes < 1) elapsedStr = "< 1 min";
-        else if (elapsed.TotalHours >= 1) elapsedStr = $"{(int)elapsed.TotalHours}h{elapsed.Minutes:D2}";
-        else elapsedStr = $"{(int)elapsed.TotalMinutes} min";
-
-        UiSharedService.DrawCard($"wildrp_{announcement.Id}", () =>
-        {
-            float bigTextHeight;
-            using (uiShared.UidFont.Push())
-                bigTextHeight = ImGui.CalcTextSize(displayName).Y;
-            float iconHeight;
-            using (ImRaii.PushFont(UiBuilder.IconFont))
-                iconHeight = ImGui.CalcTextSize(FontAwesomeIcon.Compass.ToIconString()).Y;
-            var iconOffsetY = (bigTextHeight - iconHeight) / 2f;
-
-            var cursorY = ImGui.GetCursorPosY();
-            ImGui.SetCursorPosY(cursorY + iconOffsetY);
-            using (ImRaii.PushFont(UiBuilder.IconFont))
-                ImGui.TextColored(UiSharedService.AccentColor, FontAwesomeIcon.Compass.ToIconString());
-
-            ImGui.SameLine();
-            ImGui.SetCursorPosY(cursorY);
-            uiShared.BigText(displayName);
-
-            if (announcement.RpLevel != 0)
-            {
-                ImGui.SameLine();
-                DrawRpLevelInline(announcement.RpLevel);
-            }
-
-            var worldText = $"[{worldName}]";
-            var worldWidth = ImGui.CalcTextSize(worldText).X;
-            var rightPadRow1 = (ImGui.GetStyle().FramePadding.X + 4f * ImGuiHelpers.GlobalScale) * 2f;
-            var availRow1 = ImGui.GetContentRegionAvail().X - rightPadRow1;
-            if (availRow1 > worldWidth)
-                ImGui.SameLine(ImGui.GetCursorPosX() + availRow1 - worldWidth);
-            else
-                ImGui.SameLine();
-            ImGui.TextDisabled(worldText);
-
-            // Row 2: territory + ward + message + elapsed time (right-aligned)
-            ImGui.TextDisabled($"{territoryName}{wardSuffix}");
-
-            if (!string.IsNullOrWhiteSpace(announcement.Message))
-            {
-                ImGui.SameLine();
-                ImGui.TextColored(ImGuiColors.DalamudGrey, $"| \"{announcement.Message}\"");
-            }
-
-            float iconWidth;
-            using (ImRaii.PushFont(UiBuilder.IconFont))
-                iconWidth = ImGui.CalcTextSize(FontAwesomeIcon.Clock.ToIconString()).X;
-            var timeWidth = ImGui.CalcTextSize(elapsedStr).X + iconWidth + ImGui.GetStyle().ItemSpacing.X;
-            var rightPad = (ImGui.GetStyle().FramePadding.X + 4f * ImGuiHelpers.GlobalScale) * 2f;
-            var availWidth = ImGui.GetContentRegionAvail().X - rightPad;
-            if (availWidth > timeWidth)
-            {
-                ImGui.SameLine(ImGui.GetCursorPosX() + availWidth - timeWidth);
-            }
-            using (ImRaii.PushFont(UiBuilder.IconFont))
-                ImGui.TextColored(ImGuiColors.DalamudGrey, FontAwesomeIcon.Clock.ToIconString());
-            ImGui.SameLine();
-            ImGui.TextColored(ImGuiColors.DalamudGrey, elapsedStr);
-        }, stretchWidth: true);
-
-        ImGui.PopID();
+        if (message.Length > 0)
+            UiSharedService.DrawCardText(new Vector2(textX, textY + lineHeight + lineGap), textWidth, $"« {message} »", ImGuiColors.DalamudGrey3);
     }
 
-    private static void DrawRpLevelInline(byte level)
+    private static string DisplayName(WildRpAnnouncementDto announcement)
     {
-        var (label, color, icon) = level switch
-        {
-            1 => (Loc.Get("UserProfile.RpLevel.Beginner"), new Vector4(0.55f, 0.85f, 0.55f, 1f), FontAwesomeIcon.Seedling),
-            2 => (Loc.Get("UserProfile.RpLevel.Regular"), new Vector4(0.55f, 0.75f, 1f, 1f), FontAwesomeIcon.Tree),
-            3 => (Loc.Get("UserProfile.RpLevel.Mentor"), new Vector4(1f, 0.75f, 0.4f, 1f), FontAwesomeIcon.Crown),
-            _ => (string.Empty, ImGuiColors.DalamudGrey, FontAwesomeIcon.None),
-        };
-        if (string.IsNullOrEmpty(label)) return;
-        using (ImRaii.PushFont(UiBuilder.IconFont))
-            ImGui.TextColored(color, icon.ToIconString());
-        ImGui.SameLine(0, 4f * ImGuiHelpers.GlobalScale);
-        ImGui.TextColored(color, label);
+        var name = string.IsNullOrWhiteSpace(announcement.RpFirstName)
+            ? announcement.CharacterName ?? announcement.UserAlias ?? announcement.UserUID
+            : string.Join(' ', new[] { announcement.RpTitle, announcement.RpFirstName, announcement.RpLastName }.Where(p => !string.IsNullOrWhiteSpace(p)));
+        return UiSharedService.SanitizeOneLine(name);
+    }
+
+    private static string Place(WildRpAnnouncementDto announcement, DalamudUtilService dalamudUtil)
+    {
+        var world = dalamudUtil.WorldData.Value.TryGetValue((ushort)announcement.WorldId, out var knownWorld)
+            ? knownWorld : announcement.WorldId.ToString(CultureInfo.InvariantCulture);
+        var territory = dalamudUtil.TerritoryData.Value.TryGetValue(announcement.TerritoryId, out var knownTerritory)
+            ? knownTerritory : announcement.TerritoryId.ToString(CultureInfo.InvariantCulture);
+        var ward = announcement.WardId is > 0
+            ? $", {string.Format(CultureInfo.CurrentCulture, Loc.Get("WildRp.Ward"), announcement.WardId)}" : string.Empty;
+        return $"{territory}{ward} · {world}";
+    }
+
+    private static string FormatDuration(TimeSpan duration)
+    {
+        if (duration.TotalMinutes < 1) return "< 1 min";
+        return duration.TotalHours >= 1 ? $"{(int)duration.TotalHours}h{duration.Minutes:D2}" : $"{(int)duration.TotalMinutes} min";
     }
 }

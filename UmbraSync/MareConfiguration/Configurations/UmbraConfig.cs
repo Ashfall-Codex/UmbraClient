@@ -38,6 +38,7 @@ public class UmbraConfig : IMareConfiguration
     public bool UseChatIconForOthers { get; set; } = true;
     public bool DisableChatIconInDuty { get; set; } = true;
     public bool UseRpNameColors { get; set; } = true;
+    public bool TintCardsWithProfileColor { get; set; } = true;
     public bool DisableRpNameColorsInDuty { get; set; } = true;
     public bool RespectExternalNameColors { get; set; }
     public bool EmoteHighlightEnabled { get; set; } = true;

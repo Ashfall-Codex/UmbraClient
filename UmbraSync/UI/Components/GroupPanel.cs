@@ -349,7 +349,7 @@ internal sealed class GroupPanel
                 }
 
                 var expiresLocal = DateTime.Now.AddHours(_tempSyncshellDurationHours);
-                UiSharedService.TextWrapped(string.Format(CultureInfo.CurrentCulture, Loc.Get("Syncshell.Create.ExpiresAt"), expiresLocal.ToString("g", CultureInfo.CurrentCulture)));
+                UiSharedService.TextWrapped(string.Format(CultureInfo.CurrentCulture, Loc.Get("Syncshell.Create.ExpiresAt"), expiresLocal.ToString("g", Loc.CurrentCulture)));
             }
 
             UiSharedService.TextWrapped(Loc.Get("Syncshell.Create.ButtonPrompt"));
@@ -390,7 +390,7 @@ internal sealed class GroupPanel
                 if (_lastCreatedGroup.IsTemporary && _lastCreatedGroup.ExpiresAt != null)
                 {
                     var expiresLocal = _lastCreatedGroup.ExpiresAt.Value.ToLocalTime();
-                    UiSharedService.TextWrapped(string.Format(CultureInfo.CurrentCulture, Loc.Get("Syncshell.Create.TempExpires"), expiresLocal.ToString("g", CultureInfo.CurrentCulture)));
+                    UiSharedService.TextWrapped(string.Format(CultureInfo.CurrentCulture, Loc.Get("Syncshell.Create.TempExpires"), expiresLocal.ToString("g", Loc.CurrentCulture)));
                 }
             }
 
@@ -486,7 +486,7 @@ internal sealed class GroupPanel
                     if (groupDto.ExpiresAt != null)
                     {
                         var tempExpireLocal = groupDto.ExpiresAt.Value.ToLocalTime();
-                        UiSharedService.AttachToolTip(string.Format(CultureInfo.CurrentCulture, Loc.Get("Syncshell.Card.TempExpire"), tempExpireLocal.ToString("g", CultureInfo.CurrentCulture)));
+                        UiSharedService.AttachToolTip(string.Format(CultureInfo.CurrentCulture, Loc.Get("Syncshell.Card.TempExpire"), tempExpireLocal.ToString("g", Loc.CurrentCulture)));
                     }
                     else
                     {
@@ -694,13 +694,13 @@ internal sealed class GroupPanel
                 if (visibleUsers.Count > 0)
                 {
                     ImGui.TextUnformatted("Visible");
-                    UidDisplayHandler.RenderPairList(visibleUsers);
+                    DrawPairBase.DrawList(visibleUsers);
                 }
 
                 if (onlineUsers.Count > 0)
                 {
                     ImGui.TextUnformatted("Online");
-                    UidDisplayHandler.RenderPairList(onlineUsers);
+                    DrawPairBase.DrawList(onlineUsers);
                 }
 
                 if (offlineUsers.Count > 0)
@@ -714,7 +714,7 @@ internal sealed class GroupPanel
                     }
                     else
                     {
-                        UidDisplayHandler.RenderPairList(offlineUsers);
+                        DrawPairBase.DrawList(offlineUsers);
                     }
                 }
             }
@@ -1020,14 +1020,15 @@ internal sealed class GroupPanel
 
         if (!string.IsNullOrEmpty(_syncshellFilter))
         {
-            groups = groups.Where(g => g.Value.Any(p =>
-                p.UserData.AliasOrUID.Contains(_syncshellFilter, StringComparison.OrdinalIgnoreCase) ||
-                (p.GetNote()?.Contains(_syncshellFilter, StringComparison.OrdinalIgnoreCase) ?? false) ||
-                (p.PlayerName?.Contains(_syncshellFilter, StringComparison.OrdinalIgnoreCase) ?? false)
-            )).ToList();
+            groups = groups.Where(g => g.Value.Any(p => _uidDisplayHandler.MatchesFilter(p, _syncshellFilter))).ToList();
         }
 
-        if (groups.Count == 0) return;
+        if (groups.Count == 0)
+        {
+            DrawMembersWindow();
+            DrawProfileWindow();
+            return;
+        }
 
         if (!_shellProfileCachePruned)
         {
@@ -1036,235 +1037,221 @@ internal sealed class GroupPanel
             _profileManager.PruneGroupProfileCache(_pairManager.GroupPairs.Keys.Select(k => k.GID).ToList());
         }
 
+        var favoriteShells = groups.Where(g => favorites.Contains(g.Key.GID)).ToList();
+        var otherShells = groups.Where(g => !favorites.Contains(g.Key.GID)).ToList();
         float scale = ImGuiHelpers.GlobalScale;
-        float cardSpacing = 6f * scale;
-        float pad = 10f * scale;
-        float tileSize = 48f * scale;
-        float cardHeight = tileSize + pad * 2f;
-        float rounding = 8f * scale;
-        float buttonSize = 24f * scale;
-        float buttonSpacing = 4f * scale;
-        var drawList = ImGui.GetWindowDrawList();
-        var viewTop = ImGui.GetWindowPos().Y;
-        var viewBottom = viewTop + ImGui.GetWindowHeight();
-        bool favoritesTitleDrawn = false;
-        bool othersTitleDrawn = false;
+        float gap = 8f * scale;
+        float zoom = UiSharedService.GetListZoom();
+        float tileHeight = 60f * zoom * scale;
+        float width = ImGui.GetContentRegionAvail().X;
 
-        foreach (var entry in groups)
+        if (favoriteShells.Count > 0)
+            UiSharedService.DrawSectionHeading(FontAwesomeIcon.Star, Loc.Get("Syncshell.Cards.Section.Favorites"));
+        foreach (var (groupDto, pairsInGroup) in favoriteShells)
         {
-            var groupDto = entry.Key;
-            var pairsInGroup = entry.Value;
+            var min = ImGui.GetCursorScreenPos();
+            DrawSyncshellTile(groupDto, pairsInGroup, min, new Vector2(width, tileHeight), zoom, isFavorite: true);
+            ImGui.SetCursorScreenPos(min + new Vector2(0f, tileHeight + gap));
+            DrawFavoriteMembersBlock(groupDto, pairsInGroup, gap);
+        }
 
-            // Favoris en tête, chacun suivi de ses membres ; les autres syncshells après un intertitre.
-            bool isFavorite = favorites.Contains(groupDto.GID);
-            if (isFavorite && !favoritesTitleDrawn)
-            {
-                DrawCardsSectionTitle(FontAwesomeIcon.Star, Loc.Get("Syncshell.Cards.Section.Favorites"));
-                favoritesTitleDrawn = true;
-            }
-            else if (!isFavorite && favoritesTitleDrawn && !othersTitleDrawn)
+        if (otherShells.Count > 0)
+        {
+            if (favoriteShells.Count > 0)
             {
                 ImGuiHelpers.ScaledDummy(6f);
-                DrawCardsSectionTitle(FontAwesomeIcon.Users, Loc.Get("Syncshell.Cards.Section.Others"));
-                othersTitleDrawn = true;
+                UiSharedService.DrawSectionHeading(FontAwesomeIcon.Users, Loc.Get("Syncshell.Cards.Section.Others"));
             }
-            var cardMin = ImGui.GetCursorScreenPos();
-            float cardWidth = ImGui.GetContentRegionAvail().X;
-            var cardMax = cardMin + new Vector2(cardWidth, cardHeight);
 
-            // Hors de la zone visible : on réserve la place sans rien dessiner.
-            if (cardMax.Y < viewTop || cardMin.Y > viewBottom)
+            int columns = UiSharedService.GetListColumns(width, gap, zoom);
+            var tileSize = new Vector2((width - gap * (columns - 1)) / columns, tileHeight);
+            var origin = ImGui.GetCursorScreenPos();
+            for (int i = 0; i < otherShells.Count; i++)
             {
-                ImGui.Dummy(new Vector2(cardWidth, cardHeight + cardSpacing));
-                if (isFavorite)
-                    DrawFavoriteMembersBlock(groupDto, pairsInGroup, cardSpacing);
-                continue;
+                var min = origin + new Vector2(i % columns * (tileSize.X + gap), i / columns * (tileHeight + gap));
+                DrawSyncshellTile(otherShells[i].Key, otherShells[i].Value, min, tileSize, zoom, isFavorite: false);
             }
 
-            var groupName = _serverConfigurationManager.GetNoteForGid(groupDto.GID);
-            if (string.IsNullOrEmpty(groupName))
-                groupName = groupDto.Group.Alias ?? groupDto.GID;
-
-            int totalMembers = pairsInGroup.Count + 1;
-            int connectedMembers = pairsInGroup.Count(p => p.IsOnline) + 1;
-            int visibleMembers = pairsInGroup.Count(p => p.IsVisible);
-            int maxMembers = groupDto.MaxUserCount > 0 ? groupDto.MaxUserCount : ApiController.ServerInfo.MaxGroupUserCount;
-
-            bool isPaused = groupDto.GroupUserPermissions.IsPaused();
-            bool isActiveSlot = string.Equals(_slotService.ActiveSlotGid, groupDto.GID, StringComparison.Ordinal);
-            bool isSlotLeaving = isActiveSlot && _slotService.IsLeaveTimerRunning;
-            bool isOwner = string.Equals(groupDto.OwnerUID, ApiController.UID, StringComparison.Ordinal);
-            bool isModerator = groupDto.GroupUserInfo.IsModerator();
-            bool isAdmin = isOwner || isModerator;
-
-            var pausedColor = ImGuiColors.DalamudOrange;
-            var accent = UiSharedService.AccentColor;
-            var shellProfile = GetShellProfile(groupDto);
-            var tint = GetSyncshellColor(groupDto.GID, shellProfile);
-            var slotActiveColor = new Vector4(0.3f, 0.85f, 0.3f, 0.9f);
-            var slotLeavingColor = new Vector4(0.9f, 0.25f, 0.25f, 0.9f);
-
-            // Zone cliquable de toute la carte : un clic ouvre la liste des membres.
-            bool cardClicked = ImGui.InvisibleButton($"##card-{groupDto.GID}", new Vector2(cardWidth, cardHeight));
-            ImGui.SetItemAllowOverlap();
-            bool cardHovered = ImGui.IsItemHovered();
-            if (cardHovered) ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
-            if (cardClicked)
-                _membersWindowGid = string.Equals(_membersWindowGid, groupDto.GID, StringComparison.Ordinal) ? null : groupDto.GID;
-            if (cardClicked && string.Equals(_membersWindowGid, groupDto.GID, StringComparison.Ordinal))
-                _membersFilter = string.Empty;
-
-            // Pas d'infobulle de carte au-dessus des boutons d'action : ils ont la leur, et les deux se superposaient.
-            float actionsZoneStart = cardMax.X - pad * 2f - (buttonSize * 4 + buttonSpacing * 3);
-            if (cardHovered && ImGui.GetMousePos().X < actionsZoneStart)
-                DrawSyncshellTooltip(groupDto, groupName, connectedMembers, totalMembers, isPaused);
-
-            Vector4 borderColor;
-            if (isSlotLeaving) borderColor = slotLeavingColor;
-            else if (isActiveSlot) borderColor = slotActiveColor;
-            else if (isPaused) borderColor = pausedColor with { W = 0.8f };
-            else borderColor = UiSharedService.ThemeCardBorder;
-            drawList.AddRectFilled(cardMin, cardMax, ImGui.GetColorU32(UiSharedService.ThemeHeaderBg with { W = cardHovered ? 1f : 0.9f }), rounding);
-            drawList.AddRectFilled(cardMin, cardMax, ImGui.GetColorU32(accent with { W = cardHovered ? 0.14f : 0.07f }), rounding);
-            drawList.AddRect(cardMin, cardMax, ImGui.GetColorU32(borderColor), rounding, ImDrawFlags.None, 1.5f * scale);
-
-            // Pastille d'initiales, teintée d'après le nom : stable d'une session à l'autre.
-            var tileMin = cardMin + new Vector2(pad, pad);
-            var tileMax = tileMin + new Vector2(tileSize);
-            float tileRounding = 10f * scale;
-            drawList.AddRectFilled(tileMin, tileMax, ImGui.GetColorU32(tint with { W = isPaused ? 0.12f : 0.22f }), tileRounding);
-            drawList.AddRect(tileMin, tileMax, ImGui.GetColorU32(tint with { W = isPaused ? 0.35f : 0.65f }), tileRounding, ImDrawFlags.None, scale);
-            var icon = GetSyncshellIcon(groupDto.GID, shellProfile);
-            if (icon != null && icon.Handle != IntPtr.Zero)
-            {
-                drawList.AddImageRounded(icon.Handle, tileMin, tileMax, Vector2.Zero, Vector2.One,
-                    ImGui.GetColorU32(new Vector4(1f, 1f, 1f, isPaused ? 0.5f : 1f)), tileRounding);
-                drawList.AddRect(tileMin, tileMax, ImGui.GetColorU32(tint with { W = isPaused ? 0.35f : 0.65f }), tileRounding, ImDrawFlags.None, scale);
-            }
-            else
-            {
-                // Pas (encore) d'image de profil : les initiales font office d'icône.
-                var initials = GetSyncshellInitials(groupName);
-                using (_uiShared.UidFont.Push())
-                {
-                    var initialsSize = ImGui.CalcTextSize(initials);
-                    drawList.AddText(tileMin + (new Vector2(tileSize) - initialsSize) / 2f,
-                        ImGui.GetColorU32(isPaused ? ImGuiColors.DalamudGrey : tint with { W = 1f }), initials);
-                }
-            }
-
-            if (isActiveSlot)
-            {
-                var dotColor = isSlotLeaving ? slotLeavingColor with { W = 1f } : slotActiveColor with { W = 1f };
-                float dotRadius = 5f * scale;
-                var dotCenter = new Vector2(tileMax.X - dotRadius * 0.6f, tileMin.Y + dotRadius * 0.6f);
-                drawList.AddCircleFilled(dotCenter, dotRadius, ImGui.GetColorU32(dotColor));
-                drawList.AddCircle(dotCenter, dotRadius, ImGui.GetColorU32(UiSharedService.ThemeHeaderBg), 0, 1.5f * scale);
-                ImGui.SetCursorScreenPos(dotCenter - new Vector2(dotRadius + 2, dotRadius + 2));
-                using (ImRaii.PushId($"slot-indicator-{groupDto.GID}"))
-                {
-                    ImGui.InvisibleButton("##slotDot", new Vector2((dotRadius + 2) * 2, (dotRadius + 2) * 2));
-                    UiSharedService.AttachToolTip(Loc.Get(isSlotLeaving ? "Syncshell.Cards.LeavingSlotZone" : "Syncshell.Cards.InSlotZone"));
-                }
-            }
-
-            // Actions à droite, centrées verticalement : favori, pause, membres, menu.
-            int actionCount = 4;
-            float actionsWidth = buttonSize * actionCount + buttonSpacing * (actionCount - 1);
-            float actionsX = cardMax.X - pad - actionsWidth;
-            float actionsY = cardMin.Y + (cardHeight - buttonSize) / 2f;
-
-            DrawSyncshellActionButton($"fav-{groupDto.GID}", FontAwesomeIcon.Star, new Vector2(actionsX, actionsY), buttonSize,
-                isFavorite ? ImGuiColors.ParsedGold : Vector4.One,
-                Loc.Get(isFavorite ? "Syncshell.Cards.RemoveFavorite" : "Syncshell.Cards.AddFavorite"), () =>
-                {
-                    if (isFavorite) favorites.Remove(groupDto.GID);
-                    else favorites.Add(groupDto.GID);
-                    _syncshellConfig.Save();
-                });
-
-            var pauseActionText = isPaused ? Loc.Get("Syncshell.Cards.Resume") : Loc.Get("Syncshell.Cards.Pause");
-            DrawSyncshellActionButton($"pause-{groupDto.GID}", isPaused ? FontAwesomeIcon.Play : FontAwesomeIcon.Pause,
-                new Vector2(actionsX + (buttonSize + buttonSpacing), actionsY), buttonSize,
-                isPaused ? pausedColor : Vector4.One,
-                string.Format(CultureInfo.CurrentCulture, Loc.Get("Syncshell.Cards.PauseTooltip"), pauseActionText), () =>
-                {
-                    var userPerm = groupDto.GroupUserPermissions ^ GroupUserPermissions.Paused;
-                    _ = ApiController.GroupChangeIndividualPermissionState(new GroupPairUserPermissionDto(groupDto.Group, new UserData(ApiController.UID), userPerm));
-                });
-
-            bool membersOpen = string.Equals(_membersWindowGid, groupDto.GID, StringComparison.Ordinal);
-            DrawSyncshellActionButton($"members-{groupDto.GID}", FontAwesomeIcon.Users,
-                new Vector2(actionsX + (buttonSize + buttonSpacing) * 2, actionsY), buttonSize,
-                membersOpen ? accent : Vector4.One, Loc.Get("Syncshell.Cards.ShowMembers"), () =>
-                {
-                    if (membersOpen)
-                    {
-                        _membersWindowGid = null;
-                    }
-                    else
-                    {
-                        _membersWindowGid = groupDto.GID;
-                        _membersFilter = string.Empty;
-                    }
-                });
-
-            var menuId = $"syncshell-menu-{groupDto.GID}";
-            if (DrawSyncshellActionButton($"menu-{groupDto.GID}", FontAwesomeIcon.EllipsisH,
-                    new Vector2(actionsX + (buttonSize + buttonSpacing) * 3, actionsY), buttonSize,
-                    Vector4.One, Loc.Get("Syncshell.Cards.Menu")))
-                ImGui.OpenPopup(menuId);
-            DrawSyncshellMenu(menuId, groupDto, groupName, totalMembers, isAdmin);
-
-            float textX = tileMax.X + pad;
-            float textWidth = MathF.Max(40f * scale, actionsX - textX - pad);
-            float lineHeight = ImGui.GetTextLineHeight();
-            float barHeight = 5f * scale;
-            float blockHeight = lineHeight * 2f + barHeight + 8f * scale;
-            float textY = cardMin.Y + (cardHeight - blockHeight) / 2f;
-            string? roleLabel = null;
-            if (isOwner) roleLabel = Loc.Get("GroupPair.Owner");
-            else if (isModerator) roleLabel = Loc.Get("GroupPair.Moderator");
-            float roleWidth = roleLabel == null ? 0f : ImGui.CalcTextSize(roleLabel).X + 12f * scale;
-            float nameMax = textWidth - (roleLabel != null && textWidth > 200f * scale ? roleWidth + 6f * scale : 0f);
-            var shownName = UiSharedService.TruncateToWidth(groupName, nameMax);
-            var nameColor = isPaused ? pausedColor : UiSharedService.ThemeTextAccent;
-            drawList.AddText(new Vector2(textX, textY), ImGui.GetColorU32(nameColor), shownName);
-            if (roleLabel != null && textWidth > 200f * scale)
-            {
-                var nameSize = ImGui.CalcTextSize(shownName);
-                var pillMin = new Vector2(textX + nameSize.X + 8f * scale, textY);
-                var pillMax = pillMin + new Vector2(roleWidth, lineHeight);
-                drawList.AddRectFilled(pillMin, pillMax, ImGui.GetColorU32(accent with { W = 0.25f }), lineHeight / 2f);
-                drawList.AddText(pillMin + new Vector2(6f * scale, 0f), ImGui.GetColorU32(Vector4.One with { W = 0.9f }), roleLabel);
-            }
-
-            string details = $"{totalMembers}/{maxMembers} · " + string.Format(CultureInfo.CurrentCulture, Loc.Get("Syncshell.Cards.DetailsOnline"), connectedMembers);
-            if (visibleMembers > 0)
-                details += " · " + string.Format(CultureInfo.CurrentCulture, Loc.Get("Syncshell.Cards.DetailsVisible"), visibleMembers);
-            if (isPaused)
-                details = Loc.Get("Syncshell.Cards.Paused") + " · " + details;
-            drawList.AddText(new Vector2(textX, textY + lineHeight + 3f * scale),
-                ImGui.GetColorU32(isPaused ? pausedColor with { W = 0.9f } : ImGuiColors.DalamudGrey), UiSharedService.TruncateToWidth(details, textWidth));
-
-            float barWidth = MathF.Min(textWidth, 170f * scale);
-            float barY = textY + lineHeight * 2f + 8f * scale;
-            float fill = maxMembers > 0 ? Math.Clamp(totalMembers / (float)maxMembers, 0f, 1f) : 0f;
-            drawList.AddRectFilled(new Vector2(textX, barY), new Vector2(textX + barWidth, barY + barHeight),
-                ImGui.GetColorU32(new Vector4(1f, 1f, 1f, 0.08f)), barHeight / 2f);
-            if (fill > 0f)
-                drawList.AddRectFilled(new Vector2(textX, barY), new Vector2(textX + MathF.Max(barHeight, barWidth * fill), barY + barHeight),
-                    ImGui.GetColorU32(fill > 0.9f ? ImGuiColors.DalamudOrange : tint with { W = 0.9f }), barHeight / 2f);
-
-            DrawDisabledPermissionBadges(groupDto, new Vector2(textX + barWidth + 10f * scale, barY + barHeight / 2f), textX + textWidth);
-
-            ImGui.SetCursorScreenPos(new Vector2(cardMin.X, cardMax.Y + cardSpacing));
-            if (isFavorite)
-                DrawFavoriteMembersBlock(groupDto, pairsInGroup, cardSpacing);
+            int lines = (otherShells.Count + columns - 1) / columns;
+            ImGui.SetCursorScreenPos(origin);
+            ImGui.Dummy(new Vector2(width, lines * (tileHeight + gap)));
         }
 
         DrawMembersWindow();
         DrawProfileWindow();
+    }
+
+    private void DrawSyncshellTile(GroupFullInfoDto groupDto, List<Pair> pairsInGroup, Vector2 min, Vector2 size, float zoom, bool isFavorite)
+    {
+        var max = min + size;
+        var menuId = $"syncshell-menu-{groupDto.GID}";
+        ImGui.SetCursorScreenPos(min);
+        if (!ImGui.IsRectVisible(min, max) && !ImGui.IsPopupOpen(menuId))
+        {
+            ImGui.Dummy(size);
+            return;
+        }
+
+        using var fontZoom = UiSharedService.PushListZoom(zoom);
+        float scale = ImGuiHelpers.GlobalScale;
+        float pad = 8f * zoom * scale;
+        float rounding = UiSharedService.RadiusCard * scale;
+        var drawList = ImGui.GetWindowDrawList();
+
+        var groupName = _serverConfigurationManager.GetNoteForGid(groupDto.GID);
+        if (string.IsNullOrEmpty(groupName)) groupName = groupDto.Group.Alias ?? groupDto.GID;
+        int totalMembers = pairsInGroup.Count + 1;
+        int connectedMembers = pairsInGroup.Count(p => p.IsOnline) + 1;
+        bool isPaused = groupDto.GroupUserPermissions.IsPaused();
+        bool isActiveSlot = string.Equals(_slotService.ActiveSlotGid, groupDto.GID, StringComparison.Ordinal);
+        bool isSlotLeaving = isActiveSlot && _slotService.IsLeaveTimerRunning;
+        bool isOwner = string.Equals(groupDto.OwnerUID, ApiController.UID, StringComparison.Ordinal);
+        bool isModerator = groupDto.GroupUserInfo.IsModerator();
+        string? roleLabel = null;
+        if (isOwner) roleLabel = Loc.Get("GroupPair.Owner");
+        else if (isModerator) roleLabel = Loc.Get("GroupPair.Moderator");
+
+        if (ImGui.InvisibleButton($"##card-{groupDto.GID}", size)) ToggleMembersWindow(groupDto.GID);
+        ImGui.SetItemAllowOverlap();
+        bool tileHovered = ImGui.IsItemHovered();
+        if (tileHovered) ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
+        bool showActions = ImGui.IsPopupOpen(menuId) || (ImGui.IsWindowHovered(ImGuiHoveredFlags.AllowWhenBlockedByActiveItem) && ImGui.IsMouseHoveringRect(min, max));
+
+        float buttonSize = 24f * zoom * scale;
+        float buttonTop = min.Y + (size.Y - buttonSize) / 2f;
+        float menuX = max.X - pad - buttonSize;
+        float pauseX = menuX - 4f * scale - buttonSize;
+        int visibleMembers = pairsInGroup.Count(p => p.IsVisible);
+        if (tileHovered && ImGui.GetMousePos().X < pauseX)
+            DrawSyncshellTooltip(groupDto, groupName, connectedMembers, totalMembers, visibleMembers, isPaused, roleLabel);
+
+        drawList.AddRectFilled(min, max, ImGui.GetColorU32(UiSharedService.ThemeListCard), rounding);
+        float hover = UiSharedService.AnimateHover($"hover-{groupDto.GID}", showActions);
+        Vector4? tint = _mareConfig.Current.TintCardsWithProfileColor ? GetSyncshellColor(groupDto.GID, GetShellProfile(groupDto)) : null;
+        UiSharedService.DrawCardTint(tint, min, max, rounding, ImDrawFlags.RoundCornersAll, dimmed: isPaused, hover);
+        Vector4? border = null;
+        if (isSlotLeaving) border = UiSharedService.ThemeDestructive;
+        else if (isActiveSlot) border = UiSharedService.ThemeOnline;
+        else if (isPaused) border = ImGuiColors.DalamudOrange with { W = 0.8f };
+        if (border is { } borderColor)
+            drawList.AddRect(min, max, ImGui.GetColorU32(borderColor), rounding, ImDrawFlags.None, 1.5f * scale);
+
+        float iconSize = size.Y - pad * 2f;
+        DrawSyncshellTileIcon(groupDto, groupName, min + new Vector2(pad), iconSize, isPaused);
+        if (isActiveSlot) DrawSlotIndicator(groupDto.GID, min + new Vector2(pad + iconSize, pad), isSlotLeaving);
+
+        if (showActions || isPaused)
+        {
+            using var fade = ImRaii.PushStyle(ImGuiStyleVar.Alpha, ImGui.GetStyle().Alpha * hover, !isPaused);
+            var pauseText = string.Format(CultureInfo.CurrentCulture, Loc.Get("Syncshell.Cards.PauseTooltip"),
+                Loc.Get(isPaused ? "Syncshell.Cards.Resume" : "Syncshell.Cards.Pause"));
+            if (DrawSyncshellActionButton($"pause-{groupDto.GID}", isPaused ? FontAwesomeIcon.Play : FontAwesomeIcon.Pause,
+                    new Vector2(pauseX, buttonTop), buttonSize, isPaused ? ImGuiColors.DalamudOrange : UiSharedService.ThemeNavText, pauseText))
+            {
+                var userPerm = groupDto.GroupUserPermissions ^ GroupUserPermissions.Paused;
+                _ = ApiController.GroupChangeIndividualPermissionState(new GroupPairUserPermissionDto(groupDto.Group, new UserData(ApiController.UID), userPerm));
+            }
+        }
+        if (DrawSyncshellActionButton($"menu-{groupDto.GID}", FontAwesomeIcon.EllipsisH, new Vector2(menuX, buttonTop), buttonSize,
+                UiSharedService.ThemeNavText, Loc.Get("Syncshell.Cards.Menu")))
+            ImGui.OpenPopup(menuId);
+        DrawSyncshellMenu(menuId, groupDto, groupName, totalMembers, isOwner || isModerator, isFavorite);
+
+        float textX = min.X + pad * 2f + iconSize;
+        float textWidth = MathF.Max(40f * scale, (showActions || isPaused ? pauseX : menuX) - 6f * scale - textX);
+        float lineHeight = ImGui.GetTextLineHeight();
+        float textY = min.Y + (size.Y - lineHeight * 2f - 2f * scale) / 2f;
+        var shownName = UiSharedService.TruncateToWidth(groupName, textWidth);
+        drawList.AddText(new Vector2(textX, textY), ImGui.GetColorU32(isPaused ? ImGuiColors.DalamudGrey : UiSharedService.ThemeNavTextActive), shownName);
+        var state = isPaused ? Loc.Get("Syncshell.Cards.Paused") : roleLabel;
+        float stateX = ImGui.CalcTextSize(shownName).X + 8f * scale;
+        if (state != null && stateX + ImGui.CalcTextSize(state).X <= textWidth)
+            drawList.AddText(new Vector2(textX + stateX, textY), ImGui.GetColorU32(isPaused ? ImGuiColors.DalamudOrange : ImGuiColors.DalamudGrey), state);
+
+        DrawSyncshellTileDetails(groupDto, new Vector2(textX, textY + lineHeight + 2f * scale), textWidth,
+            connectedMembers, totalMembers, visibleMembers);
+    }
+
+    private void DrawSyncshellTileDetails(GroupFullInfoDto groupDto, Vector2 position, float maxWidth, int connected, int total, int visible)
+    {
+        int capacity = groupDto.MaxUserCount > 0 ? groupDto.MaxUserCount : ApiController.ServerInfo.MaxGroupUserCount;
+        var grey = ImGuiColors.DalamudGrey;
+        var parts = new List<(string Text, Vector4 Color)>(5)
+        {
+            (string.Format(CultureInfo.CurrentCulture, Loc.Get("Syncshell.Cards.DetailsOnline"), connected), UiSharedService.ThemeOnline),
+            (" · ", grey),
+            (string.Format(CultureInfo.CurrentCulture, Loc.Get("Syncshell.Cards.DetailsMembers"), total, capacity),
+                capacity > 0 && total >= capacity * 0.9f ? ImGuiColors.DalamudOrange : grey),
+        };
+        if (visible > 0)
+        {
+            parts.Add((" · ", grey));
+            parts.Add((string.Format(CultureInfo.CurrentCulture, Loc.Get("Syncshell.Cards.DetailsVisible"), visible), UiSharedService.ThemeVisible));
+        }
+
+        var drawList = ImGui.GetWindowDrawList();
+        float scale = ImGuiHelpers.GlobalScale;
+        var disabledSyncs = GetDisabledSyncs(groupDto);
+        float iconsWidth = disabledSyncs.Sum(sync => UiSharedService.GetIconSize(sync.Icon).X + 6f * scale);
+        maxWidth -= iconsWidth;
+        float x = UiSharedService.DrawCardTextRuns(position, maxWidth, parts);
+
+        float centerY = ImGui.GetTextLineHeight() / 2f;
+        using var iconFont = ImRaii.PushFont(UiBuilder.IconFont);
+        foreach (var (icon, _) in disabledSyncs)
+        {
+            var glyph = icon.ToIconString();
+            var glyphSize = ImGui.CalcTextSize(glyph);
+            x += 6f * scale;
+            drawList.AddText(position + new Vector2(x, centerY - glyphSize.Y / 2f), ImGui.GetColorU32(ImGuiColors.DalamudRed with { W = 0.85f }), glyph);
+            x += glyphSize.X;
+        }
+    }
+
+    private void DrawSyncshellTileIcon(GroupFullInfoDto groupDto, string groupName, Vector2 min, float size, bool isPaused)
+    {
+        var drawList = ImGui.GetWindowDrawList();
+        var max = min + new Vector2(size);
+        float rounding = size * 0.22f;
+        var profile = GetShellProfile(groupDto);
+        var tint = GetSyncshellColor(groupDto.GID, profile);
+        drawList.AddRectFilled(min, max, ImGui.GetColorU32(tint with { W = isPaused ? 0.12f : 0.22f }), rounding);
+        var icon = GetSyncshellIcon(groupDto.GID, profile);
+        if (icon != null && icon.Handle != IntPtr.Zero)
+        {
+            drawList.AddImageRounded(icon.Handle, min, max, Vector2.Zero, Vector2.One,
+                ImGui.GetColorU32(Vector4.One with { W = isPaused ? 0.5f : 1f }), rounding);
+        }
+        else
+        {
+            var initials = GetSyncshellInitials(groupName);
+            using var font = _uiShared.UidFont.Push();
+            float fontSize = size * 0.42f;
+            var textSize = ImGui.CalcTextSize(initials) * (fontSize / ImGui.GetFontSize());
+            drawList.AddText(ImGui.GetFont(), fontSize, min + (new Vector2(size) - textSize) / 2f,
+                ImGui.GetColorU32(isPaused ? ImGuiColors.DalamudGrey : tint with { W = 1f }), initials);
+        }
+        drawList.AddRect(min, max, ImGui.GetColorU32(tint with { W = isPaused ? 0.35f : 0.65f }), rounding, ImDrawFlags.None, ImGuiHelpers.GlobalScale);
+    }
+
+    private static void DrawSlotIndicator(string gid, Vector2 center, bool isLeaving)
+    {
+        float scale = ImGuiHelpers.GlobalScale;
+        float radius = 5f * scale;
+        var drawList = ImGui.GetWindowDrawList();
+        drawList.AddCircleFilled(center, radius + 1.5f * scale, ImGui.GetColorU32(UiSharedService.ThemeWindowBg));
+        drawList.AddCircleFilled(center, radius, ImGui.GetColorU32(isLeaving ? UiSharedService.ThemeDestructive : UiSharedService.ThemeOnline));
+        if (ImGui.IsWindowHovered() && ImGui.IsMouseHoveringRect(center - new Vector2(radius * 1.5f), center + new Vector2(radius * 1.5f)))
+        {
+            using var tooltipFont = UiSharedService.PushPopupFont();
+            ImGui.SetTooltip(Loc.Get(isLeaving ? "Syncshell.Cards.LeavingSlotZone" : "Syncshell.Cards.InSlotZone"));
+        }
+    }
+
+    private void ToggleMembersWindow(string gid)
+    {
+        _membersWindowGid = string.Equals(_membersWindowGid, gid, StringComparison.Ordinal) ? null : gid;
+        _membersFilter = string.Empty;
     }
 
 
@@ -1367,23 +1354,17 @@ internal sealed class GroupPanel
         return new string(words.Take(2).Select(w => char.ToUpperInvariant(w.First(char.IsLetterOrDigit))).ToArray());
     }
 
-    private bool DrawSyncshellActionButton(string id, FontAwesomeIcon icon, Vector2 screenPos, float size, Vector4 iconColor, string tooltip, Action? onClick = null)
+    private bool DrawSyncshellActionButton(string id, FontAwesomeIcon icon, Vector2 screenPos, float size, Vector4 iconColor, string tooltip)
     {
-        bool clicked = false;
+        bool clicked;
         ImGui.SetCursorScreenPos(screenPos);
         using (ImRaii.PushId(id))
         {
-            using (ImRaii.PushColor(ImGuiCol.Button, new Vector4(0.2f, 0.2f, 0.25f, 1f)))
-            using (ImRaii.PushColor(ImGuiCol.ButtonHovered, new Vector4(0.3f, 0.3f, 0.35f, 1f)))
-            using (ImRaii.PushColor(ImGuiCol.ButtonActive, new Vector4(0.25f, 0.25f, 0.3f, 1f)))
+            using (ImRaii.PushColor(ImGuiCol.Button, UiSharedService.ThemeChildBg))
             using (ImRaii.PushColor(ImGuiCol.Text, iconColor))
             using (ImRaii.PushStyle(ImGuiStyleVar.FrameRounding, 6f * ImGuiHelpers.GlobalScale))
             {
-                if (_uiShared.IconButtonCentered(icon, size, square: true))
-                {
-                    clicked = true;
-                    onClick?.Invoke();
-                }
+                clicked = _uiShared.IconButtonCentered(icon, size, square: true, hoverFill: UiSharedService.ThemeListButtonHovered);
             }
             UiSharedService.AttachToolTip(tooltip);
         }
@@ -1391,25 +1372,46 @@ internal sealed class GroupPanel
         return clicked;
     }
 
-    private void DrawSyncshellTooltip(GroupFullInfoDto groupDto, string groupName, int connectedMembers, int totalMembers, bool isPaused)
+    private void DrawSyncshellTooltip(GroupFullInfoDto groupDto, string groupName, int connectedMembers, int totalMembers, int visibleMembers, bool isPaused, string? roleLabel)
     {
         using var tooltipStyle = UiSharedService.PushTooltipStyle();
+        using var tooltipFont = UiSharedService.PushPopupFont();
         ImGui.BeginTooltip();
         ImGui.TextUnformatted(groupName);
+        if (roleLabel != null) UiSharedService.ColorText(roleLabel, ImGuiColors.DalamudGrey);
         ImGui.TextUnformatted(string.Format(CultureInfo.CurrentCulture, Loc.Get("Syncshell.Cards.OnlineMembers"), connectedMembers, totalMembers));
         var capacity = groupDto.MaxUserCount > 0 ? groupDto.MaxUserCount : ApiController.ServerInfo.MaxGroupUserCount;
         ImGui.TextUnformatted(string.Format(CultureInfo.CurrentCulture, Loc.Get("Syncshell.Cards.MaxCapacity"), capacity));
         if (!string.IsNullOrEmpty(groupDto.Group.Alias) && !string.Equals(groupDto.Group.Alias, groupName, StringComparison.Ordinal))
             ImGui.TextUnformatted($"ID: {groupDto.GID}");
+        if (visibleMembers > 0)
+            UiSharedService.ColorText(string.Format(CultureInfo.CurrentCulture, Loc.Get("Syncshell.Cards.DetailsVisible"), visibleMembers), UiSharedService.ThemeVisible);
+        var disabledSyncs = GetDisabledSyncs(groupDto);
+        if (disabledSyncs.Count > 0)
+            UiSharedService.ColorText(string.Format(CultureInfo.CurrentCulture, Loc.Get("Syncshell.Cards.DisabledSyncs"), string.Join(", ", disabledSyncs.Select(sync => sync.Label))), ImGuiColors.DalamudRed);
         if (isPaused)
             UiSharedService.ColorText(Loc.Get("Syncshell.Cards.Paused"), ImGuiColors.DalamudOrange);
         ImGui.EndTooltip();
     }
 
-    private void DrawSyncshellMenu(string menuId, GroupFullInfoDto groupDto, string groupName, int totalMembers, bool isAdmin)
+    private void DrawSyncshellMenu(string menuId, GroupFullInfoDto groupDto, string groupName, int totalMembers, bool isAdmin, bool isFavorite)
     {
         using var style = PopupMenu.PushStyle();
         if (!ImGui.BeginPopup(menuId)) return;
+
+        if (PopupMenu.Row(FontAwesomeIcon.Users, Loc.Get("Syncshell.Cards.ShowMembers"), $"{menuId}-members"))
+        {
+            ToggleMembersWindow(groupDto.GID);
+            ImGui.CloseCurrentPopup();
+        }
+
+        if (PopupMenu.Row(FontAwesomeIcon.Star, Loc.Get(isFavorite ? "Syncshell.Cards.RemoveFavorite" : "Syncshell.Cards.AddFavorite"), $"{menuId}-favorite"))
+        {
+            if (!_syncshellConfig.Current.FavoriteSyncshells.Remove(groupDto.GID))
+                _syncshellConfig.Current.FavoriteSyncshells.Add(groupDto.GID);
+            _syncshellConfig.Save();
+            ImGui.CloseCurrentPopup();
+        }
 
         if (PopupMenu.Row(FontAwesomeIcon.IdCard, Loc.Get("Syncshell.Cards.ShowProfile"), $"{menuId}-profile"))
         {
@@ -1479,29 +1481,15 @@ internal sealed class GroupPanel
         _mainUi.Mediator.Publish(new DualNotificationMessage(notifTitle, notifBody, NotificationType.Success));
     }
 
-    private void DrawDisabledPermissionBadges(GroupFullInfoDto groupDto, Vector2 centerLeft, float maxX)
+    private static List<(FontAwesomeIcon Icon, string Label)> GetDisabledSyncs(GroupFullInfoDto groupDto)
     {
         var perm = groupDto.GroupUserPermissions;
-        var disabled = new List<FontAwesomeIcon>(4);
-        if (perm.IsDisableSounds()) disabled.Add(FontAwesomeIcon.VolumeMute);
-        if (perm.IsDisableAnimations()) disabled.Add(FontAwesomeIcon.Running);
-        if (perm.IsDisableVFX()) disabled.Add(FontAwesomeIcon.Sun);
-        if (perm.IsDisableHousing()) disabled.Add(FontAwesomeIcon.Home);
-        if (disabled.Count == 0) return;
-
-        var dl = ImGui.GetWindowDrawList();
-        var x = centerLeft.X;
-        using (ImRaii.PushFont(UiBuilder.IconFont))
-        {
-            foreach (var icon in disabled)
-            {
-                var text = icon.ToIconString();
-                var size = ImGui.CalcTextSize(text);
-                if (x + size.X > maxX) break;
-                dl.AddText(new Vector2(x, centerLeft.Y - size.Y / 2f), ImGui.GetColorU32(ImGuiColors.DalamudRed with { W = 0.85f }), text);
-                x += size.X + 6f * ImGuiHelpers.GlobalScale;
-            }
-        }
+        var disabled = new List<(FontAwesomeIcon Icon, string Label)>(4);
+        if (perm.IsDisableSounds()) disabled.Add((FontAwesomeIcon.VolumeMute, Loc.Get("Syncshell.Cards.Perm.Sound")));
+        if (perm.IsDisableAnimations()) disabled.Add((FontAwesomeIcon.Running, Loc.Get("Syncshell.Cards.Perm.Anim")));
+        if (perm.IsDisableVFX()) disabled.Add((FontAwesomeIcon.Sun, Loc.Get("Syncshell.Cards.Perm.Vfx")));
+        if (perm.IsDisableHousing()) disabled.Add((FontAwesomeIcon.Home, Loc.Get("Syncshell.Cards.Perm.Housing")));
+        return disabled;
     }
 
     private void ToggleGroupProfileWindow(GroupFullInfoDto groupDto)
@@ -1521,15 +1509,6 @@ internal sealed class GroupPanel
         _profileWindowGid = groupDto.GID;
         _profileLoading = true;
         _ = LoadGroupProfileAsync(groupDto);
-    }
-
-    private static void DrawCardsSectionTitle(FontAwesomeIcon icon, string title)
-    {
-        using (ImRaii.PushFont(UiBuilder.IconFont))
-            ImGui.TextColored(UiSharedService.AccentColor, icon.ToIconString());
-        ImGui.SameLine();
-        UiSharedService.ColorText(title.ToUpper(Loc.CurrentCulture), UiSharedService.ThemeTextAccent);
-        ImGuiHelpers.ScaledDummy(2f);
     }
 
     // Membres d'une syncshell favorite : un tiroir accroché sous sa carte (même liseré, coins bas
@@ -1694,7 +1673,8 @@ internal sealed class GroupPanel
                 _charaDataManager,
                 _autoDetectRequestService,
                 _serverConfigurationManager,
-                _mareConfig);
+                _mareConfig,
+                _logger);
             _drawGroupPairCache[cacheKey] = drawPair;
         }
         else
@@ -1720,7 +1700,7 @@ internal sealed class GroupPanel
     }
 
     private void DrawMembersListByStatus(List<DrawGroupPair> drawPairs, string gid, string prefix)
-        => DrawMembersSections(drawPairs, gid, prefix, (users, _) => UidDisplayHandler.RenderPairList(users));
+        => DrawMembersSections(drawPairs, gid, prefix, (users, _) => DrawPairBase.DrawList(users));
 
     private void DrawMembersListByType(List<DrawGroupPair> drawPairs, string gid, string prefix)
         => DrawMembersSections(drawPairs, gid, prefix, (users, sectionPrefix) => DrawTypeSubSections(users, gid, sectionPrefix));
@@ -1751,7 +1731,7 @@ internal sealed class GroupPanel
         {
             if (DrawMemberSection(gid, $"{prefix}-visible", defaultExpanded: true,
                     string.Format(CultureInfo.CurrentCulture, Loc.Get("Syncshell.Members.VisibleSection"), visibleUsers.Count),
-                    new Vector4(0.4f, 0.75f, 1f, 1f), needsSpacer))
+                    UiSharedService.ThemeVisible, needsSpacer))
             {
                 renderSection(visibleUsers, $"{prefix}-visible");
             }
@@ -1762,7 +1742,7 @@ internal sealed class GroupPanel
         {
             if (DrawMemberSection(gid, $"{prefix}-online", defaultExpanded: true,
                     string.Format(CultureInfo.CurrentCulture, Loc.Get("Syncshell.Members.OnlineSection"), onlineUsers.Count),
-                    new Vector4(0.4f, 0.9f, 0.4f, 1f), needsSpacer))
+                    UiSharedService.ThemeOnline, needsSpacer))
             {
                 renderSection(onlineUsers, $"{prefix}-online");
             }
@@ -1788,7 +1768,7 @@ internal sealed class GroupPanel
 
             // Au-delà du millier, la liste coûte plus cher à dessiner qu'elle n'apporte.
             if (offlineExpanded && offlineUsers.Count > 1000)
-                UiSharedService.ColorText($"    {offlineUsers.Count} offline users omitted from display.", ImGuiColors.DalamudGrey);
+                UiSharedService.ColorTextWrapped(string.Format(CultureInfo.CurrentCulture, Loc.Get("Syncshell.Members.OfflineOmitted"), offlineUsers.Count), ImGuiColors.DalamudGrey);
             else if (offlineExpanded)
                 renderSection(offlineUsers, $"{prefix}-offline");
         }
@@ -1826,7 +1806,7 @@ internal sealed class GroupPanel
         // S'il n'y a qu'un seul type, pas besoin de sous-sections
         if (directPairs.Count == 0 || syncshellOnlyPairs.Count == 0)
         {
-            UidDisplayHandler.RenderPairList(pairs);
+            DrawPairBase.DrawList(pairs);
             return;
         }
 
@@ -1844,7 +1824,7 @@ internal sealed class GroupPanel
 
         if (dirExpanded)
         {
-            UidDisplayHandler.RenderPairList(directPairs);
+            DrawPairBase.DrawList(directPairs);
         }
 
         ImGuiHelpers.ScaledDummy(4f);
@@ -1861,7 +1841,7 @@ internal sealed class GroupPanel
 
         if (ssExpanded)
         {
-            UidDisplayHandler.RenderPairList(syncshellOnlyPairs);
+            DrawPairBase.DrawList(syncshellOnlyPairs);
         }
 
         ImGui.Unindent(12f * ImGuiHelpers.GlobalScale);
@@ -1935,7 +1915,7 @@ internal sealed class GroupPanel
             var segmentLabels = new[] { Loc.Get("Syncshell.Members.ViewStatus"), Loc.Get("Syncshell.Members.ViewType") };
             float segmentWidth = MeasureSegmented(segmentLabels);
             var leaveLabel = Loc.Get("Syncshell.Members.Leave");
-            float leaveWidth = _uiShared.GetIconTextButtonSize(FontAwesomeIcon.SignOutAlt, leaveLabel);
+            float leaveWidth = CapsuleButton.MeasureWidth(leaveLabel, FontAwesomeIcon.SignOutAlt);
             var spacing = ImGui.GetStyle().ItemSpacing.X;
             float rightEdge = ImGui.GetWindowPos().X + ImGui.GetWindowContentRegionMax().X;
 
@@ -1947,16 +1927,10 @@ internal sealed class GroupPanel
 
             ImGui.SameLine(0f, spacing);
             ImGui.SetCursorScreenPos(new Vector2(rightEdge - leaveWidth, rowMin.Y));
-            using (ImRaii.PushColor(ImGuiCol.Button, ImGuiColors.DalamudRed with { W = 0.25f }))
-            using (ImRaii.PushColor(ImGuiCol.ButtonHovered, ImGuiColors.DalamudRed with { W = 0.55f }))
-            using (ImRaii.PushColor(ImGuiCol.ButtonActive, ImGuiColors.DalamudRed with { W = 0.75f }))
-            using (ImRaii.PushColor(ImGuiCol.Text, ImGuiColors.DalamudRed))
+            if (CapsuleButton.DrawInline(leaveLabel, FontAwesomeIcon.SignOutAlt, CapsuleButtonRole.Destructive))
             {
-                if (_uiShared.IconTextButton(FontAwesomeIcon.SignOutAlt, leaveLabel))
-                {
-                    _membersLeaveConfirm = true;
-                    ImGui.OpenPopup(leavePopupId);
-                }
+                _membersLeaveConfirm = true;
+                ImGui.OpenPopup(leavePopupId);
             }
             ImGuiHelpers.ScaledDummy(2f);
 
@@ -1998,10 +1972,7 @@ internal sealed class GroupPanel
             var filteredPairs = pairsInGroup.AsEnumerable();
             if (!string.IsNullOrEmpty(_membersFilter))
             {
-                filteredPairs = filteredPairs.Where(p =>
-                    p.UserData.AliasOrUID.Contains(_membersFilter, StringComparison.OrdinalIgnoreCase) ||
-                    (p.GetNote()?.Contains(_membersFilter, StringComparison.OrdinalIgnoreCase) ?? false) ||
-                    (p.PlayerName?.Contains(_membersFilter, StringComparison.OrdinalIgnoreCase) ?? false));
+                filteredPairs = filteredPairs.Where(p => _uidDisplayHandler.MatchesFilter(p, _membersFilter));
             }
 
             var drawPairs = BuildDrawPairs(groupDto, filteredPairs, "members|" + _membersFilter);
@@ -2060,7 +2031,7 @@ internal sealed class GroupPanel
     }
 
     // Choix exclusif en pastilles accolées ; renvoie vrai quand la sélection change.
-    private static bool DrawSegmented(string id, string[] labels, ref int selected, string[] tooltips)
+    internal static bool DrawSegmented(string id, string[] labels, ref int selected, string[]? tooltips = null)
     {
         var scale = ImGuiHelpers.GlobalScale;
         float padX = 9f * scale;
@@ -2089,7 +2060,7 @@ internal sealed class GroupPanel
                 if (hovered)
                 {
                     ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
-                    UiSharedService.AttachToolTip(tooltips[i]);
+                    if (tooltips != null) UiSharedService.AttachToolTip(tooltips[i]);
                 }
 
                 var segMin = new Vector2(x, origin.Y);

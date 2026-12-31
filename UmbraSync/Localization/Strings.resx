@@ -1199,16 +1199,16 @@ Click to change.</value>
     <value>UNSUPPORTED VERSION</value>
   </data>
   <data name="BanUserPopup.BanNotice" xml:space="preserve">
-    <value>User {0} will be banned and removed from this Syncshell.</value>
+    <value>{0} will be banned and removed from this syncshell.</value>
   </data>
   <data name="BanUserPopup.ReasonInfo" xml:space="preserve">
-    <value>The reason will be displayed in the banlist. The current server-side alias if present (Vanity ID) will automatically be attached to the reason.</value>
+    <value>The reason appears in the list of banned members, with the person's current name.</value>
   </data>
   <data name="BanUserPopup.ReasonPlaceholder" xml:space="preserve">
-    <value>Ban Reason</value>
+    <value>Reason</value>
   </data>
   <data name="BanUserPopup.SubmitButton" xml:space="preserve">
-    <value>Ban User</value>
+    <value>Ban</value>
   </data>
   <data name="SlotPopup.Title" xml:space="preserve">
     <value>SyncSlot</value>
@@ -1313,7 +1313,7 @@ Click to change.</value>
     <value>Location</value>
   </data>
   <data name="SyncshellAdmin.Slot.Step1Outside" xml:space="preserve">
-    <value>Step 1 (apartments only): Capture outside coordinates</value>
+    <value>Step 1: outside (apartment only)</value>
   </data>
   <data name="SyncshellAdmin.Slot.GetOutsidePos" xml:space="preserve">
     <value>Get Outside Position</value>
@@ -1322,7 +1322,7 @@ Click to change.</value>
     <value>For an apartment, stand in front of the entrance outside and click this button. For a house, go to step 2: the area is placed at the center of the plot.</value>
   </data>
   <data name="SyncshellAdmin.Slot.Step2Inside" xml:space="preserve">
-    <value>Step 2: Capture housing information</value>
+    <value>Step 2: inside</value>
   </data>
   <data name="SyncshellAdmin.Slot.GetHousingInfo" xml:space="preserve">
     <value>Get Housing Info</value>
@@ -1385,7 +1385,7 @@ Click to change.</value>
     <value>The Slot has been successfully removed.</value>
   </data>
   <data name="SyncshellAdmin.Slot.AddButton" xml:space="preserve">
-    <value>Add New Slot</value>
+    <value>Add a SyncSlot</value>
   </data>
   <data name="SyncshellAdmin.Slot.AddingNew" xml:space="preserve">
     <value>Adding new Slot</value>
@@ -1466,7 +1466,7 @@ Click to change.</value>
     <value>No nearby UmbraSync presence detected right now.</value>
   </data>
   <data name="AutoDetectUi.Nearby.InviteButton" xml:space="preserve">
-    <value>Send invitation</value>
+    <value>Invite</value>
   </data>
   <data name="AutoDetectUi.Nearby.InviteTooltip" xml:space="preserve">
     <value>Sends a pairing request via AutoDetect.</value>
@@ -3531,13 +3531,13 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
     <value>The Syncshell stays visible permanently until you manually disable it.</value>
   </data>
   <data name="SyncshellAdmin.AutoDetect.Duration" xml:space="preserve">
-    <value>One-time (duration)</value>
+    <value>One-time</value>
   </data>
   <data name="SyncshellAdmin.AutoDetect.DurationModeHelp" xml:space="preserve">
     <value>The Syncshell is visible for a set number of hours, then turns off automatically.</value>
   </data>
   <data name="SyncshellAdmin.AutoDetect.Recurring" xml:space="preserve">
-    <value>Recurring schedule</value>
+    <value>Recurring</value>
   </data>
   <data name="SyncshellAdmin.AutoDetect.RecurringHelp" xml:space="preserve">
     <value>The Syncshell is visible on chosen days within a specific time range, repeating each week.</value>
@@ -3546,7 +3546,7 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
     <value>Permanent visibility (always on).</value>
   </data>
   <data name="SyncshellAdmin.AutoDetect.Refresh" xml:space="preserve">
-    <value>Reload state</value>
+    <value>Refresh</value>
   </data>
   <data name="SyncshellAdmin.AutoDetect.RefreshError" xml:space="preserve">
     <value>Error while refreshing: {0}</value>
@@ -3594,7 +3594,7 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
     <value>Unable to send AutoDetect settings.</value>
   </data>
   <data name="SyncshellAdmin.AutoDetect.TimeRangeHelp" xml:space="preserve">
-    <value>Example: 21:00 to 23:00. Timezone used: Europe/Paris (with DST).</value>
+    <value>Paris time ({0}). Example: 21:00 to 23:00.</value>
   </data>
   <data name="SyncshellAdmin.AutoDetect.TimeRangeLabel" xml:space="preserve">
     <value>Time range (Europe/Paris local time):</value>
@@ -3651,7 +3651,7 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
     <value>Reason</value>
   </data>
   <data name="SyncshellAdmin.Bans.Refresh" xml:space="preserve">
-    <value>Refresh Banlist from Server</value>
+    <value>Refresh</value>
   </data>
   <data name="SyncshellAdmin.Bans.Tree" xml:space="preserve">
     <value>User Bans</value>
@@ -3660,37 +3660,37 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
     <value>Unban</value>
   </data>
   <data name="SyncshellAdmin.Cleanup.Clear" xml:space="preserve">
-    <value>Clear Syncshell</value>
+    <value>Empty the syncshell</value>
   </data>
   <data name="SyncshellAdmin.Cleanup.ClearTooltip" xml:space="preserve">
-    <value>This will remove all non-pinned, non-moderator users from the Syncshell.</value>
+    <value>Removes every member except the owner, moderators and pinned members.</value>
   </data>
   <data name="SyncshellAdmin.Cleanup.CheckInactive" xml:space="preserve">
-    <value>Find inactive users</value>
+    <value>Search</value>
   </data>
   <data name="SyncshellAdmin.Cleanup.CtrlHint" xml:space="preserve">
-    <value>Hold CTRL to enable this button</value>
+    <value>Hold CTRL to enable this button.</value>
   </data>
   <data name="SyncshellAdmin.Cleanup.PruneCalculating" xml:space="preserve">
-    <value>Calculating inactive users...</value>
+    <value>Searching for inactive members</value>
   </data>
   <data name="SyncshellAdmin.Cleanup.PruneDaysEntry" xml:space="preserve">
     <value>{0} days</value>
   </data>
   <data name="SyncshellAdmin.Cleanup.PruneDaysLabel" xml:space="preserve">
-    <value>Days of inactivity</value>
+    <value>Not signed in for</value>
   </data>
   <data name="SyncshellAdmin.Cleanup.PruneExecute" xml:space="preserve">
-    <value>Prune Inactive Users</value>
+    <value>Remove inactive members ({0})</value>
   </data>
   <data name="SyncshellAdmin.Cleanup.PruneExecuteTooltip" xml:space="preserve">
-    <value>Pruning will remove {0} inactive user(s).</value>
+    <value>Inactive members to remove: {0}</value>
   </data>
   <data name="SyncshellAdmin.Cleanup.PruneFound" xml:space="preserve">
-    <value>Found {0} user(s) that have not logged in the past {1} days.</value>
+    <value>Members not signed in for {1} days: {0}</value>
   </data>
   <data name="SyncshellAdmin.Cleanup.PruneNote" xml:space="preserve">
-    <value>Note: pruning excludes pinned users and moderators of this Syncshell.</value>
+    <value>Moderators and pinned members are never removed.</value>
   </data>
   <data name="SyncshellAdmin.Cleanup.PruneReview" xml:space="preserve">
     <value>You will be able to review the amount of inactive users before executing the prune.</value>
@@ -3699,58 +3699,58 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
     <value>This will start the prune process for this Syncshell of inactive users that have not logged in the past {0} days.</value>
   </data>
   <data name="SyncshellAdmin.Cleanup.PrunedResult" xml:space="preserve">
-    <value>Syncshell was pruned and {0} inactive user(s) have been removed.</value>
+    <value>Inactive members removed: {0}</value>
   </data>
   <data name="SyncshellAdmin.Cleanup.Pruning" xml:space="preserve">
-    <value>Pruning Syncshell...</value>
+    <value>Removing inactive members</value>
   </data>
   <data name="SyncshellAdmin.Cleanup.Tree" xml:space="preserve">
     <value>Mass Cleanup</value>
   </data>
   <data name="SyncshellAdmin.Invites.Copy" xml:space="preserve">
-    <value>Copy Invites to clipboard</value>
+    <value>Copy all</value>
   </data>
   <data name="SyncshellAdmin.Invites.Description" xml:space="preserve">
-    <value>One-time invites work as single-use passwords. Use those if you do not want to distribute your Syncshell password.</value>
+    <value>Each code works once, for 24 hours. It replaces the password, which you can keep to yourself.</value>
   </data>
   <data name="SyncshellAdmin.Invites.GeneratedLabel" xml:space="preserve">
-    <value>Generated Multi Invites</value>
+    <value>Generated codes</value>
   </data>
   <data name="SyncshellAdmin.Invites.Lock" xml:space="preserve">
     <value>Lock Syncshell</value>
   </data>
   <data name="SyncshellAdmin.Invites.Multi" xml:space="preserve">
-    <value>Generate {0} one-time invites</value>
+    <value>Generate {0} codes</value>
   </data>
   <data name="SyncshellAdmin.Invites.Single" xml:space="preserve">
-    <value>Single one-time invite</value>
+    <value>Copy a code</value>
   </data>
   <data name="SyncshellAdmin.Invites.SingleTooltip" xml:space="preserve">
-    <value>Creates a single-use password for joining the syncshell which is valid for 24h and copies it to the clipboard.</value>
+    <value>Creates a code valid for 24 hours and copies it to the clipboard.</value>
   </data>
   <data name="SyncshellAdmin.Invites.Unlock" xml:space="preserve">
     <value>Unlock Syncshell</value>
   </data>
   <data name="SyncshellAdmin.Owner.ChangePassword" xml:space="preserve">
-    <value>Change Password</value>
+    <value>Change</value>
   </data>
   <data name="SyncshellAdmin.Owner.ChangePasswordFailed" xml:space="preserve">
-    <value>Failed to change the password. Password requires to be at least 10 characters long.</value>
+    <value>The password was not changed. It needs at least 10 characters.</value>
   </data>
   <data name="SyncshellAdmin.Owner.ChangePasswordTooltip" xml:space="preserve">
-    <value>Password requires to be at least 10 characters long. This action is irreversible.</value>
+    <value>At least 10 characters. The previous password stops working right away.</value>
   </data>
   <data name="SyncshellAdmin.Owner.DeleteSyncshell" xml:space="preserve">
-    <value>Delete Syncshell</value>
+    <value>Delete the syncshell</value>
   </data>
   <data name="SyncshellAdmin.Owner.DeleteTooltip" xml:space="preserve">
-    <value>Hold CTRL and Shift and click to delete this Syncshell.&#x0A;WARNING: this action is irreversible.</value>
+    <value>Hold CTRL and Shift, then click. This cannot be undone.</value>
   </data>
   <data name="SyncshellAdmin.Owner.NewPassword" xml:space="preserve">
     <value>New Password</value>
   </data>
   <data name="SyncshellAdmin.Owner.PasswordPlaceholder" xml:space="preserve">
-    <value>Min 10 characters</value>
+    <value>New password, at least 10 characters</value>
   </data>
   <data name="SyncshellAdmin.Owner.NewAlias" xml:space="preserve">
     <value>New Name</value>
@@ -3774,7 +3774,7 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
     <value>The syncshell is now named "{0}".</value>
   </data>
   <data name="SyncshellAdmin.Permissions.Animation" xml:space="preserve">
-    <value>Animation Sync</value>
+    <value>Animations</value>
   </data>
   <data name="SyncshellAdmin.Permissions.DisableAnimation" xml:space="preserve">
     <value>Disable animation sync</value>
@@ -3795,10 +3795,10 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
     <value>Enable VFX sync</value>
   </data>
   <data name="SyncshellAdmin.Permissions.Sound" xml:space="preserve">
-    <value>Sound Sync</value>
+    <value>Sounds</value>
   </data>
   <data name="SyncshellAdmin.Permissions.Vfx" xml:space="preserve">
-    <value>VFX Sync</value>
+    <value>Visual effects</value>
   </data>
   <data name="SyncshellAdmin.Tab.AutoDetect" xml:space="preserve">
     <value>AutoDetect</value>
@@ -3861,7 +3861,7 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
     <value>Demod user</value>
   </data>
   <data name="SyncshellAdmin.Users.Empty" xml:space="preserve">
-    <value>No users found in this Syncshell</value>
+    <value>No members in this syncshell yet.</value>
   </data>
   <data name="SyncshellAdmin.Users.Mod" xml:space="preserve">
     <value>Mod user</value>
@@ -3894,7 +3894,7 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
     <value>Unpin user</value>
   </data>
   <data name="SyncshellAdmin.WindowTitle" xml:space="preserve">
-    <value>Syncshell Admin Panel ({0})</value>
+    <value>Manage “{0}”</value>
   </data>
   <data name="SyncshellAdmin.Unavailable" xml:space="preserve">
     <value>This syncshell is unavailable. You no longer manage it, or the connection to the server was interrupted.</value>
@@ -3909,7 +3909,9 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
     <value>Seen as: {0}</value>
   </data>
   <data name="UidDisplay.Tooltip.Main" xml:space="preserve">
-    <value>Left click to switch between UID display and nick&#x0A;Right click to change nick for {0}&#x0A;Middle Mouse Button to open their profile in a separate window</value>
+    <value>Left click to switch between the displayed name and the alias (or UID)
+Right click to change nick for {0}
+Middle Mouse Button to open their profile in a separate window</value>
   </data>
   <data name="TypingOverlay.WindowTitle" xml:space="preserve">
     <value>TypingIndicatorOverlay</value>
@@ -4915,10 +4917,10 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
     <value>No image</value>
   </data>
   <data name="SyncshellAdmin.Profile.UploadImage" xml:space="preserve">
-    <value>Upload...</value>
+    <value>Choose a picture</value>
   </data>
   <data name="SyncshellAdmin.Profile.ClearImage" xml:space="preserve">
-    <value>Clear</value>
+    <value>Remove the picture</value>
   </data>
   <data name="SyncshellAdmin.Profile.BannerImage" xml:space="preserve">
     <value>Banner (840x260)</value>
@@ -4927,10 +4929,10 @@ Note: Weapons will not be displayed correctly unless using the same job as the s
     <value>No banner</value>
   </data>
   <data name="SyncshellAdmin.Profile.UploadBanner" xml:space="preserve">
-    <value>Upload banner...</value>
+    <value>Choose a banner</value>
   </data>
   <data name="SyncshellAdmin.Profile.ClearBanner" xml:space="preserve">
-    <value>Clear</value>
+    <value>Remove the banner</value>
   </data>
   <data name="SyncshellAdmin.Profile.Description" xml:space="preserve">
     <value>Description</value>
@@ -6194,6 +6196,9 @@ The server is ready, awaiting integration with A Quest Reborn.</value>
   </data>
   <data name="Establishment.Directory.NoOwned" xml:space="preserve">
     <value>You have no registered establishment.</value>
+  </data>
+  <data name="Establishment.Directory.ByOwner" xml:space="preserve">
+    <value>by {0}</value>
   </data>
   <data name="Establishment.Directory.ViewDetail" xml:space="preserve">
     <value>View detail</value>
@@ -8479,6 +8484,12 @@ Experimental: these hooks are low level; if anything goes wrong, turn this off (
   <data name="EmptyState.Upcoming.Title" xml:space="preserve">
     <value>Nothing planned this week</value>
   </data>
+  <data name="EmptyState.Directory.NoResult.Hint" xml:space="preserve">
+    <value>Try another word or another category.</value>
+  </data>
+  <data name="EmptyState.WildRp.Hint" xml:space="preserve">
+    <value>Announce yourself so other players can come and meet you.</value>
+  </data>
   <data name="EmptyState.Upcoming.Hint" xml:space="preserve">
     <value>Evenings from directory venues will show up here.</value>
   </data>
@@ -8526,6 +8537,18 @@ Experimental: these hooks are low level; if anything goes wrong, turn this off (
   </data>
   <data name="Ui.TextArea.ResizeHint" xml:space="preserve">
     <value>Drag to resize</value>
+  </data>
+  <data name="Establishment.Detail.DeleteConfirm" xml:space="preserve">
+    <value>Delete "{0}"? This cannot be undone.</value>
+  </data>
+  <data name="Establishment.Detail.DeleteConfirm.Yes" xml:space="preserve">
+    <value>Delete</value>
+  </data>
+  <data name="Establishment.Detail.Fact.Zone" xml:space="preserve">
+    <value>Area: position ({0:F0}, {1:F0}, {2:F0}), radius {3:F0}</value>
+  </data>
+  <data name="Establishment.Syncshell.AutoJoin" xml:space="preserve">
+    <value>When you enter this venue, you automatically join the linked syncshell.</value>
   </data>
   <data name="Establishment.Detail.Section.About" xml:space="preserve">
     <value>About</value>
@@ -8592,6 +8615,21 @@ Experimental: these hooks are low level; if anything goes wrong, turn this off (
   </data>
   <data name="Syncshell.Members.ViewType" xml:space="preserve">
     <value>Type</value>
+  </data>
+  <data name="GroupPair.InviteTooltip" xml:space="preserve">
+    <value>Send a pair request to {0}</value>
+  </data>
+  <data name="GroupPair.Menu.Invite" xml:space="preserve">
+    <value>Send a pair request</value>
+  </data>
+  <data name="GroupPair.Menu.Pause" xml:space="preserve">
+    <value>Pause</value>
+  </data>
+  <data name="GroupPair.Menu.Resume" xml:space="preserve">
+    <value>Resume syncing</value>
+  </data>
+  <data name="Syncshell.Members.OfflineOmitted" xml:space="preserve">
+    <value>{0} offline members are not shown.</value>
   </data>
   <data name="GroupPair.Menu.ModerationHeader" xml:space="preserve">
     <value>Moderation</value>
@@ -11356,5 +11394,209 @@ UmbraSync enforces this limit: a modified plugin could bypass it. Only share wit
   </data>
   <data name="ContentUpdate.Scene.Published" xml:space="preserve">
     <value>The scene “{0}” is up to date.</value>
+  </data>
+  <data name="SyncshellAdmin.Failed" xml:space="preserve">
+    <value>The server did not accept this change. Try again in a moment.</value>
+  </data>
+  <data name="SyncshellAdmin.FailedTitle" xml:space="preserve">
+    <value>Change not applied</value>
+  </data>
+  <data name="SyncshellAdmin.Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="SyncshellAdmin.Save" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="SyncshellAdmin.Unsaved" xml:space="preserve">
+    <value>Unsaved changes</value>
+  </data>
+  <data name="SyncshellAdmin.MemberCount" xml:space="preserve">
+    <value>{0} of {1}</value>
+  </data>
+  <data name="SyncshellAdmin.Group.Members" xml:space="preserve">
+    <value>Members</value>
+  </data>
+  <data name="SyncshellAdmin.Group.Access" xml:space="preserve">
+    <value>Access</value>
+  </data>
+  <data name="SyncshellAdmin.Group.Syncshell" xml:space="preserve">
+    <value>Syncshell</value>
+  </data>
+  <data name="SyncshellAdmin.Page.Members" xml:space="preserve">
+    <value>Members</value>
+  </data>
+  <data name="SyncshellAdmin.Page.Bans" xml:space="preserve">
+    <value>Banned</value>
+  </data>
+  <data name="SyncshellAdmin.Page.Cleanup" xml:space="preserve">
+    <value>Cleanup</value>
+  </data>
+  <data name="SyncshellAdmin.Page.Invites" xml:space="preserve">
+    <value>Invitations</value>
+  </data>
+  <data name="SyncshellAdmin.Page.AutoDetect" xml:space="preserve">
+    <value>AutoDetect</value>
+  </data>
+  <data name="SyncshellAdmin.Page.Slots" xml:space="preserve">
+    <value>SyncSlots</value>
+  </data>
+  <data name="SyncshellAdmin.Page.Profile" xml:space="preserve">
+    <value>Profile</value>
+  </data>
+  <data name="SyncshellAdmin.Page.Settings" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="SyncshellAdmin.Users.NoMatch" xml:space="preserve">
+    <value>No member matches this search.</value>
+  </data>
+  <data name="SyncshellAdmin.Users.Staff" xml:space="preserve">
+    <value>Team and pinned</value>
+  </data>
+  <data name="SyncshellAdmin.Users.Others" xml:space="preserve">
+    <value>Members</value>
+  </data>
+  <data name="SyncshellAdmin.Bans.Loading" xml:space="preserve">
+    <value>Loading the list</value>
+  </data>
+  <data name="SyncshellAdmin.Bans.Empty" xml:space="preserve">
+    <value>No one is banned.</value>
+  </data>
+  <data name="SyncshellAdmin.Bans.Details" xml:space="preserve">
+    <value>Banned by {0} on {1}</value>
+  </data>
+  <data name="SyncshellAdmin.Bans.You" xml:space="preserve">
+    <value>you</value>
+  </data>
+  <data name="SyncshellAdmin.Cleanup.InactiveTitle" xml:space="preserve">
+    <value>Inactive members</value>
+  </data>
+  <data name="SyncshellAdmin.Invites.EntryTitle" xml:space="preserve">
+    <value>Entry</value>
+  </data>
+  <data name="SyncshellAdmin.Invites.Accept" xml:space="preserve">
+    <value>Accept new members</value>
+  </data>
+  <data name="SyncshellAdmin.Invites.AcceptHint" xml:space="preserve">
+    <value>When off, the password and codes no longer let anyone in. AutoDetect and SyncSlots stay open until you turn them off.</value>
+  </data>
+  <data name="SyncshellAdmin.Invites.CodesTitle" xml:space="preserve">
+    <value>Single-use invitations</value>
+  </data>
+  <data name="SyncshellAdmin.Invites.Copied" xml:space="preserve">
+    <value>Code copied to the clipboard.</value>
+  </data>
+  <data name="SyncshellAdmin.Owner.PasswordTitle" xml:space="preserve">
+    <value>Password</value>
+  </data>
+  <data name="SyncshellAdmin.Owner.PasswordChanged" xml:space="preserve">
+    <value>Password changed.</value>
+  </data>
+  <data name="SyncshellAdmin.Owner.NameTitle" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="SyncshellAdmin.Owner.DeleteTitle" xml:space="preserve">
+    <value>Deletion</value>
+  </data>
+  <data name="SyncshellAdmin.Owner.DeleteHint" xml:space="preserve">
+    <value>The syncshell disappears for all its members. This cannot be undone.</value>
+  </data>
+  <data name="SyncshellAdmin.Permissions.Title" xml:space="preserve">
+    <value>Synchronization</value>
+  </data>
+  <data name="SyncshellAdmin.Permissions.Hint" xml:space="preserve">
+    <value>Applies to every member of the syncshell.</value>
+  </data>
+  <data name="SyncshellAdmin.AutoDetect.VisibilityTitle" xml:space="preserve">
+    <value>Visibility</value>
+  </data>
+  <data name="SyncshellAdmin.AutoDetect.WhenTitle" xml:space="preserve">
+    <value>When</value>
+  </data>
+  <data name="SyncshellAdmin.AutoDetect.From" xml:space="preserve">
+    <value>From</value>
+  </data>
+  <data name="SyncshellAdmin.AutoDetect.To" xml:space="preserve">
+    <value>to</value>
+  </data>
+  <data name="SyncshellAdmin.AutoDetect.Renew" xml:space="preserve">
+    <value>Restart for {0} h</value>
+  </data>
+  <data name="SyncshellAdmin.Profile.ImagesTitle" xml:space="preserve">
+    <value>Images</value>
+  </data>
+  <data name="SyncshellAdmin.Profile.PresentationTitle" xml:space="preserve">
+    <value>Presentation</value>
+  </data>
+  <data name="SyncshellAdmin.Profile.DiscoveryTitle" xml:space="preserve">
+    <value>Discovery</value>
+  </data>
+  <data name="SyncshellAdmin.Profile.ImageHint" xml:space="preserve">
+    <value>Picture 512 x 512, banner 840 x 260, 2 MB at most each.</value>
+  </data>
+  <data name="SyncshellAdmin.Profile.ImageUnreadable" xml:space="preserve">
+    <value>This image could not be read.</value>
+  </data>
+  <data name="SyncshellAdmin.Profile.LoadFailed" xml:space="preserve">
+    <value>The profile could not be loaded.</value>
+  </data>
+  <data name="SyncshellAdmin.Profile.Retry" xml:space="preserve">
+    <value>Try again</value>
+  </data>
+  <data name="SyncshellAdmin.Profile.RemoveTag" xml:space="preserve">
+    <value>Remove this tag</value>
+  </data>
+  <data name="SyncshellAdmin.Profile.Visible" xml:space="preserve">
+    <value>Profile visible in discovery</value>
+  </data>
+  <data name="SyncshellAdmin.Profile.VisibleHint" xml:space="preserve">
+    <value>When off, the profile is hidden from discovery and from members.</value>
+  </data>
+  <data name="SyncshellAdmin.Slot.Empty" xml:space="preserve">
+    <value>No SyncSlot yet.</value>
+  </data>
+  <data name="SyncshellAdmin.Slot.NoLocation" xml:space="preserve">
+    <value>No location saved</value>
+  </data>
+  <data name="SyncshellAdmin.Slot.Place" xml:space="preserve">
+    <value>{0}, {1}, ward {2}, plot {3} (radius {4} m)</value>
+  </data>
+  <data name="SyncshellAdmin.ListFailed" xml:space="preserve">
+    <value>The list could not be loaded. Use Refresh to try again.</value>
+  </data>
+  <data name="SyncshellAdmin.AutoDetect.Status.Scheduled" xml:space="preserve">
+    <value>A schedule is active. The syncshell is not visible right now.</value>
+  </data>
+  <data name="SyncshellAdmin.AutoDetect.SameTime" xml:space="preserve">
+    <value>The end time must differ from the start time.</value>
+  </data>
+  <data name="SyncshellAdmin.Slot.ApartmentPlace" xml:space="preserve">
+    <value>{0}, {1}, ward {2}, apartment (radius {3} m)</value>
+  </data>
+  <data name="SyncshellAdmin.Profile.ImageFilter" xml:space="preserve">
+    <value>Images</value>
+  </data>
+  <data name="SyncshellAdmin.Profile.HiddenContent" xml:space="preserve">
+    <value>This profile is hidden and the server does not send its content back. Saving here replaces the description, tags and images with what you see.</value>
+  </data>
+  <data name="Syncshell.Cards.DetailsMembers" xml:space="preserve">
+    <value>{0} of {1}</value>
+  </data>
+  <data name="SyncshellAdmin.Profile.ImageDimensions" xml:space="preserve">
+    <value>This image is too large. Each side can be up to {0} pixels.</value>
+  </data>
+  <data name="Syncshell.Cards.DisabledSyncs" xml:space="preserve">
+    <value>Disabled: {0}</value>
+  </data>
+  <data name="SyncshellAdmin.Slot.PlaceMissing" xml:space="preserve">
+    <value>Incomplete location: record the house in step 2 first. For an apartment, also do step 1.</value>
+  </data>
+  <data name="SyncshellAdmin.Profile.ChangedElsewhere" xml:space="preserve">
+    <value>Another manager changed this profile in the meantime. Saving replaces their changes; Cancel shows their version.</value>
+  </data>
+  <data name="Settings.CardTint" xml:space="preserve">
+    <value>Tint pair, syncshell and place cards</value>
+  </data>
+  <data name="Settings.CardTint.Help" xml:space="preserve">
+    <value>Pair cards take the accent color of the RP profile, or the RP name color if there is none, when the RP avatar and name are shown. Syncshells take the color of their icon, places that of their logo or, if there is none, of their category.</value>
   </data>
 </root>

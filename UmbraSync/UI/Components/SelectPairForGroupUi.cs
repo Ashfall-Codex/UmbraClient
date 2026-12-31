@@ -89,6 +89,6 @@ public class SelectPairForGroupUi
 
     private string PairName(Pair pair)
     {
-        return _uidDisplayHandler.GetPlayerText(pair).text;
+        return _uidDisplayHandler.GetSortName(pair);
     }
 }

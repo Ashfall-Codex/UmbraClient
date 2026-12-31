@@ -113,10 +113,9 @@ public class PairGroupsUi
 
         if (isSpecialTag && !usersInThisTag.Any()) return;
 
-        UiSharedService.DrawCard($"pair-group-{tag}", () =>
+        using (ImRaii.PushId($"pair-group-{tag}"))
         {
-            // Les groupes personnalisés gardent leurs boutons pause / menu à droite de l'en-tête.
-            float reservedRight = isSpecialTag ? 8f * ImGuiHelpers.GlobalScale
+            float reservedRight = isSpecialTag ? 0f
                 : _uiSharedService.GetIconButtonSize(FontAwesomeIcon.Pause).X + _uiSharedService.GetIconButtonSize(FontAwesomeIcon.EllipsisH).X
                   + ImGui.GetStyle().ItemSpacing.X * 2f;
             DrawName(tag, isSpecialTag, visibleInThisTag, onlineInThisTag, everyoneInThisTag.Count, reservedRight);
@@ -125,21 +124,16 @@ public class PairGroupsUi
                 using (ImRaii.PushId($"group-{tag}-buttons")) DrawButtons(tag, everyoneInThisTag);
             }
 
-            if (!_tagHandler.IsTagOpen(tag)) return;
+            if (_tagHandler.IsTagOpen(tag))
+            {
+                bool mixedPresence = !isSpecialTag || tag is TagHandler.CustomUnpairedTag || (tag is TagHandler.CustomOnlineTag
+                    && (!_mareConfig.Current.ShowOfflineUsersSeparately || !_mareConfig.Current.ShowVisibleUsersSeparately));
+                DrawPairBase.DrawList(usersInThisTag, showPresence: mixedPresence);
+                drawExtraContent?.Invoke();
+            }
+        }
 
-            ImGuiHelpers.ScaledDummy(4f);
-            var indent = 18f * ImGuiHelpers.GlobalScale;
-            ImGui.Indent(indent);
-            // Les lignes s'arrêtent à la marge intérieure de la carte, pas au bord de la fenêtre.
-            var cardPadX = ImGui.GetStyle().FramePadding.X + 4f * ImGuiHelpers.GlobalScale;
-            float rowLimit = ImGui.GetWindowPos().X + ImGui.GetWindowContentRegionMax().X - cardPadX - 4f * ImGuiHelpers.GlobalScale;
-            using (DrawPairBase.PushRowRightLimit(rowLimit))
-                DrawPairs(usersInThisTag);
-            drawExtraContent?.Invoke();
-            ImGui.Unindent(indent);
-        }, stretchWidth: true);
-
-        ImGuiHelpers.ScaledDummy(4f);
+        ImGuiHelpers.ScaledDummy(6f);
     }
 
     private void DrawGroupMenu(string tag)
@@ -157,9 +151,6 @@ public class PairGroupsUi
         UiSharedService.AttachToolTip(string.Format(CultureInfo.CurrentCulture, Loc.Get("PairGroups.DeleteGroupTooltip"), tag) + Environment.NewLine + Loc.Get("PairGroups.DeleteGroupTooltip.Ctrl"));
     }
 
-    private static readonly Vector4 VisibleColor = new(0.4f, 0.75f, 1f, 1f);
-    private static readonly Vector4 OnlineColor = new(0.4f, 0.9f, 0.4f, 1f);
-
     private void DrawName(string tag, bool isSpecialTag, int visible, int online, int total, float reservedRight)
     {
         string displayedName = tag switch
@@ -173,8 +164,8 @@ public class PairGroupsUi
 
         var color = tag switch
         {
-            TagHandler.CustomVisibleTag => VisibleColor,
-            TagHandler.CustomOnlineTag => OnlineColor,
+            TagHandler.CustomVisibleTag => UiSharedService.ThemeVisible,
+            TagHandler.CustomOnlineTag => UiSharedService.ThemeOnline,
             TagHandler.CustomOfflineTag => ImGuiColors.DalamudGrey,
             TagHandler.CustomUnpairedTag => ImGuiColors.DalamudOrange,
             _ => UiSharedService.ThemeTextAccent,
@@ -201,12 +192,6 @@ public class PairGroupsUi
             ImGui.TextUnformatted(string.Format(CultureInfo.CurrentCulture, Loc.Get("PairGroups.Tooltip.Total"), total));
             ImGui.EndTooltip();
         }
-    }
-
-    private static void DrawPairs(IEnumerable<DrawPairBase> availablePairsInThisCategory)
-    {
-        // These are all the OtherUIDs that are tagged with this tag
-        UidDisplayHandler.RenderPairList(availablePairsInThisCategory);
     }
 
     private void DrawUserPairs(List<string> tagsWithPairsInThem, List<DrawUserPair> allUsers, IEnumerable<DrawUserPair> visibleUsers, IEnumerable<DrawUserPair> onlineUsers, IEnumerable<DrawUserPair> offlineUsers, List<Pair> directPairs, Action? drawVisibleExtras)
