@@ -472,7 +472,7 @@ public sealed class PlaceTitleSource(PlaceManager places, HousingShareManager fu
             .Select(g => new TitledPlace(g.Key, g.First().Share.Title!, [.. g.SelectMany(s => s.Spots!)]));
 
     private IEnumerable<TitledPlace> CatalogDecors()
-        => stages.ShownStages.Where(d => d.Title != null).Select(d => new TitledPlace(d.ShareId, d.Title!, d.Spots));
+        => stages.GetShownStages().Where(d => d.Title != null).Select(d => new TitledPlace(d.ShareId, d.Title!, d.Spots));
 }
 
 public sealed class PlaceTitleRenderer(IDataManager gameData, ITextureProvider textureProvider)

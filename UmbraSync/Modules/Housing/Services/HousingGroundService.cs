@@ -102,7 +102,7 @@ public sealed class HousingGroundService(ILogger<HousingGroundService> logger, I
         if (isAuthorAway) return new GroundProblem(Loc.Get("Places.Ui.Ground.AuthorAway", ReachRange));
         List<string> problems = [];
         if (neighbour.Count > 0) problems.Add(DescribeNeighbour(ground, neighbour));
-        var sizes = ground.OwnedSizes is { Count: > 0 } owned ? owned : HousingGround.AllSizes;
+        var sizes = ground.GetOwnedSizes() is { Count: > 0 } owned ? owned : HousingGround.AllSizes;
         if (amongNeighbours.Count > 0)
             problems.Add(Loc.Get("Places.Ui.Ground.TooFarAmongNeighbours", string.Join(" / ", sizes.Select(size => HousingGround.NeighbourReachOf(ground.District, size))), Describe(amongNeighbours)));
         if (tooFar.Count > 0) problems.Add(Loc.Get("Places.Ui.Ground.TooFar", DescribeReach(sizes), Describe(tooFar)));
@@ -152,7 +152,7 @@ public sealed class HousingGroundService(ILogger<HousingGroundService> logger, I
     private void LogGround(PlaceKey here, HousingGround ground)
     {
         int nearest = dalamudUtil.GetPlayerPosition() is { } position ? HousingShareSpots.PlotAt(ground.Plots, position) : -1;
-        string state = $"quartier {here.District}, secteur {here.Ward}, terrains autorisés [{string.Join(", ", ground.Owned.Order().Select(p => p + 1))}] ({string.Join(", ", ground.OwnedSizes)}), terrain le plus proche {nearest + 1}, terrain selon le jeu {dalamudUtil.GetCurrentPlotIndex() + 1}";
+        string state = $"quartier {here.District}, secteur {here.Ward}, terrains autorisés [{string.Join(", ", ground.Owned.Order().Select(p => p + 1))}] ({string.Join(", ", ground.GetOwnedSizes())}), terrain le plus proche {nearest + 1}, terrain selon le jeu {dalamudUtil.GetCurrentPlotIndex() + 1}";
         if (string.Equals(state, _logged, StringComparison.Ordinal)) return;
         _logged = state;
         logger.LogDebug("Périmètre des maisons : {State}", state);

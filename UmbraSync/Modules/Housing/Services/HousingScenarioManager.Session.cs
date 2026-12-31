@@ -64,7 +64,7 @@ public sealed partial class HousingScenarioManager
     private const int SessionMergeAttempts = 4;
     private const int MaxNamesInNotice = 3;
 
-    private readonly CancellationTokenSource _sessionLifetime = new();
+    private readonly HousingVisitScope _sessionLifetime = new();
     private volatile NpcSession? _session;
 
     private sealed record OnlineScene(HousingNpcScenario Scene, IReadOnlyList<HousingNpcEntry> Entries, int Revision);
@@ -362,7 +362,7 @@ public sealed partial class HousingScenarioManager
             return Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new
             {
                 scene.Title,
-                Entries = scene.Entries.ToArray().Select(e => new
+                Entries = scene.SnapshotEntries().Select(e => new
                 {
                     e.Id, e.DisplayName, e.Appearance, Mods = e.LiveData == null ? 0 : RuntimeHelpers.GetHashCode(e.LiveData),
                     e.X, e.Y, e.Z, e.Rotation, e.FacePlayer, e.IsOff, e.PoseKey, e.Actions, e.Looping, e.LoopDelay,
@@ -641,5 +641,9 @@ public sealed partial class HousingScenarioManager
         return names.Count > shown.Count ? Loc.Get("Stages.Session.AndOthers", text, names.Count - shown.Count) : text;
     }
 
-    private static List<HousingNpcEntry> Copy(IEnumerable<HousingNpcEntry> entries) => [.. entries.ToArray().Select(StageNpcTransform.Clone)];
+    private static List<HousingNpcEntry> Copy(IEnumerable<HousingNpcEntry> entries)
+    {
+        var snapshot = entries.ToArray();
+        return [.. snapshot.Select(StageNpcTransform.Clone)];
+    }
 }

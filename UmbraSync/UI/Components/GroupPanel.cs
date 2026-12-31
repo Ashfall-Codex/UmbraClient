@@ -1138,7 +1138,7 @@ internal sealed class GroupPanel
 
         float iconSize = size.Y - pad * 2f;
         DrawSyncshellTileIcon(groupDto, groupName, min + new Vector2(pad), iconSize, isPaused);
-        if (isActiveSlot) DrawSlotIndicator(groupDto.GID, min + new Vector2(pad + iconSize, pad), isSlotLeaving);
+        if (isActiveSlot) DrawSlotIndicator(min + new Vector2(pad + iconSize, pad), isSlotLeaving);
 
         if (showActions || isPaused)
         {
@@ -1234,7 +1234,7 @@ internal sealed class GroupPanel
         drawList.AddRect(min, max, ImGui.GetColorU32(tint with { W = isPaused ? 0.35f : 0.65f }), rounding, ImDrawFlags.None, ImGuiHelpers.GlobalScale);
     }
 
-    private static void DrawSlotIndicator(string gid, Vector2 center, bool isLeaving)
+    private static void DrawSlotIndicator(Vector2 center, bool isLeaving)
     {
         float scale = ImGuiHelpers.GlobalScale;
         float radius = 5f * scale;

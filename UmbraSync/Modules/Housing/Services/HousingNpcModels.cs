@@ -115,6 +115,8 @@ public sealed class HousingNpcScenario
     [JsonIgnore]
     public IEnumerable<HousingNpcEntry> ShownEntries => Entries.Where(e => !e.IsOff);
 
+    public HousingNpcEntry[] SnapshotEntries() => Entries.ToArray();
+
     public void LeavePlace()
     {
         PlaceId = null;

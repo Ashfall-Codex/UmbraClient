@@ -9,6 +9,7 @@ using Dalamud.Interface.Utility.Raii;
 using Microsoft.Extensions.Logging;
 using System.Globalization;
 using System.Numerics;
+using System.Runtime.InteropServices;
 using UmbraSync.API.Data.Enum;
 using UmbraSync.API.Data.Extensions;
 using UmbraSync.API.Dto.Group;
@@ -666,6 +667,7 @@ public partial class SyncshellAdminUI : WindowMediatorSubscriberBase
         }
     }
 
+    [StructLayout(LayoutKind.Auto)]
     private readonly record struct AutoDetectSchedule(AutoDetectMode Mode, int DurationHours, int Weekdays, int Start, int End);
 
     private AutoDetectSchedule CurrentSchedule()

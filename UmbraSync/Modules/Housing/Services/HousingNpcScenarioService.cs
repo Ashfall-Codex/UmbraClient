@@ -593,7 +593,7 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
     private static Guid ShareIdOf(HousingNpcScenario? scene) => scene == null ? Guid.Empty : PlaceImportPolicy.LinkedShareOf(scene) ?? Guid.Empty;
 
     private static List<System.Numerics.Vector3>? PublishedSpotsOf(HousingNpcScenario? scene)
-        => scene != null && PlaceImportPolicy.LinkedShareOf(scene) != null ? [.. scene.Entries.ToArray().SelectMany(StageNpcTransform.Route)] : null;
+        => scene != null && PlaceImportPolicy.LinkedShareOf(scene) != null ? [.. scene.SnapshotEntries().SelectMany(StageNpcTransform.Route)] : null;
 
     public string? ToleratedNotice() => _ground.ToleratedNotice();
 
@@ -761,7 +761,7 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
         if (isCleared) changes = new NpcSceneChanges([], changes.Removed, [.. changes.Changed.Where(c => IsPlaced(NpcGroupKey.HousingLocal, c.Entry.Id))]);
         if (changes.IsEmpty) return;
 
-        var redrawn = changes.Changed.Where(c => (c.Parts & ~(NpcParts.Name | NpcParts.Spot)) != 0 || c.Entry.Actions.Count > 0).ToList();
+        var redrawn = changes.Changed.Where(c => (c.Parts & ~(NpcParts.Name | NpcParts.Spot)) != NpcParts.None || c.Entry.Actions.Count > 0).ToList();
         int replaced = redrawn.Count + changes.Added.Count;
         bool isWholeScene = !isCleared && (replaced > MaxSessionRedraws || CountInGroup(NpcGroupKey.HousingLocal) == 0
             || (replaced + changes.Removed.Count > 0 && !scene.AllowsSingleNpcRefresh(shownWhileOff: false)));
@@ -785,7 +785,7 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
             }).ConfigureAwait(false);
         }
 
-        List<HousingNpcEntry> dressed = [.. changes.Added, .. redrawn.Where(c => (c.Parts & NpcParts.Mods) != 0).Select(c => c.Entry)];
+        List<HousingNpcEntry> dressed = [.. changes.Added, .. redrawn.Where(c => (c.Parts & NpcParts.Mods) != NpcParts.None).Select(c => c.Entry)];
         var lacking = await FindLackingFilesAsync(location, dressed, token).ConfigureAwait(false);
         var waiting = redrawn.Select(c => c.Entry).Where(lacking.Contains).ToHashSet();
         await PlaceReceivedAsync(location, sceneId, changes.Removed, [.. changes.Added, .. redrawn.Select(c => c.Entry).Where(e => !waiting.Contains(e))], token).ConfigureAwait(false);
@@ -1351,7 +1351,7 @@ public sealed class HousingNpcScenarioService : DisposableMediatorSubscriberBase
 
             var covered = scenes.Where(s => s.LinkedShareIsDelegated).Select(s => s.LinkedShareId).ToHashSet(StringComparer.Ordinal);
             bool isUncovered = keepShared && !_coveredShares.IsSubsetOf(covered);
-            if (isUncovered) Interlocked.Exchange(ref _uncoveredShares, [.. _coveredShares.Except(covered)]);
+            if (isUncovered) Interlocked.Exchange(ref _uncoveredShares, [.. _coveredShares.Except(covered, StringComparer.Ordinal)]);
             _coveredShares = covered;
             bool hasOwnChanged = HasOwnShownChanged(here);
             if (isUncovered || (keepShared && hasOwnChanged)) Mediator.Publish(new HousingScenarioSyncPreferenceChangedMessage());

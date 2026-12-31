@@ -179,7 +179,7 @@ public static class NpcSceneMerge
         if (left.FacePlayer != right.FacePlayer) parts |= NpcParts.Facing;
         if (left.IsOff != right.IsOff) parts |= NpcParts.Switch;
         if (!string.Equals(left.PoseKey ?? string.Empty, right.PoseKey ?? string.Empty, StringComparison.Ordinal)) parts |= NpcParts.Pose;
-        if (left.Looping != right.Looping || !left.LoopDelay.Equals(right.LoopDelay) || !IsSame(left.Actions, right.Actions)) parts |= NpcParts.Actions;
+        if (left.Looping != right.Looping || left.LoopDelay.CompareTo(right.LoopDelay) != 0 || !IsSame(left.Actions, right.Actions)) parts |= NpcParts.Actions;
         return parts;
     }
 

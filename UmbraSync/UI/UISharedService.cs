@@ -455,10 +455,9 @@ public partial class UiSharedService : DisposableMediatorSubscriberBase
         LargeIconFont = pluginInterface.UiBuilder.FontAtlas.NewDelegateFontHandle(e =>
             e.OnPreBuild(tk => tk.AddFontAwesomeIconFont(new SafeFontConfig { SizePx = 44f })));
         // Taille négative : multiple de la police par défaut choisie dans Dalamud.
-        _listFontCompact = pluginInterface.UiBuilder.FontAtlas.NewDelegateFontHandle(e =>
-            e.OnPreBuild(tk => tk.AddDalamudDefaultFont(-ListZoomCompact)));
-        _listFontLarge = pluginInterface.UiBuilder.FontAtlas.NewDelegateFontHandle(e =>
-            e.OnPreBuild(tk => tk.AddDalamudDefaultFont(-ListZoomLarge)));
+        SetListFonts(
+            pluginInterface.UiBuilder.FontAtlas.NewDelegateFontHandle(e => e.OnPreBuild(tk => tk.AddDalamudDefaultFont(-ListZoomCompact))),
+            pluginInterface.UiBuilder.FontAtlas.NewDelegateFontHandle(e => e.OnPreBuild(tk => tk.AddDalamudDefaultFont(-ListZoomLarge))));
     }
 
     public ApiController ApiController => _apiController;
@@ -1093,11 +1092,13 @@ public partial class UiSharedService : DisposableMediatorSubscriberBase
     public static IDisposable PushPopupFont()
         => ImRaii.PushFont(UiBuilder.DefaultFont, _listZoomDepth > 0);
 
+    private static void LeaveListZoom() => _listZoomDepth--;
+
     private sealed class ListZoomScope(IDisposable? font, float previousScale) : IDisposable
     {
         public void Dispose()
         {
-            _listZoomDepth--;
+            LeaveListZoom();
             font?.Dispose();
             ImGui.SetWindowFontScale(previousScale);
         }
@@ -2648,9 +2649,14 @@ public partial class UiSharedService : DisposableMediatorSubscriberBase
         UidFont.Dispose();
         GameFont.Dispose();
         LargeIconFont.Dispose();
+        SetListFonts(null, null);
+    }
+
+    private static void SetListFonts(IFontHandle? compact, IFontHandle? large)
+    {
         _listFontCompact?.Dispose();
-        _listFontCompact = null;
+        _listFontCompact = compact;
         _listFontLarge?.Dispose();
-        _listFontLarge = null;
+        _listFontLarge = large;
     }
 }

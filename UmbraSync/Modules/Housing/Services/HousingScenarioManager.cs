@@ -1672,7 +1672,7 @@ public sealed partial class HousingScenarioManager : IDisposable, IMediatorSubsc
     public void Dispose()
     {
         _disposed = true;
-        _sessionLifetime.Cancel();
+        _sessionLifetime.Stop();
         _session = null;
         _mediator.UnsubscribeAll(this);
         CancelDelayedCleanup();

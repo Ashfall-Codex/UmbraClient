@@ -39,13 +39,6 @@ public sealed class VisitDisplays(ArrivalOfferService offers, VisitShareSource v
         await visits.ShowAsync(share).ConfigureAwait(false);
     }
 
-    public Task KeepCoveredAsync(VisitPack pack, VisitShare share)
-    {
-        switches.Choose(pack, share);
-        offers.Supersede(share.Id, share.Element, isPicked: false);
-        return visits.ShowAsync(share);
-    }
-
     public async Task ShowAsync(VisitPack pack)
     {
         var plan = PlanOf(pack, OffIn(pack));
@@ -59,6 +52,13 @@ public sealed class VisitDisplays(ArrivalOfferService offers, VisitShareSource v
         foreach (var share in plan.Missing) offers.Supersede(share.Id, share.Element, isPicked: false);
         if (plan.Missing.Any(s => s.Element == PlaceElement.Npc)) await visits.UncoverScenesAsync().ConfigureAwait(false);
         await Task.WhenAll(plan.Missing.Select(visits.ShowAsync)).ConfigureAwait(false);
+    }
+
+    public Task KeepCoveredAsync(VisitPack pack, VisitShare share)
+    {
+        switches.Choose(pack, share);
+        offers.Supersede(share.Id, share.Element, isPicked: false);
+        return visits.ShowAsync(share);
     }
 
     public Task HideAsync(VisitPack pack, VisitShare share)

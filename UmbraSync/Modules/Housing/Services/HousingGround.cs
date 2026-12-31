@@ -51,7 +51,7 @@ public sealed record HousingGround(IReadOnlyList<Vector3> Plots, IReadOnlyList<H
         _ => 20f,
     };
 
-    public IReadOnlyList<HouseSize> OwnedSizes => [.. OwnedHere.Select(SizeOf).Distinct().Order()];
+    public IReadOnlyList<HouseSize> GetOwnedSizes() => [.. OwnedHere.Select(SizeOf).Distinct().Order()];
 
     private IEnumerable<int> OwnedHere => Owned.Where(plot => plot >= 0 && plot < Plots.Count);
 

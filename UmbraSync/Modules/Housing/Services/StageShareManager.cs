@@ -128,13 +128,11 @@ public sealed partial class StageShareManager : IDisposable
     public IReadOnlyList<StageShareEntryDto> OwnShares => _ownShares;
     public IReadOnlyList<AppliedStage> AppliedStages => _appliedStages;
     public IReadOnlyList<ShownStageNpcs> ShownNpcs => _shownNpcs;
-    public IReadOnlyList<AppliedStage> ShownStages
+    public IReadOnlyList<AppliedStage> GetShownStages()
     {
-        get
-        {
-            lock (_stateLock) return [.. _appliedStages.Where(a => a.Visible && a.Epoch >= _leftEpoch)];
-        }
+        lock (_stateLock) return [.. _appliedStages.Where(a => a.Visible && a.Epoch >= _leftEpoch)];
     }
+
     public event Action<Guid>? Displaced;
     public bool ShowsSeveral => _configService.Current.StageShowSeveral;
     public int MaxShown => ShowsSeveral ? DecorLimitPolicy.MaxShown : 1;
@@ -495,7 +493,7 @@ public sealed partial class StageShareManager : IDisposable
             return new BuildResult(null, path, 0, "Stages.Edit.Error.Moved");
 
         List<GroundElement> elements = [.. StageSpots.ObjectsOf(root, stage.Translation, stage.Rotation, scale).Select(p => new GroundElement(string.Empty, [p]))];
-        if (published == null && _decorNpcStore.FindBySource(path)?.Scene is { } decorScene) elements.AddRange(decorScene.Entries.ToArray().Select(StageNpcTransform.ToGround));
+        if (published == null && _decorNpcStore.FindBySource(path)?.Scene is { } decorScene) elements.AddRange(decorScene.SnapshotEntries().Select(StageNpcTransform.ToGround));
         if (elements.Count == 0) elements.Add(new GroundElement(string.Empty, [stage.Translation]));
         if (await _ground.FindProblemAsync(location is { } at ? PlaceKey.From(at) : null, elements,
                 isDelegated ? "Stages.Edit.Error.TooFar" : null, published?.Spots, "Stages.Error.NotHere", "Stages.Error.OtherArea", acceptedProblem, readAuthorSpots, shareId).ConfigureAwait(false) is { } problem)
