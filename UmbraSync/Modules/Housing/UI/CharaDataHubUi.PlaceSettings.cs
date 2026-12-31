@@ -181,12 +181,14 @@ public sealed partial class CharaDataHubUi
                 if (CapsuleButton.Draw(Loc.Get(count > 0 ? "Places.Ui.Furniture.ScanAgain" : "Places.Ui.Furniture.Scan"), FontAwesomeIcon.Search))
                 {
                     _placeScanId = place.Id;
+                    manager.DismissChoice();
                     scanner.StartScan(CurrentLocationFor(place.Kind), manager.OwnShares.Select(s => s.Id).ToHashSet());
                 }
             }
         }
 
         if (scanner.IsScanning && count == 0) UiSharedService.ColorTextWrapped(Loc.Get("Places.Ui.Furniture.Scanning"), ImGuiColors.DalamudGrey);
+        else if (!scanner.IsScanning && count == 0 && _placeScanId == place.Id && scanner.HasFoundNothing) UiSharedService.ColorTextWrapped(Loc.Get("Places.Ui.Furniture.NothingFound"), ImGuiColors.DalamudYellow);
         if (count == 0) return;
 
         UiSharedService.ColorText(FormatCount("Places.Ui.Furniture.Scanned", count), ImGuiColors.HealerGreen);
@@ -195,14 +197,35 @@ public sealed partial class CharaDataHubUi
         _uiSharedService.DrawHelpText(Loc.Get("HousingShare.DisableSourceAfterPublish.Help"));
         ImGuiHelpers.ScaledDummy(4f);
 
-        using (ImRaii.Disabled(!editing || manager.IsBusy))
+        bool canPublish = editing && !manager.IsBusy;
+        if (existing != null && manager.PendingChoice is { } choice && choice.ShareId == existing.Id)
         {
-            if (!CapsuleButton.Draw(Loc.Get(existing == null ? "Places.Ui.Publish" : "Places.Ui.Update"), FontAwesomeIcon.Upload)) return;
+            bool isReadable = choice.Count > 0;
+            var answer = isReadable
+                ? DrawConflictPrompt(FormatCount("Places.Ui.Furniture.Missing", choice.Count), Loc.Get("Places.Ui.Furniture.Missing.Remove"), canPublish, canPublish, Loc.Get("Places.Ui.Furniture.Missing.Keep"))
+                : DrawConflictPrompt(Loc.Get("Places.Ui.Furniture.Unreadable"), string.Empty, canPublish, canForce: false, Loc.Get("Places.Ui.Furniture.Unreadable.Replace"));
+            if (answer == ConflictChoice.Cancel) manager.DismissChoice();
+            else if (answer != ConflictChoice.None)
+                _ = PublishPlaceFurnitureAsync(manager, place, existing, isReadable && answer == ConflictChoice.Retrieve ? MissingFurniture.Keep : MissingFurniture.Remove);
+            return;
         }
-        var (individuals, syncshells) = PlacePublishAccess(place, existing?.AllowedIndividuals, existing?.AllowedSyncshells);
-        _ = manager.PublishAsync(existing?.Location ?? CurrentLocationFor(place.Kind), PlaceTitle(place), individuals, syncshells,
-            disableSourceMods: _placeDisableSourceMods, existingShareId: existing?.Id, placeId: place.Id);
-        _placeDisableSourceMods = false;
+
+        using (ImRaii.Disabled(!canPublish))
+        {
+            if (CapsuleButton.Draw(Loc.Get(existing == null ? "Places.Ui.Publish" : "Places.Ui.Update"), FontAwesomeIcon.Upload) && canPublish)
+                _ = PublishPlaceFurnitureAsync(manager, place, existing, MissingFurniture.Ask);
+        }
+    }
+
+    private async Task PublishPlaceFurnitureAsync(HousingShareManager manager, PlaceEntryDto place, HousingShareEntryDto? existing, MissingFurniture missingFurniture)
+    {
+        await RunLibraryTask(async () =>
+        {
+            var (individuals, syncshells) = PlacePublishAccess(place, existing?.AllowedIndividuals, existing?.AllowedSyncshells);
+            if (await manager.PublishAsync(existing?.Location ?? CurrentLocationFor(place.Kind), PlaceTitle(place), individuals, syncshells,
+                    disableSourceMods: _placeDisableSourceMods, existingShareId: existing?.Id, placeId: place.Id, missingFurniture: missingFurniture).ConfigureAwait(false))
+                _placeDisableSourceMods = false;
+        }).ConfigureAwait(false);
     }
 
     private static string DescribeNpcs(PlaceSnapshot snapshot)

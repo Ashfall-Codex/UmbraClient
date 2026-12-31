@@ -11593,4 +11593,34 @@ UmbraSync enforces this limit: a modified plugin could bypass it. Only share wit
   <data name="Settings.CardTint.Help" xml:space="preserve">
     <value>Pair cards take the accent color of the RP profile, or the RP name color if there is none, when the RP avatar and name are shown. Syncshells take the color of their icon, places that of their logo or, if there is none, of their category.</value>
   </data>
+  <data name="Places.Error.SharesChanged" xml:space="preserve">
+    <value>Your shares have just been refreshed: nothing was sent. Check the page, then try again.</value>
+  </data>
+  <data name="Places.Ui.Furniture.Missing.One" xml:space="preserve">
+    <value>{0} published item is not in this scan.</value>
+  </data>
+  <data name="Places.Ui.Furniture.Missing.Many" xml:space="preserve">
+    <value>{0} published items are not in this scan.</value>
+  </data>
+  <data name="Places.Ui.Furniture.Missing.Remove" xml:space="preserve">
+    <value>Remove them</value>
+  </data>
+  <data name="Places.Ui.Furniture.Missing.Keep" xml:space="preserve">
+    <value>Keep them</value>
+  </data>
+  <data name="Places.Ui.Furniture.NothingFound" xml:space="preserve">
+    <value>No modded furniture found in this computer's default collection.</value>
+  </data>
+  <data name="HousingShare.Error.NotSent" xml:space="preserve">
+    <value>Publication cancelled: {0} file(s) could not be sent. Scan your furniture again, then retry.</value>
+  </data>
+  <data name="HousingShare.Error.Refused" xml:space="preserve">
+    <value>Publication cancelled: the server refuses {0} file(s). Disable these mods, then scan your furniture again: {1}.</value>
+  </data>
+  <data name="Places.Ui.Furniture.Unreadable" xml:space="preserve">
+    <value>Your online furniture cannot be read. Replace it with this scan?</value>
+  </data>
+  <data name="Places.Ui.Furniture.Unreadable.Replace" xml:space="preserve">
+    <value>Replace</value>
+  </data>
 </root>

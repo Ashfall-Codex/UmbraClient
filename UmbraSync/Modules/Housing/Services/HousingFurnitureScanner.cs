@@ -44,6 +44,8 @@ public sealed class HousingFurnitureScanner : IMediatorSubscriber
 
     public MareMediator Mediator => _mediator;
     public bool IsScanning => _isScanning;
+    public bool HasFoundNothing { get; private set; }
+    private int _scanNumber;
     public int CollectedFileCount { get { lock (_lock) return _collectedPaths.Count; } }
     public int CollectedFurnitureCount { get { lock (_lock) return _collectedFurnitureKeys.Count; } }
     // Noms des répertoires de mods housing sources détectés (hors UmbraHousing_*).
@@ -61,9 +63,12 @@ public sealed class HousingFurnitureScanner : IMediatorSubscriber
         }
 
         location = address;
+        int scanNumber;
 
         lock (_lock)
         {
+            scanNumber = ++_scanNumber;
+            HasFoundNothing = false;
             _collectedPaths.Clear();
             _collectedFurnitureKeys.Clear();
             _sourceHousingModDirs.Clear();
@@ -78,7 +83,7 @@ public sealed class HousingFurnitureScanner : IMediatorSubscriber
             location.ServerId, location.TerritoryId, location.WardId, location.HouseId);
 
         // Scan des ressources déjà chargées en mémoire via Penumbra IPC
-        _ = ScanExistingResourcesAsync(ownShares);
+        _ = ScanLoadedModsAsync(ownShares, scanNumber);
     }
 
     public void StopScan()
@@ -101,7 +106,18 @@ public sealed class HousingFurnitureScanner : IMediatorSubscriber
         }
     }
 
-    private async Task ScanExistingResourcesAsync(IReadOnlySet<Guid> ownShares)
+    private async Task ScanLoadedModsAsync(IReadOnlySet<Guid> ownShares, int scanNumber)
+    {
+        if (!await ScanExistingResourcesAsync(ownShares).ConfigureAwait(ConfigureAwaitOptions.ForceYielding)) return;
+        lock (_lock)
+        {
+            if (!_isScanning || scanNumber != _scanNumber || _collectedPaths.Count > 0) return;
+            _isScanning = false;
+            HasFoundNothing = true;
+        }
+    }
+
+    private async Task<bool> ScanExistingResourcesAsync(IReadOnlySet<Guid> ownShares)
     {
         try
         {
@@ -110,7 +126,7 @@ public sealed class HousingFurnitureScanner : IMediatorSubscriber
             if (modPaths.Count == 0)
             {
                 _logger.LogInformation("Aucun mod activé dans la collection Default");
-                return;
+                return true;
             }
 
             _logger.LogInformation("Scan de {Count} mods activés dans la collection Default", modPaths.Count);
@@ -137,7 +153,7 @@ public sealed class HousingFurnitureScanner : IMediatorSubscriber
             if (candidatePaths.Count == 0)
             {
                 _logger.LogInformation("Aucun fichier housing trouvé dans les mods activés");
-                return;
+                return true;
             }
 
             _logger.LogInformation("{Count} chemins housing candidats trouvés dans les mods", candidatePaths.Count);
@@ -148,7 +164,7 @@ public sealed class HousingFurnitureScanner : IMediatorSubscriber
             // 4. Stocker les redirections confirmées
             lock (_lock)
             {
-                if (!_isScanning) return;
+                if (!_isScanning) return false;
 
                 foreach (var (gamePath, resolvedPath) in resolvedPaths)
                 {
@@ -168,10 +184,12 @@ public sealed class HousingFurnitureScanner : IMediatorSubscriber
                     _logger.LogInformation("Scan actif : aucune redirection housing confirmée");
                 }
             }
+            return true;
         }
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Échec du scan des ressources housing via les mods Penumbra");
+            return false;
         }
     }
     

@@ -11563,4 +11563,34 @@ C'est UmbraSync qui applique cette limite : un plugin modifié pourrait la conto
   <data name="Settings.CardTint.Help" xml:space="preserve">
     <value>Les paires prennent la couleur d'accent de leur profil RP ou, à défaut, celle de leur nom RP, si l'avatar et le nom RP sont affichés. Les syncshells prennent la couleur de leur icône, les lieux celle de leur logo ou, à défaut, de leur catégorie.</value>
   </data>
+  <data name="Places.Error.SharesChanged" xml:space="preserve">
+    <value>Vos partages viennent d'être actualisés : rien n'a été envoyé. Vérifiez la page, puis recommencez.</value>
+  </data>
+  <data name="Places.Ui.Furniture.Missing.One" xml:space="preserve">
+    <value>{0} meuble déjà publié n'est pas dans ce relevé.</value>
+  </data>
+  <data name="Places.Ui.Furniture.Missing.Many" xml:space="preserve">
+    <value>{0} meubles déjà publiés ne sont pas dans ce relevé.</value>
+  </data>
+  <data name="Places.Ui.Furniture.Missing.Remove" xml:space="preserve">
+    <value>Les retirer</value>
+  </data>
+  <data name="Places.Ui.Furniture.Missing.Keep" xml:space="preserve">
+    <value>Les garder</value>
+  </data>
+  <data name="Places.Ui.Furniture.NothingFound" xml:space="preserve">
+    <value>Aucun meuble moddé trouvé dans la collection par défaut de cet ordinateur.</value>
+  </data>
+  <data name="HousingShare.Error.NotSent" xml:space="preserve">
+    <value>Publication annulée : {0} fichier(s) n'ont pas pu être envoyés. Relevez à nouveau vos meubles, puis recommencez.</value>
+  </data>
+  <data name="HousingShare.Error.Refused" xml:space="preserve">
+    <value>Publication annulée : le serveur refuse {0} fichier(s). Désactivez ces mods, puis relevez à nouveau vos meubles : {1}.</value>
+  </data>
+  <data name="Places.Ui.Furniture.Unreadable" xml:space="preserve">
+    <value>Vos meubles en ligne sont illisibles. Les remplacer par ce relevé ?</value>
+  </data>
+  <data name="Places.Ui.Furniture.Unreadable.Replace" xml:space="preserve">
+    <value>Remplacer</value>
+  </data>
 </root>
