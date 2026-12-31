@@ -10771,12 +10771,6 @@ C'est UmbraSync qui applique cette limite : un plugin modifié pourrait la conto
   <data name="Arrival.Places" xml:space="preserve">
     <value>{0} lieux proches de vous</value>
   </data>
-  <data name="Arrival.Decor" xml:space="preserve">
-    <value>Décor du catalogue</value>
-  </data>
-  <data name="Arrival.Decors" xml:space="preserve">
-    <value>Décors du catalogue proches de vous</value>
-  </data>
   <data name="Arrival.See" xml:space="preserve">
     <value>Voir</value>
   </data>
@@ -10834,9 +10828,6 @@ C'est UmbraSync qui applique cette limite : un plugin modifié pourrait la conto
   <data name="Arrival.Others.Places" xml:space="preserve">
     <value>Proposer leurs lieux</value>
   </data>
-  <data name="Arrival.Others.Catalog" xml:space="preserve">
-    <value>Proposer les décors du catalogue</value>
-  </data>
   <data name="Arrival.Others.Help" xml:space="preserve">
     <value>Rien ne s'affiche sans votre accord.</value>
   </data>
@@ -10848,6 +10839,9 @@ C'est UmbraSync qui applique cette limite : un plugin modifié pourrait la conto
   </data>
   <data name="EmptyState.DecorCatalog.Here.Hint" xml:space="preserve">
     <value>Personne n'a encore publié de décor pour cette zone.</value>
+  </data>
+  <data name="EmptyState.DecorCatalog.Here.Ward.Hint" xml:space="preserve">
+    <value>Personne n'a encore publié de décor dans ce secteur. Ceux des autres secteurs sont dans l'onglet « Tous ».</value>
   </data>
   <data name="HousingLoading.Decor" xml:space="preserve">
     <value>Décor</value>

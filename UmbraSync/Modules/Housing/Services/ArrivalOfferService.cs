@@ -31,7 +31,6 @@ public sealed class ArrivalOfferService(ILogger<ArrivalOfferService> logger, Mar
     private const int MaxLocatedShares = 40;
     private const int MaxDecorReadings = 3;
     private const float LookAgainDistance = 30f;
-    private const int MaxDecorsLogged = 3;
 
     private readonly Lock _lock = new();
     private readonly HousingVisitScope _stay = new();
@@ -44,9 +43,6 @@ public sealed class ArrivalOfferService(ILogger<ArrivalOfferService> logger, Mar
     private readonly HashSet<PlaceElement> _listed = [];
     private readonly HashSet<Guid> _answered = [];
     private readonly HashSet<Guid> _replaced = [];
-    private readonly List<Vector3> _answeredFrom = [];
-    private readonly HashSet<Guid> _answeredPlaces = [];
-    private readonly HashSet<Guid> _decorsAccepted = [];
     private Vector3? _hiddenFrom;
     private readonly ConcurrentDictionary<Guid, (DateTime ModifiedUtc, IReadOnlyList<Vector3> Points)> _spots = new();
     private readonly ArrivalRange _range = new();
@@ -70,6 +66,14 @@ public sealed class ArrivalOfferService(ILogger<ArrivalOfferService> logger, Mar
         get
         {
             lock (_lock) return _here is { } here && OutdoorAreas.IsOutdoor(here) ? here.TerritoryId : 0;
+        }
+    }
+
+    public DecorAddress? OutdoorAddress
+    {
+        get
+        {
+            lock (_lock) return _here is { } here && OutdoorAreas.IsOutdoor(here) ? DecorAddress.At(here) : null;
         }
     }
 
@@ -153,12 +157,7 @@ public sealed class ArrivalOfferService(ILogger<ArrivalOfferService> logger, Mar
     public void ApplyOptions()
     {
         if (configService.Current.ArrivalOfferMode != ArrivalOfferMode.Automatic) consent.ForgetAutomatic();
-        lock (_lock)
-        {
-            _answeredFrom.Clear();
-            _answeredPlaces.Clear();
-            _current = null;
-        }
+        lock (_lock) _current = null;
         Reconsider();
     }
 
@@ -169,7 +168,7 @@ public sealed class ArrivalOfferService(ILogger<ArrivalOfferService> logger, Mar
         Reconsider();
     }
 
-    public void RefreshCatalog() => Fire(() => ListDecorsAsync(0), "Décors du catalogue de la zone");
+    private void RefreshCatalog() => Fire(() => ListDecorsAsync(0), "Décors du catalogue de la zone");
 
     public void Accept(ArrivalOffer offer)
     {
@@ -179,16 +178,14 @@ public sealed class ArrivalOfferService(ILogger<ArrivalOfferService> logger, Mar
         {
             Refuse(offer);
             Reconsider();
-            mediator.Publish(new OpenArrivalHubMessage(offer.FromCatalog, offer.Outdoor));
+            mediator.Publish(new OpenArrivalHubMessage(Catalog: false, offer.Outdoor));
             return;
         }
 
-        HashSet<PlaceElement> elements = offer.FromCatalog ? [PlaceElement.Decor] : [.. offer.Elements];
+        HashSet<PlaceElement> elements = [.. offer.Elements];
         MarkReplaced(elements, offer.Ids);
-        if (elements.Contains(PlaceElement.Decor)) RenewDecorChoice(offer.FromCatalog ? offer.Decors[0].Id : null);
-        var choice = _decorChoice.Token;
-        if (offer.FromCatalog) Fire(() => ShowDecorAsync(offer.Decors[0], notify: true, choice), "Affichage du décor proposé");
-        else Fire(() => ShowPacksAsync(offer.Packs, automatic: false), "Affichage du lieu proposé");
+        if (elements.Contains(PlaceElement.Decor)) RenewDecorChoice(null);
+        Fire(() => ShowPacksAsync(offer.Packs, automatic: false), "Affichage du lieu proposé");
         Reconsider();
     }
 
@@ -202,7 +199,7 @@ public sealed class ArrivalOfferService(ILogger<ArrivalOfferService> logger, Mar
     private void Refuse(ArrivalOffer offer)
     {
         foreach (var id in offer.Ids) consent.Decline(id);
-        if (offer.FromCatalog || PlaceHere() is not { } here) return;
+        if (PlaceHere() is not { } here) return;
 
         var packs = PacksNear(here, offer.Outdoor);
         foreach (var offered in offer.Packs.Select(p => p.Pack))
@@ -361,10 +358,7 @@ public sealed class ArrivalOfferService(ILogger<ArrivalOfferService> logger, Mar
         lock (_lock)
         {
             if (!ReferenceEquals(_current, offer)) return false;
-            List<Guid> places = [.. offer.Packs.SelectMany(p => p.Pack.Shares).Select(s => s.Id)];
-            _answeredFrom.AddRange(_range.Around(places));
-            _answeredPlaces.UnionWith(places.Where(id => !_range.IsTracked(id)));
-            _answered.UnionWith(offer.Nearby.Except(DecorsHeld()));
+            _answered.UnionWith(offer.Nearby);
             _answered.UnionWith(offer.Ids);
             if (accepted)
             {
@@ -376,15 +370,6 @@ public sealed class ArrivalOfferService(ILogger<ArrivalOfferService> logger, Mar
         }
     }
 
-    private bool IsSettled(DecorCatalogEntryDto decor)
-        => !DecorsHeld().Contains(decor.Id)
-            && (_answeredFrom.Exists(from => _range.IsSameSpot(from, AnchorOf(decor))) || _range.IsSameSpot(_answeredPlaces, AnchorOf(decor)));
-
-    private HashSet<Guid> DecorsHeld()
-    {
-        return [.. _decorsAccepted, .. consent.AcceptedDecorsAt((int)OutdoorTerritory)];
-    }
-
     private void OnEntered(LocationInfo location)
     {
         lock (_lock)
@@ -393,9 +378,6 @@ public sealed class ArrivalOfferService(ILogger<ArrivalOfferService> logger, Mar
             _enteredAt = Environment.TickCount64;
             _answered.Clear();
             _replaced.Clear();
-            _answeredFrom.Clear();
-            _answeredPlaces.Clear();
-            _decorsAccepted.Clear();
             _hiddenFrom = null;
             _decorsHere = [];
             _current = null;
@@ -456,12 +438,10 @@ public sealed class ArrivalOfferService(ILogger<ArrivalOfferService> logger, Mar
     }
 
     private bool IsLeftBehind(ArrivalOffer offer)
-        => offer.FromCatalog ? offer.Ids.All(_range.IsGone) : offer.Packs.All(p => AreAll(p.Pack.Landmarks.Select(s => s.Id), _range.IsGone));
+        => offer.Packs.All(p => AreAll(p.Pack.Landmarks.Select(s => s.Id), _range.IsGone));
 
     private bool IsJustLeft(ArrivalOffer offer)
-        => !IsLeftBehind(offer) && (offer.FromCatalog
-            ? offer.Decors.All(d => _range.IsFar(d.Id) && _decorsHere.Any(here => here.Id == d.Id))
-            : offer.Packs.All(p => IsFarAway(p.Pack.Landmarks.Select(s => s.Id))));
+        => !IsLeftBehind(offer) && offer.Packs.All(p => IsFarAway(p.Pack.Landmarks.Select(s => s.Id)));
 
     public bool IsNearby(VisitPack pack)
     {
@@ -587,7 +567,7 @@ public sealed class ArrivalOfferService(ILogger<ArrivalOfferService> logger, Mar
     private async Task ListDecorsAsync(int delayMs)
     {
         uint territory = OutdoorTerritory;
-        if (territory == 0 || (!configService.Current.ArrivalOffersFromCatalog && consent.AcceptedDecorAt((int)territory) == null)) return;
+        if (territory == 0 || consent.AcceptedDecorAt((int)territory) == null) return;
 
         var token = _stay.EnsureActive();
         await Task.Delay(delayMs, token).ConfigureAwait(false);
@@ -609,7 +589,6 @@ public sealed class ArrivalOfferService(ILogger<ArrivalOfferService> logger, Mar
         lock (_lock)
         {
             if (_here is not { } current || PlaceKey.From(current) != here) return true;
-            _decorsAccepted.UnionWith(kept);
             foreach (var decor in decors) TrackDecor(decor);
             _decorsHere = decors;
         }
@@ -652,7 +631,7 @@ public sealed class ArrivalOfferService(ILogger<ArrivalOfferService> logger, Mar
 
         bool located = !outdoor || await LocateAsync(key, token).ConfigureAwait(false);
         if (outdoor) await ShowKeptAsync(key, token).ConfigureAwait(false);
-        bool isRead = await OfferAsync(location, key, outdoor, token).ConfigureAwait(false);
+        bool isRead = await OfferAsync(key, outdoor, token).ConfigureAwait(false);
         EndGathering(evaluation);
         int failures = CountFailedReadings(located && isRead);
         bool decorDue = IsDecorDueAgain();
@@ -714,7 +693,7 @@ public sealed class ArrivalOfferService(ILogger<ArrivalOfferService> logger, Mar
         lock (_lock) return _failedReadings = isRead ? 0 : _failedReadings + 1;
     }
 
-    private async Task<bool> OfferAsync(LocationInfo location, PlaceKey key, bool outdoor, CancellationToken token)
+    private async Task<bool> OfferAsync(PlaceKey key, bool outdoor, CancellationToken token)
     {
         var packs = PacksNear(key, outdoor);
         var plan = PlanFor(packs);
@@ -738,32 +717,15 @@ public sealed class ArrivalOfferService(ILogger<ArrivalOfferService> logger, Mar
             }
         }
 
-        var config = configService.Current;
-        var decors = config.ArrivalOffersFromCatalog ? DecorsToOffer() : [];
         List<ArrivalPack> ask;
-        List<Guid> nearby = [.. packs.SelectMany(p => p.Shares).Where(s => !IsKept(s)).Select(s => s.Id), .. decors.Where(d => !consent.AcceptedDecorsAt(d.Territory).Contains(d.Id)).Select(d => d.Id)];
+        List<Guid> nearby = [.. packs.SelectMany(p => p.Shares).Where(s => !IsKept(s)).Select(s => s.Id)];
         lock (_lock)
         {
             token.ThrowIfCancellationRequested();
             ask = [.. plan.Ask.Where(p => p.Shares.Any(s => !IsAnswered(s.Id)))];
-            decors.RemoveAll(d => IsAnswered(d.Id) || IsSettled(d));
         }
-        if (ask.Count > 0)
-        {
-            await ProposePacksAsync(new ArrivalOffer(ask, [], outdoor) { Nearby = nearby }, token).ConfigureAwait(false);
-            return !isUnread;
-        }
-
-        bool occupied = stages.ShowsSeveral ? LeavesNoRoom(packs, decors) : (consent.AcceptedDecorAt((int)location.TerritoryId) is { } kept && !_range.IsFar(kept)) || stages.AppliedStages.Any(a => a.Visible && !stages.IsOwnHere(a) && !_range.IsFar(a.ShareId))
-            || packs.Any(p => p.Shares.Any(IsKept));
-        LogDecors(decors, occupied);
-        if (occupied) decors = [];
-        Propose(decors.Count == 0 ? null : new ArrivalOffer([], decors, outdoor)
-        {
-            OwnerName = decors.Count == 1 ? NameOf(decors[0].OwnerUid, decors[0].OwnerAlias) : string.Empty,
-            Bytes = decors.Count == 1 && decors[0].TotalBytes > 0 ? decors[0].TotalBytes : null,
-            Nearby = nearby,
-        }, token);
+        if (ask.Count == 0) Propose(null, token);
+        else await ProposePacksAsync(new ArrivalOffer(ask, outdoor) { Nearby = nearby }, token).ConfigureAwait(false);
         return !isUnread;
     }
 
@@ -811,17 +773,6 @@ public sealed class ArrivalOfferService(ILogger<ArrivalOfferService> logger, Mar
         if (!stages.ShowsSeveral) return [];
         var owners = stages.AppliedStages.Where(a => a is { Visible: true, Source: StageShareManager.AppliedStageSource.Catalog } && !_range.IsFar(a.ShareId)).ToLookup(a => a.OwnerUid, a => StageSpots.CenterOf(a.Spots), StringComparer.Ordinal);
         return packs.SelectMany(p => p.Shares).Where(s => s.Element == PlaceElement.Decor && owners[s.OwnerUid].Any(c => DecorLimitPolicy.AreTogether(c, _range.CenterOf(s.Id)))).Select(s => s.Id);
-    }
-
-    private bool LeavesNoRoom(IReadOnlyList<VisitPack> packs, List<DecorCatalogEntryDto> decors)
-    {
-        var kept = DecorsKeptNearby(packs);
-        if (DecorRoomBeside(kept) <= 0) return true;
-
-        var owners = packs.SelectMany(p => p.Shares).Where(s => kept.Contains(s.Id)).ToLookup(s => s.OwnerUid, s => _range.CenterOf(s.Id), StringComparer.Ordinal);
-        bool isResidential = PlaceHere() is { IsResidential: true };
-        decors.RemoveAll(d => kept.Contains(d.Id) || owners[d.OwnerUid].Any(c => DecorLimitPolicy.AreTogether(c, _range.CenterOf(d.Id))) || (isResidential && _range.IsSameSpot(kept, AnchorOf(d))));
-        return false;
     }
 
     private IEnumerable<Guid> RefusedIn(VisitPack pack)
@@ -910,21 +861,6 @@ public sealed class ArrivalOfferService(ILogger<ArrivalOfferService> logger, Mar
     private bool IsAnswered(Guid shareId) => _answered.Contains(shareId) || _replaced.Contains(shareId) || consent.IsDeclinedSince(shareId, _enteredAt);
 
     private static HashSet<Guid> IdsOf(IReadOnlyList<ArrivalPack> packs) => [.. packs.SelectMany(p => p.Shares).Select(s => s.Id)];
-
-    private void LogDecors(List<DecorCatalogEntryDto> offered, bool isOccupied)
-    {
-        IReadOnlyList<DecorCatalogEntryDto> here;
-        lock (_lock) here = _decorsHere;
-        var position = _range.Position;
-        foreach (var decor in here.OrderBy(d => position is { } from ? Vector3.Distance(from, AnchorOf(d)) : 0f).Take(MaxDecorsLogged))
-        {
-            bool isAnswered, isSettled;
-            lock (_lock) (isAnswered, isSettled) = (IsAnswered(decor.Id), IsSettled(decor));
-            logger.LogInformation("Décor {Id} à {Distance:0} m : proposé {Offered}, dans sa zone {Near}, le sien {Own}, en pause {Quiet}, auteur coupé {Off}, déjà répondu {Answered}, endroit déjà vu {Settled}, place prise {Occupied}",
-                decor.Id, position is { } at ? Vector3.Distance(at, AnchorOf(decor)) : -1f, !isOccupied && offered.Contains(decor), _range.IsNear(decor.Id), decor.IsOwner,
-                consent.IsQuiet(decor.Id), IsTurnedOff(decor.OwnerUid), isAnswered, isSettled, isOccupied);
-        }
-    }
 
     private async Task ProposePacksAsync(ArrivalOffer offer, CancellationToken token)
     {
@@ -1033,15 +969,6 @@ public sealed class ArrivalOfferService(ILogger<ArrivalOfferService> logger, Mar
 
     private bool IsSwitchedOff(VisitPack pack, PlaceElement element) => switches.IsOff(pack, VisitSwitches.Of(element));
 
-    private List<DecorCatalogEntryDto> DecorsToOffer()
-    {
-        if (!stages.IsStagehandAvailable) return [];
-        IReadOnlyList<DecorCatalogEntryDto> decors;
-        lock (_lock) decors = _decorsHere;
-        return [.. decors.Where(d => !d.IsOwner && d.StageFormatVersion <= StageShareManager.SupportedFormatVersion && !consent.IsQuiet(d.Id)
-            && !IsTurnedOff(d.OwnerUid) && _range.IsNear(d.Id))];
-    }
-
     private async Task<long?> MeasureAsync(IReadOnlyList<ArrivalPack> packs, CancellationToken token)
     {
         Dictionary<string, long> missing = new(StringComparer.Ordinal);
@@ -1088,7 +1015,6 @@ public sealed class ArrivalOfferService(ILogger<ArrivalOfferService> logger, Mar
         {
             consent.AcceptDecor(decor.Territory, decor.Id, DecorCatalogManager.ModifiedUtcOf(decor), keepOthers: stages.ShowsSeveral);
             consent.Reach(decor.Id);
-            lock (_lock) _decorsAccepted.Add(decor.Id);
         }
         Interlocked.Increment(ref _decorsBeingShown);
         try

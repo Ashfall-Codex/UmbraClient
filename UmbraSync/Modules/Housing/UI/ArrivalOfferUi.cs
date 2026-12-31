@@ -59,23 +59,15 @@ public sealed class ArrivalOfferUi : PromptBannerUi<ArrivalOffer>
         _offers.Accept(prompt);
     }
 
-    private static FontAwesomeIcon IconOf(ArrivalOffer offer)
-    {
-        if (offer.FromCatalog) return FontAwesomeIcon.Store;
-        return offer.Outdoor ? FontAwesomeIcon.Tree : FontAwesomeIcon.Home;
-    }
+    private static FontAwesomeIcon IconOf(ArrivalOffer offer) => offer.Outdoor ? FontAwesomeIcon.Tree : FontAwesomeIcon.Home;
 
     private static string TitleOf(ArrivalOffer offer)
-    {
-        if (!offer.IsSingle) return offer.FromCatalog ? Loc.Get("Arrival.Decors") : Loc.Get("Arrival.Places", offer.Count);
-        string name = NameOrDefault(offer.Names.First());
-        return offer.FromCatalog ? name : Loc.Get("Arrival.Place", name);
-    }
+        => offer.IsSingle ? Loc.Get("Arrival.Place", NameOrDefault(offer.Names.First())) : Loc.Get("Arrival.Places", offer.Count);
 
     private static string DetailOf(ArrivalOffer offer)
     {
         if (!offer.IsSingle) return string.Join(", ", offer.Names.Select(NameOrDefault));
-        string content = offer.FromCatalog ? Loc.Get("Arrival.Decor") : string.Join(", ", offer.Elements.Select(e => Loc.Get(ElementKey(e))));
+        string content = string.Join(", ", offer.Elements.Select(e => Loc.Get(ElementKey(e))));
         return offer.Bytes is > 0 and var bytes ? content + " · " + UiSharedService.ByteToString(bytes) : content;
     }
 

@@ -11,6 +11,28 @@ using UmbraSync.Services;
 namespace UmbraSync.Modules.Housing.Services;
 
 [StructLayout(LayoutKind.Auto)]
+public readonly record struct DecorAddress(int Territory, int World, int Ward, int Division)
+{
+    public static readonly DecorAddress Unknown = new(int.MaxValue, 0, 0, 0);
+
+    public bool IsResidential => Ward > 0;
+
+    public static DecorAddress At(StageLocationDto location) => At(location.TerritoryId, location.WorldId, location.WardId, location.DivisionId);
+
+    public static DecorAddress At(LocationInfo location) => At(location.TerritoryId, location.ServerId, (int)location.WardId, (int)location.DivisionId);
+
+    public bool Holds(DecorCatalogEntryDto decor)
+        => decor.Territory == Territory
+            && (!IsResidential || (decor.AnchorWorld == World && decor.AnchorWard == Ward && decor.AnchorDivision == Division));
+
+    private static DecorAddress At(uint territory, uint world, int ward, int division)
+    {
+        if (territory == 0) return Unknown;
+        return ward > 0 ? new DecorAddress((int)territory, (int)world, ward, Math.Max(0, division)) : new DecorAddress((int)territory, 0, 0, 0);
+    }
+}
+
+[StructLayout(LayoutKind.Auto)]
 public readonly record struct PlaceKey(PlaceKind Kind, uint World, uint District, int Ward, int Division, int House, int Room)
 {
     private const int LastPlot = 60;
@@ -68,8 +90,7 @@ public readonly record struct PlaceKey(PlaceKind Kind, uint World, uint District
     public static bool IsIndoor(StageLocationDto location) => location.HouseId >= 0 && location.RoomId >= 0;
 
     public bool Holds(DecorCatalogEntryDto decor)
-        => Kind == PlaceKind.Outdoor && decor.Territory == District
-            && (!IsResidential || (decor.AnchorWorld == World && decor.AnchorWard == Ward && decor.AnchorDivision == Division));
+        => Kind == PlaceKind.Outdoor && new DecorAddress((int)District, (int)World, Ward, Division).Holds(decor);
 
     public static bool CanUpdateFrom(DecorCatalogEntryDto decor, StageLocationDto? location)
         => decor.Territory == 0 || (location is { } here && here.TerritoryId == decor.Territory

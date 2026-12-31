@@ -1110,18 +1110,6 @@ public sealed partial class CharaDataHubUi
             configuration.ArrivalOffersFromOthers = fromOthers;
             SaveArrivalOptions();
         }
-        bool fromCatalog = configuration.ArrivalOffersFromCatalog;
-        string? missing = MissingPluginFor(PlaceElement.Decor);
-        using (ImRaii.Disabled(missing != null))
-        {
-            if (ToggleSwitch.Draw(Loc.Get("Arrival.Others.Catalog"), ref fromCatalog) && missing == null)
-            {
-                configuration.ArrivalOffersFromCatalog = fromCatalog;
-                SaveArrivalOptions();
-                if (fromCatalog) _arrivalOffers?.RefreshCatalog();
-            }
-        }
-        if (missing != null) UiSharedService.ColorTextWrapped(missing, ImGuiColors.DalamudGrey);
         UiSharedService.ColorTextWrapped(Loc.Get("Arrival.Others.Help"), ImGuiColors.DalamudGrey);
 
         UiSharedService.BeginSectionCard(Loc.Get("Arrival.PlaceTitle"), FontAwesomeIcon.Heading);

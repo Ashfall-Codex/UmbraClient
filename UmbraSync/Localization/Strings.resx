@@ -10855,12 +10855,6 @@ UmbraSync enforces this limit: a modified plugin could bypass it. Only share wit
   <data name="Arrival.Places" xml:space="preserve">
     <value>{0} places near you</value>
   </data>
-  <data name="Arrival.Decor" xml:space="preserve">
-    <value>Catalog decor</value>
-  </data>
-  <data name="Arrival.Decors" xml:space="preserve">
-    <value>Catalog decors near you</value>
-  </data>
   <data name="Arrival.See" xml:space="preserve">
     <value>View</value>
   </data>
@@ -10918,9 +10912,6 @@ UmbraSync enforces this limit: a modified plugin could bypass it. Only share wit
   <data name="Arrival.Others.Places" xml:space="preserve">
     <value>Offer their places</value>
   </data>
-  <data name="Arrival.Others.Catalog" xml:space="preserve">
-    <value>Offer decors from the catalog</value>
-  </data>
   <data name="Arrival.Others.Help" xml:space="preserve">
     <value>Nothing is shown without your consent.</value>
   </data>
@@ -10932,6 +10923,9 @@ UmbraSync enforces this limit: a modified plugin could bypass it. Only share wit
   </data>
   <data name="EmptyState.DecorCatalog.Here.Hint" xml:space="preserve">
     <value>Nobody has published a decor for this area yet.</value>
+  </data>
+  <data name="EmptyState.DecorCatalog.Here.Ward.Hint" xml:space="preserve">
+    <value>Nobody has published a decor in this ward yet. Those from other wards are in the “All” tab.</value>
   </data>
   <data name="HousingLoading.Decor" xml:space="preserve">
     <value>Decor</value>

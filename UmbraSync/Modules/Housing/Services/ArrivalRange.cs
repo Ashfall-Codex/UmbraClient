@@ -112,20 +112,6 @@ public sealed class ArrivalRange
         }
     }
 
-    public bool IsSameSpot(Vector3 first, Vector3 second)
-    {
-        lock (_lock) return AreWithin(first, second, _reach.SameSpot) || (_ground?.HomeOf(first) is { } home && home == _ground.HomeOf(second));
-    }
-
-    public bool IsSameSpot(IEnumerable<Guid> ids, Vector3 point)
-    {
-        lock (_lock)
-        {
-            int? home = _ground?.HomeOf(point);
-            return ids.Any(id => (home != null && _homes.GetValueOrDefault(id) == home) || _spots.GetValueOrDefault(id)?.Any(p => AreWithin(p, point, _reach.SameSpot)) == true);
-        }
-    }
-
     public IReadOnlySet<Guid> ReachedFrom(IReadOnlyList<Vector3> from, IReadOnlyCollection<Guid> ids)
         => ids.Where(id => !IsTracked(id)).Concat(NearTogether(ids, from)).ToHashSet();
 

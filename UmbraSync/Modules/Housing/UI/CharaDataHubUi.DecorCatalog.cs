@@ -38,7 +38,7 @@ public sealed partial class CharaDataHubUi
     private int _decorSort;
     private int _decorSubTab;
     private int _decorPage;
-    private int _decorTerritory;
+    private DecorAddress? _decorAddress;
     private Guid? _decorEditingId;
     private PlaceTitleText _decorEditTitle = NoDecorTitle;
     private string _decorEditDescription = string.Empty;
@@ -74,7 +74,7 @@ public sealed partial class CharaDataHubUi
         _decorCropEditor ??= new ProfileImageCropEditor(_logger, _uiSharedService);
         _decorCropEditor.Draw();
 
-        if (_decorSubTab == DecorTabHere && _decorTerritory != DecorTerritoryHere())
+        if (_decorSubTab == DecorTabHere && _decorAddress != DecorAddressHere())
         {
             _decorPage = 0;
             _decorInitialized = false;
@@ -125,7 +125,7 @@ public sealed partial class CharaDataHubUi
     {
         var manager = _decorCatalogManager;
         if (manager == null) return;
-        _decorTerritory = _decorSubTab == DecorTabHere ? DecorTerritoryHere() : 0;
+        _decorAddress = _decorSubTab == DecorTabHere ? DecorAddressHere() : null;
         _ = manager.SearchAsync(new DecorCatalogListRequestDto
         {
             SearchText = string.IsNullOrWhiteSpace(_decorSearch) ? null : _decorSearch.Trim(),
@@ -133,15 +133,15 @@ public sealed partial class CharaDataHubUi
             OnlyFavorites = _decorSubTab == DecorTabFavorites,
             OnlyMine = _decorSubTab == DecorTabMine,
             Page = Math.Max(0, _decorPage),
-            Territory = _decorTerritory,
-        });
+            Territory = _decorAddress?.Territory ?? 0,
+        }, _decorAddress);
     }
 
-    private int DecorTerritoryHere()
+    private DecorAddress DecorAddressHere()
     {
-        uint territory = CurrentStageLocation()?.TerritoryId ?? _arrivalOffers?.OutdoorTerritory ?? 0;
-        if (territory == 0 && _uiSharedService.StagehandRequirement != null) territory = _housingLocationPoll.Poll(_logger).TerritoryId;
-        return territory == 0 ? int.MaxValue : (int)territory;
+        if (CurrentStageLocation() is { } located) return DecorAddress.At(located);
+        if (_arrivalOffers?.OutdoorAddress is { } outdoor) return outdoor;
+        return _uiSharedService.StagehandRequirement != null ? DecorAddress.At(_housingLocationPoll.Poll(_logger)) : DecorAddress.Unknown;
     }
 
     private void OpenDecorPublish()
@@ -348,7 +348,8 @@ public sealed partial class CharaDataHubUi
         else if (_decorSubTab == DecorTabHere)
         {
             _uiSharedService.DrawEmptyState(FontAwesomeIcon.MapMarkerAlt,
-                Loc.Get("EmptyState.DecorCatalog.Here.Title"), Loc.Get("EmptyState.DecorCatalog.Here.Hint"), topPadding: pad);
+                Loc.Get("EmptyState.DecorCatalog.Here.Title"),
+                Loc.Get(_decorAddress is { IsResidential: true } ? "EmptyState.DecorCatalog.Here.Ward.Hint" : "EmptyState.DecorCatalog.Here.Hint"), topPadding: pad);
         }
         else if (_decorSubTab == DecorTabFavorites)
         {
